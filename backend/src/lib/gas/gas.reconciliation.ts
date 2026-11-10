@@ -14,6 +14,7 @@ import { db } from '../prisma'
 import { logger } from '../logger'
 import { createAdminNotif } from '../../services/adminNotification.service'
 import { checkTxConfirmed } from './gas.confirmation'
+import { assessPriorAttempt, handBackLandedDelivery } from './gas.attemptSafety'
 import type { GasChainId } from './gas.chains'
 import { fromDbChain } from './gas.chains'
 import { getTransactionByHash } from '../evmRpc'
@@ -38,11 +39,14 @@ const PAYMENT_NETWORK_TO_SLUG: Record<string, string> = {
  * wrong amount. 1% tolerance absorbs gas-rounding. Best-effort: RPC errors skip.
  */
 async function checkDeliveryAmount(
-  order: { id: string; orderRef: string; deliveryTxHash: string | null; gasAmountNative: unknown },
+  order: { id: string; orderRef: string; deliveryTxHash: string | null; gasAmountNative: unknown; gasTokenConfigId?: string | null },
   dbChain: GasChain,
   discrepancies: Array<{ orderId?: string; type: string; description: string }>,
 ): Promise<void> {
   if (!order.deliveryTxHash) return
+  // Token orders (USDT/USDC…) move value inside calldata: the tx's native `value` is legitimately 0,
+  // so comparing it with gasAmountNative raised a false "delivered 0 wei" alert.
+  if (order.gasTokenConfigId) return
   const slug = GAS_CHAIN_TO_SLUG[dbChain]
   if (!slug) return
   const rpcUrl = getRpcUrl(slug)
@@ -93,6 +97,9 @@ export async function runReconciliation(chain?: GasChain) {
     // Detect stuck `sending` orders (cross-chain)
     const stuckResult = await detectStuckSending(chain)
     discrepancies.push(...stuckResult)
+
+    // Self-heal: orders parked as failed/awaiting_refund whose broadcast actually landed
+    await adoptLandedDeliveries(chain)
 
     // A9: detect payments recorded in DB that aren't actually on-chain (EVM payment networks)
     const paymentResult = await detectPaymentNotOnChain()
@@ -166,6 +173,7 @@ async function reconcileChain(chainId: GasChainId, dbChain: GasChain) {
       orderRef: true,
       deliveryTxHash: true,
       gasAmountNative: true,
+      gasTokenConfigId: true,
       deliveryConfirmed: true,
     },
     take: 500, // cap per-chain to avoid long-running runs
@@ -264,6 +272,33 @@ async function detectStuckSending(chain?: GasChain) {
     type: 'stuck_sending',
     description: `Order ${o.orderRef} (${o.chain}) has been in 'sending' state since ${o.updatedAt.toISOString()}`,
   }))
+}
+
+// ── Adopt deliveries that landed after the order was parked for manual review ──
+// Read-only proof (assessPriorAttempt) + hand-back to the delivery verifier. Never sends or refunds.
+async function adoptLandedDeliveries(chain?: GasChain): Promise<void> {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+  const orders = await db.gasFeeOrder.findMany({
+    where: {
+      status: { in: ['failed', 'awaiting_refund'] },
+      deliveryTxHash: null,
+      unconfirmedDeliveryTxHash: { not: null },
+      updatedAt: { gte: since },
+      ...(chain ? { chain } : {}),
+    },
+    select: { id: true, orderRef: true, chain: true, unconfirmedDeliveryTxHash: true, deliveryNonce: true, deliveryAttemptAt: true, fromHotWallet: true },
+    take: 100,
+  })
+  for (const o of orders) {
+    try {
+      const prior = await assessPriorAttempt(o)
+      if (prior.verdict === 'landed' && prior.txHash && (await handBackLandedDelivery(o.id, prior.txHash))) {
+        logger.warn({ orderId: o.id, txHash: prior.txHash }, 'Reconciliation: parked order had actually landed on-chain — adopted as delivered')
+      }
+    } catch (err) {
+      logger.warn({ err, orderId: o.id }, 'Reconciliation: could not assess parked delivery')
+    }
+  }
 }
 
 // ── Detect payments recorded in DB but missing on-chain (A9) ──────────────────

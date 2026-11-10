@@ -188,13 +188,15 @@ export async function getSenderAddressFromTx(
   try {
     switch (chain) {
       case 'TRON': {
-        const url = `${env.TRON_FULLNODE_URL}/v1/transactions/${encodeURIComponent(txHash)}`
-        const headers: Record<string, string> = {}
+        // Full-node endpoint: the /v1/transactions index 404s for txs that are already mined.
+        const headers: Record<string, string> = { 'content-type': 'application/json' }
         if (env.TRONGRID_API_KEY) headers['TRON-PRO-API-KEY'] = env.TRONGRID_API_KEY
-        const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
+        const res = await fetch(`${env.TRON_FULLNODE_URL.replace(/\/$/, '')}/wallet/gettransactionbyid`, {
+          method: 'POST', headers, body: JSON.stringify({ value: txHash }), signal: AbortSignal.timeout(10_000),
+        })
         if (!res.ok) return null
-        const data = (await res.json()) as { data?: Array<{ raw_data?: { contract?: Array<{ parameter?: { value?: { owner_address?: string } } }> } }> }
-        const ownerHex = data.data?.[0]?.raw_data?.contract?.[0]?.parameter?.value?.owner_address
+        const data = (await res.json()) as { raw_data?: { contract?: Array<{ parameter?: { value?: { owner_address?: string } } }> } }
+        const ownerHex = data.raw_data?.contract?.[0]?.parameter?.value?.owner_address
         if (!ownerHex) return null
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const TronWeb = require('tronweb')

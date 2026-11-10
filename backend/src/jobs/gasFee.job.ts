@@ -247,14 +247,17 @@ export async function processGasDeliveryVerify(job: Job<{ orderId: string; txHas
   if (!order || order.status !== 'sending' || order.unconfirmedDeliveryTxHash !== txHash) return
 
   let status: TxStatus = { state: 'not_found' }
+  let lookupFailed = false
   try {
     status = await getTxStatus(order.chain, txHash)
   } catch (err) {
+    lookupFailed = true
     logger.warn({ err, orderId, txHash }, 'Delivery verify: status lookup failed — will retry')
   }
 
   const ageMs = Date.now() - startedAt
-  const verdict = decideBroadcastVerdict(status, ageMs, order.chain)
+  // A failed lookup is UNKNOWN, not "not found": never let an RPC outage age a landed tx into "dropped".
+  const verdict = lookupFailed && ageMs < VERIFY_GIVE_UP_MS ? 'wait' : decideBroadcastVerdict(status, ageMs, order.chain)
   if (verdict === 'confirmed') {
     const hotWallet = await selectHotWallet(order.chain).catch(() => null)
     await finalizeDeliverySuccess(orderId, order, txHash, hotWallet && hotWallet.address === order.fromHotWallet ? hotWallet : null)

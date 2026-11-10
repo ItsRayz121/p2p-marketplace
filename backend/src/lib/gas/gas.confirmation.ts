@@ -5,6 +5,7 @@ import { env } from '../env'
 import type { GasChainId } from './gas.chains'
 import { getWorkingRpcUrl, getRpcUrlsInOrder, markRpcFailure } from './rpcFallback'
 import { logger } from '../logger'
+import { classifyTronNodeAnswer, classifyTronscan, mergeTronObservations, type TronObserved } from './gas.tronStatus'
 
 // ── Required confirmations per chain ─────────────────────────────────────────
 // L2s finalize quickly; ETH mainnet needs more. TRON uses its own polling.
@@ -22,17 +23,7 @@ const REQUIRED_CONFIRMATIONS: Partial<Record<GasChainId, number>> = {
 // ── TRON confirmation ─────────────────────────────────────────────────────────
 
 async function checkTronTxConfirmed(txHash: string): Promise<boolean> {
-  const url = `${env.TRON_FULLNODE_URL}/v1/transactions/${encodeURIComponent(txHash)}`
-  const headers: Record<string, string> = {}
-  if (env.TRONGRID_API_KEY) headers['TRON-PRO-API-KEY'] = env.TRONGRID_API_KEY
-
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
-  if (!res.ok) throw new Error(`TronGrid API error: HTTP ${res.status}`)
-
-  const data = (await res.json()) as {
-    data?: Array<{ ret?: Array<{ contractRet?: string }> }>
-  }
-  return data.data?.[0]?.ret?.[0]?.contractRet === 'SUCCESS'
+  return (await getTronTxStatus(txHash)).state === 'success'
 }
 
 // ── EVM confirmation via viem ─────────────────────────────────────────────────
@@ -216,16 +207,57 @@ async function getEvmTxStatus(chain: string, txHash: string): Promise<TxStatus> 
   return { state: seenInMempool ? 'mempool' : 'not_found', required }
 }
 
+/** Full nodes to ask, primary first. The API key is only ever sent to the primary. */
+function tronNodes(): Array<{ base: string; headers: Record<string, string> }> {
+  const primary = env.TRON_FULLNODE_URL.replace(/\/$/, '')
+  const nodes = [{ base: primary, headers: env.TRONGRID_API_KEY ? { 'TRON-PRO-API-KEY': env.TRONGRID_API_KEY } : {} as Record<string, string> }]
+  const extra = [...(env.TRON_FULLNODE_FALLBACK_URLS ?? '').split(','), 'https://api.trongrid.io']
+    .map((u) => u.trim().replace(/\/$/, ''))
+    .filter(Boolean)
+  for (const u of extra) if (!nodes.some((n) => n.base === u)) nodes.push({ base: u, headers: {} })
+  return nodes
+}
+
+async function tronPost<T>(base: string, headers: Record<string, string>, path: string, txHash: string): Promise<T> {
+  const res = await fetch(`${base}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify({ value: txHash }),
+    signal: AbortSignal.timeout(10_000),
+  })
+  if (!res.ok) throw new Error(`TRON node ${base} HTTP ${res.status}`)
+  return (await res.json()) as T
+}
+
+/**
+ * Ask several INDEPENDENT sources (primary full node, configured fallbacks, public TronGrid, Tronscan).
+ * Any definitive answer wins; "not found" needs at least one reachable source and no source that saw
+ * it; if every source is down we THROW (callers treat that as unknown, never as "not found").
+ */
 async function getTronTxStatus(txHash: string): Promise<TxStatus> {
-  const url = `${env.TRON_FULLNODE_URL}/v1/transactions/${encodeURIComponent(txHash)}`
-  const headers: Record<string, string> = {}
-  if (env.TRONGRID_API_KEY) headers['TRON-PRO-API-KEY'] = env.TRONGRID_API_KEY
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) })
-  if (!res.ok) throw new Error(`TronGrid API error: HTTP ${res.status}`)
-  const data = (await res.json()) as { data?: Array<{ ret?: Array<{ contractRet?: string }> }> }
-  const ret = data.data?.[0]?.ret?.[0]?.contractRet
-  if (!ret) return { state: 'not_found' }
-  return { state: ret === 'SUCCESS' ? 'success' : 'reverted' }
+  const probes: Array<Promise<TronObserved | null>> = tronNodes().map(async (n) => {
+    try {
+      const [info, tx] = await Promise.all([
+        tronPost<NonNullable<Parameters<typeof classifyTronNodeAnswer>[0]['info']>>(n.base, n.headers, '/wallet/gettransactioninfobyid', txHash),
+        tronPost<NonNullable<Parameters<typeof classifyTronNodeAnswer>[0]['tx']>>(n.base, n.headers, '/wallet/gettransactionbyid', txHash),
+      ])
+      return classifyTronNodeAnswer({ info, tx })
+    } catch (err) {
+      logger.warn({ err, node: n.base, txHash }, 'TRON status lookup failed on node')
+      return null
+    }
+  })
+  probes.push((async () => {
+    try {
+      const res = await fetch(`https://apilist.tronscanapi.com/api/transaction-info?hash=${encodeURIComponent(txHash)}`, { signal: AbortSignal.timeout(10_000) })
+      if (!res.ok) return null
+      return classifyTronscan((await res.json()) as { contractRet?: string })
+    } catch { return null }
+  })())
+
+  const merged = mergeTronObservations(await Promise.all(probes))
+  if (merged === 'unreachable') throw new Error(`All TRON endpoints unreachable while checking ${txHash}`)
+  return { state: merged }
 }
 
 async function getSolanaTxStatus(txHash: string): Promise<TxStatus> {
