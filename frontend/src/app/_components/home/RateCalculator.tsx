@@ -1,8 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeftRight, Coins, Fuel, RefreshCw } from 'lucide-react'
 import { api } from '@/lib/api'
+import { rateFreshness } from '@/lib/rateFreshness'
+
+/** True when the rate snapshot on screen is old enough that it may no longer match live listings. */
+const StaleContext = createContext(false)
 
 // ─── Types (mirror backend MarketRatesSummary) ──────────────────────────────────
 
@@ -61,17 +65,20 @@ function parseAmount(v: string): number | null {
 // ─── Shared UI primitives ────────────────────────────────────────────────────────
 
 const INPUT_CLS =
-  'w-full px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50'
+  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50'
 
 const SELECT_CLS =
-  'w-full px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer'
+  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer'
 
 function UnitToggle({
+  label,
   units,
   value,
   onChange,
   renderLabel,
 }: {
+  /** Accessible name for the button group (read by screen readers). */
+  label: string
   units: string[]
   value: string
   onChange: (u: string) => void
@@ -79,13 +86,14 @@ function UnitToggle({
   renderLabel?: (u: string) => string
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-white/5 border border-white/10 p-0.5">
+    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-white/5 border border-white/10 p-0.5">
       {units.map((u) => (
         <button
           key={u}
           type="button"
           onClick={() => onChange(u)}
-          className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors ${
+          aria-pressed={value === u}
+          className={`min-h-11 min-w-11 sm:min-w-0 px-3 py-1 text-xs font-semibold rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 sm:min-h-0 sm:px-2.5 ${
             value === u ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -96,9 +104,39 @@ function UnitToggle({
   )
 }
 
+/**
+ * The estimate box. It is NOT a live region itself: that would announce every
+ * keystroke ("1", "12", "123"…). Instead a visually hidden status line repeats
+ * the result once the user pauses typing, so screen readers hear one settled value.
+ */
+function AnnouncedOutput({ className, children }: { className: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [announce, setAnnounce] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const text = Array.from(box.current?.children ?? [])
+        .map((row) => Array.from(row.children).map((c) => c.textContent).join(' '))
+        .join('. ')
+      // Stay silent until there is an actual number to report.
+      setAnnounce((prev) => (/\d/.test(text) ? text : prev === '' ? prev : ''))
+    }, 800)
+    return () => clearTimeout(id)
+  })
+  return (
+    <>
+      <div ref={box} className={className}>
+        {children}
+      </div>
+      <p role="status" aria-live="polite" className="sr-only">
+        {announce}
+      </p>
+    </>
+  )
+}
+
 function OutputRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <span className="text-xs text-slate-400">{label}</span>
       <span className="text-sm font-semibold text-white tabular-nums">{value}</span>
     </div>
@@ -125,6 +163,7 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
   // the ads a USDT BUYER trades against on the marketplace's "Buy USDT" tab
   // (and vice versa for `buyRatePkr` / "Sell USDT") — see marketplace.service.ts.
   const [side, setSide] = useState<'Buy' | 'Sell'>('Buy')
+  const inputId = useId()
 
   const rate = side === 'Buy' ? usdt.sellRatePkr : usdt.buyRatePkr // PKR per USDT
   const listingCount = side === 'Buy' ? usdt.sellListingCount : usdt.buyListingCount
@@ -146,8 +185,8 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
   return (
     <div className="space-y-3">
       <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-xs font-medium text-slate-400">I want to</label>
-        <UnitToggle units={['Buy', 'Sell']} value={side} onChange={(u) => setSide(u as 'Buy' | 'Sell')} />
+        <span className="text-xs font-medium text-slate-400">I want to</span>
+        <UnitToggle label="I want to" units={['Buy', 'Sell']} value={side} onChange={(u) => setSide(u as 'Buy' | 'Sell')} />
       </div>
 
       {!hasRate ? (
@@ -156,10 +195,11 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
         <>
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-medium text-slate-400">You enter</label>
-              <UnitToggle units={['USDT', 'PKR']} value={from} onChange={(u) => setFrom(u as 'USDT' | 'PKR')} />
+              <label htmlFor={inputId} className="text-xs font-medium text-slate-400">You enter</label>
+              <UnitToggle label="Amount unit" units={['USDT', 'PKR']} value={from} onChange={(u) => setFrom(u as 'USDT' | 'PKR')} />
             </div>
             <input
+              id={inputId}
               type="number"
               inputMode="decimal"
               min="0"
@@ -170,7 +210,7 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
             />
           </div>
 
-          <div className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
+          <AnnouncedOutput className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
             <OutputRow
               label={from === 'USDT' ? 'Estimated PKR' : 'Estimated USDT'}
               value={
@@ -181,7 +221,7 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
                   : '—'
               }
             />
-          </div>
+          </AnnouncedOutput>
 
           <RateFooter
             lines={[`1 USDT ≈ PKR ${fmtPkr(rate as number)} (${side.toLowerCase()})`]}
@@ -207,6 +247,8 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
   // MAKER sells the token — exactly what the "Buy Tokens" tab shows a taker
   // (and vice versa for `buyRateUsdt`/`buyPricePkr` / "Sell Tokens").
   const [side, setSide] = useState<'Buy Tokens' | 'Sell Tokens'>('Buy Tokens')
+  const selectId = useId()
+  const inputId = useId()
 
   const token = tokens.find((t) => t.symbol === symbol) ?? tokens[0]
   const rateUsdt = token ? (side === 'Buy Tokens' ? token.sellRateUsdt : token.buyRateUsdt) : null
@@ -228,13 +270,13 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
   return (
     <div className="space-y-3">
       <div className="mb-1.5 flex items-center justify-between">
-        <label className="text-xs font-medium text-slate-400">I want to</label>
-        <UnitToggle units={['Buy Tokens', 'Sell Tokens']} value={side} onChange={(u) => setSide(u as 'Buy Tokens' | 'Sell Tokens')} />
+        <span className="text-xs font-medium text-slate-400">I want to</span>
+        <UnitToggle label="I want to" units={['Buy Tokens', 'Sell Tokens']} value={side} onChange={(u) => setSide(u as 'Buy Tokens' | 'Sell Tokens')} />
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-slate-400">Community token</label>
-        <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT_CLS}>
+        <label htmlFor={selectId} className="mb-1.5 block text-xs font-medium text-slate-400">Community token</label>
+        <select id={selectId} value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT_CLS}>
           {tokens.map((t) => (
             <option key={t.symbol} value={t.symbol} className="bg-slate-900">
               {t.symbol} — {t.name}
@@ -244,8 +286,9 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-slate-400">Amount ({token.symbol})</label>
+        <label htmlFor={inputId} className="mb-1.5 block text-xs font-medium text-slate-400">Amount ({token.symbol})</label>
         <input
+          id={inputId}
           type="number"
           inputMode="decimal"
           min="0"
@@ -256,7 +299,7 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
         />
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
+      <AnnouncedOutput className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
         <OutputRow
           label="Estimated USDT"
           value={out && out.usdt !== null ? `${fmtUsdt(out.usdt)} USDT` : '—'}
@@ -265,7 +308,7 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
           label="Estimated PKR"
           value={out && out.pkr !== null ? `PKR ${fmtPkr(out.pkr)}` : '—'}
         />
-      </div>
+      </AnnouncedOutput>
 
       <RateFooter
         lines={[
@@ -285,6 +328,8 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
   const [symbol, setSymbol] = useState(options[0]?.symbol ?? '')
   const [amount, setAmount] = useState('')
   const [unit, setUnit] = useState<'GAS' | 'USDT' | 'PKR'>('GAS')
+  const selectId = useId()
+  const inputId = useId()
 
   const opt = options.find((o) => o.symbol === symbol) ?? options[0]
   // Gas is always a purchase (platform-run service, one direction only), so it
@@ -318,8 +363,8 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
   return (
     <div className="space-y-3">
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-slate-400">Gas option</label>
-        <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT_CLS}>
+        <label htmlFor={selectId} className="mb-1.5 block text-xs font-medium text-slate-400">Gas option</label>
+        <select id={selectId} value={symbol} onChange={(e) => setSymbol(e.target.value)} className={SELECT_CLS}>
           {options.map((o) => (
             <option key={o.symbol} value={o.symbol} className="bg-slate-900">
               {o.name} ({o.symbol})
@@ -330,8 +375,9 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
 
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <label className="text-xs font-medium text-slate-400">You enter</label>
+          <label htmlFor={inputId} className="text-xs font-medium text-slate-400">You enter</label>
           <UnitToggle
+            label="Amount unit"
             units={units}
             value={unit}
             onChange={(u) => setUnit(u as 'GAS' | 'USDT' | 'PKR')}
@@ -341,6 +387,7 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
           />
         </div>
         <input
+          id={inputId}
           type="number"
           inputMode="decimal"
           min="0"
@@ -351,7 +398,7 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
         />
       </div>
 
-      <div className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
+      <AnnouncedOutput className="rounded-lg border border-white/10 bg-white/5 p-3 space-y-2">
         {unit !== 'GAS' && (
           <OutputRow label={`Estimated ${opt.symbol}`} value={out ? `${fmtToken(out.gas)} ${opt.symbol}` : '—'} />
         )}
@@ -361,7 +408,7 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
         {unit !== 'PKR' && (
           <OutputRow label="Estimated PKR" value={out && out.pkr !== null ? `PKR ${fmtPkr(out.pkr)}` : '—'} />
         )}
-      </div>
+      </AnnouncedOutput>
 
       <RateFooter
         lines={[
@@ -387,11 +434,13 @@ function RateFooter({
   note: string
 }) {
   const visible = lines.filter((l): l is string => !!l)
+  const stale = useContext(StaleContext)
   return (
     <div className="space-y-1 pt-1">
       {visible.map((l) => (
         <div key={l} className="flex items-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />
+          {/* Static on purpose: a pulsing dot reads as "live", but this is a snapshot. Amber once it's old. */}
+          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${stale ? 'bg-amber-400' : 'bg-green-400'}`} />
           <p className="text-xs text-slate-300">
             Avg rate: <span className="font-semibold text-white">{l}</span>
           </p>
@@ -425,40 +474,104 @@ export function RateCalculator() {
   const [tab, setTab] = useState<TabKey>('usdt')
   const [data, setData] = useState<MarketRatesSummary | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  // A refresh keeps the current snapshot (and what the user typed) on screen
+  // instead of blanking the calculator back to a skeleton.
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  // Ticks so the "x min ago" label and the stale warning stay honest without refetching.
+  const [now, setNow] = useState(() => Date.now())
+  const alive = useRef(true)
+  // Only the most recently started request may update state, so a slow older
+  // response can never overwrite a newer one (rapid refresh clicks, Retry, etc.).
+  const latestReq = useRef(0)
 
-  useEffect(() => {
-    let active = true
-    setStatus('loading')
-    api
-      .get<MarketRatesSummary>('/marketplace/rates/summary')
-      .then((res) => {
-        if (!active) return
-        setData(res)
-        setStatus('ready')
-      })
-      .catch(() => {
-        if (active) setStatus('error')
-      })
-    return () => {
-      active = false
+  const load = useCallback(async (background: boolean) => {
+    const req = ++latestReq.current
+    if (background) setRefreshing(true)
+    else setStatus('loading')
+    try {
+      const res = await api.get<MarketRatesSummary>('/marketplace/rates/summary')
+      if (!alive.current || req !== latestReq.current) return
+      setData(res)
+      setStatus('ready')
+      setRefreshFailed(false)
+      setNow(Date.now())
+    } catch {
+      if (!alive.current || req !== latestReq.current) return
+      if (background) setRefreshFailed(true)
+      else setStatus('error')
+    } finally {
+      if (alive.current && req === latestReq.current) setRefreshing(false)
     }
   }, [])
+
+  useEffect(() => {
+    alive.current = true
+    void load(false)
+    return () => {
+      alive.current = false
+    }
+  }, [load])
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
+  const fresh = status === 'ready' ? rateFreshness(data?.updatedAt, now) : null
+  const stale = refreshFailed || (fresh?.stale ?? false)
 
   return (
     <Shell>
       <div className="mb-4">
         <h2 className="text-base font-semibold text-white">RupChain Market Calculator</h2>
         <p className="mt-0.5 text-xs text-slate-400">Average rates are based on active RupChain listings.</p>
+        {status === 'ready' && data && (
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <p className={`text-[11px] ${stale ? 'text-amber-300' : 'text-slate-500'}`}>
+              {fresh ? (
+                <>
+                  Rates as of{' '}
+                  <time dateTime={data.updatedAt}>
+                    {new Date(data.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  </time>{' '}
+                  ({fresh.ago})
+                </>
+              ) : (
+                'Rate time unavailable'
+              )}
+              {stale && ' · may be out of date, refresh before relying on them'}
+            </p>
+            <button
+              type="button"
+              // aria-disabled (not disabled) so keyboard focus is not dropped while the request runs.
+              onClick={() => {
+                if (!refreshing) void load(true)
+              }}
+              aria-disabled={refreshing}
+              aria-busy={refreshing}
+              aria-label="Refresh rates"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 aria-disabled:opacity-60 sm:h-8 sm:w-8"
+            >
+              <RefreshCw size={14} aria-hidden className={refreshing ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        )}
+        {refreshFailed && (
+          <p role="alert" className="mt-1 text-[11px] text-amber-300">
+            Couldn&apos;t refresh. Showing the last rates we loaded.
+          </p>
+        )}
       </div>
 
       {/* Tabs */}
-      <div className="mb-4 grid grid-cols-3 gap-1.5">
+      <div role="group" aria-label="Calculator type" className="mb-4 grid grid-cols-3 gap-1.5">
         {TABS.map(({ key, label, short, Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors ${
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 sm:min-h-0 ${
               tab === key
                 ? 'bg-primary text-white'
                 : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10'
@@ -474,7 +587,7 @@ export function RateCalculator() {
 
       {/* Body */}
       {status === 'loading' && (
-        <div className="space-y-3 animate-pulse">
+        <div className="space-y-3 animate-pulse" role="status" aria-busy="true" aria-label="Loading rates">
           <div className="h-10 rounded-lg bg-white/10" />
           <div className="h-16 rounded-lg bg-white/5" />
           <div className="h-3 w-2/3 rounded bg-white/10" />
@@ -482,21 +595,12 @@ export function RateCalculator() {
       )}
 
       {status === 'error' && (
-        <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-6 text-center">
+        <div role="alert" className="rounded-lg border border-white/10 bg-white/5 px-4 py-6 text-center">
           <p className="text-sm text-slate-300">Couldn&apos;t load live rates.</p>
           <button
             type="button"
-            onClick={() => {
-              setStatus('loading')
-              api
-                .get<MarketRatesSummary>('/marketplace/rates/summary')
-                .then((res) => {
-                  setData(res)
-                  setStatus('ready')
-                })
-                .catch(() => setStatus('error'))
-            }}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20"
+            onClick={() => void load(false)}
+            className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
           >
             <RefreshCw size={13} aria-hidden /> Retry
           </button>
@@ -504,11 +608,11 @@ export function RateCalculator() {
       )}
 
       {status === 'ready' && data && (
-        <>
+        <StaleContext.Provider value={stale}>
           {tab === 'usdt' && <UsdtCalculator usdt={data.usdt} />}
           {tab === 'ctm' && <CtmCalculator tokens={data.communityTokens} />}
           {tab === 'gas' && <GasCalculator options={data.gasFees} />}
-        </>
+        </StaleContext.Provider>
       )}
     </Shell>
   )
