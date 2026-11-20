@@ -3,7 +3,9 @@ import { render, waitFor } from '@testing-library/react'
 
 const replace = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }))
-vi.mock('@/lib/telegram', () => ({
+// Keep the real pure helpers (e.g. isStaffRole) so the mock can't drift behind the page's imports.
+vi.mock('@/lib/telegram', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/telegram')>()),
   loadTelegramSdk: () => Promise.resolve(null),
   getInitData: () => 'x',
   getStartParam: () => '',
