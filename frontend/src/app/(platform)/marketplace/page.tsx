@@ -58,7 +58,7 @@ function responseTimeLabel(mins: number | null | undefined): { text: string; cls
   if (mins == null) return null
   if (mins <  5)  return { text: '⚡ < 5 min',  cls: 'text-success font-semibold' }
   if (mins < 30)  return { text: `⚡ ~${mins}m`, cls: 'text-success' }
-  if (mins < 60)  return { text: `⚡ ~${mins}m`, cls: 'text-text-muted' }
+  if (mins < 60)  return { text: `⚡ ~${mins}m`, cls: 'text-text-secondary' }
   return null   // ≥ 60 min — don't advertise a slow responder
 }
 
@@ -132,7 +132,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
                 {sellerName}
               </Link>
               {ad.seller?.joinedAt && (
-                <p className="text-[10px] text-text-muted leading-tight">
+                <p className="text-[10px] text-text-secondary leading-tight">
                   Since {memberSince(ad.seller.joinedAt)}
                 </p>
               )}
@@ -170,19 +170,19 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             {rating > 0 ? (
               <Link
                 href={`${profileHref}#reviews`}
-                className="flex items-center gap-0.5 text-text-muted hover:text-primary transition-colors"
+                className="flex items-center gap-0.5 text-text-secondary hover:text-primary transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
                 <span className="text-gold">★</span>
                 {rating.toFixed(1)}
                 {totalReviews > 0 && (
-                  <span className="text-text-muted/70 ml-0.5">({totalReviews})</span>
+                  <span className="text-text-secondary ml-0.5">({totalReviews})</span>
                 )}
               </Link>
             ) : null}
             <Link
               href={`${profileHref}#trades`}
-              className="text-text-muted hover:text-primary transition-colors"
+              className="text-text-secondary hover:text-primary transition-colors"
               onClick={(e) => e.stopPropagation()}
             >
               {completedTrades} trades
@@ -206,7 +206,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             <EntityLogo type="token" slug="USDT" size="md" />
             <div>
               <p className="font-semibold text-text-primary text-sm leading-tight">{ad.coin}</p>
-              <p className="text-xs text-text-muted">{ad.network}</p>
+              <p className="text-xs text-text-secondary">{ad.network}</p>
             </div>
             <CardDownloadButton cardRef={cardRef} buildFilename={buildFilename} className="ml-1" />
             <span className={`ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full ${chipCls}`}>
@@ -214,19 +214,19 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             </span>
           </div>
           <p className={`text-xl font-bold ${priceCls}`}>PKR {Number(ad.price).toLocaleString()}</p>
-          <p className="text-xs text-text-muted mt-0.5">
+          <p className="text-xs text-text-secondary mt-0.5">
             {ad.side === 'buy' ? 'Wanted' : 'Available'}: {Number(ad.availableAmount).toLocaleString(undefined, { maximumFractionDigits: 3 })} {ad.coin}
           </p>
-          <p className="text-xs text-text-muted/60 mt-0.5">Listed {listingAge(ad.createdAt)}</p>
+          <p className="text-xs text-text-secondary mt-0.5">Listed {listingAge(ad.createdAt)}</p>
         </div>
 
         {/* ── 3. LIMITS + WINDOW ── */}
         <div className="sm:w-40 flex-shrink-0">
-          <p className="text-xs text-text-muted">Order Limit</p>
+          <p className="text-xs text-text-secondary">Order Limit</p>
           <p className="text-sm font-medium text-text-primary">
             {Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()} {ad.coin}
           </p>
-          <p className="text-xs text-text-muted mt-0.5 flex items-center gap-1">
+          <p className="text-xs text-text-secondary mt-0.5 flex items-center gap-1">
             <Clock size={10} className="flex-shrink-0" />
             {ad.tradeWindow} min window
           </p>
@@ -237,7 +237,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             methods leaves this slot blank instead of collapsing the flex row and
             shifting Order Limit / CTA out of alignment with the other rows. */}
         <div className="sm:w-32 flex-shrink-0">
-          <p className="text-xs text-text-muted mb-1">Payment</p>
+          <p className="text-xs text-text-secondary mb-1">Payment</p>
           {methods.length > 0 ? (
             <div className="flex flex-wrap gap-1">
               {methods.slice(0, 3).map((pm) => {
@@ -256,7 +256,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
               )}
             </div>
           ) : (
-            <span className="text-xs text-text-muted/50">—</span>
+            <span className="text-xs text-text-secondary">—</span>
           )}
         </div>
 
@@ -269,7 +269,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         <div className="sm:w-36 flex-shrink-0 flex sm:justify-end">
           {ad.seller?.availability && !ad.seller.availability.online ? (
             <span
-              className="px-3 py-1.5 text-xs font-semibold rounded-full bg-surface-alt text-text-muted border border-border text-center leading-tight"
+              className="px-3 py-1.5 text-xs font-semibold rounded-full bg-surface-alt text-text-secondary border border-border text-center leading-tight"
               title="This trader is outside their active hours. You can trade when they are back."
             >
               Offline
@@ -293,7 +293,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
               {ad.side === 'sell' ? `Buy ${ad.coin}` : `Sell ${ad.coin}`}
             </Link>
           ) : (
-            <span className="px-3 py-1.5 text-xs font-semibold rounded-full bg-surface-alt text-text-muted border border-border whitespace-nowrap">
+            <span className="px-3 py-1.5 text-xs font-semibold rounded-full bg-surface-alt text-text-secondary border border-border whitespace-nowrap">
               Sold Out
             </span>
           )}
@@ -322,7 +322,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
                 {sellerName}
               </Link>
               {ad.seller?.joinedAt && (
-                <span className="text-[10px] text-text-muted flex-shrink-0">· Since {memberSince(ad.seller.joinedAt)}</span>
+                <span className="text-[10px] text-text-secondary flex-shrink-0">· Since {memberSince(ad.seller.joinedAt)}</span>
               )}
             </div>
             {/* badges */}
@@ -356,11 +356,11 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         <div className="flex items-center gap-2 text-xs flex-wrap mt-1.5">
           {completionPct !== null && <span className={`font-bold ${completionColor}`}>{completionPct.toFixed(0)}%</span>}
           {rating > 0 && (
-            <Link href={`${profileHref}#reviews`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-0.5 text-text-muted">
-              <span className="text-gold">★</span>{rating.toFixed(1)}{totalReviews > 0 && <span className="text-text-muted/70 ml-0.5">({totalReviews})</span>}
+            <Link href={`${profileHref}#reviews`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-0.5 text-text-secondary">
+              <span className="text-gold">★</span>{rating.toFixed(1)}{totalReviews > 0 && <span className="text-text-secondary ml-0.5">({totalReviews})</span>}
             </Link>
           )}
-          <span className="text-text-muted">{completedTrades} trades</span>
+          <span className="text-text-secondary">{completedTrades} trades</span>
           {activity && <span className={`text-[10px] ${activity.cls}`}>· {activity.text}</span>}
           {responseTime && <span className={`text-[10px] ${responseTime.cls}`}>· {responseTime.text}</span>}
         </div>
@@ -370,16 +370,16 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
           <div className="flex items-center gap-1.5 min-w-0">
             <EntityLogo type="token" slug="USDT" size="sm" />
             <span className="text-sm font-semibold text-text-primary">{ad.coin}</span>
-            <span className="text-[11px] text-text-muted truncate">· {ad.network}</span>
+            <span className="text-[11px] text-text-secondary truncate">· {ad.network}</span>
           </div>
           <div className="text-right flex-shrink-0">
             <p className={`text-lg font-bold leading-none ${priceCls}`}>PKR {Number(ad.price).toLocaleString()}</p>
-            <p className="text-[11px] text-text-muted mt-0.5">{ad.side === 'buy' ? 'Wanted' : 'Avail'} {Number(ad.availableAmount).toFixed(2)} {ad.coin}</p>
+            <p className="text-[11px] text-text-secondary mt-0.5">{ad.side === 'buy' ? 'Wanted' : 'Avail'} {Number(ad.availableAmount).toFixed(2)} {ad.coin}</p>
           </div>
         </div>
 
         {/* Row 4: limits + window + listed */}
-        <p className="text-[11px] text-text-muted mt-1.5">
+        <p className="text-[11px] text-text-secondary mt-1.5">
           Limit {Number(ad.minOrder).toLocaleString()}–{Number(ad.maxOrder).toLocaleString()} {ad.coin}
           <span className="mx-1">·</span><Clock size={9} className="inline -mt-0.5" /> {ad.tradeWindow} min
           <span className="mx-1">·</span>Listed {listingAge(ad.createdAt)}
@@ -404,12 +404,12 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
                 )}
               </>
             ) : (
-              <span className="text-[11px] text-text-muted/50">No payment methods</span>
+              <span className="text-[11px] text-text-secondary">No payment methods</span>
             )}
           </div>
           <div className="flex-shrink-0">
             {ad.seller?.availability && !ad.seller.availability.online ? (
-              <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-full bg-surface-alt text-text-muted border border-border text-center leading-tight">
+              <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-full bg-surface-alt text-text-secondary border border-border text-center leading-tight">
                 Offline{ad.seller.availability.opensAt && <span className="block text-[10px] font-normal">back {ad.seller.availability.opensAt}</span>}
               </span>
             ) : ad.makerBondInsufficient ? (
@@ -423,7 +423,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
                 {ad.side === 'sell' ? `Buy ${ad.coin}` : `Sell ${ad.coin}`}
               </Link>
             ) : (
-              <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-full bg-surface-alt text-text-muted border border-border whitespace-nowrap">Sold Out</span>
+              <span className="px-2.5 py-1.5 text-[11px] font-semibold rounded-full bg-surface-alt text-text-secondary border border-border whitespace-nowrap">Sold Out</span>
             )}
           </div>
         </div>
@@ -453,7 +453,7 @@ function MarketplaceStatsStrip({ stats }: { stats: MarketStats }) {
     // Mobile: 2-col grid so each stat has its icon aligned in a column (the
     // rate row spans full width with its own coin icon, lined up under the
     // active-listings icon). Desktop (sm+): single inline row with dividers.
-    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mb-4 text-xs text-text-muted sm:flex sm:flex-wrap sm:items-center">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mb-4 text-xs text-text-secondary sm:flex sm:flex-wrap sm:items-center">
       <span className="flex items-center gap-1">
         <TrendingUp size={11} className="text-primary flex-shrink-0" />
         <span className="font-semibold text-text-primary">{stats.totalListings}</span> active listings
@@ -477,8 +477,8 @@ function MarketplaceStatsStrip({ stats }: { stats: MarketStats }) {
           {stats.rateSource && RATE_SOURCE_LABEL[stats.rateSource] && (
             // gap-1 + leading icon so it lines up vertically under the "trades
             // completed" check icon in the right mobile column (icons in a column).
-            <span className="col-start-2 flex items-center gap-1 text-text-muted sm:col-auto sm:ml-1">
-              <History size={11} className="text-text-muted flex-shrink-0" />
+            <span className="col-start-2 flex items-center gap-1 text-text-secondary sm:col-auto sm:ml-1">
+              <History size={11} className="text-text-secondary flex-shrink-0" />
               {RATE_SOURCE_LABEL[stats.rateSource]}
             </span>
           )}
@@ -709,8 +709,8 @@ export default function MarketplacePage() {
               onClick={() => setSearchOpen((v) => !v)}
               aria-label="Search by seller name"
               aria-expanded={searchOpen}
-              className={`w-8 h-8 flex items-center justify-center rounded-lg border transition-colors ${
-                searchOpen || filters.seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
+              className={`w-11 h-11 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border transition-colors ${
+                searchOpen || filters.seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-secondary hover:text-text-primary'
               }`}
             >
               <Search size={16} />
@@ -730,7 +730,7 @@ export default function MarketplacePage() {
       {/* Seller search field (revealed by the header search icon) */}
       {(searchOpen || filters.seller) && (
         <div className="relative mb-4">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
           <input
             autoFocus
             type="text"
@@ -744,7 +744,7 @@ export default function MarketplacePage() {
               type="button"
               onClick={() => { setSellerInput(''); setSearchOpen(false) }}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary hover:text-text-primary"
             >
               <X size={15} />
             </button>
@@ -772,7 +772,8 @@ export default function MarketplacePage() {
             <button
               key={s}
               onClick={() => { setFilters((f) => ({ ...f, side: s })); setPage(1) }}
-              className={`flex-1 sm:flex-none px-4 py-2 text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
+              aria-pressed={filters.side === s}
+              className={`flex-1 sm:flex-none px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
                 filters.side === s
                   ? (s === 'buy' ? 'bg-green-600 text-white' : 'bg-red-600 text-white')
                   : 'text-text-secondary hover:bg-surface'
@@ -786,45 +787,47 @@ export default function MarketplacePage() {
 
         <div className="relative w-full sm:w-auto">
           <select
+            aria-label="Network"
             value={filters.network}
             onChange={(e) => { setFilters((f) => ({ ...f, network: e.target.value })); setPage(1) }}
-            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
+            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 min-h-11 sm:min-h-0 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
           >
             {NETWORKS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
           </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
         </div>
 
         <div className="relative w-full sm:w-auto">
           <select
+            aria-label="Payment method"
             value={filters.paymentMethod}
             onChange={(e) => { setFilters((f) => ({ ...f, paymentMethod: e.target.value })); setPage(1) }}
-            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
+            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 min-h-11 sm:min-h-0 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
           >
             <option value="">All payment methods</option>
             {PAYMENT_METHODS.map((pm) => <option key={pm} value={pm}>{pm}</option>)}
           </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
         </div>
 
         <input
           type="number"
-          placeholder="Min PKR"
+          aria-label="Minimum order amount in USDT" placeholder="Min USDT"
           value={filters.minAmount}
           onChange={(e) => setFilters((f) => ({ ...f, minAmount: e.target.value }))}
-          className="w-full sm:w-28 px-3 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
+          className="w-full sm:w-28 px-3 py-2 min-h-11 sm:min-h-0 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
         />
         <input
           type="number"
-          placeholder="Max PKR"
+          aria-label="Maximum order amount in USDT" placeholder="Max USDT"
           value={filters.maxAmount}
           onChange={(e) => setFilters((f) => ({ ...f, maxAmount: e.target.value }))}
-          className="w-full sm:w-28 px-3 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
+          className="w-full sm:w-28 px-3 py-2 min-h-11 sm:min-h-0 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
         />
 
         <button
           onClick={() => { setFilters({ side: 'buy', network: '', paymentMethod: '', minAmount: '', maxAmount: '', seller: '' }); setSellerInput(''); setSearchOpen(false) }}
-          className="col-span-2 sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
+          className="col-span-2 sm:w-auto border border-border rounded-lg px-3 py-2 min-h-11 sm:min-h-0 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
         >
           Clear
         </button>
@@ -846,7 +849,7 @@ export default function MarketplacePage() {
         <ErrorState title={error} onRetry={() => fetchAds(1, false)} />
       ) : ads.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-text-muted text-sm">
+          <p className="text-text-secondary text-sm">
             {filters.side === 'buy' ? 'No sellers found. Try adjusting your filters or check back soon.' : 'No buyers found. You can create a sell listing so buyers find you.'}
           </p>
           {filters.side === 'sell' && (
@@ -870,7 +873,7 @@ export default function MarketplacePage() {
         </div>
       )}
       {!hasMore && ads.length > 0 && (
-        <p className="text-center text-xs text-text-muted mt-8">All {total} listings loaded.</p>
+        <p className="text-center text-xs text-text-secondary mt-8">All {total} listings loaded.</p>
       )}
 
     </div>
