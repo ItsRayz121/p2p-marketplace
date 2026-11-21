@@ -56,8 +56,8 @@ function formatVolumePKR(pkr: string | null | undefined): string | null {
 
 function responseTimeLabel(mins: number | null | undefined): { text: string; cls: string } | null {
   if (mins == null) return null
-  if (mins <  5)  return { text: '⚡ < 5 min',  cls: 'text-success font-semibold' }
-  if (mins < 30)  return { text: `⚡ ~${mins}m`, cls: 'text-success' }
+  if (mins <  5)  return { text: '⚡ < 5 min',  cls: 'text-emerald-700 dark:text-emerald-400 font-semibold' }
+  if (mins < 30)  return { text: `⚡ ~${mins}m`, cls: 'text-emerald-700 dark:text-emerald-400' }
   if (mins < 60)  return { text: `⚡ ~${mins}m`, cls: 'text-text-secondary' }
   return null   // ≥ 60 min — don't advertise a slow responder
 }
@@ -87,8 +87,8 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
   const completionPct = stats?.completionRate != null ? parseFloat(stats.completionRate) * 100 : null
   const completionColor =
     completionPct === null ? '' :
-    completionPct >= 90    ? 'text-success' :
-    completionPct >= 70    ? 'text-warning'  : 'text-danger'
+    completionPct >= 90    ? 'text-emerald-700 dark:text-emerald-400' :
+    completionPct >= 70    ? 'text-amber-700 dark:text-amber-400'  : 'text-red-700 dark:text-red-400'
 
   const activity = activeLabel(ad.seller?.lastSeenAt ?? null)
   const responseTime = responseTimeLabel(stats?.avgResponseMinutes)
@@ -96,8 +96,8 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
   const isSell     = ad.side === 'sell'
   const userAction = isSell ? 'BUY' : 'SELL'
   const accentCls  = isSell ? 'border-l-emerald-500' : 'border-l-blue-500'
-  const chipCls    = isSell ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-  const priceCls   = isSell ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue-600 dark:text-blue-400'
+  const chipCls    = isSell ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-blue-500/10 text-blue-700 dark:text-blue-400'
+  const priceCls   = isSell ? 'text-emerald-700 dark:text-emerald-400' : 'text-blue-700 dark:text-blue-400'
   const profileHref = `/profile/${ad.seller?.username}`
   const sellerName = traderDisplayName({
     fullName: ad.seller?.fullName,
@@ -144,7 +144,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             {ad.seller?.isMerchant && ad.seller?.merchantId && (
               <Link
                 href={`/merchant/${ad.seller.merchantId}`}
-                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full hover:bg-primary/20 transition-colors"
+                className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-primary/10 px-1.5 py-0.5 rounded-full hover:bg-primary/20 transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
                 <ShieldCheck size={9} />
@@ -153,7 +153,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             )}
             <BadgeChip badge={(ad.seller?.badge ?? 'new') as TraderBadge} />
             {ad.seller?.hasCollateral && (
-              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-success bg-success/10 px-1.5 py-0.5 rounded-full">
+              <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-success/10 px-1.5 py-0.5 rounded-full">
                 <ShieldCheck size={9} />
                 Collateral
               </span>
@@ -286,7 +286,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             <Link
               href={`/marketplace/listings/${ad.id}`}
               className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
-                ad.side === 'sell' ? 'bg-green-600 text-white hover:bg-green-700' : 'bg-red-600 text-white hover:bg-red-700'
+                ad.side === 'sell' ? 'bg-green-700 text-white hover:bg-green-800' : 'bg-red-700 text-white hover:bg-red-800'
               }`}
             >
               {ad.side === 'sell' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
@@ -331,14 +331,14 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
                 <Link
                   href={`/merchant/${ad.seller.merchantId}`}
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex items-center gap-0.5 text-[10px] font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-primary/10 px-1.5 py-0.5 rounded-full"
                 >
                   <ShieldCheck size={9} /> Merchant
                 </Link>
               )}
               <BadgeChip badge={(ad.seller?.badge ?? 'new') as TraderBadge} />
               {ad.seller?.hasCollateral && (
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-success bg-success/10 px-1.5 py-0.5 rounded-full">
+                <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400 bg-success/10 px-1.5 py-0.5 rounded-full">
                   <ShieldCheck size={9} /> Collateral
                 </span>
               )}
@@ -775,7 +775,7 @@ export default function MarketplacePage() {
               aria-pressed={filters.side === s}
               className={`flex-1 sm:flex-none px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
                 filters.side === s
-                  ? (s === 'buy' ? 'bg-green-600 text-white' : 'bg-red-600 text-white')
+                  ? (s === 'buy' ? 'bg-green-700 text-white' : 'bg-red-700 text-white')
                   : 'text-text-secondary hover:bg-surface'
               }`}
             >
