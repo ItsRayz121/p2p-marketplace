@@ -341,7 +341,7 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
               key={key}
               onClick={() => setActiveTab(key)}
               aria-pressed={activeTab === key}
-              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors duration-[180ms] motion-reduce:transition-none ${
+              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors [transition-duration:180ms] motion-reduce:transition-none ${
                 activeTab === key
                   ? 'bg-primary text-white'
                   : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
