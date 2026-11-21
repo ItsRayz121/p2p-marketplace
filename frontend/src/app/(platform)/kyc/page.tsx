@@ -222,6 +222,10 @@ export default function KycPage() {
   const { user } = useAuth()
   const [uiState, setUiState] = useState<UIState>('loading')
   const [kycStatus, setKycStatus] = useState<string>('none')
+  // Real values only: the enhanced daily limit comes from the public config (admin-set), and the
+  // last-checked time is when this page last got a status response. Nothing here is a guess.
+  const [enhancedDailyLimit, setEnhancedDailyLimit] = useState<number | null>(null)
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null)
   const [kycLevel, setKycLevel] = useState<string>('none')
   const [latestSubmission, setLatestSubmission] = useState<KycDocument | null>(null)
   const [review, setReview] = useState<KycReview | null>(null)
@@ -263,6 +267,7 @@ export default function KycPage() {
     try {
       const res = await kycApi.getStatus()
       setKycStatus(res.status ?? 'none')
+      setLastCheckedAt(Date.now())
       setKycLevel(res.level ?? 'none')
       setLatestSubmission(res.latestSubmission)
       setReview(res.review ?? null)
@@ -284,7 +289,12 @@ export default function KycPage() {
 
   useEffect(() => {
     marketplaceApi.getConfig()
-      .then((c) => setNonCustodial(!!(c as { nonCustodialP2p?: boolean }).nonCustodialP2p))
+      .then((c) => {
+        const cfg = c as { nonCustodialP2p?: boolean; kycLimitEnhancedDaily?: number }
+        setNonCustodial(!!cfg.nonCustodialP2p)
+        const lim = Number(cfg.kycLimitEnhancedDaily)
+        setEnhancedDailyLimit(Number.isFinite(lim) && lim > 0 ? lim : null)
+      })
       .catch(() => {})
   }, [])
 
@@ -465,7 +475,7 @@ export default function KycPage() {
               </div>
               <div className="space-y-2">
                 {[
-                  'Daily limit increases to PKR 200,000',
+                  ...(enhancedDailyLimit !== null ? [`Daily limit increases to PKR ${enhancedDailyLimit.toLocaleString('en-US')}`] : []),
                   'Higher trust score + faster badge progression',
                   'Priority customer support',
                   'Featured trader eligibility',
@@ -514,8 +524,10 @@ export default function KycPage() {
                 </p>
               </div>
               <div className="bg-surface rounded-lg border border-border p-3 text-center">
-                <p className="text-xs text-text-muted mb-1">Avg Review Time</p>
-                <p className="text-sm font-semibold text-success">~8 Hours</p>
+                <p className="text-xs text-text-secondary mb-1">Last checked</p>
+                <p className="text-sm font-semibold text-text-primary">
+                  {lastCheckedAt !== null ? new Date(lastCheckedAt).toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit' }) : '—'}
+                </p>
               </div>
               <div className="bg-surface rounded-lg border border-border p-3 text-center">
                 <p className="text-xs text-text-muted mb-1">Status</p>
