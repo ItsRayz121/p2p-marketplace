@@ -44,7 +44,7 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
   const ctaHref = `/marketplace/listings/${ad.id}`
 
   return (
-    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md transition-shadow flex flex-col`}>
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none flex flex-col`}>
       <div className="flex items-center gap-2 mb-3">
         <UserAvatar name={sellerName} avatarUrl={seller?.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
@@ -170,7 +170,7 @@ function CtmListingCard({ listing }: { listing: CtmTopListing }) {
   const accent = isTraderSelling ? 'border-l-emerald-500' : 'border-l-blue-500'
   const ctaColor = isTraderSelling ? 'bg-green-700 hover:bg-green-800' : 'bg-red-700 hover:bg-red-800'
   return (
-    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md transition-shadow`}>
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
@@ -341,7 +341,7 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
               key={key}
               onClick={() => setActiveTab(key)}
               aria-pressed={activeTab === key}
-              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors ${
+              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors duration-[180ms] motion-reduce:transition-none ${
                 activeTab === key
                   ? 'bg-primary text-white'
                   : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
