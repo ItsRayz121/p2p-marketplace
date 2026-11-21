@@ -23,6 +23,8 @@ import { DEFAULT_MARKET_FILTERS, marketAdsCacheKey } from '@/lib/prefetch'
 import { checkAlerts, requestAndNotify } from '@/lib/priceAlerts'
 import { activeLabel } from '@/lib/onlineStatus'
 import { TickerBanner } from '@/components/shared/TickerBanner'
+import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
+import { listLive, changedAdIds, mergePolledPage } from '@/lib/listLive'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
 
 const NETWORKS = [
@@ -76,7 +78,7 @@ function memberSince(dateStr: string | null | undefined): string {
   return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 }
 
-function AdRow({ ad }: { ad: MarketplaceAd }) {
+function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
   // Never render opaque internal IDs as payment-method chips.
   const methods = (ad.paymentMethods ?? []).filter((pm) => !isOpaqueId(pm))
   const stats = ad.seller?.tradeStats
@@ -107,7 +109,7 @@ function AdRow({ ad }: { ad: MarketplaceAd }) {
   const buildFilename = useCallback(() => buildOfferFilename(ad.coin, sellerName), [ad.coin, sellerName])
 
   return (
-    <div ref={cardRef} className={`relative bg-surface shadow-card border border-border rounded-xl p-4 sm:p-4 hover:shadow-card-md transition-shadow border-l-4 ${accentCls} ${ad.boostedUntil ? 'ring-1 ring-amber-300/70' : ''}`}>
+    <div ref={cardRef} className={`relative bg-surface shadow-card border border-border rounded-xl p-4 sm:p-4 hover:shadow-card-md transition-[box-shadow,background-color] duration-300 motion-reduce:transition-none border-l-4 ${accentCls} ${ad.boostedUntil ? 'ring-1 ring-amber-300/70' : ''} ${flash ? '!bg-primary/10' : ''}`}>
       {ad.boostedUntil && (
         <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
       )}
@@ -522,6 +524,30 @@ export default function MarketplacePage() {
   const [recentTrades, setRecentTrades] = useState<RecentTrade[]>([])
   const [marketStats, setMarketStats] = useState<MarketStats | null>(null)
 
+  // Live-update discipline: when we last got a good response, whether the latest
+  // refresh failed, whether the browser is offline, and which rows just changed.
+  const [lastOkAt, setLastOkAt] = useState<number | null>(null)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [now, setNow] = useState<number | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const [flashIds, setFlashIds] = useState<ReadonlySet<string>>(new Set())
+  const adsRef = useRef(ads)
+  adsRef.current = ads
+  const keyRef = useRef(adsCacheKey(filters))
+  keyRef.current = adsCacheKey(filters)
+  // Filter key the rows on screen belong to. Rows from another filter are never kept on a failure.
+  const shownKeyRef = useRef<string | null>(initialAds ? adsCacheKey(filters) : null)
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    setNow(Date.now())
+    setOffline(typeof navigator !== 'undefined' && navigator.onLine === false)
+    const tick = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(tick)
+  }, [])
+  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current) }, [])
+
   const fetchAds = useCallback(async (p = 1, append = false) => {
     try {
       const params: Record<string, string | number | undefined> = {
@@ -536,12 +562,22 @@ export default function MarketplacePage() {
       if (filters.maxAmount) params.maxAmount = filters.maxAmount
       if (filters.seller) params.seller = filters.seller
 
+      const key = adsCacheKey(filters)
       const res = await marketplaceApi.getAds(params)
+      if (key !== keyRef.current) return // filters changed while this was in flight
       setAds((prev) => (append ? [...prev, ...res.ads] : res.ads))
+      if (!append) setPage(1)
       setTotal(res.total)
-      if (!append) swrSet<AdsCache>(adsCacheKey(filters), { ads: res.ads, total: res.total })
+      setError(null)
+      setRefreshFailed(false)
+      setLastOkAt(Date.now())
+      shownKeyRef.current = key
+      if (!append) swrSet<AdsCache>(key, { ads: res.ads, total: res.total })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load listings')
+      const msg = err instanceof Error ? err.message : 'Failed to load listings'
+      if (append) toast.error(msg)
+      else if (shownKeyRef.current === adsCacheKey(filters) && adsRef.current.length > 0) setRefreshFailed(true) // keep the rows we have
+      else setError(msg)
     } finally {
       setLoading(false)
     }
@@ -549,10 +585,12 @@ export default function MarketplacePage() {
 
   useEffect(() => {
     const hit = swrGet<AdsCache>(adsCacheKey(filters))
+    setError(null)
     if (hit) {
       setAds(hit.ads)
       setTotal(hit.total)
       setLoading(false)
+      shownKeyRef.current = adsCacheKey(filters)
     } else {
       setLoading(true)
     }
@@ -573,21 +611,51 @@ export default function MarketplacePage() {
       if (filters.minAmount) params.minAmount = filters.minAmount
       if (filters.maxAmount) params.maxAmount = filters.maxAmount
       if (filters.seller) params.seller = filters.seller
+      const key = adsCacheKey(filters)
       const res = await marketplaceApi.getAds(params)
-      setAds(res.ads)
+      if (key !== keyRef.current) return // filters changed while this poll was in flight
+      const changed = changedAdIds(adsRef.current, res.ads)
+      setAds((prev) => mergePolledPage(prev, res.ads, PAGE_SIZE))
       setTotal(res.total)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to refresh listings')
+      setError(null)
+      setRefreshFailed(false)
+      setLastOkAt(Date.now())
+      shownKeyRef.current = key
+      if (changed.size > 0) {
+        // Brief, muted highlight on rows whose price or amount really changed.
+        setFlashIds(changed)
+        if (flashTimer.current) clearTimeout(flashTimer.current)
+        flashTimer.current = setTimeout(() => setFlashIds(new Set()), 700)
+      }
+    } catch {
+      // No toast per failed poll: the persistent status banner covers it without spamming.
+      if (adsRef.current.length > 0) setRefreshFailed(true)
     }
   }, [filters])
 
   usePolling(pollFn, 30_000, !loading)
 
   useEffect(() => {
-    const onFocus = () => fetchAds(1, false)
+    // Refresh through the poll path, which keeps rows added by "Load more". Replacing the list
+    // with page 1 here would leave the page counter ahead of the rows and skip results.
+    const onFocus = () => { void pollFn() }
+    const onOffline = () => setOffline(true)
+    const onOnline = () => { setOffline(false); void pollFn() }
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
-  }, [fetchAds])
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [pollFn])
+
+  const live = listLive({ lastOkAt, now: now ?? 0, failed: refreshFailed, offline })
+  const retryNow = useCallback(async () => {
+    setRetrying(true)
+    try { await pollFn() } finally { setRetrying(false) }
+  }, [pollFn])
 
   // Fetch recent trades and market stats once on mount, then poll every 60s
   const fetchMeta = useCallback(async () => {
@@ -648,7 +716,11 @@ export default function MarketplacePage() {
               <Search size={16} />
             </button>
           </div>
-          <p className="text-text-muted text-sm">{total} listings available</p>
+          <p className="text-text-secondary text-sm">
+            {total} listings available
+            {/* Clock text only after mount: the page is server-rendered, so a time here would mismatch on hydrate. */}
+            {now !== null && lastOkAt !== null && live.ago && <span> · Checked {live.ago}</span>}
+          </p>
         </div>
         <Link href="/create-ad" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors text-center">
           + Create Listing
@@ -758,6 +830,11 @@ export default function MarketplacePage() {
         </button>
       </div>
 
+      {/* Freshness / offline / failed-refresh banner (silent when everything is healthy) */}
+      {now !== null && !loading && ads.length > 0 && !error && (
+        <ListingsLiveStatus live={live} onRetry={retryNow} retrying={retrying} />
+      )}
+
       {/* Listing cards */}
       {loading ? (
         <div className="space-y-3">
@@ -780,7 +857,7 @@ export default function MarketplacePage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {ads.map((ad) => <AdRow key={ad.id} ad={ad} />)}
+          {ads.map((ad) => <AdRow key={ad.id} ad={ad} flash={flashIds.has(ad.id)} />)}
         </div>
       )}
 
