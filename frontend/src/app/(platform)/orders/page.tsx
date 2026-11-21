@@ -15,6 +15,7 @@ import { swrGet, swrSet } from '@/lib/swrCache'
 import { ordersFirstPageKey } from '@/lib/prefetch'
 import { ClipboardList } from 'lucide-react'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { toast } from '@/lib/toast'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'All' },
@@ -84,9 +85,17 @@ export default function OrdersPage() {
       })
       setTrades((prev) => (append ? [...prev, ...res.trades] : res.trades))
       setTotal(res.total)
+      setError(null)
       if (p === 1 && status === 'all' && role === 'all') swrSet(ordersKey, { trades: res.trades, total: res.total })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load orders')
+      const msg = err instanceof Error ? err.message : 'Failed to load orders'
+      // A failed "Load more" must not replace the orders already on screen.
+      if (append) {
+        toast.error(msg)
+        setPage((cur) => Math.max(1, cur - 1))
+      } else {
+        setError(msg)
+      }
     } finally {
       setLoading(false)
       setLoadingMore(false)
@@ -97,6 +106,7 @@ export default function OrdersPage() {
     // Keep showing the remembered list (no spinner) when it matches this view.
     if (!(status === 'all' && role === 'all' && swrGet(ordersKey))) setLoading(true)
     setPage(1)
+    setError(null)
     fetchTrades(1, false)
   }, [fetchTrades])
 
@@ -117,12 +127,12 @@ export default function OrdersPage() {
           Full width with two equal halves on mobile so neither tab looks
           undersized (and the top-left space is filled); compact on desktop. */}
       <div className="flex bg-surface border border-border rounded-lg overflow-hidden mb-4 w-full sm:w-fit">
-        <button className="flex-1 sm:flex-none px-4 py-2 text-sm font-medium bg-primary text-white text-center">
+        <button aria-current="page" className="flex-1 sm:flex-none px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium bg-primary text-white text-center">
           USDT P2P
         </button>
         <Link
           href="/ctm/my-trades"
-          className="flex-1 sm:flex-none px-4 py-2 text-sm font-medium text-text-secondary hover:bg-surface-alt transition-colors text-center"
+          className="flex-1 sm:flex-none px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center justify-center text-sm font-medium text-text-secondary hover:bg-surface-alt transition-colors text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
         >
           Community Tokens
         </Link>
@@ -138,7 +148,8 @@ export default function OrdersPage() {
             <button
               key={opt.value}
               onClick={() => setStatus(opt.value)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-center ${
+              aria-pressed={status === opt.value}
+              className={`px-3 py-1.5 min-h-11 sm:min-h-0 text-xs font-medium rounded-lg transition-colors text-center ${
                 status === opt.value
                   ? 'bg-primary text-white'
                   : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
@@ -157,7 +168,8 @@ export default function OrdersPage() {
             <button
               key={r}
               onClick={() => setRole(r)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors text-center ${
+              aria-pressed={role === r}
+              className={`px-3 py-1.5 min-h-11 sm:min-h-0 text-xs font-medium rounded-lg transition-colors text-center ${
                 role === r
                   ? 'bg-primary/10 text-primary border border-primary/30'
                   : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
@@ -216,7 +228,14 @@ export default function OrdersPage() {
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <UserAvatar name={counterparty} avatarUrl={cp?.avatarUrl} size="xs" />
-                          <span className="text-sm font-medium text-primary hover:underline">{counterparty}</span>
+                          <Link
+                            href={`/trade/${t.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Open order with ${counterparty}`}
+                            className="text-sm font-medium text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary rounded"
+                          >
+                            {counterparty}
+                          </Link>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm text-text-primary text-right font-mono">
@@ -242,7 +261,7 @@ export default function OrdersPage() {
               const cp = isBuyer ? t.seller : t.buyer
               const counterparty = cp?.fullName || cp?.username || (isBuyer ? 'Seller' : 'Buyer')
               return (
-                <Link key={t.id} href={`/trade/${t.id}`}>
+                <Link key={t.id} href={`/trade/${t.id}`} className="block rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                   <div className="bg-surface rounded-xl border border-border shadow-card p-4 hover:shadow-card-md transition-shadow">
                     <div className="flex items-start justify-between gap-2">
                       <div>
