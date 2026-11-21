@@ -148,7 +148,7 @@ No price, fee, order or wallet logic, backend contract, or fetch behaviour was c
 | Check | Result |
 | --- | --- |
 | `tsc --noEmit`, ESLint on changed files | pass |
-| New tests (helpers 17, cards 8; 55 with Ticket 1 and 2 tests) | all pass |
+| New tests (25 in 2 files; 55 with the Ticket 1 and 2 tests) | all pass |
 | Full UI suite | 2 runs, each had 1 to 2 timeouts in different files (portfolio, guestTracker); both files pass 33 of 33 alone. Same load-induced timing issue as before; not a regression |
 | Chrome, mocked backend (SSR and client), viewer in en-PK / Asia/Karachi | 0 hydration errors, 0 page errors, 0 card overflow at 9 widths |
 
