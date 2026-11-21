@@ -64,3 +64,63 @@ The first full run showed 5 failures in 2 files.
 
 ## Rollback
 Revert the commits on this branch or delete the branch. Frontend-only; no schema, API or config change.
+
+---
+
+# Ticket 2: mobile market tables (`/markets`)
+
+Files: `frontend/src/components/markets/MarketsTable.tsx`, `frontend/src/lib/marketsMeta.ts` (new, pure helpers), `frontend/src/lib/api.ts` (one signature: `marketsApi.getOverview` now accepts an optional `signal`), tests `frontend/tests/ui/marketsMeta.test.ts` and `marketsTable.test.tsx`.
+No price, volume or change calculation, backend contract, polling cadence, wallet or transaction logic was touched. Default row order is the server order.
+
+## What changed
+- Search is labelled and has a 44px clear button (focus returns to the field). Filters All / Tokens / Gas with counts. Sort by total volume, last price (PKR) or 24h change, with a direction toggle; default order is untouched.
+- Filtering uses the API's explicit `kind` field only. Decision for the owner: USDT is grouped under Tokens (it is a tradable token); Gas rows are the Gas Fee native tokens.
+- Sorting is stable; missing or invalid values (null, non-numeric, negative volume, non-finite) always sort last in both directions. 24h change sorts on RupChain's own change only; the global-reference fallback shown in some cells is a different method and is not sorted on.
+- Mobile card: labelled "Buy avg / Sell avg" aligned right, "Price: <source>" (trades, listings, external market price), larger (11px) provenance labels, and one activity line: "Total vol PKR 9.2M · 38 trades · Last trade 2 h ago". Volume and trade count are all-time totals and are labelled "Total". Missing parts are omitted, never invented. Gas rows say "Price updated x min ago" (their timestamp is a price update, not a trade). Zero-trade tokens say "No completed trades yet".
+- Freshness: "Price snapshot HH:MM (x min ago)" is the server snapshot time; "last checked HH:MM" appears only after a successful re-check by this page. A failed poll keeps the last rows, shows "Couldn't refresh...", and does not touch either time. Over 5 minutes old (re-evaluated every 30s) shows "These prices may be out of date."
+- Announcements: the warning region changes only when the state changes; the result count is announced once after typing pauses; time ticks and polls never touch a live region.
+
+## Bugs found and fixed along the way
+1. **Hydration mismatch (confirmed in the original).** The baseline logged "Hydration failed because the server rendered text didn't match the client" at 4 of 9 widths (viewer in New York, server in Karachi), because the cached server render formatted "Updated HH:MM" in the server timezone. Clock-dependent text is now rendered only after mount: 0 hydration errors at all widths.
+2. **Poll could report success from cache.** `apiRequest` serves `/markets/overview` from a stale-while-revalidate cache (20s TTL, up to 100s stale) and swallows background errors, so a poll could "succeed" while the network was down and wrongly reset "last checked". Polls now pass an `AbortSignal`, which forces a real request (same cadence), and in-flight polls abort on unmount. The calculator endpoint is not in that cache, so Ticket 1 is unaffected.
+3. **Contrast.** New text initially reused `text-text-muted` (2.5:1 on white) and added axe nodes. New and enlarged labels use `text-text-secondary` instead (axe contrast nodes at 390px: 40 before, 29 after).
+
+## Test results
+| Check | Result |
+| --- | --- |
+| New unit/component tests (47 incl. calculator) | 47 of 47 pass |
+| `tsc --noEmit`, ESLint on changed files | pass |
+| Chrome behaviour suite, mock backend, controlled clock | 42 of 42 pass |
+| Full UI suite, idle machine (after Ticket 2) | 33 files, 485 passed, 14 skipped, 0 failed |
+
+Browser suite covers: default order, URL unchanged, hydration with a different viewer timezone, search by name and symbol, clear, filters, filter+search, empty state and clear-all, sort in both directions with missing values last, sort+filter, card honesty for USDT, gas, invalid values, zero trades, all-null rows and huge numbers, snapshot time, failed poll, recovery, malformed response, stale-by-itself with healthy polls (older snapshot not adopted), live-region silence, one settled announcement, 44px targets, reduced motion, keyboard operation.
+
+## Before and after (same harness and mock data, Chrome only)
+| 320 to 1920px (9 widths) | Before | After |
+| --- | --- | --- |
+| Page or card horizontal overflow | none | none |
+| Hydration page errors | 4 of 9 widths | 0 |
+| Controls under 44px below 640px | 1 (search, 36px) | 0 |
+| Controls from 640px up | 36px | 36px (desktop sizing kept) |
+| Desktop column positions (1440px) | baseline | identical |
+| Average card height | 148 / 68 px (phone / desktop) | 149 / 69 px |
+| List starts at (390px) | 321px | 455px (new search/filter/sort/freshness block) |
+| axe violations | 1 rule (color-contrast, 40 nodes) | same rule, 29 nodes, none from new text |
+| Focus ring on tab stops | present | present |
+
+Screenshots (not committed): `<scratchpad>/e2e/shots/markets-before|markets-after/<width>.png`; scripts in `<scratchpad>/e2e/`.
+
+## Remaining limitations (recorded, not fixed here)
+- Whole-page horizontal overflow at 320 and 375px on the home page (base commit; not on `/markets`).
+- Calculator and markets controls keep desktop sizes from 640px, so touch tablets have targets under 44px.
+- Device clock skew: staleness compares the server timestamp with the device clock (a device more than 5 minutes ahead would show the stale warning even right after a good check). Needs a trusted server time such as the response `Date` header.
+- Browser coverage is Chrome only, with mocked data; Firefox, WebKit, Lighthouse, real devices and screen readers were not run. Desktop cards do not show the new volume/activity line (mobile only).
+- `text-text-muted` (`#94a3b8`) fails WCAG AA contrast sitewide (2.5:1); 29 existing nodes on `/markets` still do. Needs a design-token decision.
+- Page copy on `/markets` and in its metadata says "Live" and "Real-time" and "updated continuously"; given the freshness states above, the owner may want that wording softened (copy not changed).
+- Dev-only: the app's CSP blocks a `localhost:3001/api/v1/logos` call in dev; not investigated.
+- Test instability: in two earlier full runs under CPU load, 6 and 5 tests timed out at the 5s default (different files each time: customToken, formServerContract, guestTracker, portfolioPhase3, portfolioEdit). With a 60s timeout 5 of 6 passed. `guestTracker` "encrypted backup" passed and failed on identical code (it waits 1s on a slow key derivation). The final full run on an idle machine was green, so the suite is timing-sensitive on this machine, not proven flake-free.
+- `miniAppBridge` (4 tests) was a stale mock on the base commit; fixed in `be9c1112`, passes.
+- Nothing was pushed, merged or deployed.
+
+## Rollback
+Revert the Ticket 2 commit (frontend only; no schema, API contract or config change).

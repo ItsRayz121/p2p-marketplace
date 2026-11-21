@@ -1213,7 +1213,10 @@ export type ReferenceItem =
 // server-side only (see frontend/src/lib/marketsFetch.ts) — there is no
 // client-side poll for it, so no getActivity() belongs here.
 export const marketsApi = {
-  getOverview: () => apiRequest<MarketsOverview>('/markets/overview'),
+  // Passing a `signal` makes this a real network request: apiRequest serves non-abortable
+  // /markets/overview reads from a stale-while-revalidate cache (fine for a page load, wrong for
+  // a poll that reports "last checked", since it would succeed from cache while the network is down).
+  getOverview: (options?: Pick<RequestInit, 'signal'>) => apiRequest<MarketsOverview>('/markets/overview', options),
   getReference: (slugs: string[]) =>
     apiRequest<{ items: ReferenceItem[]; source: string; generatedAt: string }>(`/markets/reference?slugs=${encodeURIComponent(slugs.join(','))}`),
 }
