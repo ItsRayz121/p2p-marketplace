@@ -16,7 +16,7 @@ interface BadgeProps {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  default: 'bg-surface-alt text-text-secondary',
+  default: 'bg-surface-alt text-text-secondary dark:text-slate-200',
   success: 'bg-success/10 text-success',
   warning: 'bg-warning/10 text-warning',
   info:    'bg-info/10 text-info',

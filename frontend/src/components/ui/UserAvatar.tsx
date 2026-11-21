@@ -21,7 +21,7 @@ const TIER_GLOW: Partial<Record<TraderBadge, string>> = {
 
 // Initials-avatar fill per tier (photos ignore this).
 const TIER_FILL: Partial<Record<TraderBadge, string>> = {
-  new:     'bg-slate-200 text-slate-500 dark:bg-slate-700/60 dark:text-slate-300',
+  new:     'bg-slate-200 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300',
   active:  'bg-slate-100 text-slate-700 dark:bg-slate-600/40 dark:text-slate-200',
   trusted: 'bg-gradient-to-br from-amber-100 to-yellow-300 text-amber-900',
   top:     'bg-gradient-to-br from-cyan-100 to-sky-300 text-cyan-900',
@@ -32,9 +32,9 @@ const PALETTE = [
   'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
   'bg-violet-500/15 text-violet-700 dark:text-violet-300',
-  'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   'bg-pink-500/15 text-pink-700 dark:text-pink-300',
-  'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+  'bg-cyan-500/15 text-cyan-800 dark:text-cyan-300',
   'bg-red-500/15 text-red-700 dark:text-red-300',
   'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
 ]

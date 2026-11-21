@@ -120,7 +120,7 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
         </Link>
       ) : (
         <p
-          className="mt-3 w-full text-center px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center justify-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary border border-border"
+          className="mt-3 w-full text-center px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center justify-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary dark:text-slate-200 border border-border"
         >
           {state === 'offline' ? 'Trader offline' : state === 'bond' ? 'Trader unavailable' : 'Sold out'}
         </p>
@@ -211,7 +211,7 @@ function CtmListingCard({ listing }: { listing: CtmTopListing }) {
           )}
         </div>
         {soldOut ? (
-          <p className="flex-shrink-0 px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary border border-border">
+          <p className="flex-shrink-0 px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary dark:text-slate-200 border border-border">
             Sold out
           </p>
         ) : (
@@ -412,7 +412,7 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
         )}
 
         <div className="mt-6 text-center">
-          <Link href={viewAllHref} className="inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-primary hover:underline">
+          <Link href={viewAllHref} className="inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-primary dark:text-blue-300 hover:underline">
             {viewAllLabel}
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
