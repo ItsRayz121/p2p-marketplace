@@ -124,3 +124,50 @@ Screenshots (not committed): `<scratchpad>/e2e/shots/markets-before|markets-afte
 
 ## Rollback
 Revert the Ticket 2 commit (frontend only; no schema, API contract or config change).
+
+---
+
+# Ticket 3: offer comparison cards (home "Top Offers")
+
+Files: `frontend/src/app/_components/home/TopAdsSection.tsx` (USDT card and community-token card), `frontend/src/lib/offerMeta.ts` (new, pure helpers), tests `frontend/tests/ui/offerMeta.test.ts` and `topAdsSection.test.tsx`.
+No price, fee, order or wallet logic, backend contract, or fetch behaviour was changed. The marketplace list (`/marketplace`) was not touched (it already shows these fields).
+
+## What changed
+- **Accuracy bug fixed:** the USDT card labelled the ad's min/max as "Limit: PKR 10 – 5,000". The backend validates these in USDT (`ad.bid.service.ts`: "Minimum order is X USDT"), so the card now says "10 – 5,000 USDT". Community-token limits really are PKR and stay PKR.
+- Available quantity added to both cards ("Available:" when the trader sells, "Wanted:" when the trader buys).
+- Unambiguous direction: "Trader sells" / "Trader buys" badge (was "Selling"/"Buying"), CTA is the visitor's action ("Buy USDT" / "Sell USDT"), green/blue accent matching the marketplace list.
+- CTAs link to the specific offer (`/marketplace/listings/<id>`, `/ctm/listings/<id>`) instead of the generic list. The CTA has an accessible name with trader and price.
+- Honest states: Sold out, Trader offline, Trader unavailable (maker bond) replace the CTA with a non-link label, same precedence as the marketplace list. Missing or invalid price/limits are omitted ("Price unavailable"), never shown as NaN.
+- Trust: a trader with no trades shows "New trader" instead of a red "0%". Stats get a spoken summary.
+- Numbers use the en-US locale so the server render and the browser agree.
+- Accessibility: completion % and direction badge use AA-contrast colours; section tabs have `aria-pressed`; phone controls at least 44px (desktop sizes unchanged from 640px).
+- Long trader names no longer stretch the card past the viewport (`min-w-0`; this also removed page overflow at 390 and 430px in the test data).
+- No spread figure was added: ads carry no reference price, and one must not be invented.
+
+## Test results
+| Check | Result |
+| --- | --- |
+| `tsc --noEmit`, ESLint on changed files | pass |
+| New tests (helpers 17, cards 8; 55 with Ticket 1 and 2 tests) | all pass |
+| Full UI suite | 2 runs, each had 1 to 2 timeouts in different files (portfolio, guestTracker); both files pass 33 of 33 alone. Same load-induced timing issue as before; not a regression |
+| Chrome, mocked backend (SSR and client), viewer in en-PK / Asia/Karachi | 0 hydration errors, 0 page errors, 0 card overflow at 9 widths |
+
+## Before and after (same harness, same mock data, Chrome only)
+| | Before | After |
+| --- | --- | --- |
+| Controls under 44px below 640px | 8 | 0 |
+| axe colour-contrast nodes in the section (390px, USDT tab) | 28 | 5 (all shared components: "Gold" badge, avatar initials) |
+| Limit unit shown for USDT ads | PKR (wrong) | USDT |
+| Card height at 390px | 216 | 242 (new "Available" line) |
+| Page overflow at 390 and 430px with a very long trader name | yes | no |
+
+Screenshots (not committed): `<scratchpad>/e2e/shots/offers-before|offers-after/<width>-<tab>.png`.
+
+## Remaining limitations
+- Page overflow at 320 and 375px comes from the site header (344px), not these cards; unchanged.
+- Shared `BadgeChip` ("Gold") and avatar initials still fail AA contrast; they are shared components used sitewide, not changed here.
+- Desktop (640px and up) keeps the existing control sizes (about 38px), so touch tablets still have targets under 44px.
+- Chrome only, mocked data, no screen reader, no Lighthouse. The marketplace list page was not changed or re-tested.
+
+## Rollback
+Revert the Ticket 3 commit (frontend only).

@@ -9,12 +9,14 @@ import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { traderDisplayName } from '@/lib/traderName'
 import { PK_MOBILE_METHODS, isOpaqueId } from '@/lib/pkPaymentMethods'
 import { marketplaceApi, ctmApi, gasApi } from '@/lib/api'
+import { trustSummary, offerState, fmtPkr, fmtAmount, coinLimitText, pkrLimitText, hasStock } from '@/lib/offerMeta'
 import type { MarketplaceAd } from '@/lib/api'
 
 function completionColor(pct: number) {
-  if (pct >= 90) return 'text-success'
-  if (pct >= 70) return 'text-warning'
-  return 'text-danger'
+  // Darker than text-success/warning/danger: those are ~2.5:1 on white (fails WCAG AA).
+  if (pct >= 90) return 'text-emerald-700 dark:text-emerald-400'
+  if (pct >= 70) return 'text-amber-700 dark:text-amber-400'
+  return 'text-red-700 dark:text-red-400'
 }
 
 /** Shorten long opaque strings (wallet addresses / UIDs) like `cmpj…6fkfvl`. */
@@ -25,19 +27,24 @@ function shortLabel(value: string): string {
 
 function AdCard({ ad }: { ad: MarketplaceAd }) {
   const seller = ad.seller
-  const stats = seller?.tradeStats
-  const completionPct = stats?.completionRate ? parseFloat(stats.completionRate) * 100 : null
-  const completedTrades = stats?.completedTrades ?? 0
-  const rating = stats?.avgRating ? parseFloat(stats.avgRating) : 0
+  const trust = trustSummary(seller?.tradeStats)
   const sellerName = traderDisplayName({ fullName: seller?.fullName, merchantName: seller?.merchantName, username: seller?.username })
   // The ad's side is the trader's side. A trader "selling" USDT means the
-  // visitor would buy from them, so the marketplace link mirrors that.
+  // visitor would buy from them, so the visitor-facing action mirrors that.
   const isTraderSelling = ad.side === 'sell'
-  const ctaLabel = isTraderSelling ? 'Buy USDT' : 'Sell USDT'
-  const marketSide = isTraderSelling ? 'buy' : 'sell'
+  const ctaLabel = isTraderSelling ? `Buy ${ad.coin}` : `Sell ${ad.coin}`
+  const state = offerState(ad)
+  const price = fmtPkr(ad.price)
+  const available = fmtAmount(ad.availableAmount, 3)
+  const limit = coinLimitText(ad.minOrder, ad.maxOrder, ad.coin)
+  const methods = (ad.paymentMethods ?? []).filter((pm) => pm && !isOpaqueId(pm))
+  // Same colours as the marketplace list: green = you buy, blue = you sell.
+  const accent = isTraderSelling ? 'border-l-emerald-500' : 'border-l-blue-500'
+  const ctaColor = isTraderSelling ? 'bg-green-700 hover:bg-green-800' : 'bg-red-700 hover:bg-red-800'
+  const ctaHref = `/marketplace/listings/${ad.id}`
 
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl p-4 hover:shadow-card-md transition-shadow flex flex-col">
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md transition-shadow flex flex-col`}>
       <div className="flex items-center gap-2 mb-3">
         <UserAvatar name={sellerName} avatarUrl={seller?.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
@@ -45,32 +52,53 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
             <p className="text-sm font-semibold text-text-primary truncate">{sellerName}</p>
             {seller?.badge && <BadgeChip badge={seller.badge as TraderBadge} />}
           </div>
-          <div className="flex items-center gap-2 text-xs mt-0.5">
-            {completionPct !== null && (
-              <span className={`font-bold ${completionColor(completionPct)}`}>{completionPct.toFixed(0)}%</span>
+          <p className="flex items-center gap-2 text-xs mt-0.5 flex-wrap" aria-label={trust.spoken}>
+            {trust.isNew ? (
+              <span className="text-text-secondary">New trader</span>
+            ) : (
+              <>
+                {trust.completionPct !== null && (
+                  <span className={`font-bold ${completionColor(trust.completionPct)}`}>{trust.completionPct.toFixed(0)}%</span>
+                )}
+                {trust.rating !== null && (
+                  <span className="text-text-secondary flex items-center gap-0.5">
+                    <span className="text-gold" aria-hidden="true">★</span>{trust.rating.toFixed(1)}
+                  </span>
+                )}
+                <span className="text-text-secondary">{trust.completedTrades} {trust.completedTrades === 1 ? 'trade' : 'trades'}</span>
+              </>
             )}
-            {rating > 0 && (
-              <span className="text-text-muted flex items-center gap-0.5">
-                <span className="text-gold">★</span>{rating.toFixed(1)}
-              </span>
-            )}
-            <span className="text-text-muted">{completedTrades} done</span>
-          </div>
+          </p>
         </div>
-        <Badge variant={isTraderSelling ? 'success' : 'warning'} size="sm">
-          {isTraderSelling ? 'Selling' : 'Buying'}
-        </Badge>
+        <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${isTraderSelling ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-blue-50 text-blue-800 dark:bg-blue-500/10 dark:text-blue-300'}`}>
+          {isTraderSelling ? 'Trader sells' : 'Trader buys'}
+        </span>
       </div>
 
-      <p className="text-2xl font-bold text-text-primary">
-        PKR {Number(ad.price).toLocaleString()}
-        <span className="text-sm font-normal text-text-muted ml-1">/ {ad.coin}</span>
-      </p>
-      <p className="text-xs text-text-muted mt-1">
-        Limit: PKR {Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()}
-      </p>
+      {price ? (
+        <p className="text-2xl font-bold text-text-primary">
+          {price}
+          <span className="text-sm font-normal text-text-secondary ml-1">/ {ad.coin}</span>
+        </p>
+      ) : (
+        <p className="text-sm font-medium text-text-secondary">Price unavailable</p>
+      )}
+      <dl className="mt-1 space-y-0.5 text-xs text-text-secondary">
+        {available && (
+          <div className="flex gap-1">
+            <dt>{isTraderSelling ? 'Available:' : 'Wanted:'}</dt>
+            <dd className="font-medium text-text-primary">{available} {ad.coin}</dd>
+          </div>
+        )}
+        {limit && (
+          <div className="flex gap-1">
+            <dt>Limit:</dt>
+            <dd className="font-medium text-text-primary">{limit}</dd>
+          </div>
+        )}
+      </dl>
       <div className="flex flex-wrap gap-1 mt-2 min-h-[1.5rem]">
-        {(ad.paymentMethods ?? []).filter((pm) => pm && !isOpaqueId(pm)).slice(0, 3).map((pm) => (
+        {methods.slice(0, 3).map((pm) => (
           <Badge key={pm} variant="default" size="sm">
             <EntityLogo
               type={PK_MOBILE_METHODS.includes(pm) ? 'payment_method' : 'bank'}
@@ -79,14 +107,24 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
             {pm}
           </Badge>
         ))}
+        {methods.length > 3 && <Badge variant="default" size="sm">+{methods.length - 3}</Badge>}
       </div>
 
-      <Link
-        href={`/marketplace?side=${marketSide}`}
-        className="mt-3 w-full text-center px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
-      >
-        {ctaLabel}
-      </Link>
+      {state === 'open' ? (
+        <Link
+          href={ctaHref}
+          aria-label={`${ctaLabel} from ${sellerName}${price ? ` at ${price}` : ''}`}
+          className={`mt-3 w-full text-center px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center justify-center text-white text-sm font-semibold rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${ctaColor}`}
+        >
+          {ctaLabel}
+        </Link>
+      ) : (
+        <p
+          className="mt-3 w-full text-center px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center justify-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary border border-border"
+        >
+          {state === 'offline' ? 'Trader offline' : state === 'bond' ? 'Trader unavailable' : 'Sold out'}
+        </p>
+      )}
     </div>
   )
 }
@@ -120,45 +158,71 @@ function CtmListingCard({ listing }: { listing: CtmTopListing }) {
     merchantName: mp.merchant?.status === 'approved' ? mp.merchant?.businessName : null,
     username: mp.user.username,
   })
+  const isTraderSelling = listing.side === 'sell'
+  const symbol = listing.token.symbol
+  const ctaLabel = isTraderSelling ? `Buy ${symbol}` : `Sell ${symbol}`
+  const price = fmtPkr(listing.pricePerUnit)
+  const available = fmtAmount(listing.availableAmount, 4)
+  const limit = pkrLimitText(listing.minOrderPkr, listing.maxOrderPkr)
+  const soldOut = !hasStock(listing.availableAmount)
+  // Drop opaque wallet addresses / UIDs; show only real payment labels.
+  const labels = (listing.paymentMethods ?? []).filter((pm) => pm && !isOpaqueId(pm)).slice(0, 3)
+  const accent = isTraderSelling ? 'border-l-emerald-500' : 'border-l-blue-500'
+  const ctaColor = isTraderSelling ? 'bg-green-700 hover:bg-green-800' : 'bg-red-700 hover:bg-red-800'
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl p-4 hover:shadow-card-md transition-shadow">
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md transition-shadow`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
             <UserAvatar name={sellerName} avatarUrl={mp.user.avatarUrl ?? null} size="sm" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold text-text-primary truncate">{sellerName}</p>
-              <p className="text-xs text-text-muted">{listing.side === 'sell' ? 'Selling' : 'Buying'} {listing.token.symbol}</p>
+              <p className="text-xs text-text-secondary">{isTraderSelling ? 'Trader sells' : 'Trader buys'} {symbol}</p>
             </div>
           </div>
-          <p className="text-2xl font-bold text-text-primary">
-            PKR {Number(listing.pricePerUnit).toLocaleString()}
-            <span className="text-sm font-normal text-text-muted ml-1">/ {listing.token.symbol}</span>
-          </p>
-          {(listing.minOrderPkr || listing.maxOrderPkr) && (
-            <p className="text-xs text-text-muted mt-1">
-              Limit: PKR {listing.minOrderPkr ? Number(listing.minOrderPkr).toLocaleString() : '0'} – {listing.maxOrderPkr ? Number(listing.maxOrderPkr).toLocaleString() : '∞'}
+          {price ? (
+            <p className="text-2xl font-bold text-text-primary">
+              {price}
+              <span className="text-sm font-normal text-text-secondary ml-1">/ {symbol}</span>
             </p>
+          ) : (
+            <p className="text-sm font-medium text-text-secondary">Price unavailable</p>
           )}
-          {(() => {
-            // Drop opaque wallet addresses / UIDs; show only real payment labels.
-            const labels = (listing.paymentMethods ?? []).filter((pm) => pm && !isOpaqueId(pm)).slice(0, 3)
-            if (labels.length === 0) return null
-            return (
-              <div className="flex flex-wrap gap-1 mt-2">
-                {labels.map((pm) => (
-                  <Badge key={pm} variant="default" size="sm">{shortLabel(pm)}</Badge>
-                ))}
+          <dl className="mt-1 space-y-0.5 text-xs text-text-secondary">
+            {available && (
+              <div className="flex gap-1">
+                <dt>{isTraderSelling ? 'Available:' : 'Wanted:'}</dt>
+                <dd className="font-medium text-text-primary">{available} {symbol}</dd>
               </div>
-            )
-          })()}
+            )}
+            {limit && (
+              <div className="flex gap-1">
+                <dt>Limit:</dt>
+                <dd className="font-medium text-text-primary">{limit}</dd>
+              </div>
+            )}
+          </dl>
+          {labels.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-2">
+              {labels.map((pm) => (
+                <Badge key={pm} variant="default" size="sm">{shortLabel(pm)}</Badge>
+              ))}
+            </div>
+          )}
         </div>
-        <Link
-          href="/ctm/listings"
-          className="flex-shrink-0 px-4 py-2 bg-primary text-white text-sm font-medium rounded-lg hover:bg-primary/90 transition-colors"
-        >
-          Browse Offers
-        </Link>
+        {soldOut ? (
+          <p className="flex-shrink-0 px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold rounded-lg bg-surface-alt text-text-secondary border border-border">
+            Sold out
+          </p>
+        ) : (
+          <Link
+            href={`/ctm/listings/${listing.id}`}
+            aria-label={`${ctaLabel} from ${sellerName}${price ? ` at ${price}` : ''}`}
+            className={`flex-shrink-0 px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-white text-sm font-semibold rounded-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${ctaColor}`}
+          >
+            {ctaLabel}
+          </Link>
+        )}
       </div>
     </div>
   )
@@ -276,7 +340,8 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
             <button
               key={key}
               onClick={() => setActiveTab(key)}
-              className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
+              aria-pressed={activeTab === key}
+              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors ${
                 activeTab === key
                   ? 'bg-primary text-white'
                   : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
@@ -347,7 +412,7 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
         )}
 
         <div className="mt-6 text-center">
-          <Link href={viewAllHref} className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
+          <Link href={viewAllHref} className="inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-primary hover:underline">
             {viewAllLabel}
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
