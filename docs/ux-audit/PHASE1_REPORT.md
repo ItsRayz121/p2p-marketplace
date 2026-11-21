@@ -171,3 +171,59 @@ Screenshots (not committed): `<scratchpad>/e2e/shots/offers-before|offers-after/
 
 ## Rollback
 Revert the Ticket 3 commit (frontend only).
+
+---
+
+# Ticket 4 and follow-on work: live-update discipline and remaining UX fixes
+
+All work is local on `ux/rupchain-ux-pack-phase1`; nothing is pushed, merged or deployed. No backend, prisma, wallet, gas, fee or env file was changed (verified from the cumulative diff).
+
+## Ticket 4: live-update discipline (`/marketplace`)
+Files: `frontend/src/app/(platform)/marketplace/page.tsx`, `frontend/src/lib/listLive.ts`, `frontend/src/components/marketplace/ListingsLiveStatus.tsx`, test `frontend/tests/ui/listLive.test.tsx`.
+- **Bug, error never cleared:** `setError(null)` was never called, so after one failed fetch (including the window-focus refetch) the whole list was replaced by an error screen and stayed that way after recovery.
+- **Bug, rows lost:** polls, focus refetches and the banner Retry replaced the list with page 1 while the page counter stayed ahead, so rows added by "Load more" vanished and the next "Load more" skipped results. They now keep the extra rows.
+- A failed poll no longer toasts every 30 seconds. A persistent banner appears instead (offline / failed / stale after 90 s), with Retry. Only the fixed sentence is in a polite live region, so ticks never re-announce.
+- "Checked N min ago" is rendered only after mount (the page is server-rendered), and is a client check time, never labelled "updated" or "live".
+- A response for a previous filter is ignored; if a refresh fails on a different filter, no old rows are shown as current.
+- A 700 ms muted highlight appears only on rows whose price or available amount really changed (not on new rows); it is static under reduced motion.
+- Browser check (Chrome, mocked API, fake timers): 26 of 26. The original page failed the same script (poll collapsed 25 rows to 20, no freshness, no highlight).
+
+## Other fixes
+| Area | Fix | Commit |
+| --- | --- | --- |
+| Header overflow | Marketing header no longer overflows at 320 and 375 px (scroll width equals viewport at every tested width); 44 px phone targets | `61cedaba` |
+| Contrast | Silver, Gold, Diamond chips, avatar initials, default Badge, offer labels; marketplace rows and online-status text (all new pairs at least 5:1, computed) | `cc1c3cd9`, `3cc8ba38` |
+| KYC page | Removed an invented "Avg Review Time ~8 Hours" (no data source); the "PKR 200,000" Level 2 limit now comes from the admin config and is omitted if unavailable | `95b5d092` |
+| Orders | Same never-clearing error bug; failed "Load more" keeps orders; desktop rows reachable by keyboard; `aria-pressed` and 44 px phone targets | `f8b92f46` |
+| Marketplace filters | Two selects had no accessible name (axe critical); min/max inputs were labelled PKR but the backend compares them with the ads' USDT limits, so they now say USDT | `29c09ed8` |
+| Interactions | 160 ms offer-card hover/focus feedback, 180 ms tab transition, both off under reduced motion | `a4326699`, `acbbba31` |
+| Test harness | Intermittent timeouts: 20 s test timeout, 5 s `waitFor` ceiling, one spare core | `c86ca72b` |
+
+## Test-suite instability: root cause
+Failures hit a different test in each full run and passed alone. At the time, several Playwright runs from other projects (Veterinary Medicine, qa-starter, a Firefox probe) were active on the same 4-core machine. The 5 s default test timeout and Testing Library's 1 s `waitFor` default were too tight under that load. Harness-only change, no production code. After it, the previously failing files passed under the same load and the final full run was green; one green full run is not proof the suite can never flake.
+
+## Final audit results
+| Check | Result |
+| --- | --- |
+| Full UI suite | 38 files, 531 passed, 14 skipped, 0 failed |
+| The 14 skipped | All in `portfolioMigration.test.tsx`, deliberately `describe.skip` since commit `c63d3615` (backup-import dialog hidden, unreachable from the UI); not a live workflow |
+| `tsc --noEmit` | pass |
+| Production build (`next build`, dummy API hosts, no real backend contacted) | succeeds, 132 of 132 pages, 103 kB shared first-load JS; `/marketplace` 154 kB, `/markets` 141 kB, `/orders` 141 kB, `/kyc` 150 kB |
+| Chrome 157, Firefox 159, WebKit 27, production build, mocked API: `/`, `/markets`, `/marketplace` at 320, 375, 390, 430, 768, 1024, 1440, 1920 (+390 with reduced motion) | no horizontal overflow, no hydration or page errors, correct content, no running animations under reduced motion, no focus stop without a ring (Chrome keyboard run) |
+| axe, Chrome | marketplace `select-name` fixed (2 to 0); marketplace contrast 201 to 101 nodes at 390 px before the last contrast commit; home 37 and markets 5 contrast nodes remain (shared `text-text-muted`) |
+| Last contrast commit (`3cc8ba38`) | verified by colour-ratio calculation and typecheck, NOT by a fresh browser run (the production build and audit were made one commit earlier) |
+
+## Remaining unresolved
+- Sitewide `text-text-muted` (`#94a3b8`, 2.5:1) still fails AA wherever used outside the files fixed above (home sections, markets rows, footer, navbar). Needs a design-token decision.
+- Marketplace min/max filter semantics: the labels now say USDT, but the filter compares them with ad order limits (an ad is kept if its minimum is at most the typed minimum). Converting PKR to USDT would be a contract/financial-logic change and was not done.
+- Touch tablets (640 to 1023 px) keep desktop control sizes (about 38 px).
+- Shared Footer social icons (32 px), platform Navbar logo/theme/Register (32 to 40 px) are below 44 px; footer links are about 20 px high.
+- The marketing header has no mobile menu (its nav links are `hidden md:flex`), so guests on phones cannot reach Marketplace, Community Tokens, Gas or Community from the header. Not built: it is new navigation, not a fix.
+- Gas flow copy states "usually 30 to 60 minutes" review times and the KYC page promises "priority customer support" and "featured trader eligibility": operator or product claims that cannot be verified from code. Owner should confirm. The gas flow itself was deliberately not touched.
+- Production backend latency, real data and real devices were not tested; all browser runs used mocked data. Safari (real), screen readers and Lighthouse were not run.
+- Dev-only: the app CSP blocks `http://localhost:3001/api/v1/logos` in development.
+- Backlog items not implemented: "Gas fee estimation UX" (real payments; hard rule against double delivery), "Dispute and receipt discoverability" beyond the orders list fixes (workflow-adjacent, needs owner direction), "Secure finance release QA" (backend and security test work needing a database).
+- Device-clock skew and the missing trusted server time remain as recorded in Ticket 1.
+
+## Rollback
+Each commit is independent and frontend only; revert individually, or delete the branch.
