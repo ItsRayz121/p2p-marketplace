@@ -20,10 +20,11 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 flex-shrink-0" aria-label="RupChain home">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <Link href="/" className="flex items-center gap-2 flex-shrink-0 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0" aria-label="RupChain home">
           <BrandLogo size={32} className="w-8 h-8" />
-          <span className="font-black text-lg text-white">RupChain</span>
+          {/* Wordmark is hidden only on the narrowest phones so the actions fit; the link keeps its aria-label. */}
+          <span className="font-black text-lg text-white max-[359px]:hidden">RupChain</span>
         </Link>
 
         <nav className="hidden md:flex items-center gap-6" aria-label="Main">
@@ -38,15 +39,15 @@ export function MarketingHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 flex-shrink-0">
-          <ThemeToggle className="text-slate-300 hover:text-white hover:bg-slate-800" />
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <ThemeToggle className="text-slate-300 hover:text-white hover:bg-slate-800 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center" />
           {/* While auth hydrates, reserve space without flashing the wrong CTA */}
           {isLoading ? (
-            <div className="w-36 h-9" aria-hidden />
+            <div className="w-28 sm:w-36 h-9" aria-hidden />
           ) : user ? (
             <Link
               href="/dashboard"
-              className="px-4 py-2 bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors"
+              className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors"
             >
               Go to Dashboard
             </Link>
@@ -54,13 +55,13 @@ export function MarketingHeader() {
             <>
               <Link
                 href="/login"
-                className="px-4 py-2 text-sm font-semibold text-slate-200 hover:text-white transition-colors"
+                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors"
               >
                 Log In
               </Link>
               <Link
                 href="/register"
-                className="px-4 py-2 bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors shadow-lg shadow-primary/30"
+                className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors shadow-lg shadow-primary/30"
               >
                 Get Started
               </Link>
