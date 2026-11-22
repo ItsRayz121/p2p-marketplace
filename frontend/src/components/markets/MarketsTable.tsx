@@ -53,7 +53,7 @@ function ChangeChip({ pct }: { pct: number | null | undefined }) {
   const up = pct > 0, down = pct < 0
   return (
     <span className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold ${
-      up ? 'bg-emerald-500/10 text-emerald-600' : down ? 'bg-red-500/10 text-red-500' : 'bg-surface-alt text-text-muted'
+      up ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : down ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-surface-alt text-text-muted'
     }`}>
       {up ? '▲' : down ? '▼' : '—'} {Math.abs(pct).toFixed(2)}%
     </span>
@@ -323,7 +323,7 @@ function TrendCell({ row, reference, size }: { row: MarketRow; reference: Refere
         {/* Draws the provider's real 7-day series; minSpanPct keeps a near-flat series from looking dramatic. */}
         <Sparkline points={reference.points} className={size} minSpanPct={0.005} />
         <span className="text-[11px] uppercase tracking-wide text-text-secondary" aria-label={label}>
-          Global · 7D{pct !== null && <span className={pct > 0 ? ' text-emerald-600' : pct < 0 ? ' text-red-500' : ''}> {pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}{Math.abs(pct).toFixed(1)}%</span>}
+          Global · 7D{pct !== null && <span className={pct > 0 ? ' text-emerald-700 dark:text-emerald-400' : pct < 0 ? ' text-red-700 dark:text-red-400' : ''}> {pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}{Math.abs(pct).toFixed(1)}%</span>}
         </span>
       </span>
     )
@@ -387,7 +387,7 @@ function MarketRowCard({ row, reference, now }: { row: MarketRow; reference: Ref
       </span>
       <span className="hidden md:flex justify-end"><ChangeCell row={row} reference={reference} /></span>
       <span className="hidden md:block text-right text-xs text-text-muted tabular-nums">
-        <span className="text-emerald-600">{row.buyPricePkr !== null ? fmtPkr(row.buyPricePkr) : '—'}</span>
+        <span className="text-emerald-700 dark:text-emerald-400">{row.buyPricePkr !== null ? fmtPkr(row.buyPricePkr) : '—'}</span>
         {' / '}
         <span className="text-blue-600 dark:text-blue-400">{row.sellPricePkr !== null ? fmtPkr(row.sellPricePkr) : '—'}</span>
       </span>

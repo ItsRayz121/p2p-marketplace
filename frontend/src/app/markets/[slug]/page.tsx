@@ -33,7 +33,7 @@ function ChangeChip({ pct }: { pct: number | null | undefined }) {
   const up = pct > 0, down = pct < 0
   return (
     <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold ${
-      up ? 'bg-emerald-500/10 text-emerald-600' : down ? 'bg-red-500/10 text-red-500' : 'bg-surface-alt text-text-muted'
+      up ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : down ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-surface-alt text-text-muted'
     }`}>
       {up ? '▲' : down ? '▼' : '—'} {Math.abs(pct).toFixed(2)}%
     </span>
@@ -190,7 +190,7 @@ function ActivityStat({ label, value, tone }: { label: string; value: string; to
   return (
     <div>
       <p className="text-[11px] text-text-muted">{label}</p>
-      <p className={`font-semibold tabular-nums ${tone === 'up' ? 'text-emerald-600' : tone === 'down' ? 'text-red-500' : 'text-text-primary'}`}>
+      <p className={`font-semibold tabular-nums ${tone === 'up' ? 'text-emerald-700 dark:text-emerald-400' : tone === 'down' ? 'text-red-700 dark:text-red-400' : 'text-text-primary'}`}>
         {value}
       </p>
     </div>
@@ -220,7 +220,7 @@ function RecentTradesCard({ activity, unit }: { activity: MarketActivity | null;
                 </td>
                 <td className="py-1.5 text-right tabular-nums text-text-primary">{fmtUnits(t.amount)} {unit}</td>
                 <td className="py-1.5 text-right tabular-nums text-text-primary">{fmtPkr(t.pricePkr)}</td>
-                <td className={`py-1.5 text-right font-semibold ${t.side === 'buy' ? 'text-emerald-600' : 'text-red-500'}`}>
+                <td className={`py-1.5 text-right font-semibold ${t.side === 'buy' ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
                   {t.side === 'buy' ? 'Buy' : 'Sell'}
                 </td>
               </tr>

@@ -94,8 +94,8 @@ export function RelatedTokens({ rows }: { rows: MarketRow[] }) {
               <p className="text-xs font-semibold text-text-primary tabular-nums">${fmtUsdt(r.lastPriceUsdt)}</p>
               <p className={`text-[10px] font-medium tabular-nums ${
                 r.changePercent24h === null || r.changePercent24h === undefined ? 'text-text-muted'
-                  : r.changePercent24h > 0 ? 'text-emerald-600'
-                  : r.changePercent24h < 0 ? 'text-red-500' : 'text-text-muted'
+                  : r.changePercent24h > 0 ? 'text-emerald-700 dark:text-emerald-400'
+                  : r.changePercent24h < 0 ? 'text-red-700 dark:text-red-400' : 'text-text-muted'
               }`}>
                 {r.changePercent24h === null || r.changePercent24h === undefined ? '—' : `${r.changePercent24h > 0 ? '+' : ''}${r.changePercent24h.toFixed(2)}%`}
               </p>

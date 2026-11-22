@@ -12,7 +12,7 @@ export function ChangeBadge({ pct, period }: { pct: number | null; period: strin
   const up = pct > 0, down = pct < 0
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold ${up ? 'bg-emerald-500/10 text-emerald-600' : down ? 'bg-red-500/10 text-red-500' : 'bg-surface-alt text-text-muted'}`}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold ${up ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : down ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-surface-alt text-text-muted'}`}
       aria-label={`${up ? 'Up' : down ? 'Down' : 'Unchanged'} ${Math.abs(pct).toFixed(2)} percent over ${period}`}
     >
       <span aria-hidden>{up ? '▲' : down ? '▼' : '—'}</span> {up ? '+' : down ? '−' : ''}{Math.abs(pct).toFixed(2)}% <span className="text-[11px] font-medium opacity-80">{period}</span>
