@@ -1,0 +1,136 @@
+name: CI
+
+# Frontend quality gate: typecheck, lint, unit/UI tests, production build, browser smoke + accessibility.
+#
+# Safety:
+#  - pull_request (NOT pull_request_target): code from a PR runs without access to repository secrets.
+#  - No secrets are used anywhere. Read-only token. The build and the browser tests use dummy API hosts under the
+#    reserved ".invalid" TLD and a mocked /api/v1, so no backend, database, wallet or payment service is reachable.
+#  - Nothing here deploys. Vercel and Railway deploy from their own Git integrations.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  NEXT_TELEMETRY_DISABLED: '1'
+  # Dummy, non-resolving hosts. The frontend never receives a real backend address in CI.
+  NEXT_PUBLIC_API_URL: https://ci-api.invalid
+  BACKEND_ORIGIN_URL: https://ci-api.invalid
+  NEXT_PUBLIC_POSTHOG_KEY: ''
+
+jobs:
+  checks:
+    name: Typecheck, lint, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # Install from the root lockfile (npm workspaces). Same flags as vercel.json's installCommand.
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci --legacy-peer-deps
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests (node)
+        run: npm test
+      - name: UI tests (vitest)
+        run: npm run test:ui
+
+  build-and-browser:
+    name: Production build and browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci --legacy-peer-deps
+      # Server-rendered pages fetch from BACKEND_ORIGIN_URL while building and revalidating. Point it at a synthetic,
+      # read-only fake backend on localhost so those pages render deterministic content (see e2e/mock-backend.mjs).
+      - name: Start synthetic backend
+        run: |
+          PORT=4010 nohup node e2e/mock-backend.mjs > "$RUNNER_TEMP/mock-backend.log" 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:4010/health >/dev/null && exit 0; sleep 1; done
+          echo 'mock backend did not start'; exit 1
+      - name: Production build
+        env:
+          BACKEND_ORIGIN_URL: http://127.0.0.1:4010
+        run: npm run build
+      # Browser tooling is installed in a throwaway directory, pinned, so package-lock.json is not touched.
+      - name: Install browser test tooling
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e"
+          cp e2e/smoke.mjs "$RUNNER_TEMP/e2e/smoke.mjs"
+          cd "$RUNNER_TEMP/e2e"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @playwright/test@1.65.1 @axe-core/playwright@4.14.0
+          npx playwright install --with-deps chromium
+      - name: Serve the production build
+        env:
+          BACKEND_ORIGIN_URL: http://127.0.0.1:4010
+        run: |
+          nohup npx next start -p 3000 > "$RUNNER_TEMP/next-start.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null http://localhost:3000/about && exit 0
+            sleep 2
+          done
+          echo "server did not start"; cat "$RUNNER_TEMP/next-start.log"; exit 1
+      - name: Browser smoke and accessibility (mocked API)
+        working-directory: ${{ runner.temp }}/e2e
+        env:
+          BASE_URL: http://localhost:3000
+        run: node smoke.mjs
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-results
+          path: |
+            ${{ runner.temp }}/e2e/smoke-results.json
+            ${{ runner.temp }}/next-start.log
+            ${{ runner.temp }}/mock-backend.log
+          if-no-files-found: ignore
+          retention-days: 7
