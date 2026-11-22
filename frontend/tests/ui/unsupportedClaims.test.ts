@@ -24,10 +24,11 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('public copy contains no unsupported claims', () => {
-  const files = walk(path.join(process.cwd(), 'src'))
+  // Read every source file once; each phrase is then a cheap in-memory scan.
+  const sources = walk(path.join(process.cwd(), 'src')).map((f) => ({ f, text: fs.readFileSync(f, 'utf8') }))
   for (const re of BANNED) {
     it(`no source file contains ${re}`, () => {
-      const hits = files.filter((f) => re.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(process.cwd(), f))
+      const hits = sources.filter((x) => re.test(x.text)).map((x) => path.relative(process.cwd(), x.f))
       expect(hits).toEqual([])
     })
   }

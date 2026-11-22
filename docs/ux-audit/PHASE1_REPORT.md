@@ -227,3 +227,46 @@ Failures hit a different test in each full run and passed alone. At the time, se
 
 ## Rollback
 Each commit is independent and frontend only; revert individually, or delete the branch.
+
+---
+
+# Round 3: contrast tokens, mobile menu, unsupported claims, verification
+
+Local only on `ux/rupchain-ux-pack-phase1` (21 commits since `825b2a5b`; an earlier note said 18, the correct count was 16 at that point). Nothing pushed, merged or deployed. Only frontend and docs files changed.
+
+## What changed
+| Area | Change | Commit |
+| --- | --- | --- |
+| Shared muted text | `--color-text-muted` light #94a3b8 (2.5:1) to #5d6d84; dark #64748b (3.1:1) to #a3b2c5; dark secondary raised to #cbd5e1 so muted stays dimmer. Every text token is at least 4.5:1 on canvas, surface and surface-alt in both themes. Test recomputes ratios from globals.css | b75ee3d3 |
+| Rendered failures the calculation missed | Mobile marketplace Buy/Sell buttons were still green-600 (3.29:1); navbar active link 4.48:1 light, 2.58:1 dark | b75ee3d3 |
+| Status text | text-primary/success/warning/danger remapped per theme (fills and buttons unchanged); levels, home and tier shades moved to AA | 564ef89e |
+| Mobile menu | Disclosure menu under 768px, existing four routes only; aria-expanded/controls, Escape returns focus, focus enters first link, outside press, tab-out and navigation close it, aria-current, 44px targets, 200ms opacity/translate, off under reduced motion; Log In moves into the menu under 420px. Auth untouched | 754e19e6, 564ef89e, cb275281 |
+| Unsupported claims | Removed priority support, featured-trader eligibility, faster badge progression, trust-score boost, 1-2 day KYC review, 30-60 min gas review, hard-coded daily limits on the KYC page, "all traders are verified", and "instant" wording for manually reviewed PKR gas orders (copy and SEO metadata). Guard test lists the phrases | b0197963 |
+
+## Verification (production build with dummy API hosts, mocked /api/v1, no real backend contacted)
+| Check | Result |
+| --- | --- |
+| Rendered axe color-contrast, light and dark, 9 public pages at 390 and 1440 (Chrome) | 528 violating nodes before, 0 after. Firefox 0, WebKit 0 (WebKit on 8 pages at 390) |
+| axe not decidable (gradients, star/emoji glyphs, bottom-nav overlap) | counted separately, NOT passes: up to 37 nodes per page (avatar gradients, rating glyphs) |
+| Matrix: /, /markets, /marketplace at 320, 360, 375, 390, 430, 768, 1024, 1440, 1920 and 390 reduced motion | Chrome 157, Firefox 159, WebKit 27: 30 cases each, no overflow, hydration or page errors, correct content, no animation under reduced motion |
+| axe, all WCAG A/AA rules, Chrome, 390 and 1440 | 0 violations on the three pages |
+| Keyboard, marketplace | every tab stop has a visible focus ring |
+| Mobile menu, 9 widths x 3 browsers (about 140 checks per browser) | all pass after two real bugs were fixed (see below) |
+| Marketplace live-update script on the production build | 26 of 26 |
+
+## Bugs the browser found that unit tests and calculations did not
+- Header overflowed at 390px once the menu button was added (Log In and the button did not fit). Log In now lives in the menu under 420px.
+- Focus did not move into the opened menu: the panel is hidden for its first frame (a visibility transition, and with the global reduced-motion rule). Visibility now changes instantly on open and focus is retried for up to ten frames.
+- Marketplace row buttons were still failing contrast although an earlier commit claimed to fix them; found only by the rendered run.
+
+## Test-run notes
+- During this round the machine sat at 100% CPU from other projects (Lighthouse, Playwright). Several browser runs failed on timeouts and stalled frames, including a screenshot that never completed; they passed with 150 s timeouts. These were load effects, not page defects. An intermittent "two header buttons on /blog" appeared only at DOMContentLoaded under load; the fully loaded page has exactly one (consistent with Next streaming templates, not proven).
+- The claims-guard test initially re-read the whole source tree per case and timed out once under load; it now reads once (77 ms).
+- Lint: 19 errors, all react/no-unescaped-entities or no-explicit-any in files and lines this work did not touch.
+
+## Phase 7 (GitHub review and staging): NOT executed, blocked on verification
+- No GitHub Actions workflows exist in the repo, so there is no CI to run.
+- The gh login on this PC (ItsRayz11) has READ permission only on ItsRayz121/p2p-marketplace, so a draft PR cannot be created from it.
+- The Vercel CLI here is logged in to a different team that contains unrelated projects; RupChain's Vercel project (itsrayz121s-projects) is not reachable, so what a Preview deployment would use for NEXT_PUBLIC_API_URL and secrets cannot be inspected. Vercel creates previews for pushed branches by default, and the production API is api.rupchain.com, so isolation cannot be confirmed.
+- Railway: the backend service tracks only main (checked read-only), so a branch push would not deploy it.
+- Pushable diff scan: 45 files, only frontend/ and docs/, no env, key or database files, no secret-like strings; 03_RupChain stays untracked.
