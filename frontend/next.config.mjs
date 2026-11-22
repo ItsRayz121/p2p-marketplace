@@ -1,5 +1,9 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { applyPreviewIsolation } from './scripts/preview-isolation.mjs'
+
+// Must run before anything below reads the API environment (see scripts/preview-isolation.mjs).
+if (applyPreviewIsolation()) console.warn('[RupChain] Vercel Preview build: API origins replaced with a non-resolving host (set ALLOW_PREVIEW_LIVE_API=1 to opt out).')
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
