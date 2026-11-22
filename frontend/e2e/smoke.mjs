@@ -72,7 +72,8 @@ const newPage = async ({ width, theme = 'light', reduced = false }) => {
 const ready = {
   '/': (page) => page.getByText('Top Offers').first().waitFor(),
   '/markets': (page) => page.waitForFunction(() => /Alpha Token/.test(document.body.innerText)),
-  '/marketplace': (page) => page.getByText('listings available').first().waitFor(),
+  // "0 listings available" is shown before the data arrives, so wait for a non-zero count.
+  '/marketplace': (page) => page.waitForFunction(() => /[1-9]\d* listings available/.test(document.body.innerText)),
 }
 const PAGES = Object.keys(ready)
 
