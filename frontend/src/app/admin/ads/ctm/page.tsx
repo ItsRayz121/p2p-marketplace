@@ -64,7 +64,7 @@ export default function AdminCtmAdsPage() {
 
   useEffect(() => {
     ctmApi.adminListTokens({ limit: 200 })
-      .then((data: any) => setTokens(data.tokens ?? []))
+      .then((data) => setTokens((data.tokens ?? []) as CtmToken[]))
       .catch(() => {})
   }, [])
 

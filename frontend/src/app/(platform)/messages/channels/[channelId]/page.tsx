@@ -579,7 +579,7 @@ export default function ChannelPage() {
             </div>
           ) : (
             <div className="border-t border-border bg-surface px-4 py-3 text-center text-xs text-text-muted">
-              Only {channel.owner.fullName || channel.owner.username || 'the channel owner'} can post here — you're reading as a subscriber.
+              Only {channel.owner.fullName || channel.owner.username || 'the channel owner'} can post here — you&apos;re reading as a subscriber.
             </div>
           )}
         </>

@@ -32,6 +32,8 @@ export default function GlobalError({
             Try again
           </button>
           <br />
+          {/* Deliberate full-page navigation: global-error replaces the root layout, so the router may be unavailable. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/" style={{ display: 'inline-block', marginTop: '0.75rem', fontSize: '0.875rem', color: '#6b7280' }}>
             Go to home
           </a>

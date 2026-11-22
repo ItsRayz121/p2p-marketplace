@@ -44,7 +44,7 @@ export default function ReferralLandingPage() {
 
         {/* Invite Message */}
         <div>
-          <h1 className="text-2xl font-black text-text-primary mb-2">You've been invited!</h1>
+          <h1 className="text-2xl font-black text-text-primary mb-2">You&apos;ve been invited!</h1>
           <p className="text-text-muted">
             Your friend has invited you to join <span className="font-semibold text-text-primary">RupChain</span> — the P2P crypto marketplace.
           </p>

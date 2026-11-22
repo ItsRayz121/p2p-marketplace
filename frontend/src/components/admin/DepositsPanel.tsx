@@ -107,7 +107,7 @@ export default function DepositsPanel() {
   const limit = 20
 
   // Detection-path liveness (Moralis webhook vs RPC poller backstop).
-  const [health, setHealth] = useState<any | null>(null)
+  const [health, setHealth] = useState<Awaited<ReturnType<typeof adminApi.getDepositDetectionHealth>> | null>(null)
   const fetchHealth = useCallback(async () => {
     try { setHealth(await adminApi.getDepositDetectionHealth()) } catch { /* banner is best-effort */ }
   }, [])
@@ -120,8 +120,8 @@ export default function DepositsPanel() {
       const s = await adminApi.runAptosStragglerSweep()
       toast.success('Aptos sweep run', `scanned ${s.scanned}, swept ${s.swept} (${s.totalUsdt} USDT), failed ${s.failed}`)
       void fetchHealth()
-    } catch (err: any) {
-      toast.error('Aptos sweep failed', err?.message ?? 'Unknown error')
+    } catch (err) {
+      toast.error('Aptos sweep failed', (err as Error)?.message ?? 'Unknown error')
     } finally {
       setAptosSweepBusy(false)
     }

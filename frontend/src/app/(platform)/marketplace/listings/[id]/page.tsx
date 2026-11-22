@@ -816,7 +816,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
 
       {!isMine && ad.underReview && (
         <div className="bg-surface-alt border border-border rounded-xl p-3 text-sm text-text-secondary">
-          This user's account is under review, so trades may take longer than usual.
+          This user&apos;s account is under review, so trades may take longer than usual.
         </div>
       )}
 
@@ -1336,7 +1336,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
             {isSellAd && deliveryTypes.length > 0 && (
               <div>
                 <label className="block text-sm font-medium text-text-primary mb-0.5">How will you receive {ad.coin}?</label>
-                <p className="text-xs text-text-muted mb-1">Choose one from the seller's available methods.</p>
+                <p className="text-xs text-text-muted mb-1">Choose one from the seller&apos;s available methods.</p>
                 <DeliveryMethodPicker selected={confirmDeliveryMethod} onSelect={(v) => { setConfirmDeliveryMethod(v); setConfirmDeliveryAddress('') }} />
                 {confirmDeliveryMethod && (
                   <div className="mt-2">

@@ -563,7 +563,7 @@ export default function MessageThreadPage() {
       {!isSelf && (data.blockedByMe || data.blockedMe) && (
         <div className="mx-4 mt-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-text-muted text-center">
           {data.blockedByMe
-            ? <>You've blocked {name}. <button onClick={toggleBlock} disabled={blockBusy} className="text-primary font-medium hover:underline">Unblock</button> to message again.</>
+            ? <>You&apos;ve blocked {name}. <button onClick={toggleBlock} disabled={blockBusy} className="text-primary font-medium hover:underline">Unblock</button> to message again.</>
             : `You can't message ${name} right now.`}
         </div>
       )}

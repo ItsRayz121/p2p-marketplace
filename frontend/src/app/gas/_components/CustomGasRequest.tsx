@@ -42,7 +42,7 @@ export function CustomGasRequest() {
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0 text-xl">+</div>
             <div>
-              <p className="text-sm font-semibold text-text-primary">Can't find your blockchain?</p>
+              <p className="text-sm font-semibold text-text-primary">Can&apos;t find your blockchain?</p>
               <p className="text-xs text-text-muted">Request custom gas fee for any blockchain</p>
             </div>
           </div>

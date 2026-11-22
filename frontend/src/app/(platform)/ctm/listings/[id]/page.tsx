@@ -897,7 +897,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
       {!isMine && listing.underReview && (
         <div className="bg-surface-alt border border-border rounded-xl p-3 text-sm text-text-secondary">
-          This user's account is under review, so trades may take longer than usual.
+          This user&apos;s account is under review, so trades may take longer than usual.
         </div>
       )}
 
@@ -1259,7 +1259,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   : "Select the seller's payment account you'll send payment to"}
               </label>
               {isBuyListing && (
-                <p className="text-xs text-text-muted mb-2">Select all accounts you're happy to receive payment to — buyer will choose one.</p>
+                <p className="text-xs text-text-muted mb-2">Select all accounts you&apos;re happy to receive payment to — buyer will choose one.</p>
               )}
               {isBuyListing && myMethods.length === 0 && (
                 <p className="text-xs text-text-muted bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2">

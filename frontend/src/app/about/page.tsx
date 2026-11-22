@@ -36,7 +36,7 @@ export default function AboutPage() {
       <section className="bg-surface shadow-card border border-border rounded-2xl p-6 space-y-3">
         <h2 className="text-xl font-bold text-text-primary">Our Mission</h2>
         <p className="text-text-muted leading-relaxed">
-          RupChain exists to give everyone access to the global crypto economy. We believe financial freedom shouldn't
+          RupChain exists to give everyone access to the global crypto economy. We believe financial freedom shouldn&apos;t
           be limited by geography. By connecting buyers and sellers directly, we remove intermediaries, reduce costs, and
           put control back in your hands.
         </p>
@@ -85,7 +85,7 @@ export default function AboutPage() {
       {/* Contact */}
       <section className="bg-primary/5 border border-primary/20 rounded-2xl p-6 text-center space-y-3">
         <h2 className="text-xl font-bold text-text-primary">Get in Touch</h2>
-        <p className="text-sm text-text-muted">Have questions or need support? We're here to help.</p>
+        <p className="text-sm text-text-muted">Have questions or need support? We&apos;re here to help.</p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <a
             href={supportMailto('RupChain Support')}

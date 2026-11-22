@@ -593,7 +593,7 @@ function DepositModal({
             )}
             {EVM_NETWORK_LABELS.has(info.network) && (
               <p className="text-xs text-text-muted text-center">
-                The same address is valid across every EVM network we support — pick the one you're sending from above.
+                The same address is valid across every EVM network we support — pick the one you&apos;re sending from above.
               </p>
             )}
           </>

@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 
 type Stats = Awaited<ReturnType<typeof adminApi.getStats>>
+// Withdrawal counters returned by the stats endpoint but missing from the generated response type.
+type WithdrawalStats = { todaySentWithdrawals?: number; todayWithdrawalFeesUsdt?: string; totalSentWithdrawals?: number; totalWithdrawalFeesUsdt?: string }
 type StatsRange = 'today' | '7d' | '30d' | '1y' | 'all'
 
 // Time-frame tabs for the period KPIs. `label` is the tab text; `prefix` is
@@ -100,8 +102,8 @@ export default function AdminDashboardPage() {
     { label: `${rangePrefix} Gas Orders`,       value: fmt(stats?.todayGasOrders ?? 0),                                 sub: 'gas fee orders',         color: 'text-orange-600 dark:text-orange-400',    icon: <Fuel className="w-5 h-5 text-orange-500" /> },
     { label: `${rangePrefix} Gas Volume`,       value: `$${stats?.todayGasVolumeUsdt ?? '0.00'} USDT`,                 sub: 'gross paid by users (cost + fee)', color: 'text-orange-600 dark:text-orange-400',  icon: <Fuel className="w-5 h-5 text-orange-500" /> },
     { label: `${rangePrefix} Gas Revenue`,      value: `$${stats?.todayGasRevenueUsdt ?? '0.00'} USDT`,                sub: 'platform margin (fee only)',   color: 'text-success',       icon: <TrendingUp className="w-5 h-5 text-success" /> },
-    { label: `${rangePrefix} Withdrawals Sent`, value: fmt((stats as any)?.todaySentWithdrawals ?? 0),                  sub: 'withdrawals completed',  color: 'text-primary',       icon: <PackageCheck className="w-5 h-5 text-primary" /> },
-    { label: `${rangePrefix} Withdrawal Fees`,  value: `${(stats as any)?.todayWithdrawalFeesUsdt ?? '0.000000'} USDT`,sub: 'fee revenue from withdrawals', color: 'text-success',       icon: <ArrowDownToLine className="w-5 h-5 text-success" /> },
+    { label: `${rangePrefix} Withdrawals Sent`, value: fmt((stats as (Stats & WithdrawalStats) | null)?.todaySentWithdrawals ?? 0),                  sub: 'withdrawals completed',  color: 'text-primary',       icon: <PackageCheck className="w-5 h-5 text-primary" /> },
+    { label: `${rangePrefix} Withdrawal Fees`,  value: `${(stats as (Stats & WithdrawalStats) | null)?.todayWithdrawalFeesUsdt ?? '0.000000'} USDT`,sub: 'fee revenue from withdrawals', color: 'text-success',       icon: <ArrowDownToLine className="w-5 h-5 text-success" /> },
   ]
 
   // Users snapshot: fixed windows, not affected by the time-frame tabs above.
@@ -118,8 +120,8 @@ export default function AdminDashboardPage() {
     { label: 'Total Gas Orders',          value: fmt(stats?.totalGasOrders ?? 0) },
     { label: 'Total Gas Volume',          value: `$${stats?.totalGasVolumeUsdt ?? '0.00'} USDT` },
     { label: 'Total Gas Revenue',         value: `$${stats?.totalGasRevenueUsdt ?? '0.00'} USDT` },
-    { label: 'Total Withdrawals Sent',    value: fmt((stats as any)?.totalSentWithdrawals ?? 0) },
-    { label: 'Total Withdrawal Fees',     value: `${(stats as any)?.totalWithdrawalFeesUsdt ?? '0.000000'} USDT` },
+    { label: 'Total Withdrawals Sent',    value: fmt((stats as (Stats & WithdrawalStats) | null)?.totalSentWithdrawals ?? 0) },
+    { label: 'Total Withdrawal Fees',     value: `${(stats as (Stats & WithdrawalStats) | null)?.totalWithdrawalFeesUsdt ?? '0.000000'} USDT` },
   ]
 
   const quickLinks = [
