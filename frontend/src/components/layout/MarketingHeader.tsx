@@ -41,8 +41,16 @@ export function MarketingHeader() {
   // Move focus into the menu when it opens so keyboard and screen-reader users land on the first link.
   useEffect(() => {
     if (!open) return
-    // One frame later: under reduced motion the global 0.00001s transition still leaves the panel hidden for its first frame.
-    const id = requestAnimationFrame(() => firstLinkRef.current?.focus())
+    // focus() is ignored while the panel is still hidden, which can last a frame or two after opening
+    // (seen with the global reduced-motion rule), so retry for a few frames until it takes.
+    let id = 0
+    let tries = 0
+    const tryFocus = () => {
+      const el = firstLinkRef.current
+      el?.focus()
+      if (el && document.activeElement !== el && tries++ < 10) id = requestAnimationFrame(tryFocus)
+    }
+    id = requestAnimationFrame(tryFocus)
     return () => cancelAnimationFrame(id)
   }, [open])
 
