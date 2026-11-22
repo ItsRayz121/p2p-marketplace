@@ -1,5 +1,8 @@
 'use client'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Menu, X } from 'lucide-react'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import { useAuthStore } from '@/store/auth.store'
@@ -15,12 +18,52 @@ const NAV_LINKS = [
   { href: '/community', label: 'Community' },
 ]
 
+function isActive(pathname: string | null, href: string) {
+  return !!pathname && (pathname === href || pathname.startsWith(`${href}/`))
+}
+
 export function MarketingHeader() {
   const { user, isLoading } = useAuthStore()
+  const pathname = usePathname()
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const firstLinkRef = useRef<HTMLAnchorElement>(null)
+
+  const close = useCallback((returnFocus: boolean) => {
+    setOpen(false)
+    if (returnFocus) buttonRef.current?.focus()
+  }, [])
+
+  // Navigating (including a link inside the menu) closes it.
+  useEffect(() => { setOpen(false) }, [pathname])
+
+  // Move focus into the menu when it opens so keyboard and screen-reader users land on the first link.
+  useEffect(() => {
+    if (open) firstLinkRef.current?.focus()
+  }, [open])
+
+  // Escape closes and returns focus to the button; a press or focus outside the menu closes it quietly.
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(true) }
+    const onPointer = (e: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) close(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [open, close])
 
   return (
     <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-slate-800">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+      <div
+        ref={wrapRef}
+        onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}
+        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
         <Link href="/" className="flex items-center gap-2 flex-shrink-0 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0" aria-label="RupChain home">
           <BrandLogo size={32} className="w-8 h-8" />
           {/* Wordmark is hidden only on the narrowest phones so the actions fit; the link keeps its aria-label. */}
@@ -32,7 +75,8 @@ export function MarketingHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="text-sm font-medium text-slate-300 hover:text-white transition-colors"
+              aria-current={isActive(pathname, l.href) ? 'page' : undefined}
+              className={`text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-slate-300 hover:text-white'}`}
             >
               {l.label}
             </Link>
@@ -43,7 +87,7 @@ export function MarketingHeader() {
           <ThemeToggle className="text-slate-300 hover:text-white hover:bg-slate-800 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center" />
           {/* While auth hydrates, reserve space without flashing the wrong CTA */}
           {isLoading ? (
-            <div className="w-28 sm:w-36 h-9" aria-hidden />
+            <div className="w-24 min-[380px]:w-28 sm:w-36 h-9" aria-hidden />
           ) : user ? (
             <Link
               href="/dashboard"
@@ -53,9 +97,10 @@ export function MarketingHeader() {
             </Link>
           ) : (
             <>
+              {/* On very narrow phones Log In moves into the menu so the bar never overflows. */}
               <Link
                 href="/login"
-                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors"
+                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors max-[379px]:hidden"
               >
                 Log In
               </Link>
@@ -67,7 +112,50 @@ export function MarketingHeader() {
               </Link>
             </>
           )}
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-controls="marketing-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
+            className="md:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+          >
+            {open ? <X className="w-5 h-5" aria-hidden /> : <Menu className="w-5 h-5" aria-hidden />}
+          </button>
         </div>
+
+        {/* Always rendered so it can animate; `invisible` removes it from the tab order and the accessibility tree while closed. */}
+        <nav
+          id="marketing-menu"
+          aria-label="Site menu"
+          className={`md:hidden absolute top-full inset-x-0 bg-slate-900 border-b border-slate-800 shadow-xl px-4 py-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none'}`}
+        >
+          <ul>
+            {NAV_LINKS.map((l, i) => (
+              <li key={l.href}>
+                <Link
+                  ref={i === 0 ? firstLinkRef : undefined}
+                  href={l.href}
+                  aria-current={isActive(pathname, l.href) ? 'page' : undefined}
+                  className={`flex items-center min-h-11 px-2 rounded-lg text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${isActive(pathname, l.href) ? 'text-white bg-slate-800' : 'text-slate-200 hover:text-white hover:bg-slate-800'}`}
+                >
+                  {l.label}
+                </Link>
+              </li>
+            ))}
+            {!isLoading && !user && (
+              <li className="min-[380px]:hidden border-t border-slate-800 mt-1 pt-1">
+                <Link
+                  href="/login"
+                  className="flex items-center min-h-11 px-2 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  Log In
+                </Link>
+              </li>
+            )}
+          </ul>
+        </nav>
       </div>
     </header>
   )
