@@ -16,11 +16,12 @@
   Contrast ratios (WCAG AA requires 4.5:1 for normal text, 3:1 for large/UI):
   Light — text-primary (#0f172a) on surface (#ffffff)  : ~18:1  ✅
   Light — text-secondary (#475569) on surface (#ffffff): ~7.3:1 ✅
-  Light — text-muted (#94a3b8) on surface (#ffffff)    : ~3.3:1 ✅ (labels/hints)
+  Light — text-muted (#5d6d84) on surface (#ffffff)    : ~5.3:1 ✅ (4.8:1 on surface-alt #f1f5f9)
 
   Dark — text-primary (#f1f5f9) on surface (#1e293b)   : ~13.8:1 ✅
-  Dark — text-secondary (#94a3b8) on surface (#1e293b) : ~6.0:1  ✅
-  Dark — text-muted (#64748b) on surface (#1e293b)     : ~3.1:1  ✅ (labels/hints)
+  Dark — text-secondary (#cbd5e1) on surface (#1e293b) : ~9.9:1  ✅
+  Dark — text-muted (#a3b2c5) on surface (#1e293b)     : ~6.8:1  ✅ (4.8:1 on surface-alt #334155)
+  Regression: tests/ui/designTokens.test.ts recomputes these ratios and fails if they drop below 4.5:1.
 */
 
 @layer base {
@@ -41,7 +42,7 @@
     /* ── Text ── */
     --color-text-primary:   15 23 42;   /* #0f172a  slate-900 */
     --color-text-secondary: 71 85 105;  /* #475569  slate-600 */
-    --color-text-muted:     148 163 184;/* #94a3b8  slate-400 */
+    --color-text-muted:     93 109 132; /* #5d6d84  AA on white, canvas and surface-alt (was #94a3b8, 2.5:1) */
     --color-text-disabled:  203 213 225;/* #cbd5e1  slate-300 */
 
     /* Radix UI / shadcn compat */
@@ -78,8 +79,8 @@
 
     /* ── Text ── */
     --color-text-primary:   241 245 249; /* #f1f5f9  slate-100 */
-    --color-text-secondary: 148 163 184; /* #94a3b8  slate-400 */
-    --color-text-muted:     100 116 139; /* #64748b  slate-500 */
+    --color-text-secondary: 203 213 225; /* #cbd5e1  slate-300 (raised so muted stays dimmer than secondary) */
+    --color-text-muted:     163 178 197; /* #a3b2c5  AA on surface, canvas and surface-alt (was #64748b, 3.1:1) */
     --color-text-disabled:  51 65 85;    /* #334155  slate-700 */
 
     /* Radix UI / shadcn compat */

@@ -145,7 +145,7 @@ export default function Navbar() {
     user?.kycStatus === 'approved' && user?.kycLevel === 'enhanced'
       ? { label: 'Level 2', cls: 'text-warning bg-warning/10' }
       : user?.kycStatus === 'approved' && user?.kycLevel === 'basic'
-      ? { label: 'Level 1', cls: 'text-primary bg-primary/10' }
+      ? { label: 'Level 1', cls: 'text-blue-700 dark:text-blue-300 bg-primary/10' }
       : user?.kycStatus === 'pending'
       ? { label: 'Pending', cls: 'text-warning bg-warning/10' }
       : null
@@ -177,7 +177,7 @@ export default function Navbar() {
                   className={cn(
                     'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors',
                     active
-                      ? 'text-primary bg-primary/10'
+                      ? 'text-blue-700 dark:text-blue-300 bg-primary/10'
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface-alt',
                   )}
                 >

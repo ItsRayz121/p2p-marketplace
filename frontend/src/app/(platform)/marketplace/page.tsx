@@ -417,7 +417,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             ) : parseFloat(ad.availableAmount) > 0 ? (
               <Link
                 href={`/marketplace/listings/${ad.id}`}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 ${ad.side === 'sell' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap inline-flex items-center gap-1.5 ${ad.side === 'sell' ? 'bg-green-700 text-white' : 'bg-red-700 text-white'}`}
               >
                 {ad.side === 'sell' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
                 {ad.side === 'sell' ? `Buy ${ad.coin}` : `Sell ${ad.coin}`}
