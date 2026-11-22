@@ -289,7 +289,7 @@ export default async function HomePage() {
       {/* ── 1b. PAS — name the pain, then position the fix ── */}
       <section className="py-14 bg-surface border-b border-border">
         <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 text-center">
-          <span className="inline-block text-[11px] font-bold uppercase tracking-wide text-rose-500 bg-rose-500/10 px-3 py-1 rounded-full mb-4">
+          <span className="inline-block text-[11px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300 bg-rose-500/10 px-3 py-1 rounded-full mb-4">
             Why this matters
           </span>
           <h2 className="text-2xl sm:text-3xl font-bold text-text-primary">
@@ -353,7 +353,7 @@ export default async function HomePage() {
           <div className="grid md:grid-cols-2 gap-5">
             {/* Before */}
             <div className="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 sm:p-6">
-              <p className="text-sm font-bold uppercase tracking-wide text-rose-500 mb-4">Without RupChain</p>
+              <p className="text-sm font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300 mb-4">Without RupChain</p>
               <ul className="space-y-3">
                 {[
                   'Trust a stranger and hope for the best',

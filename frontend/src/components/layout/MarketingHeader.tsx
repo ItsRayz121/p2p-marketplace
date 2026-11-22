@@ -40,7 +40,10 @@ export function MarketingHeader() {
 
   // Move focus into the menu when it opens so keyboard and screen-reader users land on the first link.
   useEffect(() => {
-    if (open) firstLinkRef.current?.focus()
+    if (!open) return
+    // One frame later: under reduced motion the global 0.00001s transition still leaves the panel hidden for its first frame.
+    const id = requestAnimationFrame(() => firstLinkRef.current?.focus())
+    return () => cancelAnimationFrame(id)
   }, [open])
 
   // Escape closes and returns focus to the button; a press or focus outside the menu closes it quietly.
@@ -87,7 +90,7 @@ export function MarketingHeader() {
           <ThemeToggle className="text-slate-300 hover:text-white hover:bg-slate-800 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center" />
           {/* While auth hydrates, reserve space without flashing the wrong CTA */}
           {isLoading ? (
-            <div className="w-24 min-[380px]:w-28 sm:w-36 h-9" aria-hidden />
+            <div className="w-24 min-[420px]:w-28 sm:w-36 h-9" aria-hidden />
           ) : user ? (
             <Link
               href="/dashboard"
@@ -97,10 +100,10 @@ export function MarketingHeader() {
             </Link>
           ) : (
             <>
-              {/* On very narrow phones Log In moves into the menu so the bar never overflows. */}
+              {/* On narrow phones (under 420px) Log In moves into the menu so the bar never overflows. */}
               <Link
                 href="/login"
-                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors max-[379px]:hidden"
+                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors max-[419px]:hidden"
               >
                 Log In
               </Link>
@@ -125,11 +128,11 @@ export function MarketingHeader() {
           </button>
         </div>
 
-        {/* Always rendered so it can animate; `invisible` removes it from the tab order and the accessibility tree while closed. */}
+        {/* Always rendered so it can animate. `invisible` removes it from the tab order and the accessibility tree while closed; the visibility change is instant on open (so focus can move in) and delayed on close (so the fade finishes). */}
         <nav
           id="marketing-menu"
           aria-label="Site menu"
-          className={`md:hidden absolute top-full inset-x-0 bg-slate-900 border-b border-slate-800 shadow-xl px-4 py-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none'}`}
+          className={`md:hidden absolute top-full inset-x-0 bg-slate-900 border-b border-slate-800 shadow-xl px-4 py-2 ease-out [transition-property:opacity,transform,visibility] [transition-duration:200ms,200ms,0s] motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none [transition-delay:0s,0s,200ms]'}`}
         >
           <ul>
             {NAV_LINKS.map((l, i) => (
@@ -145,7 +148,7 @@ export function MarketingHeader() {
               </li>
             ))}
             {!isLoading && !user && (
-              <li className="min-[380px]:hidden border-t border-slate-800 mt-1 pt-1">
+              <li className="min-[420px]:hidden border-t border-slate-800 mt-1 pt-1">
                 <Link
                   href="/login"
                   className="flex items-center min-h-11 px-2 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"

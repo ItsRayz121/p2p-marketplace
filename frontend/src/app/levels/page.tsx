@@ -42,7 +42,7 @@ const KYC_TIERS: KycTier[] = [
     level: 'Level 1',
     name: 'Basic KYC',
     Icon: ShieldCheck,
-    accent: 'text-blue-500',
+    accent: 'text-blue-700 dark:text-blue-300',
     bg: 'bg-blue-500/10',
     requirements: ['National ID (front & back) or passport photo page', 'A simple selfie'],
     benefits: [
@@ -55,7 +55,7 @@ const KYC_TIERS: KycTier[] = [
     level: 'Level 2',
     name: 'Enhanced KYC',
     Icon: ShieldPlus,
-    accent: 'text-amber-500',
+    accent: 'text-amber-700 dark:text-amber-400',
     bg: 'bg-amber-500/10',
     requirements: ['Everything in Basic', '2 or more social media profile links', 'Short video verification'],
     benefits: [
@@ -80,9 +80,9 @@ interface BadgeTier {
 
 const BADGE_TIERS: BadgeTier[] = [
   { name: 'Bronze',  Icon: Medal,       color: 'text-amber-700 dark:text-amber-300',  bg: 'bg-amber-500/10 dark:bg-amber-950/30', border: 'border-amber-500/40',  minTrades: 0,   minRate: 0,    blurb: 'Every verified trader starts here.' },
-  { name: 'Silver',  Icon: CheckCircle, color: 'text-slate-500',  bg: 'bg-slate-100 dark:bg-slate-800/40', border: 'border-slate-300', minTrades: 5,   minRate: 0.80, blurb: 'You are an active, reliable trader.' },
-  { name: 'Gold',    Icon: Star,        color: 'text-yellow-600 dark:text-yellow-400', bg: 'bg-yellow-500/10 dark:bg-yellow-900/20', border: 'border-yellow-500/40', minTrades: 50,  minRate: 0.90, blurb: 'A trusted, high-volume trader.' },
-  { name: 'Diamond', Icon: Trophy,      color: 'text-cyan-600 dark:text-cyan-400',   bg: 'bg-cyan-500/10 dark:bg-cyan-900/20', border: 'border-cyan-500/40',   minTrades: 200, minRate: 0.95, blurb: 'Among the top traders on RupChain.' },
+  { name: 'Silver',  Icon: CheckCircle, color: 'text-slate-700 dark:text-slate-300',  bg: 'bg-slate-100 dark:bg-slate-800/40', border: 'border-slate-300', minTrades: 5,   minRate: 0.80, blurb: 'You are an active, reliable trader.' },
+  { name: 'Gold',    Icon: Star,        color: 'text-yellow-800 dark:text-yellow-400', bg: 'bg-yellow-500/10 dark:bg-yellow-900/20', border: 'border-yellow-500/40', minTrades: 50,  minRate: 0.90, blurb: 'A trusted, high-volume trader.' },
+  { name: 'Diamond', Icon: Trophy,      color: 'text-cyan-800 dark:text-cyan-400',   bg: 'bg-cyan-500/10 dark:bg-cyan-900/20', border: 'border-cyan-500/40',   minTrades: 200, minRate: 0.95, blurb: 'Among the top traders on RupChain.' },
   { name: 'Elite',   Icon: Gem,         color: 'text-purple-700 dark:text-purple-300', bg: 'bg-purple-500/10 dark:bg-purple-900/20', border: 'border-purple-500/40', minTrades: 500, minRate: 0.98, blurb: 'The highest tier — elite reputation.' },
 ]
 

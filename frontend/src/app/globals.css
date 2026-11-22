@@ -381,3 +381,18 @@
   content: attr(data-placeholder); float: left; color: rgb(var(--color-text-muted));
   pointer-events: none; height: 0;
 }
+
+/* ─── Accessible status text colours ─────────────────────────────────────────
+   The brand/status hexes in tailwind.config.ts (#2563eb, #10b981, #ef4444, #d97706) are
+   fine as fills but fail WCAG AA as small text (2.2–3.8:1 on white and on dark surfaces).
+   Only the TEXT utilities are remapped here, so buttons, badges and other fills keep the
+   brand look. `html` raises specificity above the generated utilities. Opacity variants
+   (text-success/80) and explicit shades (text-emerald-600) are not affected. */
+html .text-primary { color: #1d4ed8; }
+html .text-success { color: #065f46; }
+html .text-warning { color: #92400e; }
+html .text-danger  { color: #b91c1c; }
+html.dark .text-primary { color: #93c5fd; }
+html.dark .text-success { color: #6ee7b7; }
+html.dark .text-warning { color: #fbbf24; }
+html.dark .text-danger  { color: #fca5a5; }
