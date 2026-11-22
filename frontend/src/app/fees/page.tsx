@@ -140,9 +140,9 @@ export default function FeesPage() {
 
       {/* Crypto Gas Fees */}
       <section>
-        <h2 className="text-lg font-bold text-text-primary mb-3">Crypto Gas Fees (Instant Gas Buy)</h2>
+        <h2 className="text-lg font-bold text-text-primary mb-3">Crypto Gas Fees</h2>
         <p className="text-sm text-text-muted mb-3">
-          When you buy gas instantly you pay the live on-chain value of the gas tokens plus a flat
+          When you buy gas you pay the live on-chain value of the gas tokens plus a flat
           platform service fee that depends on the network. The exact total is always shown before you confirm.
         </p>
         {gasChains.length > 0 ? (

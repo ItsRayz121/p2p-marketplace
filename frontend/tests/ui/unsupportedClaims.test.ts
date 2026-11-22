@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+
+// The backend has no priority-support tier, no KYC-based featured-trader eligibility,
+// no KYC-linked trust-score boost, and no recorded review-time data. Public copy must
+// not promise them. If one of these becomes a real feature, update this list with it.
+const BANNED = [
+  /priority customer support/i,
+  /featured trader eligibility/i,
+  /faster badge progression/i,
+  /usually (within )?30\s*[–-]\s*60/i,
+  /typically takes 1\s*[–-]\s*2 business days/i,
+  /Instant Gas Buy/i,
+]
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) walk(p, out)
+    else if (/\.(tsx?|mdx?)$/.test(e.name)) out.push(p)
+  }
+  return out
+}
+
+describe('public copy contains no unsupported claims', () => {
+  const files = walk(path.join(process.cwd(), 'src'))
+  for (const re of BANNED) {
+    it(`no source file contains ${re}`, () => {
+      const hits = files.filter((f) => re.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(process.cwd(), f))
+      expect(hits).toEqual([])
+    })
+  }
+})

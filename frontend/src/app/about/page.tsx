@@ -13,9 +13,9 @@ const FEATURES = [
   { Icon: ShieldCheck,     title: 'Trade Protection',      desc: 'All trades are monitored by RupChain. Crypto is only released after the seller confirms payment receipt.' },
   { Icon: CreditCard,      title: 'Local Payments',        desc: 'Pay and receive with local methods such as JazzCash, Easypaisa, and bank transfer.' },
   { Icon: Coins,           title: 'Community Tokens',      desc: 'Trade BKR, SIDRA, and other community tokens directly with verified counterparties.' },
-  { Icon: ShieldCheck,     title: 'KYC Verified',          desc: 'Our KYC system ensures all traders are verified, creating a trusted community.' },
+  { Icon: ShieldCheck,     title: 'KYC Verified',          desc: 'Traders who post ads complete KYC verification first, adding accountability to the marketplace.' },
   { Icon: BadgeDollarSign, title: 'Zero P2P Trading Fees', desc: '0% maker and taker fees on all P2P trades.' },
-  { Icon: Fuel,            title: 'Crypto Gas Fees',       desc: 'Top up gas fees on any chain instantly by paying with PKR through JazzCash or Easypaisa.' },
+  { Icon: Fuel,            title: 'Crypto Gas Fees',       desc: 'Top up gas fees on supported chains by paying with PKR through JazzCash or Easypaisa.' },
   { Icon: TrendingUp,      title: 'Real-time Prices',      desc: 'Live market rates ensure you always get a fair deal based on current market conditions.' },
 ]
 

@@ -171,7 +171,7 @@ export function renderGasCard(p: GasCardProps) {
           zIndex: 1,
         }}
       >
-        <span style={{ fontSize: 20, color: '#fcd34d', fontWeight: 600 }}>Instant delivery · Tap to top up</span>
+        <span style={{ fontSize: 20, color: '#fcd34d', fontWeight: 600 }}>Tap to top up</span>
         <span style={{ fontSize: 20, color: 'rgba(148,163,184,0.7)', fontWeight: 600 }}>rupchain.com</span>
       </div>
     </div>

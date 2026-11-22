@@ -268,7 +268,7 @@ function GasOrderTrackingPageInner() {
 
           {order.status === 'payment_uploaded' && (
             <div className="mb-4 p-3 rounded-lg bg-warning/10 border border-warning/20 text-sm text-warning">
-              Your payment is under review. An admin will verify and release your gas shortly (usually 30–60 min during business hours).
+              Your payment is under review. An admin will verify your payment and then release your gas.
             </div>
           )}
 

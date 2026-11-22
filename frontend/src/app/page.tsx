@@ -230,7 +230,7 @@ export default async function HomePage() {
                 </span>
               </h1>
               <p className="mt-4 text-lg text-slate-300 max-w-md">
-                Protected P2P trading, instant cross-chain gas top-ups, and community tokens —
+                Protected P2P trading, cross-chain gas top-ups, and community tokens —
                 all in one place. Pay with local methods like JazzCash, Easypaisa, or bank transfer, or with USDT.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 mt-6">

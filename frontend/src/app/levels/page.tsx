@@ -60,9 +60,6 @@ const KYC_TIERS: KycTier[] = [
     requirements: ['Everything in Basic', '2 or more social media profile links', 'Short video verification'],
     benefits: [
       'Daily limit raised to PKR 200,000',
-      'Higher Trust Score & faster badge progression',
-      'Priority customer support',
-      'Featured trader eligibility',
     ],
     dailyLimit: 'PKR 200,000 / day',
   },

@@ -29,8 +29,8 @@ export async function generateMetadata(
   const sym = token.toUpperCase()
   const name = (await chainName(slug)) ?? slug.replace(/(^|[-\s])\w/g, (m) => m.toUpperCase())
   return buildMeta(
-    `${sym} Gas on ${name} — Top Up Instantly | RupChain`,
-    `Top up ${sym} gas on ${name} with RupChain. Pay with JazzCash, Easypaisa, or USDT — instant delivery.`,
+    `${sym} Gas on ${name} — Top Up | RupChain`,
+    `Top up ${sym} gas on ${name} with RupChain. Pay with JazzCash, Easypaisa, or USDT.`,
     `/gas/${slug}/${token.toLowerCase()}`,
     { ogImage: false }, // this route ships its own opengraph-image (live gas price)
   )

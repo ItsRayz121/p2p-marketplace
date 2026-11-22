@@ -28,8 +28,8 @@ export async function generateMetadata({ params }: { params: Promise<{ chain: st
   const slug = chain.toLowerCase()
   const name = (await chainName(slug)) ?? slug.replace(/(^|[-\s])\w/g, (m) => m.toUpperCase())
   return buildMeta(
-    `${name} Gas Fees — Top Up Instantly | RupChain`,
-    `Buy ${name} gas fees on RupChain. Pay with JazzCash, Easypaisa, or USDT — instant delivery, no wallet connect.`,
+    `${name} Gas Fees — Top Up | RupChain`,
+    `Buy ${name} gas fees on RupChain. Pay with JazzCash, Easypaisa, or USDT — no wallet connect.`,
     `/gas/${slug}`,
     { ogImage: false }, // this route ships its own opengraph-image (live gas price)
   )

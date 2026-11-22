@@ -22,7 +22,7 @@ export function GasPkrReviewStep() {
           </svg>
         </div>
         <p className="text-base font-bold text-text-primary mb-1">Proof Submitted!</p>
-        <p className="text-sm text-text-muted">Our team is reviewing your payment. Gas will be released after verification (usually within 30–60 minutes during business hours).</p>
+        <p className="text-sm text-text-muted">Our team is reviewing your payment. Gas will be released after verification.</p>
       </div>
 
       <div className="bg-surface-alt rounded-xl p-4">

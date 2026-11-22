@@ -76,15 +76,14 @@ function TierCard({
             <li className="flex gap-2"><span className="text-success">✓</span> National ID (front &amp; back) or passport photo page</li>
             <li className="flex gap-2"><span className="text-success">✓</span> Simple selfie</li>
             <li className="flex gap-2"><span className="text-success">✓</span> Unlocks posting ads (not needed to trade or buy gas)</li>
-            <li className="flex gap-2"><span className="text-success">✓</span> Daily limit: PKR 50,000</li>
+            <li className="flex gap-2"><span className="text-success">✓</span> Standard daily limit</li>
           </>
         ) : (
           <>
             <li className="flex gap-2"><span className="text-success">✓</span> Everything in Basic</li>
             <li className="flex gap-2"><span className="text-success">✓</span> WhatsApp number + your trading community link</li>
             <li className="flex gap-2"><span className="text-success">✓</span> Optional: video, social profiles, trusted reference</li>
-            <li className="flex gap-2"><span className="text-success">✓</span> Daily limit: PKR 200,000</li>
-            <li className="flex gap-2"><span className="text-success">✓</span> Higher trust score + faster badge progression</li>
+            <li className="flex gap-2"><span className="text-success">✓</span> Higher daily limit than Basic</li>
           </>
         )}
       </ul>
@@ -469,16 +468,13 @@ export default function KycPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-base font-bold text-text-primary">Want to post ads? Upgrade to Level 2</p>
-                  <p className="text-sm text-text-muted">Required to become a maker. Higher limits + better trust score too.</p>
+                  <p className="text-sm text-text-muted">Required to become a maker. Higher daily limits too.</p>
                 </div>
                 <Badge variant="gold" size="sm">Optional</Badge>
               </div>
               <div className="space-y-2">
                 {[
                   ...(enhancedDailyLimit !== null ? [`Daily limit increases to PKR ${enhancedDailyLimit.toLocaleString('en-US')}`] : []),
-                  'Higher trust score + faster badge progression',
-                  'Priority customer support',
-                  'Featured trader eligibility',
                 ].map((b) => (
                   <div key={b} className="flex items-center gap-2">
                     <div className="w-4 h-4 rounded-full bg-primary/10 text-primary flex items-center justify-center flex-shrink-0">
@@ -610,7 +606,7 @@ export default function KycPage() {
                 </ul>
               </div>
             </div>
-            <p className="text-xs text-text-muted">Review typically takes 1–2 business days. Ensure photos are well-lit and all text is readable.</p>
+            <p className="text-xs text-text-muted">Ensure photos are well-lit and all text is readable.</p>
           </div>
 
           <h2 className="text-base font-semibold text-text-primary">Start with Level 1</h2>

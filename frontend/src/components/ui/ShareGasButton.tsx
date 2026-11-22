@@ -40,7 +40,7 @@ export function ShareGasButton({
   const priceBit = scoped && priceUsd && priceUsd > 0 ? ` (~$${priceUsd.toFixed(4)}/${tokenSymbol})` : ''
   const text = scoped
     ? `Top up ${tokenName ?? tokenSymbol} gas on ${chainName}${priceBit} in seconds — pay with JazzCash, Easypaisa or USDT on RupChain.`
-    : `Buy ${chainName} gas fees instantly on RupChain — pay with JazzCash, Easypaisa or USDT.`
+    : `Buy ${chainName} gas fees on RupChain — pay with JazzCash, Easypaisa or USDT.`
 
   const handleShare = async () => {
     hapticSelection()
