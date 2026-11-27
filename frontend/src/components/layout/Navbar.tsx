@@ -46,31 +46,31 @@ const NAV_ITEMS: { href: string; Icon: React.ElementType; label: string; shortLa
 
 // Grouped by usage & mental model: Home → Trading → Social → Account → Support.
 // A divider is rendered whenever `group` changes (see render below).
-const DROPDOWN_ITEMS: { href: string; Icon: React.ElementType; label: string; iconCls: string; bgCls: string; group: string }[] = [
+const DROPDOWN_ITEMS: { href: string; Icon: React.ElementType; label: string; group: string }[] = [
   // Home
-  { href: '/dashboard',   Icon: LayoutGrid,        label: 'Dashboard',        iconCls: 'text-blue-500',    bgCls: 'bg-blue-500/10',   group: 'home'    },
+  { href: '/dashboard',   Icon: LayoutGrid,        label: 'Dashboard',        group: 'home'    },
   // Trading — highest-frequency daily actions
-  { href: '/wallet',      Icon: Wallet,            label: 'Wallet & Payment Methods', iconCls: 'text-violet-500',  bgCls: 'bg-violet-500/10', group: 'trading' },
-  { href: '/orders',      Icon: ClipboardList,     label: 'My Trades',        iconCls: 'text-emerald-500', bgCls: 'bg-emerald-500/10',group: 'trading' },
-  { href: '/my-ads',      Icon: Tag,               label: 'My Ads',           iconCls: 'text-cyan-500',    bgCls: 'bg-cyan-500/10',   group: 'trading' },
+  { href: '/wallet',      Icon: Wallet,            label: 'Wallet & Payment Methods', group: 'trading' },
+  { href: '/orders',      Icon: ClipboardList,     label: 'My Trades',        group: 'trading' },
+  { href: '/my-ads',      Icon: Tag,               label: 'My Ads',           group: 'trading' },
   // Growth & Social
   // Airdrop tab intentionally hidden — points accrue silently in the background
   // (see backend `airdrop_accrual_enabled`). Restore this line when the airdrop
   // is revealed and `airdrop_enabled` is flipped ON.
-  { href: '/referral',    Icon: Gift,              label: 'Referral',         iconCls: 'text-pink-500',    bgCls: 'bg-pink-500/10',   group: 'social'  },
-  { href: '/leaderboard', Icon: Trophy,            label: 'Leaderboard',      iconCls: 'text-yellow-500',  bgCls: 'bg-yellow-500/10', group: 'social'  },
-  { href: '/markets',     Icon: LineChart,         label: 'Markets',          iconCls: 'text-indigo-500',  bgCls: 'bg-indigo-500/10', group: 'social'  },
+  { href: '/referral',    Icon: Gift,              label: 'Referral',         group: 'social'  },
+  { href: '/leaderboard', Icon: Trophy,            label: 'Leaderboard',      group: 'social'  },
+  { href: '/markets',     Icon: LineChart,         label: 'Markets',          group: 'social'  },
   // Account — set-and-forget
-  { href: '/kyc',         Icon: ShieldCheck,       label: 'KYC Verification', iconCls: 'text-amber-500',   bgCls: 'bg-amber-500/10',  group: 'account' },
-  { href: '/settings',    Icon: Settings,          label: 'Settings',         iconCls: 'text-slate-500',   bgCls: 'bg-slate-400/10',  group: 'account' },
+  { href: '/kyc',         Icon: ShieldCheck,       label: 'KYC Verification', group: 'account' },
+  { href: '/settings',    Icon: Settings,          label: 'Settings',         group: 'account' },
 ]
 
 // Low-frequency destinations shown as one compact row at the foot of the dropdown (instead of
 // three full-width rows) — still one tap away, but the menu stays short.
-const QUICK_LINKS: { href: string; Icon: React.ElementType; label: string; iconCls: string }[] = [
-  { href: '/favorites', Icon: Heart,      label: 'Favorites', iconCls: 'text-red-500' },
-  { href: '/help',      Icon: HelpCircle, label: 'Help',      iconCls: 'text-sky-500' },
-  { href: '/community', Icon: Users,      label: 'Community', iconCls: 'text-teal-500' },
+const QUICK_LINKS: { href: string; Icon: React.ElementType; label: string }[] = [
+  { href: '/favorites', Icon: Heart,      label: 'Favorites' },
+  { href: '/help',      Icon: HelpCircle, label: 'Help' },
+  { href: '/community', Icon: Users,      label: 'Community' },
 ]
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -129,13 +129,13 @@ export default function Navbar() {
     const items = DROPDOWN_ITEMS.map((it) => ({ ...it, badge: 0 }))
     if (airdropOn) {
       const ri = items.findIndex((it) => it.href === '/referral')
-      const airdrop = { href: '/points', Icon: Sparkles, label: 'Points & Tasks', iconCls: 'text-fuchsia-500', bgCls: 'bg-fuchsia-500/10', group: 'social', badge: 0 }
+      const airdrop = { href: '/points', Icon: Sparkles, label: 'Points & Tasks', group: 'social', badge: 0 }
       items.splice(ri >= 0 ? ri + 1 : items.length, 0, airdrop)
     }
     if (!msgSummary?.enabled) return items
     const badge = msgSummary.activeTrades || msgSummary.unreadThreads || 0
     const idx = items.findIndex((it) => it.href === '/my-ads')
-    const messaging = { href: '/messages', Icon: MessageSquare, label: 'Messaging', iconCls: 'text-indigo-500', bgCls: 'bg-indigo-500/10', group: 'trading', badge }
+    const messaging = { href: '/messages', Icon: MessageSquare, label: 'Messaging', group: 'trading', badge }
     if (idx >= 0) items.splice(idx + 1, 0, messaging)
     else items.push(messaging)
     return items
@@ -161,7 +161,7 @@ export default function Navbar() {
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 flex-shrink-0">
             <BrandLogo size={40} className="w-10 h-10" priority />
-            <span className="hidden sm:block font-black text-xl text-text-primary tracking-normal leading-none">
+            <span className="hidden sm:block font-semibold text-xl text-text-primary tracking-[-0.01em] leading-none">
               RupChain
             </span>
           </Link>
@@ -177,7 +177,7 @@ export default function Navbar() {
                   className={cn(
                     'flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors',
                     active
-                      ? 'text-blue-700 dark:text-blue-300 bg-primary/10'
+                      ? 'text-primary bg-primary/10'
                       : 'text-text-secondary hover:text-text-primary hover:bg-surface-alt',
                   )}
                 >
@@ -200,13 +200,13 @@ export default function Navbar() {
                   href="/login"
                   className="hidden sm:inline-flex items-center px-3 py-1.5 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors"
                 >
-                  Login
+                  Log in
                 </Link>
                 <Link
                   href="/register"
                   className="inline-flex items-center px-4 py-1.5 text-sm font-medium bg-primary text-white rounded-lg hover:bg-primary-hover transition-colors"
                 >
-                  Register
+                  Sign up
                 </Link>
               </>
             ) : (
@@ -268,16 +268,14 @@ export default function Navbar() {
                         <p className="text-xs text-text-muted truncate mt-0.5">{user.email}</p>
                       </div>
 
-                      {dropdownItems.map(({ href, Icon, label, iconCls, bgCls, group, badge }, i) => (
+                      {dropdownItems.map(({ href, Icon, label, group, badge }, i) => (
                         <Fragment key={href}>
                           {i > 0 && group !== dropdownItems[i - 1].group && (
                             <DropdownMenu.Separator className="my-0.5 h-px bg-border" />
                           )}
                           <DropdownMenu.Item asChild>
                             <Link href={href} className={dropdownItemCls}>
-                              <span className={cn('flex items-center justify-center w-6 h-6 rounded-md flex-shrink-0', bgCls)}>
-                                <Icon className={cn('w-3.5 h-3.5', iconCls)} aria-hidden />
-                              </span>
+                              <Icon className="w-4 h-4 flex-shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden />
                               {label}
                               {badge > 0 && (
                                 <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[10px] font-bold">
@@ -292,10 +290,10 @@ export default function Navbar() {
                       <DropdownMenu.Separator className="my-0.5 h-px bg-border" />
 
                       <div className="grid grid-cols-3 gap-0.5 px-1 py-0.5" role="group" aria-label="Quick links">
-                        {QUICK_LINKS.map(({ href, Icon, label, iconCls }) => (
+                        {QUICK_LINKS.map(({ href, Icon, label }) => (
                           <DropdownMenu.Item key={href} asChild>
                             <Link href={href} className="flex flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[11px] font-medium text-text-secondary hover:bg-surface-alt hover:text-text-primary cursor-pointer outline-none focus:bg-surface-alt transition-colors">
-                              <Icon className={cn('w-4 h-4', iconCls)} aria-hidden />
+                              <Icon className="w-4 h-4 text-text-muted" strokeWidth={1.75} aria-hidden />
                               {label}
                             </Link>
                           </DropdownMenu.Item>

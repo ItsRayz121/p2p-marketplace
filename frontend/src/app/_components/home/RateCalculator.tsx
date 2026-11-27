@@ -65,10 +65,10 @@ function parseAmount(v: string): number | null {
 // ─── Shared UI primitives ────────────────────────────────────────────────────────
 
 const INPUT_CLS =
-  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary/50'
+  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-teal/50'
 
 const SELECT_CLS =
-  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none cursor-pointer'
+  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-teal/50 appearance-none cursor-pointer'
 
 function UnitToggle({
   label,
@@ -93,8 +93,8 @@ function UnitToggle({
           type="button"
           onClick={() => onChange(u)}
           aria-pressed={value === u}
-          className={`min-h-11 min-w-11 sm:min-w-0 px-3 py-1 text-xs font-semibold rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 sm:min-h-0 sm:px-2.5 ${
-            value === u ? 'bg-primary text-white' : 'text-slate-300 hover:text-white'
+          className={`min-h-11 min-w-11 sm:min-w-0 px-3 py-1 text-xs font-semibold rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 sm:min-h-0 sm:px-2.5 ${
+            value === u ? 'bg-brand-teal text-brand-navy' : 'text-slate-300 hover:text-white'
           }`}
         >
           {renderLabel ? renderLabel(u) : u}
@@ -440,7 +440,7 @@ function RateFooter({
       {visible.map((l) => (
         <div key={l} className="flex items-center gap-2">
           {/* Static on purpose: a pulsing dot reads as "live", but this is a snapshot. Amber once it's old. */}
-          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${stale ? 'bg-amber-400' : 'bg-green-400'}`} />
+          <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${stale ? 'bg-amber-400' : 'bg-brand-teal'}`} />
           <p className="text-xs text-slate-300">
             Avg rate: <span className="font-semibold text-white">{l}</span>
           </p>
@@ -456,7 +456,7 @@ function RateFooter({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-white/5 backdrop-blur-sm rounded-xl border border-white/10 p-6 shadow-card-lg">
+    <div className="rounded-2xl border border-white/10 bg-[#102233] p-5 shadow-[0_32px_64px_-32px_rgb(0_0_0/0.7)] sm:p-6">
       {children}
     </div>
   )
@@ -524,8 +524,8 @@ export function RateCalculator() {
   return (
     <Shell>
       <div className="mb-4">
-        <h2 className="text-base font-semibold text-white">RupChain Market Calculator</h2>
-        <p className="mt-0.5 text-xs text-slate-400">Average rates are based on active RupChain listings.</p>
+        <h2 className="text-base font-semibold text-white">Market rate calculator</h2>
+        <p className="mt-1 text-sm text-slate-300">Averages across active RupChain listings</p>
         {status === 'ready' && data && (
           <div className="mt-2 flex items-center justify-between gap-3">
             <p className={`text-[11px] ${stale ? 'text-amber-300' : 'text-slate-500'}`}>
@@ -551,7 +551,7 @@ export function RateCalculator() {
               aria-disabled={refreshing}
               aria-busy={refreshing}
               aria-label="Refresh rates"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 aria-disabled:opacity-60 sm:h-8 sm:w-8"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 aria-disabled:opacity-60 sm:h-8 sm:w-8"
             >
               <RefreshCw size={14} aria-hidden className={refreshing ? 'animate-spin' : ''} />
             </button>
@@ -571,16 +571,17 @@ export function RateCalculator() {
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 sm:min-h-0 ${
+            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 sm:min-h-0 ${
               tab === key
-                ? 'bg-primary text-white'
+                ? 'bg-brand-teal text-brand-navy'
                 : 'bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10'
             }`}
             aria-pressed={tab === key}
           >
             <Icon size={14} aria-hidden />
-            <span className="hidden sm:inline">{label}</span>
-            <span className="sm:hidden">{short}</span>
+            {/* The panel is ~29rem wide even on desktop, so the short label is the one that fits; the full name stays for screen readers. */}
+            <span aria-hidden>{short}</span>
+            <span className="sr-only">{label}</span>
           </button>
         ))}
       </div>
@@ -600,7 +601,7 @@ export function RateCalculator() {
           <button
             type="button"
             onClick={() => void load(false)}
-            className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/70"
+            className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70"
           >
             <RefreshCw size={13} aria-hidden /> Retry
           </button>

@@ -9,7 +9,7 @@ import { useAuthStore } from '@/store/auth.store'
 
 // Lightweight header for public marketing pages (homepage). Unlike the
 // platform Navbar it has no notification polling or Web3 context, so it can
-// render outside the (platform) layout. Guests get Login / Get Started CTAs;
+// render outside the (platform) layout. Guests get Log in / Sign up CTAs;
 // authenticated users get a single Dashboard link.
 const NAV_LINKS = [
   { href: '/marketplace', label: 'Marketplace' },
@@ -70,7 +70,7 @@ export function MarketingHeader() {
   }, [open, close])
 
   return (
-    <header className="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-slate-800">
+    <header className="sticky top-0 z-40 bg-brand-navy border-b border-white/10">
       <div
         ref={wrapRef}
         onBlur={(e) => { if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false) }}
@@ -78,16 +78,16 @@ export function MarketingHeader() {
         <Link href="/" className="flex items-center gap-2 flex-shrink-0 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0" aria-label="RupChain home">
           <BrandLogo size={32} className="w-8 h-8" />
           {/* Wordmark is hidden only on the narrowest phones so the actions fit; the link keeps its aria-label. */}
-          <span className="font-black text-lg text-white max-[359px]:hidden">RupChain</span>
+          <span className="text-lg font-semibold tracking-[-0.01em] text-white max-[359px]:hidden">RupChain</span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-6" aria-label="Main">
+        <nav className="hidden md:flex items-center gap-7" aria-label="Main">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={isActive(pathname, l.href) ? 'page' : undefined}
-              className={`text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-slate-300 hover:text-white'}`}
+              className={`text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-white/70 hover:text-white'}`}
             >
               {l.label}
             </Link>
@@ -95,31 +95,31 @@ export function MarketingHeader() {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <ThemeToggle className="text-slate-300 hover:text-white hover:bg-slate-800 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center" />
+          <ThemeToggle className="text-white/70 hover:text-white hover:bg-white/5 min-w-11 min-h-11 sm:min-w-0 sm:min-h-0 inline-flex items-center justify-center" />
           {/* While auth hydrates, reserve space without flashing the wrong CTA */}
           {isLoading ? (
             <div className="w-24 min-[420px]:w-28 sm:w-36 h-9" aria-hidden />
           ) : user ? (
             <Link
               href="/dashboard"
-              className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors"
+              className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
             >
-              Go to Dashboard
+              Go to dashboard
             </Link>
           ) : (
             <>
-              {/* On narrow phones (under 420px) Log In moves into the menu so the bar never overflows. */}
+              {/* On narrow phones (under 420px) Log in moves into the menu so the bar never overflows. */}
               <Link
                 href="/login"
-                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-semibold text-slate-200 hover:text-white transition-colors max-[419px]:hidden"
+                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-medium text-white/80 hover:text-white transition-colors max-[419px]:hidden"
               >
-                Log In
+                Log in
               </Link>
               <Link
                 href="/register"
-                className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-primary text-white text-sm font-bold rounded-lg hover:bg-primary-hover transition-colors shadow-lg shadow-primary/30"
+                className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
               >
-                Get Started
+                Sign up
               </Link>
             </>
           )}
@@ -130,7 +130,7 @@ export function MarketingHeader() {
             aria-expanded={open}
             aria-controls="marketing-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
-            className="md:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="md:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {open ? <X className="w-5 h-5" aria-hidden /> : <Menu className="w-5 h-5" aria-hidden />}
           </button>
@@ -140,7 +140,7 @@ export function MarketingHeader() {
         <nav
           id="marketing-menu"
           aria-label="Site menu"
-          className={`md:hidden absolute top-full inset-x-0 bg-slate-900 border-b border-slate-800 shadow-xl px-4 py-2 ease-out [transition-property:opacity,transform,visibility] [transition-duration:200ms,200ms,0s] motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none [transition-delay:0s,0s,200ms]'}`}
+          className={`md:hidden absolute top-full inset-x-0 bg-brand-navy border-b border-white/10 shadow-card-lg px-4 py-2 ease-out [transition-property:opacity,transform,visibility] [transition-duration:200ms,200ms,0s] motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none [transition-delay:0s,0s,200ms]'}`}
         >
           <ul>
             {NAV_LINKS.map((l, i) => (
@@ -149,19 +149,19 @@ export function MarketingHeader() {
                   ref={i === 0 ? firstLinkRef : undefined}
                   href={l.href}
                   aria-current={isActive(pathname, l.href) ? 'page' : undefined}
-                  className={`flex items-center min-h-11 px-2 rounded-lg text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${isActive(pathname, l.href) ? 'text-white bg-slate-800' : 'text-slate-200 hover:text-white hover:bg-slate-800'}`}
+                  className={`flex items-center min-h-11 px-2 rounded-lg text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${isActive(pathname, l.href) ? 'text-white bg-white/10' : 'text-white/80 hover:text-white hover:bg-white/5'}`}
                 >
                   {l.label}
                 </Link>
               </li>
             ))}
             {!isLoading && !user && (
-              <li className="min-[420px]:hidden border-t border-slate-800 mt-1 pt-1">
+              <li className="min-[420px]:hidden border-t border-white/10 mt-1 pt-1">
                 <Link
                   href="/login"
-                  className="flex items-center min-h-11 px-2 rounded-lg text-base font-medium text-slate-200 hover:text-white hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                  className="flex items-center min-h-11 px-2 rounded-lg text-base font-medium text-white/80 hover:text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
-                  Log In
+                  Log in
                 </Link>
               </li>
             )}

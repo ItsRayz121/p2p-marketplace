@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
+import { IBM_Plex_Sans } from 'next/font/google'
 import './globals.css'
 import Providers from '@/components/providers/Providers'
 import Toaster from '@/components/providers/Toaster'
@@ -10,6 +11,17 @@ import { THEME_SCRIPT } from '@/lib/theme'
 import { TELEGRAM_DETECT_SCRIPT } from '@/lib/telegram'
 
 const GA_ID = 'G-8RBC5X1N38'
+
+// IBM Plex Sans: an exact, plainspoken face with clear tabular figures for
+// rates and amounts. next/font downloads it at build time and serves it from
+// our own origin, so visitors make no request to Google. `display: swap` keeps
+// text visible on slow links while the font arrives.
+const plexSans = IBM_Plex_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-sans',
+})
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com'
 
@@ -103,7 +115,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     // suppressHydrationWarning: the anti-FOUC script adds/removes .dark on
     // <html> before React hydrates, which would otherwise cause a mismatch.
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={plexSans.variable} suppressHydrationWarning>
       {/* overflow-x-clip on <body> is the app-wide horizontal-overflow backstop:
           it covers EVERY route — including standalone ones outside the platform
           shell (/gas, /leaderboard, /admin, auth) — so no page can ever scroll

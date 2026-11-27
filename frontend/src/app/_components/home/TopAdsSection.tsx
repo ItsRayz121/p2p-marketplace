@@ -44,7 +44,7 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
   const ctaHref = `/marketplace/listings/${ad.id}`
 
   return (
-    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none flex flex-col`}>
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-5 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none flex flex-col`}>
       <div className="flex items-center gap-2 mb-3">
         <UserAvatar name={sellerName} avatarUrl={seller?.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
@@ -76,7 +76,7 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
       </div>
 
       {price ? (
-        <p className="text-2xl font-bold text-text-primary">
+        <p className="text-2xl font-semibold tabular-nums tracking-[-0.01em] text-text-primary">
           {price}
           <span className="text-sm font-normal text-text-secondary ml-1">/ {ad.coin}</span>
         </p>
@@ -170,7 +170,7 @@ function CtmListingCard({ listing }: { listing: CtmTopListing }) {
   const accent = isTraderSelling ? 'border-l-emerald-500' : 'border-l-blue-500'
   const ctaColor = isTraderSelling ? 'bg-green-700 hover:bg-green-800' : 'bg-red-700 hover:bg-red-800'
   return (
-    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-4 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none`}>
+    <div className={`min-w-0 bg-surface shadow-card border border-border border-l-4 ${accent} rounded-xl p-5 hover:shadow-card-md focus-within:border-primary/50 transition-[box-shadow,border-color] duration-150 motion-reduce:transition-none`}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">
@@ -181,7 +181,7 @@ function CtmListingCard({ listing }: { listing: CtmTopListing }) {
             </div>
           </div>
           {price ? (
-            <p className="text-2xl font-bold text-text-primary">
+            <p className="text-2xl font-semibold tabular-nums tracking-[-0.01em] text-text-primary">
               {price}
               <span className="text-sm font-normal text-text-secondary ml-1">/ {symbol}</span>
             </p>
@@ -245,7 +245,7 @@ function GasChainCard({ chain }: { chain: GasChainSummary }) {
   return (
     <Link
       href="/gas"
-      className="bg-surface shadow-card border border-border rounded-xl p-4 hover:shadow-card-md hover:border-primary/30 transition-all flex items-center gap-3"
+      className="bg-surface shadow-card border border-border rounded-xl p-4 hover:shadow-card-md hover:border-border-strong transition-[box-shadow,border-color] duration-150 flex items-center gap-3"
     >
       <EntityLogo type="chain" slug={chain.slug || chain.symbol} size="lg" logoUrl={chain.logoUrl ?? undefined} />
       <div className="min-w-0 flex-1">
@@ -321,33 +321,35 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
 
   // Always expose all three surfaces so the tabs never silently disappear; each
   // tab renders its own empty/CTA state when it has no data.
-  const tabs: { key: MainTab; label: string }[] = [
-    { key: 'usdt', label: 'USDT Marketplace' },
-    { key: 'ctm', label: 'Community Tokens' },
-    { key: 'gas', label: 'Crypto Gas Fees' },
+  const tabs: { key: MainTab; label: string; short: string }[] = [
+    { key: 'usdt', label: 'USDT Marketplace', short: 'USDT' },
+    { key: 'ctm', label: 'Community Tokens', short: 'Tokens' },
+    { key: 'gas', label: 'Crypto Gas Fees', short: 'Gas' },
   ]
 
   const viewAllHref = activeTab === 'ctm' ? '/ctm/listings' : activeTab === 'gas' ? '/gas' : '/marketplace'
   const viewAllLabel = activeTab === 'ctm' ? 'View all tokens' : activeTab === 'gas' ? 'View all gas services' : 'View all offers'
 
   return (
-    <section className="py-12">
+    <section className="bg-canvas py-16 lg:py-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="text-2xl font-bold text-text-primary mb-6">Top Offers</h2>
+        <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-text-primary sm:text-4xl">Top offers</h2>
+        <p className="mt-3 text-base text-text-secondary">Current offers from traders on RupChain</p>
 
-        <div className="flex gap-2 mb-6 flex-wrap">
-          {tabs.map(({ key, label }) => (
+        <div className="mt-8 mb-6 grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface p-1 sm:inline-grid sm:grid-flow-col sm:auto-cols-max">
+          {tabs.map(({ key, label, short }) => (
             <button
               key={key}
               onClick={() => setActiveTab(key)}
               aria-pressed={activeTab === key}
-              className={`px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors [transition-duration:180ms] motion-reduce:transition-none ${
+              className={`whitespace-nowrap px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium rounded-lg transition-colors [transition-duration:180ms] motion-reduce:transition-none ${
                 activeTab === key
-                  ? 'bg-primary text-white'
-                  : 'bg-surface border border-border text-text-secondary hover:bg-surface-alt'
+                  ? 'bg-brand-navy text-white dark:bg-surface-alt'
+                  : 'text-text-secondary hover:bg-surface-alt hover:text-text-primary'
               }`}
             >
-              {label}
+              <span className="sm:hidden" aria-hidden>{short}</span>
+              <span className="max-sm:sr-only">{label}</span>
             </button>
           ))}
         </div>
@@ -411,8 +413,8 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
           <LoadingSkeleton />
         )}
 
-        <div className="mt-6 text-center">
-          <Link href={viewAllHref} className="inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-primary dark:text-blue-300 hover:underline">
+        <div className="mt-8">
+          <Link href={viewAllHref} className="inline-flex items-center gap-2 min-h-11 sm:min-h-0 text-sm font-medium text-primary hover:underline underline-offset-4">
             {viewAllLabel}
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

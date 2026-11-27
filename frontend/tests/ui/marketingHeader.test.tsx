@@ -34,7 +34,7 @@ describe('marketing header mobile menu', () => {
     expect(menu().className).not.toContain('invisible')
     const links = Array.from(menu().querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])
     expect(links).toEqual([
-      ['Marketplace', '/marketplace'], ['Community Tokens', '/ctm'], ['Gas Fees', '/gas'], ['Community', '/community'], ['Log In', '/login'],
+      ['Marketplace', '/marketplace'], ['Community Tokens', '/ctm'], ['Gas Fees', '/gas'], ['Community', '/community'], ['Log in', '/login'],
     ])
     await waitFor(() => expect(document.activeElement).toBe(menu().querySelector('a')))
   })
@@ -72,8 +72,8 @@ describe('marketing header mobile menu', () => {
   it('does not touch sign-in: signed-in users get the dashboard link and no Log In', () => {
     useAuthStore.setState({ user: { id: 'u' } as never, isLoading: false })
     render(<MarketingHeader />)
-    expect(screen.getByRole('link', { name: 'Go to Dashboard' })).toHaveAttribute('href', '/dashboard')
-    expect(screen.queryByRole('link', { name: 'Log In' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute('href', '/dashboard')
+    expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull()
   })
 
   it('uses no animation outside reduced-motion control', () => {

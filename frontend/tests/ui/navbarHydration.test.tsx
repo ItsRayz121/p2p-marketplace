@@ -24,6 +24,6 @@ describe('Navbar first render matches the server', () => {
   it('then shows the signed-in header (bell and account menu) once mounted', async () => {
     render(<Navbar />)
     expect(await screen.findByLabelText('Notifications')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Login' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull()
   })
 })

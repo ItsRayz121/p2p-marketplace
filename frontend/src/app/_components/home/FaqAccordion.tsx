@@ -1,5 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import Link from 'next/link'
+import { ChevronDown } from 'lucide-react'
 
 interface FaqItem {
   question: string
@@ -8,38 +10,51 @@ interface FaqItem {
 
 export function FaqAccordion({ items }: { items: FaqItem[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const baseId = useId()
   const safeItems = items ?? []
 
   if (!safeItems.length) return null
 
   return (
-    <section className="py-12">
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <h2 className="text-2xl font-bold text-text-primary mb-6">Frequently Asked Questions</h2>
-        <div className="space-y-2">
-          {safeItems.map((item, i) => (
-            <div key={i} className="border border-border rounded-lg overflow-hidden">
-              <button
-                className="w-full flex items-center justify-between px-4 py-3 text-left text-sm font-medium text-text-primary hover:bg-surface transition-colors"
-                onClick={() => setOpenIndex(openIndex === i ? null : i)}
-                aria-expanded={openIndex === i}
-              >
-                <span>{item.question}</span>
-                <svg
-                  className={`w-4 h-4 flex-shrink-0 text-text-muted transition-transform ${openIndex === i ? 'rotate-180' : ''}`}
-                  fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
-              {openIndex === i && (
-                <div className="px-4 pb-4 text-sm text-text-secondary bg-surface/50">
-                  {item.answer}
-                </div>
-              )}
-            </div>
-          ))}
+    <section className="border-t border-border bg-surface py-16 lg:py-24">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:px-8">
+        <div>
+          <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-text-primary sm:text-4xl">
+            Frequently asked questions
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-text-secondary">
+            Something not covered here? The <Link href="/help" className="text-primary underline underline-offset-4">help center</Link> has more.
+          </p>
         </div>
+        <ul className="divide-y divide-border border-y border-border">
+          {safeItems.map((item, i) => {
+            const open = openIndex === i
+            const panelId = `${baseId}-faq-${i}`
+            return (
+              <li key={i}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-medium text-text-primary transition-colors duration-150 hover:text-primary"
+                  onClick={() => setOpenIndex(open ? null : i)}
+                  aria-expanded={open}
+                  aria-controls={panelId}
+                >
+                  <span>{item.question}</span>
+                  <ChevronDown
+                    className={`h-5 w-5 shrink-0 text-text-muted transition-transform duration-200 ease-out ${open ? 'rotate-180' : ''}`}
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                </button>
+                {open && (
+                  <div id={panelId} className="animate-fade-in pb-6 pr-10 text-[0.9375rem] leading-relaxed text-text-secondary">
+                    {item.answer}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
       </div>
     </section>
   )

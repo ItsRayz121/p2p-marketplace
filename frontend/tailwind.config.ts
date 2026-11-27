@@ -12,11 +12,19 @@ const config: Config = {
     extend: {
       colors: {
         // ── Brand ────────────────────────────────────────────────────────────
+        // Teal from the chain in the RupChain mark, darkened so white text on it
+        // clears WCAG AA (5.8:1). `brand` is the logo's own teal and navy, for
+        // use on the navy hero only — never as small text on light surfaces.
         primary: {
-          DEFAULT: '#2563eb',
-          hover:   '#1d4ed8',
-          light:   '#eff6ff',
-          muted:   '#dbeafe',
+          DEFAULT: '#0b7171',
+          hover:   '#095b5c',
+          light:   '#e9f6f5',
+          muted:   '#c8ebe8',
+        },
+        brand: {
+          teal: '#22c1c3',
+          navy: '#0c1a29',
+          ink:  '#08121d',
         },
 
         // ── Semantic status ───────────────────────────────────────────────────
@@ -74,14 +82,18 @@ const config: Config = {
       // card-md   → hovered / focused card
       // card-lg   → modals, dropdowns, popovers
       boxShadow: {
-        card:    '0 1px 3px 0 rgb(0 0 0 / 0.10), 0 1px 2px -1px rgb(0 0 0 / 0.08)',
-        'card-md':'0 4px 6px -1px rgb(0 0 0 / 0.12), 0 2px 4px -2px rgb(0 0 0 / 0.08)',
-        'card-lg':'0 10px 15px -3px rgb(0 0 0 / 0.10), 0 4px 6px -4px rgb(0 0 0 / 0.06)',
-        focus:   '0 0 0 3px rgb(37 99 235 / 0.15)',
+        // Neutral shadows tinted toward the brand navy, kept small and soft.
+        card:    '0 1px 2px 0 rgb(12 26 41 / 0.06), 0 1px 3px 0 rgb(12 26 41 / 0.04)',
+        'card-md':'0 2px 4px -1px rgb(12 26 41 / 0.08), 0 4px 12px -2px rgb(12 26 41 / 0.08)',
+        'card-lg':'0 8px 24px -6px rgb(12 26 41 / 0.14), 0 2px 6px -2px rgb(12 26 41 / 0.06)',
+        focus:   '0 0 0 3px rgb(11 113 113 / 0.22)',
       },
 
       fontFamily: {
+        // IBM Plex Sans, self-hosted by next/font (see app/layout.tsx), with the
+        // system stack as the fallback while it loads.
         sans: [
+          'var(--font-sans)',
           '-apple-system',
           'BlinkMacSystemFont',
           '"Segoe UI"',
@@ -112,7 +124,13 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
 
+      transitionTimingFunction: {
+        // The one easing curve used for UI motion.
+        out: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+
       animation: {
+        'rise-in':        'riseIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both',
         'fade-in':        'fadeIn 150ms ease-out',
         'slide-up':       'slideUp 200ms ease-out',
         'pulse-subtle':   'pulseSubtle 2s ease-in-out infinite',
@@ -121,6 +139,10 @@ const config: Config = {
       },
 
       keyframes: {
+        riseIn: {
+          '0%':   { transform: 'translateY(12px)', opacity: '0' },
+          '100%': { transform: 'translateY(0)',    opacity: '1' },
+        },
         fadeIn: {
           '0%':   { opacity: '0' },
           '100%': { opacity: '1' },

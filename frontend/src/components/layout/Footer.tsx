@@ -7,74 +7,73 @@ import { TrustBox } from '@/components/marketing/TrustBox'
 export default function Footer() {
   return (
     <footer className="bg-surface border-t border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 mb-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 sm:pt-16">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
 
           {/* Brand */}
           <div className="col-span-2 sm:col-span-1">
             <Link href="/" className="flex items-center gap-2 mb-3">
               <BrandLogo size={32} className="w-8 h-8" />
-              <span className="font-black text-lg text-text-primary">RupChain</span>
+              <span className="text-lg font-semibold tracking-[-0.01em] text-text-primary">RupChain</span>
             </Link>
-            <p className="text-xs text-text-muted leading-relaxed">
-              A trusted P2P crypto marketplace. Buy and sell USDT safely with built-in trade protection.
+            <p className="max-w-xs text-sm text-text-secondary leading-relaxed">
+              A peer-to-peer crypto marketplace for buying and selling USDT with local payment methods
             </p>
-            <p className="text-xs text-text-muted mt-3">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block text-sm text-text-secondary underline decoration-border-strong underline-offset-4 hover:text-text-primary">
               {SUPPORT_EMAIL}
-            </p>
+            </a>
             <CommunityIconLinks className="mt-4" />
           </div>
 
           {/* Products */}
           <div>
-            <h3 className="text-xs font-bold text-text-primary uppercase tracking-wide mb-3">Products</h3>
-            <nav className="space-y-2">
-              <FooterLink href="/marketplace">USDT Marketplace</FooterLink>
-              <FooterLink href="/ctm">Community Tokens</FooterLink>
-              <FooterLink href="/gas">Crypto Gas Fees</FooterLink>
-              <FooterLink href="/markets">Token Markets</FooterLink>
-              <FooterLink href="/fees">Fee Schedule</FooterLink>
-              <FooterLink href="/tracker">Local Portfolio Tracker</FooterLink>
+            <h3 className="mb-4 text-sm font-semibold text-text-primary">Products</h3>
+            <nav className="space-y-3">
+              <FooterLink href="/marketplace">USDT marketplace</FooterLink>
+              <FooterLink href="/ctm">Community tokens</FooterLink>
+              <FooterLink href="/gas">Gas top-ups</FooterLink>
+              <FooterLink href="/markets">Token markets</FooterLink>
+              <FooterLink href="/fees">Fee schedule</FooterLink>
+              <FooterLink href="/tracker">Portfolio tracker</FooterLink>
             </nav>
           </div>
 
           {/* Account */}
           <div>
-            <h3 className="text-xs font-bold text-text-primary uppercase tracking-wide mb-3">Account</h3>
-            <nav className="space-y-2">
-              <FooterLink href="/register">Create Account</FooterLink>
-              <FooterLink href="/login">Sign In</FooterLink>
-              <FooterLink href="/kyc">KYC Verification</FooterLink>
-              <FooterLink href="/referral">Referral Program</FooterLink>
+            <h3 className="mb-4 text-sm font-semibold text-text-primary">Account</h3>
+            <nav className="space-y-3">
+              <FooterLink href="/register">Create account</FooterLink>
+              <FooterLink href="/login">Log in</FooterLink>
+              <FooterLink href="/kyc">Identity verification</FooterLink>
+              <FooterLink href="/referral">Referral program</FooterLink>
               <FooterLink href="/leaderboard">Leaderboard</FooterLink>
-              <FooterLink href="/levels">Trader Levels & Badges</FooterLink>
+              <FooterLink href="/levels">Trader levels</FooterLink>
             </nav>
           </div>
 
           {/* Company */}
           <div>
-            <h3 className="text-xs font-bold text-text-primary uppercase tracking-wide mb-3">Company</h3>
-            <nav className="space-y-2">
-              <FooterLink href="/about">About Us</FooterLink>
+            <h3 className="mb-4 text-sm font-semibold text-text-primary">Company</h3>
+            <nav className="space-y-3">
+              <FooterLink href="/about">About</FooterLink>
               <FooterLink href="/community">Community</FooterLink>
-              <FooterLink href="/help">Help Center</FooterLink>
-              <FooterLink href="/terms">Terms of Service</FooterLink>
-              <FooterLink href="/privacy">Privacy Policy</FooterLink>
+              <FooterLink href="/help">Help center</FooterLink>
+              <FooterLink href="/terms">Terms of service</FooterLink>
+              <FooterLink href="/privacy">Privacy policy</FooterLink>
             </nav>
           </div>
         </div>
 
-        <div className="border-t border-border pt-6 pb-6 flex justify-center">
+        <div className="mt-12 flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-text-muted">
+            &copy; {new Date().getFullYear()} RupChain. All rights reserved.
+          </p>
           <div className="w-full max-w-[220px]">
             <TrustBox variant="reviewCollector" />
           </div>
         </div>
-
-        <div className="border-t border-border pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-xs text-text-muted">
-            &copy; {new Date().getFullYear()} RupChain. All rights reserved.
-          </p>
-          <p className="text-xs text-text-muted text-center">
+        <div className="mt-4">
+          <p className="max-w-2xl text-xs leading-relaxed text-text-muted">
             Crypto trading involves risk. Only trade what you can afford to lose.
             RupChain does not provide financial advice.
           </p>
@@ -86,7 +85,7 @@ export default function Footer() {
 
 function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="block text-sm text-text-muted hover:text-text-primary transition-colors">
+    <Link href={href} className="block text-sm text-text-secondary hover:text-text-primary transition-colors">
       {children}
     </Link>
   )
