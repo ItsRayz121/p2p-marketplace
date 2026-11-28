@@ -1,0 +1,102 @@
+name: Backend CI
+
+# Backend quality gate: typecheck, lint, unit tests, the full test suite and the opt-in integration tests.
+#
+# Safety:
+#  - pull_request (NOT pull_request_target): code from a PR runs without access to repository secrets.
+#  - No secrets are used anywhere. Read-only token. Every value below is a dummy for this job only.
+#  - The database and Redis are throwaway service containers on the runner (localhost), created empty for every
+#    run and destroyed afterwards. The local-stack scripts refuse any database that is not on localhost.
+#  - Nothing here deploys. Railway deploys from its own Git integration.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/backend-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  NODE_ENV: test
+  DATABASE_URL: postgresql://postgres:pw@localhost:5432/rup
+  DIRECT_DATABASE_URL: postgresql://postgres:pw@localhost:5432/rup
+  TEST_DATABASE_URL: postgresql://postgres:pw@localhost:5432/rup
+  REDIS_URL: redis://localhost:6379
+  JWT_SECRET: ci-only-jwt-secret-0123456789abcdef
+  JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789ab
+  CSRF_SECRET: ci-only-csrf-secret-0123456789abcdef
+  CNIC_HASH_SECRET: ci-only-cnic-secret-0123456789abcd
+  RESEND_API_KEY: re_dummy_ci
+  FRONTEND_URL: http://localhost:3000
+
+jobs:
+  backend:
+    name: Typecheck, lint, tests (throwaway database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: rup
+          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rup"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      # Install from the root lockfile (npm workspaces).
+      - name: Install dependencies
+        working-directory: .
+        run: npm ci --legacy-peer-deps
+      - name: Generate Prisma client
+        run: npx prisma generate
+      - name: Typecheck
+        run: npm run typecheck
+      # Lint is not a gate yet: `npm run lint` already reports ~138 errors on main (most are test files that
+      # tsconfig.json excludes, so the type-aware parser cannot load them). Add it back once that is cleaned up.
+      - name: Unit tests (no database)
+        run: npm run test:unit
+      # Tables come straight from prisma/schema.prisma (see scripts/local-stack/README.md for why not migrate deploy).
+      - name: Create tables in the throwaway database
+        run: npm run db:push:local
+      - name: Full test suite (throwaway Postgres + Redis)
+        run: npm test
+      - name: Integration tests (throwaway Postgres)
+        run: npm run test:integration
