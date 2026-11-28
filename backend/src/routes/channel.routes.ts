@@ -60,7 +60,7 @@ export async function channelRoutes(app: FastifyInstance) {
   app.post('/channels', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 hour' } } }, async (req, reply) => {
     await assertEnabled()
     const parsed = createSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await createChannel(req.user!.id, parsed.data)
     return reply.code(201).send({ success: true, data })
   })
@@ -83,7 +83,7 @@ export async function channelRoutes(app: FastifyInstance) {
     await assertEnabled()
     const { channelId } = req.params as { channelId: string }
     const parsed = postSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const sharedAd = parsed.data.sharedAdMarket && parsed.data.sharedAdId
       ? { market: parsed.data.sharedAdMarket, id: parsed.data.sharedAdId }
       : undefined
@@ -111,7 +111,7 @@ export async function channelRoutes(app: FastifyInstance) {
     await assertEnabled()
     const { channelId, messageId } = req.params as { channelId: string; messageId: string }
     const parsed = editSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await editChannelMessage(req.user!.id, channelId, messageId, parsed.data.body)
     return reply.send({ success: true, data })
   })
@@ -136,7 +136,7 @@ export async function channelRoutes(app: FastifyInstance) {
     await assertEnabled()
     const { channelId } = req.params as { channelId: string }
     const parsed = updateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await updateChannel(req.user!.id, channelId, parsed.data)
     return reply.send({ success: true, data })
   })

@@ -35,7 +35,7 @@ export async function adBidRoutes(app: FastifyInstance) {
   app.post('/ads/:id/bids', { preHandler: [authenticate] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = placeBidSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const bid = await placeBid(req.user!.id, id, parsed.data)
     return reply.code(201).send({ success: true, data: bid })
   })
@@ -51,7 +51,7 @@ export async function adBidRoutes(app: FastifyInstance) {
   app.post('/ads/bids/:bidId/confirm', { preHandler: [authenticate] }, async (req, reply) => {
     const { bidId } = req.params as { bidId: string }
     const parsed = confirmBidSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const trade = await confirmBidDetails(req.user!.id, bidId, parsed.data)
     return reply.code(201).send({ success: true, data: trade })
   })

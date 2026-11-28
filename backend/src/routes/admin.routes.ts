@@ -749,7 +749,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }).refine((d) => d.type === 'permanent' || !!d.until, { message: 'A temporary ban requires an end date', path: ['until'] })
       .refine((d) => !d.until || new Date(d.until).getTime() > Date.now(), { message: 'End date must be in the future', path: ['until'] })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { reason, type, until, durationLabel } = parsed.data
 
     const user = await db.user.findUnique({ where: { id }, select: MODERATION_SELECT })
@@ -802,7 +802,7 @@ export async function adminRoutes(app: FastifyInstance) {
       durationLabel: z.string().max(40).optional(),
     }).refine((d) => !d.until || new Date(d.until).getTime() > Date.now(), { message: 'End date must be in the future', path: ['until'] })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { reason, until, durationLabel } = parsed.data
 
     const user = await db.user.findUnique({ where: { id }, select: MODERATION_SELECT })
@@ -857,7 +857,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ active: z.boolean(), reason: z.string().min(1).max(1000) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { active, reason } = parsed.data
     const user = await db.user.findUnique({ where: { id }, select: MODERATION_SELECT })
     if (!user) throw Errors.NOT_FOUND('User')
@@ -875,7 +875,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/admin/users/:id/trading-hold', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = z.object({ reason: z.string().min(1).max(1000) }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'A reason is required', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'A reason is required', 400)
     const { reason } = parsed.data
     const user = await db.user.findUnique({ where: { id }, select: { ...MODERATION_SELECT, role: true, tradingHold: true } })
     if (!user) throw Errors.NOT_FOUND('User')
@@ -952,7 +952,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(1000) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const user = await db.user.findUnique({ where: { id }, select: { id: true, tradeStats: { select: { id: true } } } })
     if (!user) throw Errors.NOT_FOUND('User')
     if (user.tradeStats) {
@@ -1000,7 +1000,7 @@ export async function adminRoutes(app: FastifyInstance) {
       acknowledgeFundsRisk: z.boolean().optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { survivorId, otherId, reason, acknowledgeFundsRisk } = parsed.data
 
     const result = await adminMergeAccounts({ survivorId, otherId, adminId: req.user!.id, reason, ...(acknowledgeFundsRisk !== undefined ? { acknowledgeFundsRisk } : {}) })
@@ -1018,7 +1018,7 @@ export async function adminRoutes(app: FastifyInstance) {
       acknowledgeFundsRisk: z.boolean().optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { userId, reason, acknowledgeFundsRisk } = parsed.data
 
     await adminEraseIdentity({ userId, adminId: req.user!.id, reason, ...(acknowledgeFundsRisk !== undefined ? { acknowledgeFundsRisk } : {}) })
@@ -1120,7 +1120,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     await db.$transaction(async (tx) => {
       const collateralLocks = await tx.collateralLock.findMany({
@@ -1159,7 +1159,7 @@ export async function adminRoutes(app: FastifyInstance) {
       clearOverride: z.boolean().optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const user = await db.user.findUnique({ where: { id }, select: { id: true } })
     if (!user) throw Errors.NOT_FOUND('User')
@@ -1703,7 +1703,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/admin/kyc/:id/items/:item', { preHandler: [authenticate, adminOrSuperOrKyc], config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { id, item } = req.params as { id: string; item: string }
     const parsed = z.object({ status: z.enum(['approved', 'resubmit', 'rejected']), reason: z.string().trim().max(300).optional() }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const items = await recordItemDecision(id, item, parsed.data.status, parsed.data.reason, { id: req.user!.id, ip: clientIp(req), userAgent: req.headers['user-agent'] as string | undefined })
     return reply.send({ success: true, data: { items: items.map((i) => ({ item: i.item, part: i.part, status: i.status, reason: i.reason })) } })
   })
@@ -1719,7 +1719,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().trim().min(1, 'A rejection reason is required').max(500), part: z.enum(['basic', 'enhanced', 'all']).default('all') })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     await rejectPart(id, parsed.data.part, parsed.data.reason, { id: req.user!.id, ip: clientIp(req), userAgent: req.headers['user-agent'] as string | undefined })
     return reply.send({ success: true })
   })
@@ -1855,7 +1855,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     await db.trade.update({
       where: { id },
@@ -1880,7 +1880,7 @@ export async function adminRoutes(app: FastifyInstance) {
       reason: z.string().min(5).max(500),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'reason required', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'reason required', 400)
 
     const trade = await db.trade.findUnique({
       where: { id },
@@ -1928,7 +1928,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(5).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'reason required', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'reason required', 400)
 
     const trade = await db.trade.findUnique({
       where: { id },
@@ -2043,7 +2043,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ note: z.string().min(1).max(2000) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const dispute = await db.dispute.findUnique({ where: { id } })
     if (!dispute) throw Errors.NOT_FOUND('Dispute')
@@ -2112,7 +2112,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ note: z.string().min(1).max(2000) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const dispute = await db.dispute.findUnique({ where: { id } })
     if (!dispute) throw Errors.NOT_FOUND('Dispute')
@@ -2140,7 +2140,7 @@ export async function adminRoutes(app: FastifyInstance) {
       loserPenalty: z.enum(['none', 'review', 'ban']).default('none'),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const dispute = await db.dispute.findUnique({
       where: { id },
@@ -2338,7 +2338,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ txHash: z.string().min(1) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     await db.instantBuyOrder.update({
       where: { id },
@@ -2353,7 +2353,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const order = await db.instantBuyOrder.findUnique({
       where: { id },
@@ -2693,7 +2693,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const aptSchema = z.object({ reason: z.string().min(5).max(500) })
       const aptParsed = aptSchema.safeParse(req.body)
       if (!aptParsed.success) {
-        throw new AppError('VALIDATION_ERROR', aptParsed.error.errors[0]?.message ?? 'Invalid input', 400)
+        throw new AppError('VALIDATION_ERROR', aptParsed.error.issues[0]?.message ?? 'Invalid input', 400)
       }
       log.warn(
         { depositAddressId: id, userId: row.userId, adminId: req.user!.id, chain: 'APT', reason: aptParsed.data.reason },
@@ -2721,7 +2721,7 @@ export async function adminRoutes(app: FastifyInstance) {
       reason: z.string().min(5).max(500),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     if (parsed.data.destination && req.user!.role !== 'super_admin') {
       throw new AppError('SUPER_ADMIN_REQUIRED', 'Only super_admin may sweep to a custom destination (default sweeps go to the gas hot wallet)', 403)
@@ -2779,7 +2779,7 @@ export async function adminRoutes(app: FastifyInstance) {
       confirmations: z.number().int().nonnegative(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { txHash, chain, asset, symbol, fromAddress, toAddress, rawAmount, confirmations } = parsed.data
 
     const chainCfg = await getChainById(chain)
@@ -3002,7 +3002,7 @@ export async function adminRoutes(app: FastifyInstance) {
       chain: z.string().min(1),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const chainCfg = await getChainById(parsed.data.chain)
     if (!chainCfg || chainCfg.chainId == null) {
@@ -3296,7 +3296,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({
       where: { id },
@@ -3376,7 +3376,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({ where: { id } })
     if (!withdrawal) throw Errors.NOT_FOUND('Withdrawal')
@@ -3420,7 +3420,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ note: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({ where: { id } })
     if (!withdrawal) throw Errors.NOT_FOUND('Withdrawal')
@@ -3448,7 +3448,7 @@ export async function adminRoutes(app: FastifyInstance) {
       overrideTier: z.number().int().min(1).max(4).optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({ where: { id } })
     if (!withdrawal) throw Errors.NOT_FOUND('Withdrawal')
@@ -3483,7 +3483,7 @@ export async function adminRoutes(app: FastifyInstance) {
       adminNote: z.string().max(500).optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({
       where: { id },
@@ -3643,7 +3643,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ reason: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const withdrawal = await db.withdrawal.findUnique({
       where: { id },
@@ -3746,7 +3746,7 @@ export async function adminRoutes(app: FastifyInstance) {
       addressActivationHours: z.number().int().min(0).max(168).optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const updated = await upsertWithdrawalTierConfig(db, { ...parsed.data, updatedBy: req.user!.id })
     await createAuditLog(req.user!.id, 'WITHDRAWAL_TIERS_UPDATED', 'WithdrawalTierConfig', '1', parsed.data)
@@ -3763,7 +3763,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/admin/config', { preHandler: superStepUp }, async (req, reply) => {
     const bodySchema = z.object({ key: z.string().min(1), value: z.string() })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const updated = await db.platformConfig.upsert({
       where: { key: parsed.data.key },
@@ -3998,7 +3998,7 @@ export async function adminRoutes(app: FastifyInstance) {
       address: z.string().min(1),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const key = `deposit_address_${parsed.data.coin.toLowerCase()}_${parsed.data.network.toLowerCase()}`
     const config = await db.platformConfig.upsert({
@@ -5495,7 +5495,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // POST /admin/gas/promo-codes — create a code (super-admin: it gives away margin)
   app.post('/admin/gas/promo-codes', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const parsed = promoCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
     const code = p.code.toUpperCase()
 
@@ -5525,7 +5525,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/admin/gas/promo-codes/:id', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = promoUpdateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
 
     const existing = await db.gasPromoCode.findUnique({ where: { id } })
@@ -5627,7 +5627,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // POST /admin/gas/free-codes — create a code (super-admin: it gives away real funds)
   app.post('/admin/gas/free-codes', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const parsed = freeCodeCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
     const code = p.code.toUpperCase()
 
@@ -5664,7 +5664,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/admin/gas/free-codes/:id', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = freeCodeUpdateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
 
     const existing = await db.gasFreeCode.findUnique({ where: { id } })
@@ -5737,7 +5737,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/admin/gas/referrals/:codeId', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const { codeId } = req.params as { codeId: string }
     const parsed = referralUpdateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const existing = await db.gasReferralCode.findUnique({ where: { id: codeId } })
     if (!existing) throw Errors.NOT_FOUND('Referral code')
     const updated = await db.gasReferralCode.update({
@@ -5770,7 +5770,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/admin/gas/affiliates/:userId/review', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const { userId } = req.params as { userId: string }
     const parsed = affiliateReviewSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await adminReviewAffiliate(req.user!.id, userId, parsed.data)
     await createAuditLog(req.user!.id, 'GAS_AFFILIATE_REVIEW', 'GasAffiliate', userId, { changes: parsed.data }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.send({ success: true, data: result })
@@ -5781,7 +5781,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post('/admin/gas/affiliates/:userId/verify-social', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
     const { userId } = req.params as { userId: string }
     const parsed = affiliateVerifySocialSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await adminVerifyAffiliateSocial(req.user!.id, userId, parsed.data.platform, parsed.data.verified)
     await createAuditLog(req.user!.id, 'GAS_AFFILIATE_VERIFY_SOCIAL', 'GasAffiliate', userId, { changes: parsed.data }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.send({ success: true, data: result })
@@ -6737,7 +6737,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.post('/admin/gas/exchange-accounts', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const parsed = exchangeAccountBody.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const d = parsed.data
     const created = await db.gasExchangeAccount.create({
       data: { exchange: d.exchange, displayName: d.displayName, accountUid: d.accountUid, note: d.note ?? null, isActive: d.isActive ?? true, sortOrder: d.sortOrder ?? 0 },
@@ -6749,7 +6749,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.patch('/admin/gas/exchange-accounts/:id', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = exchangeAccountBody.partial().safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const before = await db.gasExchangeAccount.findUnique({ where: { id } })
     if (!before) throw Errors.NOT_FOUND('Exchange account')
     const d = parsed.data
@@ -8325,7 +8325,7 @@ export async function adminRoutes(app: FastifyInstance) {
       rpcEnvVar:        z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'rpcEnvVar must be an environment variable NAME like APT_RPC_URL — not a URL').optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const d = parsed.data
     const existing = await db.depositChain.findFirst({ where: { OR: [{ slug: d.slug }, { networkLabel: d.networkLabel }] } })
     if (existing) throw new AppError('DUPLICATE_CHAIN', 'A chain with that slug or networkLabel already exists', 409)
@@ -8346,7 +8346,7 @@ export async function adminRoutes(app: FastifyInstance) {
       isActive:         z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const chain = await db.depositChain.findUnique({ where: { slug } })
     if (!chain) throw new AppError('NOT_FOUND', `Chain ${slug} not found`, 404)
     const d = parsed.data
@@ -8375,7 +8375,7 @@ export async function adminRoutes(app: FastifyInstance) {
       trustWalletVerified: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const chain = await db.depositChain.findUnique({ where: { slug } })
     if (!chain) throw new AppError('NOT_FOUND', `Chain ${slug} not found`, 404)
     const d = parsed.data
@@ -8426,7 +8426,7 @@ export async function adminRoutes(app: FastifyInstance) {
       trustWalletVerified: z.boolean().optional(),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const chain = await db.depositChain.findUnique({ where: { slug } })
     if (!chain) throw new AppError('NOT_FOUND', `Chain ${slug} not found`, 404)
     const token = await db.depositToken.findFirst({ where: { id, chainId: chain.id } })
@@ -9190,7 +9190,7 @@ export async function adminRoutes(app: FastifyInstance) {
       address: z.string().trim().min(1),
     })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const { family, address } = parsed.data
     if (!validateDestination(family, address)) {

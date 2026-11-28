@@ -242,7 +242,7 @@ export async function userRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = paymentMethodSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { type, displayName, accountName, mobileNumber, bankName, ibanNumber, accountNumber } = parsed.data
 
@@ -310,7 +310,7 @@ export async function userRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = paymentMethodEditSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const method = await db.paymentMethod.findUnique({ where: { id } })
     if (!method || method.userId !== userId || !method.isActive) {
@@ -397,7 +397,7 @@ export async function userRoutes(app: FastifyInstance) {
   // PUT /api/users/me/active-hours — one window, applies to all of the user's ads
   app.put('/users/me/active-hours', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = activeHoursSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { enabled, start, end, timezone } = parsed.data
     const startMin = parseHHMM(start, '10:00')
     const endMin = parseHHMM(end, '22:00')
@@ -432,7 +432,7 @@ export async function userRoutes(app: FastifyInstance) {
   // POST /api/users/me/social-links — add a user-supplied link
   app.post('/users/me/social-links', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = addSocialSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const links = await addSocialLink(req.user!.id, parsed.data.platform, parsed.data.url)
     return reply.code(201).send({ success: true, data: links })
   })

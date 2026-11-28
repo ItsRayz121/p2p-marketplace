@@ -155,7 +155,7 @@ export async function blogRoutes(app: FastifyInstance) {
 
   app.post('/blog/admin', { preHandler: adminGuard }, async (req, reply) => {
     const parsed = upsertSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const post = await createPost(parsed.data, req.user!.id)
     return reply.send({ success: true, data: post })
   })
@@ -163,7 +163,7 @@ export async function blogRoutes(app: FastifyInstance) {
   app.patch('/blog/admin/:id', { preHandler: adminGuard }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = upsertSchema.partial().safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const post = await updatePost(id, parsed.data)
     return reply.send({ success: true, data: post })
   })

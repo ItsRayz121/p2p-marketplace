@@ -205,7 +205,7 @@ export async function platformTaskRoutes(app: FastifyInstance) {
     revisionNo: z.number().int().positive(),
     feedback: z.string().trim().max(1000).nullable().optional(),
     internalNote: z.string().trim().max(1000).nullable().optional(),
-    checks: z.record(z.boolean()).nullable().optional(),
+    checks: z.record(z.string(), z.boolean()).nullable().optional(),
   })
 
   app.post('/admin/platform-tasks/submissions/:id/decision', { preHandler: [authenticate, superAdmin] }, async (req, reply) => {

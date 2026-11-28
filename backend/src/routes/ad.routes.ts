@@ -124,7 +124,7 @@ export async function adRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = createAdSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ad = await createAd(userId, parsed.data as any)
@@ -185,7 +185,7 @@ export async function adRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = updateAdSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ad = await updateAd(userId, id, parsed.data as any)
@@ -198,7 +198,7 @@ export async function adRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = toggleStatusSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const ad = await toggleAdStatus(userId, id, parsed.data.status)
     return reply.send({ success: true, data: ad })

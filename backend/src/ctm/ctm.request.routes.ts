@@ -66,7 +66,7 @@ export async function ctmRequestRoutes(app: FastifyInstance) {
   // POST /ctm/requests — post new request
   app.post('/ctm/requests', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = createRequestSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const request = await createRequest(req.user!.id, parsed.data as any)
     return reply.code(201).send({ success: true, data: request })
@@ -83,7 +83,7 @@ export async function ctmRequestRoutes(app: FastifyInstance) {
   app.post('/ctm/requests/:id/bids', { preHandler: [authenticate] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = bidSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bid = await submitBid(req.user!.id, id, parsed.data as any)
     return reply.code(201).send({ success: true, data: bid })
@@ -100,7 +100,7 @@ export async function ctmRequestRoutes(app: FastifyInstance) {
   app.post('/ctm/requests/:id/accept/:bidId', { preHandler: [authenticate] }, async (req, reply) => {
     const { id, bidId } = req.params as { id: string; bidId: string }
     const parsed = acceptBidSchema.safeParse(req.body ?? {})
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const trade = await acceptBid(req.user!.id, id, bidId, {
       paymentMethodId: parsed.data.paymentMethodId,
       ...(parsed.data.settlementId !== undefined ? { settlementId: parsed.data.settlementId } : {}),

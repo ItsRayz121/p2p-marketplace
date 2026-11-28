@@ -294,7 +294,7 @@ export async function walletRoutes(app: FastifyInstance) {
 
     const parsed = withdrawSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     const result = await requestWithdrawal(userId, { ...parsed.data, idempotencyKey })
@@ -418,7 +418,7 @@ export async function walletRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = trustedAddressSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const address = await addTrustedAddress(userId, parsed.data)
     return reply.code(201).send({ success: true, data: address })
@@ -437,7 +437,7 @@ export async function walletRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = lockCollateralSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const lock = await lockCollateral(userId, parsed.data)
     return reply.code(201).send({ success: true, data: lock })
@@ -471,7 +471,7 @@ export async function walletRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = paymentMethodSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const method = await addPaymentMethod(userId, parsed.data as any)
@@ -498,7 +498,7 @@ export async function walletRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = savedAddressSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     // CTM-token addresses (network 'CTM') are free-form per token: every community
     // token has its own chain/explorer, so a blockchain-shaped address is perfectly
@@ -521,7 +521,7 @@ export async function walletRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = savedAddressEditSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const address = await updateSavedAddress(userId, id, parsed.data)
     return reply.send({ success: true, data: address })

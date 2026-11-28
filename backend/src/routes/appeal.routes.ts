@@ -42,7 +42,7 @@ export async function appealRoutes(app: FastifyInstance) {
       evidenceUrls: z.array(z.string().url().max(500)).max(5).optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const user = await db.user.findUnique({ where: { id: userId }, select: { isBanned: true, isSuspended: true, bannedUntil: true, underReview: true } })
     if (!user) throw Errors.NOT_FOUND('User')
@@ -66,7 +66,7 @@ export async function appealRoutes(app: FastifyInstance) {
   // POST /appeals/evidence/presign — Cloudinary upload signature for evidence
   app.post('/appeals/evidence/presign', { preHandler: [authenticateAppeal], config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
     const parsed = z.object({ mimeType: z.string().regex(/^image\/(jpeg|png|webp)$/, 'Only JPEG, PNG or WebP images are allowed') }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     if (!env.CLOUDINARY_API_SECRET || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_CLOUD_NAME) {
       throw new AppError('CONFIG_ERROR', 'File upload is not configured', 503)
     }

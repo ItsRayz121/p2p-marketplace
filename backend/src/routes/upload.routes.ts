@@ -49,7 +49,7 @@ export async function uploadRoutes(app: FastifyInstance) {
   app.post('/upload/presign', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = presignSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     if (!env.CLOUDINARY_API_SECRET || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_CLOUD_NAME) {

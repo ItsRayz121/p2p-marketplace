@@ -496,7 +496,7 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.status(400).send({
         success: false,
         error: 'VALIDATION_ERROR',
-        message: err.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        message: err.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       })
     }
 

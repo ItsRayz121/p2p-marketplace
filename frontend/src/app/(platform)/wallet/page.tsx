@@ -756,7 +756,7 @@ function TrustedAddressesSection({ twoFaEnabled }: { twoFaEnabled: boolean }) {
                     {active ? (
                       <span className="px-1.5 py-0.5 bg-emerald-500/15 text-emerald-700 text-xs rounded-full">Active</span>
                     ) : (
-                      <span className="px-1.5 py-0.5 bg-amber-500/15 text-amber-700 text-xs rounded-full">Activates in {wait}</span>
+                      <span className="px-1.5 py-0.5 bg-amber-500/15 text-amber-800 text-xs rounded-full">Activates in {wait}</span>
                     )}
                   </div>
                   <p className="font-mono text-xs text-text-muted truncate">{a.address}</p>

@@ -231,7 +231,7 @@ export async function buildApp() {
       return reply.status(400).send({
         success: false,
         error: 'VALIDATION_ERROR',
-        message: error.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
+        message: error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join('; '),
       })
     }
 

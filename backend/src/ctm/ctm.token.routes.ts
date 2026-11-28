@@ -112,7 +112,7 @@ export async function ctmTokenRoutes(app: FastifyInstance) {
   // POST /ctm/tokens/admin — admin create token
   app.post('/ctm/tokens/admin', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const parsed = adminCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const token = await adminCreateToken(req.user!.id, parsed.data as any)
     return reply.code(201).send({ success: true, data: token })
@@ -121,7 +121,7 @@ export async function ctmTokenRoutes(app: FastifyInstance) {
   // POST /ctm/tokens/suggest — user suggests new token
   app.post('/ctm/tokens/suggest', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = suggestSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const request = await submitTokenRequest(req.user!.id, parsed.data as any)
     void createAdminNotif({
@@ -163,7 +163,7 @@ export async function ctmTokenRoutes(app: FastifyInstance) {
   app.patch('/ctm/tokens/admin/:id', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = adminUpdateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const token = await adminUpdateToken(req.user!.id, id, parsed.data as any)
     return reply.send({ success: true, data: token })
@@ -173,7 +173,7 @@ export async function ctmTokenRoutes(app: FastifyInstance) {
   app.post('/ctm/tokens/admin/:id/approve', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = adminCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const token = await approveTokenRequest(req.user!.id, id, parsed.data as any)
     return reply.code(201).send({ success: true, data: token })
@@ -183,7 +183,7 @@ export async function ctmTokenRoutes(app: FastifyInstance) {
   app.post('/ctm/tokens/admin/:id/reject', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = rejectSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await rejectTokenRequest(req.user!.id, id, parsed.data.adminNote)
     return reply.send({ success: true, data: result })
   })

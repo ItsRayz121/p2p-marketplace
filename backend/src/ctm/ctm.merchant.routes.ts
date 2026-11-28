@@ -8,7 +8,7 @@ import { Prisma } from '@prisma/client'
 type JsonValue = Prisma.InputJsonValue
 
 const updateSettlementSchema = z.object({
-  instructions: z.record(z.object({
+  instructions: z.record(z.string(), z.object({
     method: z.string().min(1).max(100),
     instructions: z.string().min(1).max(500),
   })),
@@ -61,7 +61,7 @@ export async function ctmMerchantRoutes(app: FastifyInstance) {
   // PATCH /ctm/merchants/me/settlement — update settlement instructions
   app.patch('/ctm/merchants/me/settlement', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = updateSettlementSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const profile = await db.ctmMerchantProfile.findUnique({ where: { userId: req.user!.id } })
     if (!profile) throw new AppError('NOT_FOUND', 'CTM merchant profile not found', 404)
@@ -211,7 +211,7 @@ export async function ctmMerchantRoutes(app: FastifyInstance) {
   app.post('/ctm/merchants/admin/:id/suspend', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = suspendSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const profile = await db.ctmMerchantProfile.findUnique({ where: { id } })
     if (!profile) throw new AppError('NOT_FOUND', 'CTM merchant profile not found', 404)

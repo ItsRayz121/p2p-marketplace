@@ -77,7 +77,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = createTradeSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { adId, amount, paymentMethod, buyerWalletAddress, buyerDeliveryMethod, buyerDeliveryAddress, network, buyerPayFromMethodId } = parsed.data
     const trade = await createTrade(userId, adId, {
@@ -137,7 +137,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     })
     const parsed = proofSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     const updated = await uploadPaymentProof(id, userId, parsed.data.paymentProofUrl)
@@ -163,7 +163,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = rejectPaymentSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const result = await rejectPaymentProof(id, userId, role, parsed.data.reason, parsed.data.detail)
     return reply.send({ success: true, data: result })
@@ -175,7 +175,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = cryptoSentSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const trade = await markCryptoSent(id, userId, parsed.data.txHash, parsed.data.screenshotUrl)
     return reply.send({ success: true, data: trade })
@@ -196,7 +196,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = cancelSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const trade = await cancelTrade(id, userId, role, parsed.data.reason)
     return reply.send({ success: true, data: trade })
@@ -208,7 +208,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = disputeSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const dispute = await openDispute(id, userId, parsed.data.reason, parsed.data.description)
     void createAdminNotif({
@@ -227,7 +227,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = messageSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const msg = await sendMessage(id, userId, parsed.data.message, parsed.data.attachmentUrl)
     return reply.code(201).send({ success: true, data: msg })
@@ -249,7 +249,7 @@ export async function tradeRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = rateSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const result = await rateTrade(
       id,

@@ -750,7 +750,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                       </div>
                       <div className="flex flex-col gap-1.5 flex-shrink-0 items-end">
                         {bid.status === 'accepted_pending_buyer' ? (
-                          <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">Awaiting buyer</span>
+                          <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium">Awaiting buyer</span>
                         ) : bid.status === 'accepted' ? (
                           <>
                             <span className="text-xs px-3 py-1.5 rounded-lg bg-green-500/15 text-green-700 dark:text-green-300 font-medium">Accepted ✓</span>

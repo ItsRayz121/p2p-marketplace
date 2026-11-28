@@ -64,7 +64,7 @@ export async function instantBuyRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = proofSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const order = await uploadPaymentProof(id, req.user!.id, parsed.data.proofUrl)
     void createAdminNotif({
@@ -82,7 +82,7 @@ export async function instantBuyRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const parsed = depositSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const order = await confirmCryptoDeposit(id, req.user!.id, parsed.data.txHash)
     return reply.send({ success: true, data: order })

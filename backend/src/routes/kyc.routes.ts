@@ -63,7 +63,7 @@ export async function kycRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = submitKycSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { tier, idType, legalName, frontUrl, backUrl, selfieUrl, videoUrl, socialLinks, whatsappNumber, communityLinks, referenceUrl } = parsed.data
     const cnicNumber = parsed.data.idNumber ?? parsed.data.cnicNumber
@@ -111,7 +111,7 @@ export async function kycRoutes(app: FastifyInstance) {
   app.post('/kyc/submissions/:id/resubmit', { preHandler: [authenticate], config: { rateLimit: { max: 20, timeWindow: '1 hour' } } }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = resubmitSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // exactOptionalPropertyTypes: pass only what was sent.
     const fields = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined))
     const r = await resubmitItems(req.user!.id, id, fields)

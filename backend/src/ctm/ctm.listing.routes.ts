@@ -193,7 +193,7 @@ export async function ctmListingRoutes(app: FastifyInstance) {
   // POST /ctm/listings — create listing
   app.post('/ctm/listings', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = createListingSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listing = await createListing(req.user!.id, parsed.data as any)
     return reply.code(201).send({ success: true, data: listing })
@@ -203,7 +203,7 @@ export async function ctmListingRoutes(app: FastifyInstance) {
   app.patch('/ctm/listings/:id', { preHandler: [authenticate] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = updateListingSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listing = await updateListing(req.user!.id, id, parsed.data as any)
     return reply.send({ success: true, data: listing })
@@ -243,7 +243,7 @@ export async function ctmListingRoutes(app: FastifyInstance) {
     }).refine((d) => d.usdtMethod || d.paymentMethod || (d.paymentMethods && d.paymentMethods.length > 0), {
       message: 'paymentMethod or paymentMethods is required',
     }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const trade = await createTradeFromListing(req.user!.id, id, parsed.data as any)
     return reply.code(201).send({ success: true, data: trade })

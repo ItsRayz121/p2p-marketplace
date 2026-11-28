@@ -101,7 +101,7 @@ function QueueRow({ q, onChanged }: { q: QueueHealthRow; onChanged: () => void }
           {hasFailures && (
             <div className="flex items-center gap-1">
               <button onClick={retry} disabled={busy !== null}
-                className="px-2 py-0.5 rounded border border-amber-500/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-500/15 disabled:opacity-50">
+                className="px-2 py-0.5 rounded border border-amber-500/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-500/15 disabled:opacity-50">
                 {busy === 'retry' ? '…' : 'Retry'}
               </button>
               <button onClick={clean} disabled={busy !== null}

@@ -32,7 +32,7 @@ export async function accountLinkRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = emailStartSchema.safeParse(req.body)
       if (!parsed.success) {
-        throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+        throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
       }
       await startEmailLink(req.user!.id, parsed.data.email)
       return reply.send({ success: true, data: { message: 'Verification code sent' } })
@@ -46,7 +46,7 @@ export async function accountLinkRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const parsed = emailVerifySchema.safeParse(req.body)
       if (!parsed.success) {
-        throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+        throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
       }
       const { email, code, password } = parsed.data
       const user = await verifyEmailLink(req.user!.id, email, code, password)

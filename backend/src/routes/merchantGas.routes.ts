@@ -75,7 +75,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     const userId = req.user!.id
@@ -156,7 +156,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     })
     const parsed = schema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const key = await db.merchantApiKey.findFirst({ where: { id, userId } })
     if (!key) throw Errors.NOT_FOUND('API key')
@@ -230,7 +230,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
   app.post('/merchant/gas/orders', { preHandler: [merchantAuth] }, async (req, reply) => {
     const parsed = createOrderSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     const { chain, tier, toAddress } = parsed.data

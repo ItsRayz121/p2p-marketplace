@@ -73,7 +73,7 @@ export function GasUsdtMethodStep() {
                   <EntityLogo key={a.id} type="exchange" slug={a.exchange} size="lg" className="w-10 h-10 rounded-full ring-2 ring-surface bg-surface" />
                 ))}
               </div>
-              <span className="text-xs bg-amber-500/15 text-amber-700 dark:text-amber-300 font-semibold px-2.5 py-1 rounded-full">5–10 min</span>
+              <span className="text-xs bg-amber-500/15 text-amber-800 dark:text-amber-300 font-semibold px-2.5 py-1 rounded-full">5–10 min</span>
             </div>
             <div>
               <p className="text-sm font-bold text-text-primary mb-0.5">Exchange transfer</p>

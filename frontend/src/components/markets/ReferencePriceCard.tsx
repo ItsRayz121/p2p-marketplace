@@ -76,7 +76,7 @@ export function ReferencePriceCard({ item, symbol }: { item: ReferenceItem | nul
         <span>Source: {item.provider} · prices in {item.currency}</span>
         <span>
           Updated <time dateTime={item.lastUpdated}>{updated.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</time>
-          {item.stale && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-700 dark:text-amber-300">Delayed — provider unreachable</span>}
+          {item.stale && <span className="ml-1.5 rounded-full bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-800 dark:text-amber-300">Delayed — provider unreachable</span>}
         </span>
       </div>
       {item.verifiedBy === 'contract' && <p className="mt-1 text-[11px] text-text-muted">Matched by contract address on its own network, not by ticker.</p>}

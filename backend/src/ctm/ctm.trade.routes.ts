@@ -179,7 +179,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
       reason: z.enum(CTM_PROOF_REJECT_REASONS),
       detail: z.string().min(10).max(500),
     }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await rejectPaymentProof(ref, req.user!.id, req.user!.role, parsed.data.reason, parsed.data.detail)
     return reply.send({ success: true, data: result })
   })
@@ -231,7 +231,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
     }
 
     const parsed = tokenProofSchema.safeParse(proofBody)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await uploadTokenProof(ref, req.user!.id, { fileUrl, fileHash, ...parsed.data } as any)
@@ -249,7 +249,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/:ref/dispute', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = disputeSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     await openDispute(ref, req.user!.id, parsed.data.reason, parsed.data.description)
     void createAdminNotif({
       category: 'CTM',
@@ -265,7 +265,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/:ref/cancel', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = cancelSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     await cancelTrade(ref, req.user!.id, parsed.data.reason, req.user!.role)
     return reply.send({ success: true })
   })
@@ -274,7 +274,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/:ref/messages', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = messageSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const msg = await sendMessage(ref, req.user!.id, parsed.data.message, parsed.data.attachmentUrl)
     return reply.code(201).send({ success: true, data: msg })
   })
@@ -291,7 +291,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/:ref/rate', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = rateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rating = await rateTrade(ref, req.user!.id, parsed.data as any)
     return reply.code(201).send({ success: true, data: rating })
@@ -301,7 +301,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/:ref/select-payment-account', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = z.object({ accountIndex: z.number().int().min(0) }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await selectTradePaymentAccount(ref, req.user!.id, parsed.data.accountIndex)
     return reply.code(200).send({ success: true, data: result })
   })
@@ -322,7 +322,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/admin/:ref/resolve-dispute', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = resolveDisputeSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     await adminResolveDispute(req.user!.id, ref, parsed.data)
     return reply.send({ success: true })
   })
@@ -331,7 +331,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/admin/:ref/dispute-message', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
     const parsed = z.object({ message: z.string().min(1).max(2000) }).safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const msg = await adminAddDisputeMessage(req.user!.id, ref, parsed.data.message)
     return reply.code(201).send({ success: true, data: msg })
   })
@@ -392,7 +392,7 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   app.post('/ctm/trades/admin/proofs/:id/review', { preHandler: [authenticate, requireRole('admin', 'super_admin')] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = proofReviewSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const proof = await db.ctmTradeProof.findUnique({
       where: { id },

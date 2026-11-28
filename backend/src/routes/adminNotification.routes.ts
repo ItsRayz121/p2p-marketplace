@@ -23,6 +23,16 @@ function parseCategory(raw: string | undefined): AdminNotifCategory | undefined 
   return undefined
 }
 
+const channelSchema = z.object({
+  inApp: z.boolean().optional(),
+  push: z.boolean().optional(),
+  telegram: z.boolean().optional(),
+  sound: z.boolean().optional(),
+}).strict()
+// Partial update: only the groups being changed are sent. partialRecord, because in zod 4 an
+// enum-keyed z.record() requires every key.
+export const notifPrefsPatchSchema = z.object({ groups: z.partialRecord(z.enum(NOTIF_GROUPS), channelSchema) }).strict()
+
 export async function adminNotificationRoutes(app: FastifyInstance) {
   // GET /admin/notifications
   app.get('/admin/notifications', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
@@ -130,14 +140,6 @@ export async function adminNotificationRoutes(app: FastifyInstance) {
   // ── Personal preferences ────────────────────────────────────────────────────
   // Always scoped to the authenticated admin — there is no way to address another admin here.
 
-  const channelSchema = z.object({
-    inApp: z.boolean().optional(),
-    push: z.boolean().optional(),
-    telegram: z.boolean().optional(),
-    sound: z.boolean().optional(),
-  }).strict()
-  const patchSchema = z.object({ groups: z.record(z.enum(NOTIF_GROUPS), channelSchema) }).strict()
-
   // GET /admin/notification-preferences
   app.get('/admin/notification-preferences', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
     return reply.send({
@@ -157,8 +159,8 @@ export async function adminNotificationRoutes(app: FastifyInstance) {
 
   // PUT /admin/notification-preferences — partial update (only the groups/channels sent)
   app.put('/admin/notification-preferences', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
-    const parsed = patchSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid preferences', 400)
+    const parsed = notifPrefsPatchSchema.safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid preferences', 400)
     return reply.send({ success: true, data: { prefs: await saveAdminPrefs(req.user!.id, parsed.data.groups) } })
   })
 

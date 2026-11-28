@@ -668,7 +668,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   async function handleNewOrderFormat(req: Parameters<typeof handleLegacyOrderFormat>[0], reply: Parameters<typeof handleLegacyOrderFormat>[1], body: Record<string, unknown>) {
     const parsed = createOrderNewSchema.safeParse(body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { tokenConfigId, amount, toAddress, idempotencyKey, promoCode, freeCode } = parsed.data
 
@@ -970,7 +970,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   async function handleLegacyOrderFormat(req: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply, body: Record<string, unknown>) {
     const parsed = createOrderLegacySchema.safeParse(body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { chain, tier, toAddress } = parsed.data
     const chainConfig = GAS_CHAINS[chain]
@@ -1321,7 +1321,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/orders/pkr', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = createPkrOrderSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { tokenConfigId, amount, toAddress, pkrPaymentMethod, idempotencyKey, promoCode, freeCode } = parsed.data
     const userId = req.user!.id
@@ -1578,7 +1578,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/orders/exchange', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = createExchangeOrderSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { tokenConfigId, amount, toAddress, exchangeAccountId, idempotencyKey, promoCode } = parsed.data
     const userId = req.user!.id
@@ -1734,7 +1734,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/orders/:orderRef/exchange-proof', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { orderRef } = req.params as { orderRef: string }
     const parsed = exchangeProofSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Enter your exchange UID', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Enter your exchange UID', 400)
     const { exchangeUserUid, exchangeOrderId, proofUrl } = parsed.data
     if (proofUrl && !isAllowedProofUrl(proofUrl)) {
       throw new AppError('VALIDATION_ERROR', 'Screenshot must be uploaded via the platform uploader (invalid URL domain)', 400)
@@ -1835,7 +1835,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/orders/crypto', { preHandler: [optionalAuth] }, async (req, reply) => {
     const parsed = createCryptoOrderSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const { tokenConfigId, amount, toAddress, paymentNetwork, idempotencyKey, promoCode, freeCode } = parsed.data
     if (await isGasMethodHidden(CRYPTO_NETWORK_FLAG[paymentNetwork])) {
@@ -2112,7 +2112,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   })
   app.post('/gas-fee/promo/preview', { preHandler: [optionalAuth] }, async (req, reply) => {
     const parsed = promoPreviewSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { promoCode, tokenConfigId, amount } = parsed.data
 
     const tokenCfg = await db.gasTokenConfig.findUnique({ where: { id: tokenConfigId }, include: { chain: true } })
@@ -2140,7 +2140,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   })
   app.post('/gas-fee/free-code/preview', { preHandler: [optionalAuth] }, async (req, reply) => {
     const parsed = freeCodePreviewSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { freeCode, tokenConfigId } = parsed.data
 
     const tokenCfg = await db.gasTokenConfig.findUnique({ where: { id: tokenConfigId }, include: { chain: true } })
@@ -2172,7 +2172,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       throw new AppError('REFERRAL_DISABLED', 'Referrals are not available right now.', 400)
     }
     const parsed = referralApplySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await bindReferral(req.user!.id, parsed.data.code)
     return reply.send({ success: true, data: result })
   })
@@ -2181,7 +2181,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   const referralLabelSchema = z.object({ label: z.string().trim().max(60).nullable() })
   app.post('/gas-fee/referral/label', { preHandler: [authenticate], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     const parsed = referralLabelSchema.safeParse(req.body ?? {})
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const result = await setOwnCodeLabel(req.user!.id, parsed.data.label)
     return reply.send({ success: true, data: result })
   })
@@ -2201,7 +2201,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   })
   app.post('/gas-fee/referral/custom-links', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const parsed = customLinkCreateSchema.safeParse(req.body ?? {})
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await createOwnCustomLink(req.user!.id, parsed.data.label ?? null, parsed.data.code ?? null)
     return reply.code(201).send({ success: true, data })
   })
@@ -2242,7 +2242,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   const affiliateQuoteSchema = z.object({ tokenConfigId: z.string().min(1) })
   app.get('/gas-fee/affiliate/quote', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = affiliateQuoteSchema.safeParse(req.query)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const tokenCfg = await db.gasTokenConfig.findUnique({ where: { id: parsed.data.tokenConfigId }, include: { chain: true } })
     if (!tokenCfg || !tokenCfg.isActive) throw new AppError('CHAIN_NOT_SUPPORTED', 'Gas token not found or inactive', 404)
     const resolved = resolveTokenConfig(tokenCfg, tokenCfg.chain)
@@ -2252,12 +2252,12 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
   // POST /gas-fee/affiliate/apply — submit/re-submit an affiliate application.
   const affiliateApplySchema = z.object({
-    socials: z.record(z.string().trim().max(300)).refine((o) => Object.keys(o).length > 0, 'Provide at least one social profile.'),
+    socials: z.record(z.string(), z.string().trim().max(300)).refine((o) => Object.keys(o).length > 0, 'Provide at least one social profile.'),
     note:    z.string().trim().max(1000).optional(),
   })
   app.post('/gas-fee/affiliate/apply', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
     const parsed = affiliateApplySchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await applyForAffiliate(req.user!.id, parsed.data.socials, parsed.data.note ?? null)
     return reply.send({ success: true, data })
   })
@@ -2271,7 +2271,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   })
   app.post('/gas-fee/affiliate/links', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = affiliateLinkCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await createAffiliateLink(req.user!.id, {
       label: parsed.data.label ?? null,
       code: parsed.data.code ?? null,
@@ -2291,7 +2291,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.patch('/gas-fee/affiliate/links/:codeId', { preHandler: [authenticate] }, async (req, reply) => {
     const { codeId } = req.params as { codeId: string }
     const parsed = affiliateLinkUpdateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await updateAffiliateLink(req.user!.id, codeId, parsed.data)
     return reply.send({ success: true, data })
   })
@@ -2371,7 +2371,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       throw new AppError('FREE_GRANT_DISABLED', 'Free-gas delivery is not enabled.', 400)
     }
     const parsed = freeDeliverSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { tokenConfigId, amount, toAddress, userId, note } = parsed.data
     if (userId) {
       const u = await db.user.findUnique({ where: { id: userId }, select: { id: true } })
@@ -2479,7 +2479,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/giveaway/enter', { preHandler: [authenticate], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
     if (!(await isFlagEnabled(FLAGS.GAS_GIVEAWAY))) throw new AppError('GIVEAWAY_DISABLED', 'Giveaways are not available right now.', 400)
     const parsed = giveawayEnterSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { code, receivingAddress, email } = parsed.data
 
     const campaign = await db.gasGiveawayCampaign.findUnique({ where: { code: code.trim().toUpperCase() } })
@@ -2537,7 +2537,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   // POST /gas-fee/admin/giveaways — create a campaign (super-admin)
   app.post('/gas-fee/admin/giveaways', { preHandler: [authenticate, requireRole('super_admin')] }, async (req, reply) => {
     const parsed = giveawayCreateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
     const code = p.code.toUpperCase()
     const tokenCfg = await db.gasTokenConfig.findUnique({ where: { id: p.tokenConfigId }, include: { chain: true } })
@@ -2614,7 +2614,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     if (!(await isFlagEnabled(FLAGS.GAS_GIVEAWAY))) throw new AppError('GIVEAWAY_DISABLED', 'Giveaways are not enabled.', 400)
     const { id } = req.params as { id: string }
     const parsed = giveawayDrawSchema.safeParse(req.body ?? {})
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const campaign = await db.gasGiveawayCampaign.findUnique({ where: { id } })
     if (!campaign) throw Errors.NOT_FOUND('Giveaway')
@@ -2789,7 +2789,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   app.post('/gas-fee/custom-request', async (req, reply) => {
     const parsed = customRequestSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     // Rate limit: 3 custom requests per IP per day

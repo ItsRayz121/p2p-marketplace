@@ -18,7 +18,7 @@ const schema = z
     password: z.string().min(8, 'Password must be at least 8 characters'),
     confirmPassword: z.string().min(1, 'Please confirm your password'),
     referralCode: z.string().optional(),
-    terms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms to continue' }) }),
+    terms: z.literal(true, { error: 'You must accept the terms to continue' }),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: 'Passwords do not match',

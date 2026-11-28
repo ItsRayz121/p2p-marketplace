@@ -662,7 +662,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                             </div>
                           )}
                           {bid.status === 'accepted_pending_buyer' && !expired && (
-                            <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300 font-medium">Awaiting buyer</span>
+                            <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium">Awaiting buyer</span>
                           )}
                           {bid.status === 'accepted_pending_buyer' && expired && (
                             <span className="text-xs px-2.5 py-1 rounded-full bg-surface-alt text-text-secondary font-medium">Expired — buyer didn&apos;t confirm</span>

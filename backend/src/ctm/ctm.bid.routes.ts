@@ -29,7 +29,7 @@ export async function ctmBidRoutes(app: FastifyInstance) {
   app.post('/ctm/listings/:id/bids', { preHandler: [authenticate] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = placeBidSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const bid = await placeBid(req.user!.id, id, parsed.data as any)
     return reply.code(201).send({ success: true, data: bid })
@@ -67,7 +67,7 @@ export async function ctmBidRoutes(app: FastifyInstance) {
   app.post('/ctm/bids/:bidId/confirm-details', { preHandler: [authenticate] }, async (req, reply) => {
     const { bidId } = req.params as { bidId: string }
     const parsed = confirmBidDetailsSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const trade = await confirmBidDetails(req.user!.id, bidId, parsed.data as any)
     return reply.code(201).send({ success: true, data: trade })

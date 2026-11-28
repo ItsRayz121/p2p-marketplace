@@ -20,6 +20,13 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
 
+  // The production build type-checks app code only. Test files (tests/, e2e/, vitest.config.ts) depend on
+  // dev-only tooling; a type error there once failed four Vercel deploys in a row while CI stayed green.
+  // `npm run typecheck` (tsconfig.json) and CI still type-check the tests.
+  typescript: {
+    tsconfigPath: 'tsconfig.build.json',
+  },
+
   // Stub out optional/Node-only deps that wagmi/WalletConnect import but
   // must not be bundled in the browser.
   //

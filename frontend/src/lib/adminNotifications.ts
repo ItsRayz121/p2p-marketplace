@@ -20,7 +20,7 @@ export const GROUP_COLOR: Record<AdminNotifGroup, string> = {
   usdt_trades: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
   ctm_trades: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
   gas_orders: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
-  payment_review: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  payment_review: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
   disputes: 'bg-red-500/15 text-red-700 dark:text-red-300',
   support: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
   promotions: 'bg-pink-500/15 text-pink-700 dark:text-pink-300',

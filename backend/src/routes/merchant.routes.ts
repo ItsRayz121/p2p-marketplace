@@ -52,7 +52,7 @@ export async function merchantRoutes(app: FastifyInstance) {
   app.patch('/merchants/me/spread', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = spreadSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const merchant = await updateSpread(req.user!.id, parsed.data.spreadBps)
     return reply.send({ success: true, data: merchant })
@@ -68,7 +68,7 @@ export async function merchantRoutes(app: FastifyInstance) {
   app.post('/merchants/me/inventory', { preHandler: [authenticate] }, async (req, reply) => {
     const parsed = inventorySchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
     const item = await addInventoryItem(req.user!.id, parsed.data)
     return reply.code(201).send({ success: true, data: item })

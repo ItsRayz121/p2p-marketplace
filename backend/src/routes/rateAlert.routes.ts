@@ -27,7 +27,7 @@ export async function rateAlertRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = createAlertSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     // Check alert limit per user

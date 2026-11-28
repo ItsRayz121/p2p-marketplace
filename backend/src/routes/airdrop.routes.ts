@@ -88,7 +88,7 @@ export async function airdropRoutes(app: FastifyInstance) {
   app.post('/airdrop/redeem', { preHandler: [authenticate] }, async (req, reply) => {
     const schema = z.object({ points: z.number().positive() })
     const parsed = schema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const data = await redeemPointsForUsdt(req.user!.id, parsed.data.points)
     return reply.send({ success: true, data })
   })

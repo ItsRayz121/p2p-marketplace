@@ -210,7 +210,7 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
                 filter === key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:bg-surface-alt'
               }`}
             >
-              {label} <span className={filter === key ? 'text-white/80' : 'text-text-secondary'}>{counts[key]}</span>
+              {label} <span className={filter === key ? 'text-white/90' : 'text-text-secondary'}>{counts[key]}</span>
             </button>
           ))}
         </div>
@@ -348,7 +348,7 @@ function MarketRowCard({ row, reference, now }: { row: MarketRow; reference: Ref
             <div className="flex items-center gap-1.5">
               <span className="font-semibold text-text-primary">{row.symbol}</span>
               {row.lowData && (
-                <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">Low data</span>
+                <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">Low data</span>
               )}
             </div>
             <p className="truncate text-xs text-text-muted">{row.name}</p>

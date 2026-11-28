@@ -112,7 +112,7 @@ export async function promoGiveawayRoutes(app: FastifyInstance) {
     }
     const roleSnapshot = await assertCanCreate(req.user!.id, req.user!.role)
     const parsed = createSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
 
     if (!p.rewardAll && p.winnerCount < 1) {
@@ -250,7 +250,7 @@ export async function promoGiveawayRoutes(app: FastifyInstance) {
     const body = z
       .object({ status: z.enum(ENTRY_STATUSES), note: z.string().trim().max(300).optional() })
       .safeParse(req.body)
-    if (!body.success) throw new AppError('VALIDATION_ERROR', body.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!body.success) throw new AppError('VALIDATION_ERROR', body.error.issues[0]?.message ?? 'Invalid input', 400)
     if (body.data.status === 'rejected' && !body.data.note?.trim()) {
       throw new AppError('VALIDATION_ERROR', 'Please add a reason when rejecting an entry.', 400)
     }
@@ -279,7 +279,7 @@ export async function promoGiveawayRoutes(app: FastifyInstance) {
         includeRejected: z.boolean().optional().default(false),
       })
       .safeParse(req.body)
-    if (!body.success) throw new AppError('VALIDATION_ERROR', body.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!body.success) throw new AppError('VALIDATION_ERROR', body.error.issues[0]?.message ?? 'Invalid input', 400)
     if (body.data.status === 'rejected' && !body.data.note?.trim()) {
       throw new AppError('VALIDATION_ERROR', 'Please add a reason when rejecting entries.', 400)
     }
@@ -445,7 +445,7 @@ export async function promoGiveawayRoutes(app: FastifyInstance) {
       if (!(await isFlagEnabled(FLAGS.PROMO_GIVEAWAY))) throw new AppError('GIVEAWAY_DISABLED', 'Giveaways are not available right now.', 400)
       const { code } = req.params as { code: string }
       const parsed = enterSchema.safeParse(req.body)
-      if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
       const { receivingAddress, email, entrantName, whatsapp, ackTasks } = parsed.data
 
       const g = await db.promoGiveaway.findUnique({ where: { code: code.trim().toUpperCase() } })

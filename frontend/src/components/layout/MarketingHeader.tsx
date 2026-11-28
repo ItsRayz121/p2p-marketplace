@@ -87,7 +87,7 @@ export function MarketingHeader() {
               key={l.href}
               href={l.href}
               aria-current={isActive(pathname, l.href) ? 'page' : undefined}
-              className={`text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-white/70 hover:text-white'}`}
+              className={`inline-flex min-h-6 items-center text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-white/70 hover:text-white'}`}
             >
               {l.label}
             </Link>

@@ -31,7 +31,7 @@ export async function paymentShareRoutes(app: FastifyInstance) {
   app.put('/users/me/payment-share', { preHandler: [authenticate], config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const userId = req.user!.id
     const parsed = updateSchema.safeParse(req.body)
-    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { enabled, methodIds, addressIds } = parsed.data
 
     const result = await db.$transaction(async (tx) => {

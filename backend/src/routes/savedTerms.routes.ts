@@ -25,7 +25,7 @@ export async function savedTermsRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const parsed = createSchema.safeParse(req.body)
     if (!parsed.success) {
-      throw new AppError('VALIDATION_ERROR', parsed.error.errors[0]?.message ?? 'Invalid input', 400)
+      throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     }
 
     const count = await db.savedTerms.count({ where: { userId } })

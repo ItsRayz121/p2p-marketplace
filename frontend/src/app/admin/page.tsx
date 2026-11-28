@@ -37,7 +37,7 @@ const CATEGORY_COLORS: Record<AdminNotifCategory, string> = {
   CTM:        'bg-teal-500/15 text-teal-700 dark:text-teal-300',
   SYSTEM:     'bg-surface-alt text-text-secondary',
   DEPOSIT:    'bg-green-500/15 text-green-700 dark:text-green-300',
-  WITHDRAWAL: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  WITHDRAWAL: 'bg-amber-500/15 text-amber-800 dark:text-amber-300',
 }
 
 function greeting() {
