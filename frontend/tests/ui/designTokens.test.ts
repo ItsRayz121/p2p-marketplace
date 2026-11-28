@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
+// Resolve from this file, not process.cwd(), so the test also passes when run from the repo root.
+const FRONTEND_ROOT = path.resolve(__dirname, '../..')
+
 // Regression guard for the shared text colour tokens: every text token that carries
 // information must stay at WCAG AA (4.5:1) on every background token, in both themes.
-const css = fs.readFileSync(path.join(process.cwd(), 'src/app/globals.css'), 'utf8')
+const css = fs.readFileSync(path.join(FRONTEND_ROOT, 'src/app/globals.css'), 'utf8')
 
 function block(selector: string): string {
   const start = css.indexOf(`${selector} {`)

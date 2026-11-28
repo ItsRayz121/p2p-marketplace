@@ -145,24 +145,30 @@ function sortEvents(events: TradeEvent[]): TradeEvent[] {
   })
 }
 
-/** FIFO position for one asset from its events. */
-export function computePosition(assetId: string, events: TradeEvent[]): AssetPosition {
-  const mine = events.filter((e) => e.assetId === assetId)
-  const seen = new Set<string>()
-  for (const e of mine) {
-    if (seen.has(e.id)) throw new Error('duplicate event id')
-    seen.add(e.id)
-  }
+/**
+ * Incremental FIFO ledger for one asset. Feed it that asset's events in `sortEvents` order with
+ * `apply`; `snapshot` returns the position after everything applied so far. A ledger stepped through
+ * a sorted history and snapshotted at time t gives exactly `computePosition` over the events up to t,
+ * which lets a chart sample many moments in one pass instead of replaying the history per sample.
+ */
+export class FifoLedger {
+  private readonly seen = new Set<string>()
+  private readonly lots: Lot[] = []
+  private realized = new D(0)
+  private realizedComplete = true
+  private readonly unresolved: UnresolvedSale[] = []
+  private readonly realizedByEvent: RealizedEntry[] = []
+  private soldCount = 0
+  private soldIncompleteCount = 0
 
-  const lots: Lot[] = []
-  let realized = new D(0)
-  let realizedComplete = true
-  const unresolved: UnresolvedSale[] = []
-  const realizedByEvent: RealizedEntry[] = []
-  let soldCount = 0
-  let soldIncompleteCount = 0
+  constructor(readonly assetId: string) {}
 
-  for (const e of sortEvents(mine)) {
+  apply(e: TradeEvent): void {
+    if (e.assetId !== this.assetId) throw new Error('event for another asset')
+    if (this.seen.has(e.id)) throw new Error('duplicate event id')
+    this.seen.add(e.id)
+    const lots = this.lots
+
     const qty = dec('quantity', e.quantity, { positive: true })
 
     if (e.type === 'OPENING') {
@@ -172,7 +178,7 @@ export function computePosition(assetId: string, events: TradeEvent[]): AssetPos
         if (basis.isZero() && !e.zeroCost) throw new Error('zero basis must be declared with zeroCost')
       }
       lots.push({ eventId: e.id, at: e.at, qty, basis })
-      continue
+      return
     }
 
     const unknownCost = e.costUnknown === true
@@ -181,7 +187,7 @@ export function computePosition(assetId: string, events: TradeEvent[]): AssetPos
 
     if (e.type === 'BUY') {
       lots.push({ eventId: e.id, at: e.at, qty, basis: unknownCost ? null : gross.plus(fee) })
-      continue
+      return
     }
 
     // SELL
@@ -203,7 +209,7 @@ export function computePosition(assetId: string, events: TradeEvent[]): AssetPos
     }
     if (toSell.gt(0)) {
       // Sold more than the record shows: no imaginary short-sale profit, ask for opening history.
-      unresolved.push({ eventId: e.id, quantity: out(toSell) })
+      this.unresolved.push({ eventId: e.id, quantity: out(toSell) })
     }
 
     // Split net proceeds across ALL sold units by quantity (matched pieces first, the unresolved
@@ -215,36 +221,56 @@ export function computePosition(assetId: string, events: TradeEvent[]): AssetPos
       const isLastOfAll = i === pieces.length - 1 && toSell.isZero()
       const share = isLastOfAll ? net.minus(allocated) : q8(net.times(p.qty).div(qty))
       allocated = allocated.plus(share)
-      if (p.basis === null || unknownCost) { realizedComplete = false; evComplete = false }
-      else { realized = realized.plus(share.minus(p.basis)); evRealized = evRealized.plus(share.minus(p.basis)) }
+      if (p.basis === null || unknownCost) { this.realizedComplete = false; evComplete = false }
+      else { this.realized = this.realized.plus(share.minus(p.basis)); evRealized = evRealized.plus(share.minus(p.basis)) }
     })
-    realizedByEvent.push({ eventId: e.id, at: e.at, realized: out(evRealized), complete: evComplete })
-    soldCount += 1
-    if (!evComplete) soldIncompleteCount += 1
+    this.realizedByEvent.push({ eventId: e.id, at: e.at, realized: out(evRealized), complete: evComplete })
+    this.soldCount += 1
+    if (!evComplete) this.soldIncompleteCount += 1
   }
 
-  let quantity = new D(0)
-  let basis = new D(0)
-  let basisComplete = true
-  for (const l of lots) {
-    quantity = quantity.plus(l.qty)
-    if (l.basis === null) basisComplete = false
-    else basis = basis.plus(l.basis)
-  }
+  /** The position so far. Arrays are copies, so later `apply` calls never change a returned snapshot. */
+  snapshot(): AssetPosition {
+    let quantity = new D(0)
+    let basis = new D(0)
+    let basisComplete = true
+    for (const l of this.lots) {
+      quantity = quantity.plus(l.qty)
+      if (l.basis === null) basisComplete = false
+      else basis = basis.plus(l.basis)
+    }
 
-  return {
-    assetId,
-    quantity: out(quantity),
-    knownRemainingBasis: out(basis),
-    basisComplete,
-    realizedKnown: out(realized),
-    realizedComplete,
-    unresolvedSales: unresolved,
-    lots: lots.map((l) => ({ eventId: l.eventId, at: l.at, qty: out(l.qty), basis: l.basis === null ? null : out(l.basis) })),
-    realizedByEvent,
-    soldCount,
-    soldIncompleteCount,
+    return {
+      assetId: this.assetId,
+      quantity: out(quantity),
+      knownRemainingBasis: out(basis),
+      basisComplete,
+      realizedKnown: out(this.realized),
+      realizedComplete: this.realizedComplete,
+      unresolvedSales: [...this.unresolved],
+      lots: this.lots.map((l) => ({ eventId: l.eventId, at: l.at, qty: out(l.qty), basis: l.basis === null ? null : out(l.basis) })),
+      realizedByEvent: [...this.realizedByEvent],
+      soldCount: this.soldCount,
+      soldIncompleteCount: this.soldIncompleteCount,
+    }
   }
+}
+
+/** Events in FIFO processing order: (at, seq, id). Throws on an unparseable date. */
+export { sortEvents }
+
+/** FIFO position for one asset from its events. */
+export function computePosition(assetId: string, events: TradeEvent[]): AssetPosition {
+  const mine = events.filter((e) => e.assetId === assetId)
+  // Reject duplicates before anything else, as before, regardless of where they sit in the history.
+  const seen = new Set<string>()
+  for (const e of mine) {
+    if (seen.has(e.id)) throw new Error('duplicate event id')
+    seen.add(e.id)
+  }
+  const ledger = new FifoLedger(assetId)
+  for (const e of sortEvents(mine)) ledger.apply(e)
+  return ledger.snapshot()
 }
 
 export function valuePosition(p: AssetPosition, mark: Mark | undefined): ValuedPosition {

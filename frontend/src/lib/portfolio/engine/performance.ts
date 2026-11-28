@@ -1,5 +1,5 @@
 import { D } from './decimal'
-import { computePosition, type AssetPosition, type TradeEvent } from './fifo'
+import { FifoLedger, sortEvents, type AssetPosition, type TradeEvent } from './fifo'
 import { convertAmount, type Quote } from './currency'
 import { convertEvents, type EventRow, type PriceRow } from './summaryBuilder'
 
@@ -96,14 +96,28 @@ export function computePerformance(args: {
   }
   for (const list of obsByAsset.values()) list.sort((a, b) => a.at - b.at)
 
-  const positionsAt = (tMs: number): AssetPosition[] => {
-    const res: AssetPosition[] = []
-    for (const [assetId, list] of byAsset) {
-      const upto = list.filter((e) => ms(e.at) <= tMs)
-      if (upto.length > 0) res.push(computePosition(assetId, upto))
+  // ── sample times ──
+  const n = Math.max(1, Math.min(args.maxPoints ?? MAX_POINTS, MAX_POINTS))
+  const times: number[] = []
+  if (fromMs === toMs || n === 1) times.push(toMs)
+  else for (let i = 0; i < n; i++) times.push(Math.round(fromMs + ((toMs - fromMs) * i) / (n - 1)))
+
+  // Positions at every moment we need, in ONE pass per asset: replaying the whole history for each
+  // sample made a 5,000-entry chart take seconds. A snapshot at t equals computePosition over the
+  // events with at <= t, because the sorted prefix up to t is exactly that set.
+  const needed = [...new Set([...times, fromMs, toMs])].sort((a, b) => a - b)
+  const snapshots = new Map<number, AssetPosition[]>(needed.map((t) => [t, []]))
+  for (const [assetId, list] of byAsset) {
+    // An unparseable date was never <= any t, so it never counted; keep it out of the sort too.
+    const sorted = sortEvents(list.filter((e) => !Number.isNaN(ms(e.at))))
+    const ledger = new FifoLedger(assetId)
+    let i = 0
+    for (const t of needed) {
+      while (i < sorted.length && ms(sorted[i]!.at) <= t) ledger.apply(sorted[i++]!)
+      if (i > 0) snapshots.get(t)!.push(ledger.snapshot())
     }
-    return res
   }
+  const positionsAt = (tMs: number): AssetPosition[] => snapshots.get(tMs)!
 
   const priceAt = (assetId: string, tMs: number): string | null => {
     if (tMs >= nowMs) return args.currentMarks[assetId] ?? null
@@ -158,10 +172,6 @@ export function computePerformance(args: {
   }
 
   // ── sampled points ──
-  const n = Math.max(1, Math.min(args.maxPoints ?? MAX_POINTS, MAX_POINTS))
-  const times: number[] = []
-  if (fromMs === toMs || n === 1) times.push(toMs)
-  else for (let i = 0; i < n; i++) times.push(Math.round(fromMs + ((toMs - fromMs) * i) / (n - 1)))
   const points = times.map(pointAt)
 
   // ── period statistics over (from, to] ──

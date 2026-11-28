@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 
+// Resolve from this file, not process.cwd(), so the test also passes when run from the repo root.
+const FRONTEND_ROOT = path.resolve(__dirname, '../..')
+
 // The backend has no priority-support tier, no KYC-based featured-trader eligibility,
 // no KYC-linked trust-score boost, and no recorded review-time data. Public copy must
 // not promise them. If one of these becomes a real feature, update this list with it.
@@ -25,10 +28,10 @@ function walk(dir: string, out: string[] = []): string[] {
 
 describe('public copy contains no unsupported claims', () => {
   // Read every source file once; each phrase is then a cheap in-memory scan.
-  const sources = walk(path.join(process.cwd(), 'src')).map((f) => ({ f, text: fs.readFileSync(f, 'utf8') }))
+  const sources = walk(path.join(FRONTEND_ROOT, 'src')).map((f) => ({ f, text: fs.readFileSync(f, 'utf8') }))
   for (const re of BANNED) {
     it(`no source file contains ${re}`, () => {
-      const hits = sources.filter((x) => re.test(x.text)).map((x) => path.relative(process.cwd(), x.f))
+      const hits = sources.filter((x) => re.test(x.text)).map((x) => path.relative(FRONTEND_ROOT, x.f))
       expect(hits).toEqual([])
     })
   }
