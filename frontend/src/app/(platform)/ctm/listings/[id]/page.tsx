@@ -599,7 +599,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               {/* PKR rail */}
               {hasPkr && (
                 <div>
-                  <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">PKR</p>
+                  <p className="text-xs font-semibold text-text-secondary mb-1.5">PKR</p>
                   <div className="grid grid-cols-2 gap-2">
                     {resolvedMethods.map((m) => (
                       <span key={m.id} className="flex flex-col items-start gap-0.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm">
@@ -617,7 +617,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               {/* USDT — Wallet / Blockchain */}
               {usdtWallet.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">USDT · Wallet / Blockchain</p>
+                  <p className="text-xs font-semibold text-text-secondary mb-1.5">USDT · Wallet / Blockchain</p>
                   <div className="grid grid-cols-2 gap-2">
                     {usdtWallet.map((m) => (
                       <span key={m} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
@@ -632,7 +632,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               {/* USDT — Exchange */}
               {usdtExchange.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">USDT · Exchange</p>
+                  <p className="text-xs font-semibold text-text-secondary mb-1.5">USDT · Exchange</p>
                   <div className="grid grid-cols-2 gap-2">
                     {usdtExchange.map((m) => (
                       <span key={m} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">

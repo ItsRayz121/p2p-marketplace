@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Trophy, ArrowLeft } from 'lucide-react'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
-import { fmtNumber, fmtPkr } from '@/lib/fmt'
+import { fmtNumber, fmtPkrWhole, fmtWhole, plural } from '@/lib/fmt'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -190,10 +190,10 @@ export default function LeaderboardPage() {
                             {entry.fullName || entry.username}
                           </p>
                           {isMe && <p className="text-[10px] sm:text-xs font-semibold text-primary leading-tight">(you)</p>}
-                          <p className="text-[10px] sm:text-xs text-text-muted">{fmtNumber(entry.completedTrades)} trades</p>
+                          <p className="text-[10px] sm:text-xs text-text-muted">{fmtNumber(entry.completedTrades)} {plural(entry.completedTrades, 'trade')}</p>
                           {entry.totalVolumePKR != null && (
                             <p className="text-[10px] sm:text-xs font-semibold text-text-secondary mt-0.5 truncate">
-                              PKR {fmtNumber(entry.totalVolumePKR)}
+                              {fmtPkrWhole(entry.totalVolumePKR)}
                             </p>
                           )}
                         </div>
@@ -211,8 +211,8 @@ export default function LeaderboardPage() {
                 <table className="w-full">
                   <thead className="bg-surface border-b-2 border-border">
                     <tr>
-                      {['Rank', 'Trader', 'Badge', 'Completed Trades', 'Volume (PKR)', 'Rate'].map((h) => (
-                        <th key={h} className="text-left text-xs font-semibold text-text-secondary uppercase tracking-wide px-4 py-3">{h}</th>
+                      {['Rank', 'Trader', 'Badge', 'Completed trades', 'Volume (PKR)', 'Rate'].map((h) => (
+                        <th key={h} className="text-left text-xs font-semibold text-text-secondary px-4 py-3">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -243,7 +243,7 @@ export default function LeaderboardPage() {
                             {fmtNumber(entry.completedTrades)}
                           </td>
                           <td className="px-4 py-3 text-sm font-semibold text-text-primary">
-                            {fmtNumber(entry.totalVolumePKR)}
+                            {fmtWhole(entry.totalVolumePKR)}
                           </td>
                           <td className="px-4 py-3 text-sm text-text-muted">
                             {entry.completionRate != null ? `${Number(entry.completionRate).toFixed(1)}%` : '—'}
@@ -276,11 +276,11 @@ export default function LeaderboardPage() {
                           <span className="truncate">{entry.fullName || entry.username}</span>
                           {isMe && <span className="text-primary text-xs flex-shrink-0">(you)</span>}
                         </p>
-                        <p className="text-xs text-text-muted">{fmtNumber(entry.completedTrades)} trades</p>
+                        <p className="text-xs text-text-muted">{fmtNumber(entry.completedTrades)} {plural(entry.completedTrades, 'trade')}</p>
                       </div>
                       <div className="text-right flex-shrink-0">
                         <p className="text-sm font-bold text-text-primary">
-                          {fmtPkr(entry.totalVolumePKR)}
+                          {fmtPkrWhole(entry.totalVolumePKR)}
                         </p>
                         {entry.badge && <Badge variant={badgeVariant(entry.badge)} size="sm">{entry.badgeLabel ?? entry.badge}</Badge>}
                       </div>

@@ -68,7 +68,7 @@ function ChangeCell({ row, reference }: { row: MarketRow; reference: ReferenceIt
   return (
     <span className="inline-flex flex-col items-end gap-0.5" title={globalChangeLabel(reference)}>
       <ChangeChip pct={global} />
-      <span className="text-[11px] uppercase tracking-wide text-text-secondary">Global · 24h</span>
+      <span className="text-[11px] text-text-secondary">Global · 24h</span>
     </span>
   )
 }
@@ -266,7 +266,7 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
       <p role="status" className="sr-only">{announce}</p>
 
       {/* Column headers — desktop only, cards carry their own labels on mobile */}
-      <div className="hidden md:grid grid-cols-[1.6fr_1fr_0.9fr_0.9fr_1fr] gap-3 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+      <div className="hidden md:grid grid-cols-[1.6fr_1fr_0.9fr_0.9fr_1fr] gap-3 px-4 py-2 text-[11px] font-semibold text-text-muted">
         <span>Token</span>
         <span className="text-right">Last price</span>
         <span className="text-right">24h change</span>
@@ -311,7 +311,7 @@ function TrendCell({ row, reference, size }: { row: MarketRow; reference: Refere
     return (
       <span className="flex flex-col items-end gap-0.5">
         <Sparkline points={row.sparkline} className={size} />
-        <span className="text-[11px] uppercase tracking-wide text-text-secondary">RupChain trades</span>
+        <span className="text-[11px] text-text-secondary">RupChain trades</span>
       </span>
     )
   }
@@ -322,7 +322,7 @@ function TrendCell({ row, reference, size }: { row: MarketRow; reference: Refere
       <span className="flex flex-col items-end gap-0.5" title={label}>
         {/* Draws the provider's real 7-day series; minSpanPct keeps a near-flat series from looking dramatic. */}
         <Sparkline points={reference.points} className={size} minSpanPct={0.005} />
-        <span className="text-[11px] uppercase tracking-wide text-text-secondary" aria-label={label}>
+        <span className="text-[11px] text-text-secondary" aria-label={label}>
           Global · 7D{pct !== null && <span className={pct > 0 ? ' text-emerald-700 dark:text-emerald-400' : pct < 0 ? ' text-red-700 dark:text-red-400' : ''}> {pct > 0 ? '▲ +' : pct < 0 ? '▼ −' : ''}{Math.abs(pct).toFixed(1)}%</span>}
         </span>
       </span>

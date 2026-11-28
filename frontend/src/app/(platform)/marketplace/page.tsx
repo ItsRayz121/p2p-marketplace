@@ -15,7 +15,7 @@ import { BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { CardDownloadButton } from '@/components/ui/CardDownloadButton'
 import { buildOfferFilename } from '@/lib/cardImageExport'
-import { ChevronDown, ShieldCheck, Clock, CheckCircle2, TrendingUp, Coins, History, Search, X, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { ChevronDown, ShieldCheck, Clock, CheckCircle2, TrendingUp, Coins, History, Search, X, ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react'
 import type { RecentTrade } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { swrGet, swrSet } from '@/lib/swrCache'
@@ -26,6 +26,7 @@ import { TickerBanner } from '@/components/shared/TickerBanner'
 import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
 import { listLive, changedAdIds, mergePolledPage } from '@/lib/listLive'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
+import { plural } from '@/lib/fmt'
 
 const NETWORKS = [
   { value: '', label: 'All Networks' },
@@ -111,7 +112,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
   return (
     <div ref={cardRef} className={`relative bg-surface shadow-card border border-border rounded-xl p-4 sm:p-4 hover:shadow-card-md transition-[box-shadow,background-color] duration-300 motion-reduce:transition-none border-l-4 ${accentCls} ${ad.boostedUntil ? 'ring-1 ring-amber-300/70' : ''} ${flash ? '!bg-primary/10' : ''}`}>
       {ad.boostedUntil && (
-        <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
+        <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
       )}
       {/* ── Desktop / tablet layout (unchanged) ── */}
       <div className="hidden sm:flex sm:flex-row sm:items-center gap-4">
@@ -185,7 +186,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
               className="text-text-secondary hover:text-primary transition-colors"
               onClick={(e) => e.stopPropagation()}
             >
-              {completedTrades} trades
+              {completedTrades} {plural(completedTrades, 'trade')}
             </Link>
           </div>
 
@@ -360,7 +361,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
               <span className="text-gold">★</span>{rating.toFixed(1)}{totalReviews > 0 && <span className="text-text-secondary ml-0.5">({totalReviews})</span>}
             </Link>
           )}
-          <span className="text-text-secondary">{completedTrades} trades</span>
+          <span className="text-text-secondary">{completedTrades} {plural(completedTrades, 'trade')}</span>
           {activity && <span className={`text-[10px] ${activity.cls}`}>· {activity.text}</span>}
           {responseTime && <span className={`text-[10px] ${responseTime.cls}`}>· {responseTime.text}</span>}
         </div>
@@ -717,13 +718,13 @@ export default function MarketplacePage() {
             </button>
           </div>
           <p className="text-text-secondary text-sm">
-            {total} listings available
+            {total} {plural(total, 'listing')} available
             {/* Clock text only after mount: the page is server-rendered, so a time here would mismatch on hydrate. */}
             {now !== null && lastOkAt !== null && live.ago && <span> · Checked {live.ago}</span>}
           </p>
         </div>
-        <Link href="/create-ad" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors text-center">
-          + Create Listing
+        <Link href="/create-ad" className="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
+          <Plus size={16} strokeWidth={2} aria-hidden />Create listing
         </Link>
       </div>
 
@@ -873,7 +874,7 @@ export default function MarketplacePage() {
         </div>
       )}
       {!hasMore && ads.length > 0 && (
-        <p className="text-center text-xs text-text-secondary mt-8">All {total} listings loaded.</p>
+        <p className="text-center text-xs text-text-secondary mt-8">All {total} {plural(total, 'listing')} loaded.</p>
       )}
 
     </div>

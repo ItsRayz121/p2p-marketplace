@@ -149,7 +149,7 @@ export default function RequestBoardPage() {
         </div>
         <div className="flex gap-2">
           <Link href="/ctm/my-requests" className="border border-border px-4 py-2 rounded-xl text-sm font-medium text-text-primary hover:bg-surface transition-colors">My Requests</Link>
-          <Link href="/ctm/requests/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">+ Post Request</Link>
+          <Link href="/ctm/requests/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">Post request</Link>
         </div>
       </div>
 
@@ -213,7 +213,7 @@ export default function RequestBoardPage() {
                 {/* Owner sees bids inline */}
                 {isOwner && r.bids && r.bids.length > 0 && (
                   <div className="mt-4 border-t border-border pt-4 space-y-2">
-                    <p className="text-xs font-semibold text-text-muted uppercase tracking-wide">Bids received</p>
+                    <p className="text-xs font-semibold text-text-muted">Bids received</p>
                     {r.bids.filter((b) => b.status === 'pending').map((b) => (
                       <div key={b.id} className="flex items-center justify-between bg-surface rounded-xl px-3 py-2.5">
                         <div>

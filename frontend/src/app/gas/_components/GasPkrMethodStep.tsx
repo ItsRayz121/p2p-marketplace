@@ -34,7 +34,7 @@ export function GasPkrMethodStep() {
             <button
               key={key}
               onClick={() => setSelectedPkrMethod(key)}
-              className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all ${
+              className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition ${
                 sel ? 'border-primary bg-primary/5'
                 : 'border-border bg-surface hover:border-primary/20'
               }`}
@@ -60,7 +60,7 @@ export function GasPkrMethodStep() {
 
       {selectedPkrMethod && (
         <div className="bg-surface-alt rounded-xl p-4 space-y-2.5 text-sm">
-          <p className="text-xs font-bold text-text-muted uppercase tracking-wide">Payment Breakdown</p>
+          <p className="text-xs font-bold text-text-muted">Payment Breakdown</p>
           <div className="space-y-2">
             <div className="flex justify-between text-xs">
               <span className="text-text-muted">Gas Ordered</span>

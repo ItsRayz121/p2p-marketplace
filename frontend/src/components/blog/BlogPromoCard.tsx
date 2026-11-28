@@ -71,7 +71,7 @@ export function BlogPromoCard() {
   const promo = PROMOS[index]!
 
   return (
-    <div className="rounded-xl border border-border bg-gradient-to-br from-slate-900 to-blue-950 p-5 text-white">
+    <div className="rounded-xl border border-border bg-brand-navy p-5 text-white">
       <div className={`transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}>
         <p className="text-sm font-bold">{promo.title}</p>
         <p className="mt-1 text-xs text-slate-300">{promo.body}</p>

@@ -2,97 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0D1B2A">
-<title>RupChain — You’re Offline</title>
+<meta name="theme-color" content="#0c1a29">
+<title>RupChain — You’re offline</title>
 <style>
+  /* Self-contained: this page is served from cache with no network, so it loads
+     no fonts, images or stylesheets. Colours follow the app's design tokens. */
   :root { color-scheme: light dark;
-    --bg:#f8fafc; --fg:#0f172a; --soft:#64748b; --primary:#2563eb; --ring:#93c5fd;
-    --line:#94a3b8; --dim:#cbd5e1; --glow:#2563eb; --node:#e2e8f0; }
+    --bg:#f5f7f9; --card:#ffffff; --fg:#0c1a29; --soft:#3b4a5c; --muted:#566577; --line:#d5dce3;
+    --primary:#0b7171; --primary-hover:#095b5c; --on-primary:#ffffff; --ring:rgba(11,113,113,.28);
+    --chain:#96a3b1; --teal:#0b7171; --warn:#b45309; }
   @media (prefers-color-scheme: dark) { :root {
-    --bg:#0D1B2A; --fg:#f1f5f9; --soft:#94a3b8; --primary:#3b82f6;
-    --line:#5b708a; --dim:#2b3d52; --glow:#60a5fa; --node:#16293f; } }
+    --bg:#08121d; --card:#0f1c2a; --fg:#e9eef3; --soft:#c2ccd6; --muted:#97a5b5; --line:#233446;
+    --primary:#5ccfcc; --primary-hover:#7ad9d6; --on-primary:#0c1a29; --ring:rgba(92,207,204,.35);
+    --chain:#42566b; --teal:#22c1c3; --warn:#fbbf24; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:16px; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
-  main { width:100%; max-width:22rem; text-align:center; }
-  h1 { font-size:1.5rem; line-height:1.3; font-weight:700; margin:.25rem 0 1.5rem; letter-spacing:-.01em; }
-  button { font:inherit; font-weight:600; background:var(--primary); color:#fff; border:0; border-radius:.6rem; padding:.7rem 1.6rem; min-width:9rem; min-height:44px; cursor:pointer; }
-  button[disabled] { opacity:.7; cursor:default; }
-  button:focus-visible { outline:3px solid var(--ring); outline-offset:2px; }
-  #status { min-height:1.25rem; margin:.9rem 0 0; font-size:.8rem; color:var(--soft); }
-
-  /* Illustration: a technician repairs a damaged signal cable beside a tower.
-     One 7s loop: signal weakens -> a link fades -> repair -> waves pulse back. */
-  .scene { display:block; width:100%; max-width:19rem; height:auto; margin:0 auto .5rem; overflow:visible; }
-  .scene .st { fill:none; stroke:var(--line); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-  .scene .node { fill:var(--node); stroke:var(--line); stroke-width:2; }
-  .scene .ground { stroke:var(--dim); stroke-width:2; stroke-linecap:round; }
-  .scene .body { fill:var(--primary); }
-  .scene .skin { fill:var(--line); }
-  .scene .hat { fill:var(--glow); }
-  .wave { fill:none; stroke:var(--glow); stroke-width:2.5; stroke-linecap:round; opacity:.9; animation:wave 7s ease-in-out infinite; }
-  .wave.w2 { animation-delay:.2s; } .wave.w3 { animation-delay:.4s; }
-  .link { stroke:var(--glow); stroke-dasharray:3 5; animation:link 7s ease-in-out infinite; }
-  .patch { fill:none; stroke:var(--glow); stroke-width:2.5; stroke-linecap:round; opacity:0; animation:patch 7s ease-in-out infinite; }
-  .tip { fill:var(--glow); opacity:0; animation:patch 7s ease-in-out infinite; }
-  .tech { animation:sway 4s ease-in-out infinite alternate; transform-origin:130px 60px; }
-  .arm { animation:work .7s ease-in-out infinite alternate; transform-origin:136px 102px; }
-  .cap { stroke:var(--glow); }
-  @keyframes wave  { 0%,10% { opacity:.9 } 28%,62% { opacity:.12 } 78% { opacity:1 } 90%,100% { opacity:.9 } }
-  @keyframes link  { 0%,12% { opacity:1 } 30%,62% { opacity:.12 } 82%,100% { opacity:1 } }
-  @keyframes patch { 0%,40% { opacity:0 } 62%,86% { opacity:1 } 100% { opacity:0 } }
-  @keyframes sway  { from { transform:rotate(-2.5deg) } to { transform:rotate(2.5deg) } }
-  @keyframes work  { from { transform:rotate(-14deg) } to { transform:rotate(10deg) } }
-  /* Connection restored: every part settles into the normal brand colour. */
-  .restored .wave, .restored .link, .restored .patch, .restored .tip, .restored .arm, .restored .tech { animation:none; }
-  .restored .wave, .restored .link, .restored .patch { opacity:1; transition:opacity .3s ease; }
-  .restored .tower { stroke:var(--glow); transition:stroke .3s ease; }
-  .restored .scene { filter:drop-shadow(0 0 8px var(--glow)); transition:filter .3s ease; }
+  body { margin:0; min-height:100vh; min-height:100dvh; display:flex; align-items:center; justify-content:center;
+    padding:max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+    font-family:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:var(--bg); color:var(--fg); -webkit-font-smoothing:antialiased; }
+  main { width:100%; max-width:24rem; }
+  .brand { display:flex; align-items:center; gap:8px; margin:0 0 24px; font-size:1.0625rem; font-weight:600; letter-spacing:-.01em; }
+  .brand i { display:block; width:24px; height:24px; border-radius:6px; background:#0c1a29; position:relative; }
+  .brand i::after { content:""; position:absolute; inset:7px 5px; border:2px solid #22c1c3; border-radius:5px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:28px 24px 24px; }
+  .scene { display:block; width:112px; height:56px; margin:0 0 20px; overflow:visible; }
+  .scene .lk { fill:none; stroke:var(--chain); stroke-width:6; }
+  .scene .l2 { animation:drift 2.4s ease-in-out infinite alternate; }
+  .scene .gap { fill:var(--warn); animation:blink 2.4s ease-in-out infinite; }
+  @keyframes drift { from { transform:translateX(0) } to { transform:translateX(4px) } }
+  @keyframes blink { 0%,100% { opacity:.35 } 50% { opacity:1 } }
+  .state { display:flex; align-items:center; gap:8px; margin:0 0 8px; font-size:.8125rem; font-weight:500; color:var(--muted); }
+  .state::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--warn); }
+  h1 { font-size:1.375rem; line-height:1.3; font-weight:600; letter-spacing:-.01em; margin:0 0 8px; }
+  #detail { margin:0 0 24px; font-size:.9375rem; line-height:1.55; color:var(--soft); }
+  button { font:inherit; font-size:.9375rem; font-weight:600; width:100%; min-height:48px; padding:0 20px; border:0; border-radius:10px;
+    background:var(--primary); color:var(--on-primary); cursor:pointer; transition:background-color .15s ease; }
+  button:hover { background:var(--primary-hover); }
+  button[disabled] { opacity:.65; cursor:default; }
+  button:focus-visible { outline:none; box-shadow:0 0 0 3px var(--ring); }
+  #status { min-height:1.25rem; margin:12px 0 0; font-size:.8125rem; line-height:1.4; color:var(--muted); text-align:center; }
+  .foot { margin:20px 0 0; font-size:.8125rem; color:var(--muted); text-align:center; }
+  .foot a { color:var(--soft); text-underline-offset:3px; }
+  /* Connection restored: the links close up in the brand teal, then the page reloads. */
+  .restored .l2, .restored .gap { animation:none; }
+  .restored .l2 { transform:translateX(-6px); transition:transform .3s ease; }
+  .restored .lk { stroke:var(--teal); transition:stroke .3s ease; }
+  .restored .gap { opacity:0; transition:opacity .2s ease; }
+  .restored .state::before { background:var(--teal); }
   @media (prefers-reduced-motion: reduce) {
-    .wave, .link, .patch, .tip, .tech, .arm { animation:none; }
-    .wave.w1 { opacity:.9 } .wave.w2 { opacity:.5 } .wave.w3 { opacity:.15 }
-    .link { opacity:.35 } .patch { opacity:0 }
+    .scene .l2, .scene .gap { animation:none; }
+    .scene .gap { opacity:1; }
   }
+  @media (min-width: 640px) { .card { padding:32px; } }
 </style>
 </head>
 <!-- data-reason / data-sw / data-api are filled in by sw.js when it serves this page. -->
 <body data-reason="network" data-sw="" data-api="">
 <main role="main">
-  <svg class="scene" viewBox="0 -16 240 200" role="img" aria-label="A technician repairing a signal tower cable">
-    <line class="ground" x1="14" y1="180" x2="226" y2="180"/>
-    <!-- blockchain-style network nodes -->
-    <path class="st" d="M190 70 L214 112 L180 152"/>
-    <circle class="node" cx="190" cy="70" r="6"/><circle class="node" cx="214" cy="112" r="6"/><circle class="node" cx="180" cy="152" r="6"/>
-    <path class="st link" d="M70 20 Q130 6 190 70"/>
-    <!-- tower -->
-    <g class="st tower">
-      <path d="M70 40 L40 180 M70 40 L100 180"/>
-      <path d="M63.4 80 H76.6 M54.9 120 H85.1 M46.3 160 H93.7"/>
-      <path d="M63.4 80 L85.1 120 M76.6 80 L54.9 120 M54.9 120 L93.7 160 M85.1 120 L46.3 160"/>
-      <path d="M70 40 V22"/>
-    </g>
-    <circle class="node cap" cx="70" cy="18" r="4"/>
-    <path class="wave w1" d="M60 18 A10 10 0 0 1 80 18"/>
-    <path class="wave w2" d="M52 18 A18 18 0 0 1 88 18"/>
-    <path class="wave w3" d="M44 18 A26 26 0 0 1 96 18"/>
-    <!-- damaged cable: two ends and a gap the technician closes -->
-    <path class="st" d="M88 126 L116 130 M144 134 L176 150"/>
-    <path class="patch" d="M116 130 L144 134"/>
-    <!-- technician hanging from a boom, reconnecting the cable -->
-    <path class="st" d="M76.6 60 H130"/>
-    <g class="tech">
-      <path class="st" d="M130 60 V86"/>
-      <circle class="skin" cx="130" cy="92" r="5"/>
-      <path class="hat" d="M124.5 91 a5.5 5.5 0 0 1 11 0 Z"/>
-      <rect class="body" x="124" y="98" width="12" height="18" rx="3"/>
-      <path class="st" d="M127 116 V126 M133 116 V126"/>
-      <g class="arm"><path class="st" d="M136 102 L146 126" style="stroke:var(--fg)"/><circle class="tip" cx="146" cy="128" r="3"/></g>
-    </g>
-  </svg>
-  <h1 id="title">You&rsquo;re Offline</h1>
-  <button type="button" id="retry">Try Again</button>
-  <p id="status" role="status" aria-live="polite"></p>
+  <p class="brand"><i aria-hidden="true"></i>RupChain</p>
+  <div class="card">
+    <!-- Two chain links held apart: the missing connection. They close up on recovery. -->
+    <svg class="scene" viewBox="0 0 112 56" aria-hidden="true" focusable="false">
+      <rect class="lk" x="4" y="14" width="50" height="28" rx="14"/>
+      <rect class="lk l2" x="58" y="14" width="50" height="28" rx="14"/>
+      <circle class="gap" cx="56" cy="28" r="3"/>
+    </svg>
+    <p class="state">Connection lost</p>
+    <h1 id="title">You&rsquo;re offline</h1>
+    <p id="detail">This page couldn&rsquo;t load. Check your mobile data or Wi&#8209;Fi. We&rsquo;ll bring you back as soon as the connection works.</p>
+    <button type="button" id="retry">Try again</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </div>
+  <p class="foot">Still stuck? Email <a href="mailto:support@rupchain.com">support@rupchain.com</a></p>
   <code id="diag" hidden></code>
 </main>
 <script>
@@ -108,8 +91,12 @@
     reason = r;
     // A server-side failure must not blame the visitor's connection.
     document.getElementById('title').textContent = r === 'server'
-      ? 'Connection Interrupted'
-      : "You\u2019re Offline";
+      ? "RupChain isn\u2019t responding"
+      : "You\u2019re offline";
+    var detail = document.getElementById('detail');
+    if (detail) detail.textContent = r === 'server'
+      ? "Our servers aren\u2019t answering right now. We\u2019ll bring you back as soon as they do."
+      : "This page couldn\u2019t load. Check your mobile data or Wi\u2011Fi. We\u2019ll bring you back as soon as the connection works.";
   }
   setReason(reason);
   document.getElementById('diag').textContent =

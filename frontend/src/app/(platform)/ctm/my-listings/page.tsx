@@ -90,7 +90,7 @@ export default function MyListingsPage() {
           <button onClick={() => setShowArchived((v) => !v)} className="text-xs border border-border px-3 py-2.5 rounded-xl text-text-primary hover:bg-surface font-semibold">
             {showArchived ? 'Back to active' : 'Show archived'}
           </button>
-          <Link href="/ctm/listings/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">+ New Listing</Link>
+          <Link href="/ctm/listings/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">New listing</Link>
         </div>
       </div>
 

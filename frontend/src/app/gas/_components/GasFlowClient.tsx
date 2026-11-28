@@ -694,25 +694,24 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
       <div className="bg-canvas">
 
         {/* Slim quick-action bar — the page title now lives in the global navbar
-            (above) and the "Select Blockchain" heading below, so this bar just
-            carries the gas quick-actions (Earn / My Orders), right-aligned so
+            (above) and the "Choose a blockchain" heading below, so this bar just
+            carries the gas quick-actions (referral / My orders), right-aligned so
             they sit tucked under the avatar on both desktop and mobile. Renders
-            only when there's at least one action to show. */}
-        {(user || referralEnabled) && (
+            only for signed-in users: a bar holding a lone referral link read as
+            stray chrome to visitors. */}
+        {user && (
           <div className="bg-surface border-b border-border">
             <div className="max-w-5xl mx-auto px-4 py-2 flex items-center justify-end gap-2">
               {referralEnabled && (
                 <Link href="/referral" className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors px-2 py-1.5">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V6m0 8v2" /></svg>
-                  Earn
+                  Refer and earn
                 </Link>
               )}
-              {user && (
-                <Link href="/gas/orders" className="flex items-center gap-1.5 text-xs text-primary font-semibold border border-primary/20 rounded-lg px-3 py-1.5 hover:bg-primary/5 transition-colors">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
-                  My Orders
-                </Link>
-              )}
+              <Link href="/gas/orders" className="flex items-center gap-1.5 text-xs text-primary font-semibold border border-primary/20 rounded-lg px-3 py-1.5 hover:bg-primary/5 transition-colors">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                My orders
+              </Link>
             </div>
           </div>
         )}

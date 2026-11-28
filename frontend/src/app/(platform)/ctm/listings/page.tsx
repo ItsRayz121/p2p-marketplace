@@ -6,6 +6,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { ALL_PAYMENT_METHODS, getPaymentMethodColor, PK_MOBILE_METHODS, cleanPaymentLabels } from '@/lib/pkPaymentMethods'
 import { MerchantProfileModal } from '@/components/ctm/MerchantProfileModal'
 import { Search, X } from 'lucide-react'
+import { plural } from '@/lib/fmt'
 
 const PAYMENT_METHODS = ALL_PAYMENT_METHODS
 const TIERS = ['new', 'basic', 'verified', 'elite']
@@ -124,7 +125,7 @@ export default function BrowseListingsPage() {
               <Search size={16} />
             </button>
           </div>
-          <p className="text-text-muted text-sm">{total} listings available</p>
+          <p className="text-text-muted text-sm">{total} {plural(total, 'listing')} available</p>
         </div>
         <Link href="/ctm/listings/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors text-center">
           + Create Listing
@@ -215,7 +216,7 @@ export default function BrowseListingsPage() {
             return (
               <div key={l.id} className={`relative bg-surface shadow-card border border-border rounded-xl p-4 hover:shadow-md transition-shadow ${l.boostedUntil ? 'ring-1 ring-amber-300/70' : ''}`}>
                 {l.boostedUntil && (
-                  <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
+                  <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
                 )}
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   {/* Token */}
@@ -266,7 +267,7 @@ export default function BrowseListingsPage() {
                       ) : (
                         <span className="text-xs text-text-muted">No ratings yet</span>
                       )}
-                      <span className="text-xs text-text-muted">· {trades} trades</span>
+                      <span className="text-xs text-text-muted">· {trades} {plural(trades, 'trade')}</span>
                     </button>
                   </div>
 

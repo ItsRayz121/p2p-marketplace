@@ -139,7 +139,7 @@ export function ArticleToc({ headings, variant }: { headings: TocHeading[]; vari
             {hasChildren && (
               <div
                 className={cn(
-                  'grid transition-all duration-200 ease-out',
+                  'grid transition duration-200 ease-out',
                   expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
                 )}
               >
@@ -177,7 +177,7 @@ export function ArticleToc({ headings, variant }: { headings: TocHeading[]; vari
   if (variant === 'desktop') {
     return (
       <nav aria-label="On this page" className="text-sm">
-        <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-text-secondary">
+        <p className="mb-3 flex items-center gap-2 text-xs font-bold text-text-secondary">
           <List size={15} className="text-primary" /> On this page
         </p>
         {list}
@@ -197,12 +197,12 @@ export function ArticleToc({ headings, variant }: { headings: TocHeading[]; vari
       >
         <span className="flex min-w-0 items-center gap-2">
           <List size={15} className="shrink-0 text-primary" />
-          <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-text-secondary">On this page</span>
+          <span className="shrink-0 text-xs font-bold text-text-secondary">On this page</span>
           <span className="truncate text-text-muted">· {activeLabel}</span>
         </span>
         <ChevronDown size={16} className={cn('shrink-0 text-text-muted transition-transform', open && 'rotate-180')} />
       </button>
-      <div className={cn('grid transition-all duration-300 ease-out', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+      <div className={cn('grid transition duration-300 ease-out', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
         <div className="overflow-hidden">
           <div className="px-2 pb-3">{list}</div>
         </div>

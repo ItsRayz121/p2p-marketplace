@@ -129,7 +129,7 @@ export default function MyRequestsPage() {
     <div className="max-w-4xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-text-primary">My Requests & Bids</h1>
-        <Link href="/ctm/requests/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">+ Post Request</Link>
+        <Link href="/ctm/requests/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors">Post request</Link>
       </div>
 
       {actionError && (
@@ -191,7 +191,7 @@ export default function MyRequestsPage() {
 
                 {(r.bids ?? []).length > 0 ? (
                   <div className="space-y-2">
-                    <p className="text-xs font-semibold text-text-muted uppercase tracking-wide">Bids ({(r.bids ?? []).filter((b) => b.status === 'pending').length} pending)</p>
+                    <p className="text-xs font-semibold text-text-muted">Bids ({(r.bids ?? []).filter((b) => b.status === 'pending').length} pending)</p>
                     {(r.bids ?? []).map((b) => (
                       <div key={b.id} className={`flex items-center justify-between bg-surface rounded-xl px-3 py-2.5 ${b.status !== 'pending' ? 'opacity-50' : ''}`}>
                         <div>

@@ -19,7 +19,7 @@ export default function Footer() {
             <p className="max-w-xs text-sm text-text-secondary leading-relaxed">
               A peer-to-peer crypto marketplace for buying and selling USDT with local payment methods
             </p>
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block text-sm text-text-secondary underline decoration-border-strong underline-offset-4 hover:text-text-primary">
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 inline-block py-1 text-sm text-text-secondary underline decoration-border-strong underline-offset-4 hover:text-text-primary">
               {SUPPORT_EMAIL}
             </a>
             <CommunityIconLinks className="mt-4" />
@@ -28,7 +28,7 @@ export default function Footer() {
           {/* Products */}
           <div>
             <h3 className="mb-4 text-sm font-semibold text-text-primary">Products</h3>
-            <nav className="space-y-3">
+            <nav className="space-y-1 sm:space-y-2">
               <FooterLink href="/marketplace">USDT marketplace</FooterLink>
               <FooterLink href="/ctm">Community tokens</FooterLink>
               <FooterLink href="/gas">Gas top-ups</FooterLink>
@@ -41,7 +41,7 @@ export default function Footer() {
           {/* Account */}
           <div>
             <h3 className="mb-4 text-sm font-semibold text-text-primary">Account</h3>
-            <nav className="space-y-3">
+            <nav className="space-y-1 sm:space-y-2">
               <FooterLink href="/register">Create account</FooterLink>
               <FooterLink href="/login">Log in</FooterLink>
               <FooterLink href="/kyc">Identity verification</FooterLink>
@@ -54,7 +54,7 @@ export default function Footer() {
           {/* Company */}
           <div>
             <h3 className="mb-4 text-sm font-semibold text-text-primary">Company</h3>
-            <nav className="space-y-3">
+            <nav className="space-y-1 sm:space-y-2">
               <FooterLink href="/about">About</FooterLink>
               <FooterLink href="/community">Community</FooterLink>
               <FooterLink href="/help">Help center</FooterLink>
@@ -85,7 +85,7 @@ export default function Footer() {
 
 function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="block text-sm text-text-secondary hover:text-text-primary transition-colors">
+    <Link href={href} className="block py-1.5 text-sm text-text-secondary transition-colors duration-150 hover:text-text-primary sm:py-0.5">
       {children}
     </Link>
   )

@@ -130,7 +130,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           {/* ── Article ───────────────────────────────────────────────── */}
           <article className="min-w-0">
             {post.category && (
-              <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
+              <span className="text-[11px] font-bold text-primary">
                 {post.category}{post.subcategory ? ` · ${post.subcategory}` : ''}
               </span>
             )}

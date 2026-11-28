@@ -1626,13 +1626,13 @@ function SavedDeliveryAddressesSection() {
       ) : (
         <div className="space-y-4">
           <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2">Crypto Addresses</p>
+            <p className="text-xs font-semibold text-text-muted mb-2">Crypto Addresses</p>
             {cryptoAddrs.length ? renderList(cryptoAddrs) : (
               <p className="text-xs text-text-muted bg-surface border border-border rounded-xl px-4 py-3">No crypto wallet or exchange UID saved.</p>
             )}
           </div>
           <div>
-            <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2">CTM Token Addresses</p>
+            <p className="text-xs font-semibold text-text-muted mb-2">CTM Token Addresses</p>
             {ctmAddrs.length ? renderList(ctmAddrs) : (
               <p className="text-xs text-text-muted bg-surface border border-border rounded-xl px-4 py-3">No community-token delivery address saved.</p>
             )}

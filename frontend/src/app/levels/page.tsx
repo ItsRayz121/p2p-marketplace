@@ -149,7 +149,7 @@ export default function LevelsPage() {
                 <h3 className="text-base font-bold text-text-primary">{tier.name}</h3>
                 <p className={`text-sm font-semibold mt-0.5 ${tier.accent}`}>{tier.dailyLimit}</p>
 
-                <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mt-4 mb-1.5">Requirements</p>
+                <p className="text-xs font-semibold text-text-muted mt-4 mb-1.5">Requirements</p>
                 <ul className="space-y-1.5 mb-3">
                   {tier.requirements.map((r) => (
                     <li key={r} className="flex gap-2 text-sm text-text-secondary">
@@ -158,7 +158,7 @@ export default function LevelsPage() {
                   ))}
                 </ul>
 
-                <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-1.5">You get</p>
+                <p className="text-xs font-semibold text-text-muted mb-1.5">You get</p>
                 <ul className="space-y-1.5 mt-auto">
                   {tier.benefits.map((b) => (
                     <li key={b} className="flex gap-2 text-sm text-text-secondary">

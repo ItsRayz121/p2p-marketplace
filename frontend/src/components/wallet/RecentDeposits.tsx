@@ -60,7 +60,7 @@ function ConfirmationBar({ row }: { row: DepositRow }) {
         <span>{row.confirmations} / {row.minConfirmations}</span>
       </div>
       <div className="h-1.5 bg-border rounded-full overflow-hidden">
-        <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
       </div>
     </div>
   )

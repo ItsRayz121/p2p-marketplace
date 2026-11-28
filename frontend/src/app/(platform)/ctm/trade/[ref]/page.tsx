@@ -1091,7 +1091,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
               {/* Admin evidence requests / dispute thread */}
               {trade.dispute.messages && trade.dispute.messages.length > 0 && (
                 <div className="mt-3 space-y-2 border-t border-red-500/30 pt-3">
-                  <p className="text-xs font-semibold text-red-800 dark:text-red-300 uppercase tracking-wide">Admin requests</p>
+                  <p className="text-xs font-semibold text-red-800 dark:text-red-300">Admin requests</p>
                   {trade.dispute.messages.map((m) => (
                     <div key={m.id} className="bg-surface border border-red-500/30 rounded-lg px-3 py-2">
                       <p className="text-red-900 dark:text-red-200">{m.message}</p>

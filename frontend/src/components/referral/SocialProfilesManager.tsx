@@ -93,7 +93,7 @@ export function SocialProfilesManager() {
             <h2 className="text-base font-semibold text-text-primary">Social Profiles</h2>
             {links.length > 0 && <span className="text-[11px] text-text-muted">· {links.length}</span>}
             {isPublic && (
-              <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">Public</span>
+              <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success">Public</span>
             )}
           </span>
         </button>

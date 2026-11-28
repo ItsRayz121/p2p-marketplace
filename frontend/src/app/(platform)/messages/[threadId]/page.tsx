@@ -580,7 +580,7 @@ export default function MessageThreadPage() {
             <div className="flex items-center gap-2.5">
               <Clock className="w-4 h-4 text-blue-500 flex-shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-500 leading-none">In progress{prog ? ` · step ${prog.index}/${prog.total}` : ''}</p>
+                <p className="text-[10px] font-semibold text-blue-500 leading-none">In progress{prog ? ` · step ${prog.index}/${prog.total}` : ''}</p>
                 <p className="text-sm font-semibold text-text-primary truncate mt-0.5">
                   {activeEpisode.tradeRef}
                   {activeEpisode.fiatAmount && <span className="text-text-muted font-normal"> · {fmtPkr(activeEpisode.fiatAmount)}</span>}
@@ -592,7 +592,7 @@ export default function MessageThreadPage() {
             {prog && (
               <div className="mt-2">
                 <div className="h-1.5 rounded-full bg-blue-500/15 overflow-hidden">
-                  <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${Math.round((prog.index / prog.total) * 100)}%` }} />
+                  <div className="h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${Math.round((prog.index / prog.total) * 100)}%` }} />
                 </div>
                 <p className="text-[10px] text-text-muted mt-1">{prog.label}</p>
               </div>
@@ -763,7 +763,7 @@ export default function MessageThreadPage() {
             disabled={uploading || blocked}
             aria-label="Add photo or listing"
             aria-expanded={attachOpen}
-            className={`p-2 rounded-full text-text-muted hover:text-primary hover:bg-muted transition-all disabled:opacity-50 ${attachOpen ? 'bg-muted text-primary rotate-45' : ''}`}
+            className={`p-2 rounded-full text-text-muted hover:text-primary hover:bg-muted transition disabled:opacity-50 ${attachOpen ? 'bg-muted text-primary rotate-45' : ''}`}
           >
             <Plus className="w-5 h-5" />
           </button>

@@ -216,7 +216,7 @@ export default function DashboardPage() {
             </div>
             <div className="h-2 bg-surface-alt rounded-full overflow-hidden">
               <div
-                className="h-full bg-primary rounded-full transition-all"
+                className="h-full bg-primary rounded-full transition-[width]"
                 style={{ width: `${dailyPct}%` }}
               />
             </div>
@@ -232,7 +232,7 @@ export default function DashboardPage() {
             <Link
               key={href}
               href={href}
-              className="flex flex-col items-center gap-2 bg-surface rounded-xl border border-border shadow-card p-4 hover:border-primary/30 hover:shadow-card-md transition-all text-center group"
+              className="flex flex-col items-center gap-2 bg-surface rounded-xl border border-border shadow-card p-4 hover:border-primary/30 hover:shadow-card-md transition text-center group"
             >
               <div className={cn('w-11 h-11 rounded-xl flex items-center justify-center transition-colors', bgCls)}>
                 <Icon className={cn('w-5 h-5', iconCls)} aria-hidden />

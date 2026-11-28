@@ -116,7 +116,7 @@ export function TrustpilotPrompt({ surface }: { surface: 'gas' | 'trade' }) {
         <span className="inline-flex items-center gap-1 font-bold tracking-tight text-text-primary">
           <span className="text-sm leading-none text-[#00b67a]" aria-hidden>★</span>Trustpilot
         </span>
-        <span className="rounded-full border border-[#00b67a]/40 px-1.5 py-px text-[9.5px] uppercase tracking-wide text-[#00b67a]">
+        <span className="rounded-full border border-[#00b67a]/40 px-1.5 py-px text-[9.5px] text-[#00b67a]">
           verified
         </span>
       </div>

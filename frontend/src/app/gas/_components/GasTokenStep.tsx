@@ -39,11 +39,11 @@ export function GasTokenStep() {
                 key={t.id}
                 onClick={() => { if (!inactive) setSelectedToken(t) }}
                 disabled={inactive}
-                className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all duration-200 ${
+                className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition duration-200 ${
                   inactive
                     ? 'border-border bg-surface-alt opacity-60 cursor-not-allowed'
                     : sel
-                    ? 'border-primary bg-gradient-to-r from-primary/5 to-blue-50 dark:to-blue-950/20'
+                    ? 'border-primary bg-primary/5'
                     : 'border-border bg-surface-alt hover:border-primary/20'
                 }`}
               >

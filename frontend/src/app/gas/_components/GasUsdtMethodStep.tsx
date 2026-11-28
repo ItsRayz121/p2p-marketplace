@@ -45,7 +45,7 @@ export function GasUsdtMethodStep() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           onClick={() => setPhase(PHASE.CRYPTO_NETWORK)}
-          className="flex flex-col gap-3 p-5 rounded-xl border-2 border-primary bg-primary/5 hover:shadow-card transition-all text-left"
+          className="flex flex-col gap-3 p-5 rounded-xl border-2 border-primary bg-primary/5 hover:shadow-card transition text-left"
         >
           <div className="flex items-center justify-between">
             <EntityLogo type="token" slug="USDT" size="2xl" className="w-12 h-12 shadow-card" />
@@ -65,7 +65,7 @@ export function GasUsdtMethodStep() {
           <button
             onClick={() => exchangeAvailable && setPhase(PHASE.EXCHANGE)}
             disabled={!exchangeAvailable}
-            className="flex flex-col gap-3 p-5 rounded-xl border-2 border-border bg-surface hover:border-amber-500/50 hover:shadow-card transition-all text-left disabled:opacity-60"
+            className="flex flex-col gap-3 p-5 rounded-xl border-2 border-border bg-surface hover:border-amber-500/50 hover:shadow-card transition text-left disabled:opacity-60"
           >
             <div className="flex items-center justify-between">
               <div className="flex -space-x-2">

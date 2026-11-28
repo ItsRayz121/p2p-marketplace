@@ -38,7 +38,7 @@ export function CommunityChannels({ className }: { className?: string }) {
             href={c.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 hover:border-primary/40 hover:shadow-card transition-all"
+            className="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 hover:border-primary/40 hover:shadow-card transition"
           >
             <div className="flex items-center gap-3">
               <span className={`flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0 ${brandTint[c.brand]}`}>

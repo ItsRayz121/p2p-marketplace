@@ -29,7 +29,7 @@ export function NewsletterSignup({ source }: { source?: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-gradient-to-br from-primary/5 to-blue-500/5 p-4">
+    <div className="rounded-xl border border-border bg-primary/5 p-4">
       <div className="flex items-center gap-2">
         <Mail size={16} className="text-primary" />
         <h3 className="text-sm font-bold text-text-primary">Crypto tips in your inbox</h3>

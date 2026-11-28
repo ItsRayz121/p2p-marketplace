@@ -29,7 +29,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-alt px-3 py-2.5">
       <div className="min-w-0">
-        <p className="text-[11px] uppercase tracking-wide text-text-muted">{label}</p>
+        <p className="text-[11px] text-text-muted">{label}</p>
         <p className="font-mono text-sm sm:text-base font-semibold text-text-primary break-all select-all">{value}</p>
       </div>
       <button
@@ -114,7 +114,7 @@ export default function PublicPaymentView({ slug }: { slug: string }) {
 
             {state.page.methods.length > 0 && (
               <section className="space-y-3" aria-label="PKR payment methods">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">PKR payment methods</h2>
+                <h2 className="text-xs font-semibold text-text-muted">PKR payment methods</h2>
                 <ul className="space-y-3">
                   {state.page.methods.map((m, i) => (
                     <li key={`${m.type}-${i}`} className="rounded-2xl border border-border bg-surface p-4 shadow-card">
@@ -134,7 +134,7 @@ export default function PublicPaymentView({ slug }: { slug: string }) {
 
             {state.page.addresses.length > 0 && (
               <section className="space-y-3" aria-label="Crypto addresses">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">Crypto addresses</h2>
+                <h2 className="text-xs font-semibold text-text-muted">Crypto addresses</h2>
                 <ul className="space-y-3">
                   {state.page.addresses.map((a, i) => (
                     <li key={`${a.coin}-${a.network}-${i}`} className="rounded-2xl border border-border bg-surface p-4 shadow-card">

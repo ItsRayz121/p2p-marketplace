@@ -135,7 +135,7 @@ export function ProcessingTimeline({ status, isPkr }: { status: string; isPkr: b
         const done = i < active, cur = i === active
         return (
           <div key={label} className="flex items-center gap-3">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition ${
               done ? 'bg-green-500 text-white' : cur ? 'bg-primary text-white ring-4 ring-primary/20' : 'bg-surface-alt text-text-disabled'
             }`}>
               {done
@@ -169,7 +169,7 @@ export function RefundTimeline({ status }: { status: string }) {
         const done = i < active, cur = i === active
         return (
           <div key={label} className="flex items-center gap-3">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
+            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition ${
               done ? 'bg-green-500 text-white' : cur ? 'bg-amber-500 text-white ring-4 ring-amber-500/20' : 'bg-surface-alt text-text-disabled'
             }`}>
               {done

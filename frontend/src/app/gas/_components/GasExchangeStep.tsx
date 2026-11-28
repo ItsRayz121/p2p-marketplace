@@ -57,7 +57,7 @@ export function GasExchangeStep() {
                   key={a.id}
                   onClick={() => setSelectedExchangeId(a.id)}
                   aria-pressed={sel}
-                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition-all ${
+                  className={`flex flex-col items-center gap-2 p-3 rounded-xl border-2 transition ${
                     sel ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:border-primary/30'
                   }`}
                 >

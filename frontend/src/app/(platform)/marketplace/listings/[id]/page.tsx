@@ -536,7 +536,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                   chip carrying its logo. */}
               {walletDeliveryTypes.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">Wallet / Blockchain</p>
+                  <p className="text-xs font-semibold text-text-secondary mb-1.5">Wallet / Blockchain</p>
                   <div className="grid grid-cols-2 gap-2">
                     {walletDeliveryTypes.map((dt) => (
                       <span key={dt} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
@@ -553,7 +553,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
               )}
               {exchangeDeliveryTypes.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide mb-1.5">Exchange · Internal Transfer</p>
+                  <p className="text-xs font-semibold text-text-secondary mb-1.5">Exchange · Internal Transfer</p>
                   <div className="grid grid-cols-2 gap-2">
                     {exchangeDeliveryTypes.map((dt) => (
                       <span key={dt} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">

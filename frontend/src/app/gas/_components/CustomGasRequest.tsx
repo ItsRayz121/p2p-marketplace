@@ -54,7 +54,7 @@ export function CustomGasRequest() {
 
       {open && (
         <div className="border border-primary/20 rounded-xl overflow-hidden bg-surface shadow-card">
-          <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-primary/5 to-blue-50 dark:to-blue-950/20 border-b border-primary/10">
+          <div className="flex items-center justify-between px-5 py-4 bg-primary/5 border-b border-primary/10">
             <p className="text-sm font-bold text-text-primary">Custom Gas Fee Request</p>
             <button onClick={() => setOpen(false)} className="text-text-muted hover:text-text-secondary" aria-label="Close">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>

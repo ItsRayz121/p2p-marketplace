@@ -97,7 +97,7 @@ export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
           aria-expanded={!collapsed}
           className="min-w-0 flex-1 text-left"
         >
-          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+          <div className="flex items-center gap-2 text-[10px] font-semibold text-text-muted">
             <ChevronDown size={13} className={`transition-transform text-text-muted ${collapsed ? '-rotate-90' : ''}`} />
             {tokenSymbol} price chart
             <span className="rounded bg-surface-alt px-1.5 py-0.5 text-[10px] font-medium normal-case text-text-muted">from platform trades</span>
@@ -256,7 +256,7 @@ function PriceCalculator({ tokenSymbol, pricePkr, rate, onClose }: {
   return (
     <div className="absolute right-4 top-16 z-20 w-72 rounded-xl border border-border bg-surface shadow-xl p-4">
       <div className="flex items-center justify-between">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-text-secondary">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-text-secondary">
           <Calculator size={13} /> {tokenSymbol} calculator
         </span>
         <button onClick={onClose} aria-label="Close" className="text-text-muted hover:text-text-primary"><X size={15} /></button>

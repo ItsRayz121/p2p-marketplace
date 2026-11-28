@@ -28,8 +28,8 @@ export function fmtTime(value: string | Date | null | undefined): string {
 }
 
 /**
- * Safely convert a string|number|Decimal to a localised integer string.
- * Returns '0' for null/undefined/NaN.
+ * Safely convert a string|number|Decimal to a localised number string. Decimals
+ * are kept as given (admin balances rely on that). Returns '0' for null/undefined/NaN.
  */
 export function fmtNumber(value: string | number | null | undefined, fallback = '0'): string {
   if (value == null) return fallback
@@ -106,4 +106,21 @@ export function fmtAddress(
   if (!value) return '—'
   if (value.length <= prefixLen + suffixLen + 3) return value
   return `${value.slice(0, prefixLen)}...${value.slice(-suffixLen)}`
+}
+
+/** Picks the word for a count: plural(1, 'trade') → 'trade', plural(3, 'trade') → 'trades'. */
+export function plural(count: string | number | null | undefined, one: string, many = `${one}s`): string {
+  return Number(count) === 1 ? one : many
+}
+
+/** Rounded to a whole number and grouped: '74,977'. Returns '0' for missing or invalid input. */
+export function fmtWhole(value: string | number | null | undefined): string {
+  const n = Number(value)
+  if (value == null || !Number.isFinite(n)) return '0'
+  return Math.round(n).toLocaleString('en-US')
+}
+
+/** Whole rupees for volume figures where paisa only add noise: 'PKR 74,977'. */
+export function fmtPkrWhole(value: string | number | null | undefined): string {
+  return `PKR ${fmtWhole(value)}`
 }

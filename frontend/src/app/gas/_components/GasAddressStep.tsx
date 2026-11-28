@@ -40,7 +40,7 @@ export function GasAddressStep() {
 
       {/* Order Summary */}
       <div className="bg-surface-alt rounded-xl p-4 space-y-2 text-xs">
-        <p className="font-bold text-text-muted uppercase tracking-wide mb-1">Order Summary</p>
+        <p className="font-bold text-text-muted mb-1">Order Summary</p>
         <div className="flex justify-between items-center"><span className="text-text-muted">Network</span><span className="font-semibold text-text-primary flex items-center gap-1.5"><ChainLogo chain={selectedChain} sizeCls="w-4 h-4" />{selectedChain.name}</span></div>
         <div className="flex justify-between items-center"><span className="text-text-muted">Token</span><span className="font-semibold text-text-primary flex items-center gap-1.5"><TokenLogo token={selectedToken} cat={selectedChain.category} chainLogoUrl={selectedChain.logoUrl} sizeCls="w-4 h-4" />{selectedToken.symbol}</span></div>
         <div className="flex justify-between">
@@ -63,7 +63,7 @@ export function GasAddressStep() {
           </div>
         )}
         <div className="pt-1.5 border-t border-border space-y-1.5">
-          <p className="text-text-muted font-semibold uppercase tracking-wide" style={{ fontSize: '0.65rem' }}>Platform charges</p>
+          <p className="text-text-muted font-semibold" style={{ fontSize: '0.65rem' }}>Platform charges</p>
           {networkFee?.supported && (networkFee.estimatedFeeNative ?? 0) > 0 ? (
             <div className="flex justify-between items-start gap-2">
               <span className="text-text-secondary font-medium">

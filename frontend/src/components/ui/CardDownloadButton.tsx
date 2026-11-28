@@ -117,7 +117,7 @@ export function CardDownloadButton({ cardRef, buildFilename, className }: CardDo
         aria-label="Download offer as image"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="flex items-center justify-center w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600/60 active:scale-95 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+        className="flex items-center justify-center w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600/60 active:scale-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
       >
         {busy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} strokeWidth={2} />}
       </button>

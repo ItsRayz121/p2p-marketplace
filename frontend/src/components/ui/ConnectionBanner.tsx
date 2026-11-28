@@ -1,5 +1,6 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ServerOff, WifiOff } from 'lucide-react'
 import { API_BASE } from '@/lib/api'
 import {
   beginRetry, classifyReadiness, endRetry, getConnectionState, reportConnectionFailure, reportConnectionSuccess,
@@ -92,31 +93,40 @@ export function ConnectionBanner() {
 
   if (shown === 'ok') return null
 
-  const text = shown === 'retrying'
-    ? 'Reconnecting…'
+  const copy = shown === 'retrying'
+    ? { title: 'Reconnecting to RupChain', detail: null }
     : shown === 'server'
-      ? 'RupChain is having trouble right now. Please try again in a moment.'
-      : 'We couldn’t connect to RupChain just now. Please try again in a moment.'
+      ? { title: 'RupChain isn’t responding', detail: 'We’ll keep checking. This screen stays as it is.' }
+      : { title: 'Can’t reach RupChain', detail: 'Check your internet connection. This screen stays as it is.' }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-4 pt-[max(0.5rem,env(safe-area-inset-top))]">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[100] flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-4">
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-auto flex max-w-md items-center gap-3 rounded-xl border border-border bg-surface px-3.5 py-2 text-sm text-text-primary shadow-lg"
+        className="pointer-events-auto flex w-full max-w-[26rem] items-center gap-3 rounded-xl sm:max-w-[30rem] border border-white/10 bg-brand-navy py-2.5 pl-3.5 pr-2.5 text-white shadow-[0_16px_40px_-16px_rgb(8_18_29/0.6)] animate-fade-in sm:w-auto sm:min-w-[20rem]"
       >
-        <span
-          aria-hidden
-          className={`h-2 w-2 flex-shrink-0 rounded-full ${shown === 'retrying' ? 'bg-primary motion-safe:animate-pulse' : 'bg-warning'}`}
-        />
-        <span className="min-w-0 flex-1 leading-snug">{text}</span>
+        {shown === 'retrying' ? (
+          <span
+            aria-hidden
+            className="h-4 w-4 shrink-0 rounded-full border-2 border-white/25 border-t-brand-teal motion-safe:animate-spin"
+          />
+        ) : shown === 'server' ? (
+          <ServerOff aria-hidden className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={1.75} />
+        ) : (
+          <WifiOff aria-hidden className="h-4 w-4 shrink-0 text-amber-300" strokeWidth={1.75} />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium leading-5">{copy.title}</span>
+          {copy.detail && <span className="block text-xs leading-4 text-white/70">{copy.detail}</span>}
+        </span>
         {shown !== 'retrying' && (
           <button
             type="button"
             onClick={() => { probeAttempt.current = 0; void probe() }}
-            className="flex-shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+            className="min-h-[36px] shrink-0 rounded-lg px-3 text-sm font-medium text-brand-teal transition-colors duration-150 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal"
           >
-            Try again
+            Retry
           </button>
         )}
       </div>

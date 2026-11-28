@@ -40,9 +40,9 @@ export default async function BlogIndexPage({
     <div className="min-h-screen bg-surface">
       <MarketingHeader />
 
-      <section className="border-b border-slate-800 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+      <section className="border-b border-white/10 bg-brand-navy">
         <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-          <h1 className="text-3xl font-bold text-white sm:text-4xl">RupChain Blog</h1>
+          <h1 className="text-3xl font-semibold tracking-[-0.01em] text-white sm:text-4xl">RupChain blog</h1>
           <p className="mt-3 max-w-2xl text-slate-300">
             Guides, tips, and updates on trading crypto safely — USDT, community tokens, gas fees, and more.
           </p>
@@ -73,16 +73,16 @@ export default async function BlogIndexPage({
                 <Link
                   key={p.slug}
                   href={`/blog/${p.slug}`}
-                  className="group flex flex-col overflow-hidden rounded-xl border border-border bg-canvas transition-all hover:border-primary/30 hover:shadow-card-md"
+                  className="group flex flex-col overflow-hidden rounded-xl border border-border bg-canvas transition hover:border-primary/30 hover:shadow-card-md"
                 >
                   {p.coverImageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img loading="lazy" decoding="async" src={p.coverImageUrl} alt={p.coverImageAlt || p.title} className="aspect-video w-full object-cover" />
                   ) : (
-                    <div className="aspect-video w-full bg-gradient-to-br from-slate-800 to-blue-950" />
+                    <div className="aspect-video w-full bg-surface-alt" />
                   )}
                   <div className="flex flex-1 flex-col p-4">
-                    {p.category && <span className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-primary">{p.category}</span>}
+                    {p.category && <span className="mb-1.5 text-[11px] font-bold text-primary">{p.category}</span>}
                     <h2 className="text-base font-semibold leading-snug text-text-primary transition-colors line-clamp-2 group-hover:text-primary">{p.title}</h2>
                     {p.excerpt && <p className="mt-1.5 flex-1 text-sm text-text-muted line-clamp-3">{p.excerpt}</p>}
                     <div className="mt-3 flex items-center gap-2 text-xs text-text-muted">

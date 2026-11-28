@@ -22,34 +22,35 @@ export function PageBackNav({ backHref, dashboardHref = '/dashboard' }: PageBack
   }
 
   return (
-    <div className="flex items-center gap-3 mb-6">
+    <nav aria-label="Page" className="-ml-2 mb-6 flex items-center gap-1">
       <button
+        type="button"
         onClick={handleBack}
-        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary transition-colors"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-alt hover:text-text-primary"
       >
-        <ArrowLeft size={15} />
+        <ArrowLeft size={16} strokeWidth={1.75} aria-hidden />
         Back
       </button>
-      <span className="text-border">·</span>
+      <span aria-hidden className="h-4 w-px bg-border-strong" />
       <Link
         href="/"
-        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary transition-colors"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-alt hover:text-text-primary"
       >
-        <Home size={15} />
+        <Home size={16} strokeWidth={1.75} aria-hidden />
         Home
       </Link>
       {user && (
         <>
-          <span className="text-border">·</span>
+          <span aria-hidden className="h-4 w-px bg-border-strong" />
           <Link
             href={dashboardHref}
-            className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary transition-colors"
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-alt hover:text-text-primary"
           >
-            <LayoutDashboard size={15} />
+            <LayoutDashboard size={16} strokeWidth={1.75} aria-hidden />
             Dashboard
           </Link>
         </>
       )}
-    </div>
+    </nav>
   )
 }

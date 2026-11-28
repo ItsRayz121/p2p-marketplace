@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ctmApi, marketplaceApi, gasApi } from '@/lib/api'
 import { TickerBanner, type TickerBannerItem } from '@/components/shared/TickerBanner'
@@ -45,16 +45,16 @@ export function HomeActivityFeed() {
     setItems(combined.slice(0, 24).map((c) => ({ key: c.id, node: c.node })))
   }
 
-  useEffect(() => { fetchAll() }, [])
+  // usePolling also runs once on mount, so no separate first fetch.
   usePolling(fetchAll, 60_000, true)
 
   if (!items.length) return null
 
   return (
-    <section className="py-6 bg-surface border-t border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <TickerBanner label="Live Activity" items={items} />
+    <div className="bg-canvas pb-12 lg:pb-16">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <TickerBanner label="Recent activity" items={items} className="" />
       </div>
-    </section>
+    </div>
   )
 }

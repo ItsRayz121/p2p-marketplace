@@ -311,7 +311,7 @@ export function GasCryptoQRStep() {
         return (
           <div className="space-y-4">
             <div>
-              <p className="text-xs font-bold text-text-muted uppercase tracking-wide mb-4">Processing</p>
+              <p className="text-xs font-bold text-text-muted mb-4">Processing</p>
               <ProcessingTimeline status={order.status} isPkr={false} />
             </div>
 

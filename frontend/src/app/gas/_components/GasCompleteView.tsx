@@ -13,7 +13,7 @@ export function GasCompleteView() {
   return (
     <div className="p-5 space-y-4 text-center">
       <div className="py-4">
-        <div className="w-20 h-20 rounded-full bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-green-200">
+        <div className="w-20 h-20 rounded-full bg-success flex items-center justify-center mx-auto mb-4">
           <svg className="w-10 h-10 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
           </svg>

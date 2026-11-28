@@ -54,7 +54,7 @@ export function ChatDivider({ kind, at }: { kind: DividerKind; at: string }) {
     return (
       <div className="flex items-center gap-2 my-3 text-text-muted/70">
         <span className="flex-1 h-px bg-border" />
-        <span className="text-[10px] uppercase tracking-wide">Chat closed · {fmtTime(at)}</span>
+        <span className="text-[10px]">Chat closed · {fmtTime(at)}</span>
         <span className="flex-1 h-px bg-border" />
       </div>
     )

@@ -329,19 +329,20 @@ const INLINE_RETRY_TIMEOUT_MS = 10000
 const INLINE_FALLBACK = '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">' +
   '<title>RupChain — connection problem</title><style>' +
-  ':root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;' +
-  'font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;color:#0f172a}' +
-  '@media(prefers-color-scheme:dark){body{background:#0D1B2A;color:#f1f5f9}p{color:#cbd5e1!important}}' +
-  'main{max-width:22rem;text-align:center}.mark{width:56px;height:56px;margin:0 auto;border-radius:22%;background:#0D1B2A;color:#38bdf8;' +
-  'font:700 30px/56px system-ui,Arial,sans-serif;box-shadow:0 0 0 1px rgba(255,255,255,.25)}' +
-  'h1{font-size:1.15rem;margin:1.1rem 0 .4rem}p{margin:0 0 1.25rem;font-size:.9rem;line-height:1.5;color:#475569}' +
-  'button{font:inherit;font-weight:600;background:#2563eb;color:#fff;border:0;border-radius:.6rem;padding:.7rem 1.6rem;min-height:44px}' +
-  '#s{min-height:1.2rem;font-size:.8rem;color:#64748b;margin-top:.9rem}</style></head>' +
+  ':root{color-scheme:light dark}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;' +
+  'font-family:"IBM Plex Sans",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f7f9;color:#0c1a29}' +
+  'main{width:100%;max-width:24rem}.mark{position:relative;width:40px;height:40px;border-radius:10px;background:#0c1a29}' +
+  '.mark::after{content:"";position:absolute;inset:12px 8px;border:3px solid #22c1c3;border-radius:8px}' +
+  'h1{font-size:1.375rem;line-height:1.3;font-weight:600;margin:20px 0 8px}p{margin:0 0 24px;font-size:.9375rem;line-height:1.55;color:#3b4a5c}' +
+  'button{font:inherit;font-weight:600;width:100%;background:#0b7171;color:#fff;border:0;border-radius:10px;padding:0 20px;min-height:48px}' +
+  '#s{min-height:1.2rem;font-size:.8125rem;color:#566577;margin:12px 0 0;text-align:center}' +
+  '@media(prefers-color-scheme:dark){body{background:#08121d;color:#e9eef3}p{color:#c2ccd6}#s{color:#97a5b5}button{background:#5ccfcc;color:#0c1a29}}' +
+  '</style></head>' +
   '<body data-reason="network" data-sw="" data-api=""><main><div class="mark" aria-hidden="true">R</div>' +
-  '<h1 id="t">We couldn’t connect to RupChain just now.</h1><p>Please try again in a moment.</p>' +
+  '<h1 id="t">We couldn’t connect to RupChain</h1><p>Check your mobile data or Wi‑Fi, then try again.</p>' +
   '<button type="button" id="b">Try again</button><p id="s" role="status" aria-live="polite"></p></main><script>' +
   '(function(){var B=document.body,b=document.getElementById("b"),s=document.getElementById("s"),run=false;' +
-  'if(B.getAttribute("data-reason")==="server")document.getElementById("t").textContent="RupChain is having trouble right now.";' +
+  'if(B.getAttribute("data-reason")==="server")document.getElementById("t").textContent="RupChain isn’t responding";' +
   'function done(){run=false;b.disabled=false;s.textContent="Still can’t connect. Please try again in a moment."}' +
   'function go(){if(run)return;run=true;b.disabled=true;s.textContent="Reconnecting…";var fin=false,' +
   'c=typeof AbortController==="function"?new AbortController():null,' +

@@ -151,12 +151,12 @@ export default function MyCtmTradesPage() {
           <table className="w-full">
             <thead className="bg-surface border-b-2 border-border">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Token</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide hidden sm:table-cell">Amount</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide hidden sm:table-cell">PKR</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Role</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide">Date</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Token</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary hidden sm:table-cell">Amount</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary hidden sm:table-cell">PKR</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Role</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Status</th>
+                <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary">Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

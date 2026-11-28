@@ -16,11 +16,12 @@ import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
 import { CardDownloadButton } from '@/components/ui/CardDownloadButton'
 import { buildOfferFilename } from '@/lib/cardImageExport'
-import { CheckCircle2, ChevronDown, Search, X, TrendingUp, LayoutGrid, Sparkles, ShieldCheck, Clock, BadgeCheck, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Search, X, TrendingUp, LayoutGrid, Sparkles, ShieldCheck, Clock, BadgeCheck, ArrowDownLeft, ArrowUpRight, Plus } from 'lucide-react'
 import { checkAlerts, requestAndNotify } from '@/lib/priceAlerts'
 import { toast } from '@/lib/toast'
 import { TickerBanner } from '@/components/shared/TickerBanner'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
+import { plural } from '@/lib/fmt'
 
 const PAYMENT_METHODS = ALL_PAYMENT_METHODS
 const PAGE_SIZE = 20
@@ -283,7 +284,7 @@ function ListingRow({
               onClick={openProfile}
               className="text-text-muted hover:text-primary transition-colors cursor-pointer"
             >
-              {trades} trades
+              {trades} {plural(trades, 'trade')}
             </button>
           </div>
 
@@ -451,7 +452,7 @@ function ListingRow({
               <span className="text-gold">★</span>{rating.toFixed(1)}
             </button>
           )}
-          <span className="text-text-muted">{trades} trades</span>
+          <span className="text-text-muted">{trades} {plural(trades, 'trade')}</span>
           {activity && <span className={`text-[10px] ${activity.cls}`}>· {activity.text}</span>}
         </div>
 
@@ -710,10 +711,10 @@ export default function CtmHomePage() {
               <Search size={16} />
             </button>
           </div>
-          <p className="text-text-muted text-sm">{total} listings available</p>
+          <p className="text-text-muted text-sm">{total} {plural(total, 'listing')} available</p>
         </div>
-        <Link href="/ctm/listings/create" className="bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors text-center">
-          + Create Listing
+        <Link href="/ctm/listings/create" className="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
+          <Plus size={16} strokeWidth={2} aria-hidden />Create listing
         </Link>
       </div>
 

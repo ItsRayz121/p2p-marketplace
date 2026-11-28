@@ -40,7 +40,7 @@ export function BlogArticlePreview({ snapshot }: { snapshot: BlogPreviewSnapshot
   return (
     <article className="px-5 sm:px-8 py-8 min-w-0">
       {category && (
-        <span className="text-[11px] font-bold uppercase tracking-wide text-primary">
+        <span className="text-[11px] font-bold text-primary">
           {category}{subcategory ? ` · ${subcategory}` : ''}
         </span>
       )}

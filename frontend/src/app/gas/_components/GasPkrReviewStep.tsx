@@ -26,7 +26,7 @@ export function GasPkrReviewStep() {
       </div>
 
       <div className="bg-surface-alt rounded-xl p-4">
-        <p className="text-xs font-bold text-text-muted uppercase tracking-wide mb-3">Order Status</p>
+        <p className="text-xs font-bold text-text-muted mb-3">Order Status</p>
         <ProcessingTimeline status={order.status} isPkr />
       </div>
 

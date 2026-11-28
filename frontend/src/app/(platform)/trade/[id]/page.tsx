@@ -49,6 +49,7 @@ import {
   BadgeCheck,
   Clock,
 } from 'lucide-react'
+import { plural } from '@/lib/fmt'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -930,7 +931,7 @@ export default function TradePage() {
           <p className="text-xs text-text-muted font-mono break-words">Trade #{trade.orderRef || trade.id.slice(-6).toUpperCase()}</p>
           {counterpartyStats && (
             <span className="text-xs text-text-muted">
-              {counterpartyStats.completedTrades} trades ·{' '}
+              {counterpartyStats.completedTrades} {plural(counterpartyStats.completedTrades, 'trade')} ·{' '}
               <span className={completionRateColor(Number(counterpartyStats.completionRate) ?? 0)}>
                 {((Number(counterpartyStats.completionRate) ?? 0) * 100).toFixed(0)}% completion
               </span>

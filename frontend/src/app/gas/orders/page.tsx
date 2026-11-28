@@ -11,6 +11,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { usePolling } from '@/hooks/usePolling'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { plural } from '@/lib/fmt'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -318,7 +319,7 @@ export default function GasOrdersPage() {
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center text-white shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
               <Fuel size={18} />
             </div>
             <div className="min-w-0">
@@ -339,7 +340,7 @@ export default function GasOrdersPage() {
         {/* Table */}
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           {/* Column headers — hidden on mobile */}
-          <div className="hidden sm:grid sm:grid-cols-[1.5fr_1fr_1fr_1fr_auto] gap-4 px-4 py-3 bg-surface border-b border-border text-xs font-medium text-text-muted uppercase tracking-wider">
+          <div className="hidden sm:grid sm:grid-cols-[1.5fr_1fr_1fr_1fr_auto] gap-4 px-4 py-3 bg-surface border-b border-border text-xs font-medium text-text-muted">
             <span>Order</span>
             <span>Chain / Tier</span>
             <span>Amount</span>
@@ -368,7 +369,7 @@ export default function GasOrdersPage() {
         {pagination && pagination.totalPages > 1 && (
           <div className="flex items-center justify-between">
             <p className="text-sm text-text-muted">
-              {pagination.total} orders · Page {pagination.page} of {pagination.totalPages}
+              {pagination.total} {plural(pagination.total, 'order')} · Page {pagination.page} of {pagination.totalPages}
             </p>
             <div className="flex gap-2">
               <Button

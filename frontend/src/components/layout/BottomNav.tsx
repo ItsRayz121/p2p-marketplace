@@ -147,7 +147,7 @@ export default function BottomNav() {
             >
               <span
                 className={cn(
-                  'relative flex items-center justify-center w-11 h-11 rounded-full transition-all duration-200 ease-out',
+                  'relative flex items-center justify-center w-11 h-11 rounded-full transition duration-200 ease-out',
                   active
                     ? '-translate-y-2.5 bg-primary/10 ring-4 ring-surface shadow-md'
                     : 'translate-y-0',

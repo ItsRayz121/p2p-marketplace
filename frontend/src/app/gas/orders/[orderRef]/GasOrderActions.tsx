@@ -108,7 +108,7 @@ export function GasOrderActions({ order, trackingToken, onChanged }: {
 
   return (
     <div className="bg-surface shadow-card rounded-xl border border-border p-5 space-y-4">
-      <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider">Complete your payment</h2>
+      <h2 className="text-xs font-bold text-text-muted">Complete your payment</h2>
 
       {isExchange ? (
         <>

@@ -61,7 +61,7 @@ function LinkCard({
         <div className="flex items-center gap-2">
           <p className="text-sm font-semibold text-text-primary">{title}</p>
           {primary && (
-            <span className="rounded-full bg-[#229ED9]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#229ED9]">
+            <span className="rounded-full bg-[#229ED9]/10 px-2 py-0.5 text-[10px] font-bold text-[#229ED9]">
               Primary
             </span>
           )}

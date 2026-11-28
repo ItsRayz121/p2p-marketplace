@@ -231,7 +231,7 @@ function GasOrderTrackingPageInner() {
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center text-white shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
               <Fuel size={20} />
             </div>
             <div>
@@ -248,7 +248,7 @@ function GasOrderTrackingPageInner() {
 
         {/* Timeline */}
         <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-          <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-4">Order Status</h2>
+          <h2 className="text-xs font-bold text-text-muted mb-4">Order Status</h2>
 
           {order.status === 'expired' && (
             <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-700 dark:text-red-300">
@@ -288,7 +288,7 @@ function GasOrderTrackingPageInner() {
                 <div key={s.label} className="flex-1 flex flex-col items-center text-center min-w-0">
                   <div className="flex items-center w-full">
                     <div className={`h-0.5 flex-1 ${i === 0 ? 'invisible' : leftFilled ? 'bg-green-300' : 'bg-border'}`} />
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-all ${
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition ${
                       done ? 'bg-green-500 text-white'
                       : cur  ? 'bg-primary text-white ring-4 ring-primary/20'
                       : 'bg-surface-alt text-text-disabled'
@@ -320,7 +320,7 @@ function GasOrderTrackingPageInner() {
 
         {/* Order Details */}
         <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-          <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">Order Details</h2>
+          <h2 className="text-xs font-bold text-text-muted mb-3">Order Details</h2>
           <DetailRow label="Reference" value={<span className="font-mono text-xs">{order.orderRef}</span>} />
           <DetailRow label="Chain" value={<span className="font-medium">{order.chain}</span>} />
           <DetailRow
@@ -373,7 +373,7 @@ function GasOrderTrackingPageInner() {
         {/* Transactions */}
         {(order.paymentTxHash || order.deliveryTxHash || order.refundTxHash) && (
           <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-            <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Transactions</h2>
+            <h2 className="text-xs font-bold text-text-muted mb-2">Transactions</h2>
             {order.paymentTxHash && paymentNetwork && (
               <TxRow label="Payment Tx" hash={order.paymentTxHash} network={paymentNetwork} />
             )}
@@ -389,7 +389,7 @@ function GasOrderTrackingPageInner() {
         {/* Exchange transfer details the customer submitted */}
         {isExchange && (order.exchangeUserUid || order.exchangeOrderId) && (
           <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-            <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Exchange Transfer</h2>
+            <h2 className="text-xs font-bold text-text-muted mb-2">Exchange Transfer</h2>
             {order.exchangeUserUid && <DetailRow label="Your UID" value={<span className="font-mono text-xs">{order.exchangeUserUid}</span>} />}
             {order.exchangeOrderId && <DetailRow label="Transfer ID" value={<span className="font-mono text-xs break-all">{order.exchangeOrderId}</span>} />}
             {order.status === 'payment_uploaded' && (
@@ -401,7 +401,7 @@ function GasOrderTrackingPageInner() {
         {/* PKR / exchange payment proof */}
         {(isPkr || isExchange) && order.paymentProofUrl && (
           <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-            <h2 className="text-xs font-bold text-text-muted uppercase tracking-wider mb-3">Payment Proof</h2>
+            <h2 className="text-xs font-bold text-text-muted mb-3">Payment Proof</h2>
             <a
               href={order.paymentProofUrl}
               target="_blank"

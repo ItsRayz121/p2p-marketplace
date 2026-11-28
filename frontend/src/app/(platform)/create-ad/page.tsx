@@ -398,7 +398,7 @@ function CreateListingPageContent() {
           {usdtInsight && usdtInsight.avg != null && (
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Market Insight · USDT</span>
+                <span className="text-[11px] font-semibold text-text-muted">Market Insight · USDT</span>
                 <span className="text-[11px] text-text-muted">from listings</span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">

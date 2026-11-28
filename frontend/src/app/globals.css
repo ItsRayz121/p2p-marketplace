@@ -132,6 +132,12 @@
     background: rgb(11 113 113 / 0.18);
   }
 
+  /* Native checkboxes, radios and range sliders take the brand accent instead of
+     the browser's default blue. */
+  :root {
+    accent-color: hsl(var(--primary));
+  }
+
   /* Responsive-media guardrail: media and preformatted blocks must never push a
      page wider than the phone viewport (the root cause of the "half the screen
      is cut off / scrolls sideways" reports). Tailwind Preflight already caps

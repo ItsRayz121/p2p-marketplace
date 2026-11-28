@@ -38,7 +38,7 @@ function TierCard({ d }: { d: AffiliateDashboardData }) {
   const standard = !d.isAffiliate
   const pct = standard ? d.earnings.referralPct ?? 5 : tier.pct
   return (
-    <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 to-fuchsia-500/5 p-5 space-y-3">
+    <div className="rounded-2xl border border-border bg-surface p-5 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-text-muted">Your commission</p>
@@ -66,7 +66,7 @@ function TierCard({ d }: { d: AffiliateDashboardData }) {
                 <span className="text-text-muted tabular-nums">{orders} / {next.minOrders} orders</span>
               </div>
               <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-alt">
-                <div className="h-full rounded-full bg-gradient-to-r from-primary to-fuchsia-500 transition-[width] duration-700" style={{ width: `${Math.max(progressPct, 3)}%` }} />
+                <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${Math.max(progressPct, 3)}%` }} />
               </div>
               <p className="mt-1 text-[11px] text-text-muted">{ordersToNext} more delivered order{ordersToNext === 1 ? '' : 's'} from your referrals to unlock {next.pct}%.</p>
             </div>

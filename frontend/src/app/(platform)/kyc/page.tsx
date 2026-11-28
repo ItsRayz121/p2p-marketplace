@@ -815,7 +815,7 @@ export default function KycPage() {
                   Social Media Profiles ({selectedTier === 'basic' && nonCustodial ? 'min 1 — Facebook or Instagram preferred' : 'optional'})
                 </label>
                 {socialLinks.length < 3 && (
-                  <Button size="sm" variant="ghost" onClick={addSocialLink}>+ Add</Button>
+                  <Button size="sm" variant="ghost" onClick={addSocialLink}>Add link</Button>
                 )}
               </div>
 

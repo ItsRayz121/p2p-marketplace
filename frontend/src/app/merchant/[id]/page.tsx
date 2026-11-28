@@ -12,6 +12,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { PK_MOBILE_METHODS } from '@/lib/pkPaymentMethods'
 import { ShieldCheck, Star, TrendingUp, ArrowLeft } from 'lucide-react'
+import { plural } from '@/lib/fmt'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -142,7 +143,7 @@ export default function MerchantProfilePage({ params }: { params: Promise<{ id: 
               <Star size={14} className="text-gold" fill="currentColor" />
               <p className="text-2xl font-bold text-text-primary">{Number(stats.avgRating).toFixed(1)}</p>
             </div>
-            <p className="text-xs text-text-muted mt-0.5">{stats.totalReviews} reviews</p>
+            <p className="text-xs text-text-muted mt-0.5">{stats.totalReviews} {plural(stats.totalReviews, 'review')}</p>
           </div>
           <div className="bg-surface shadow-card rounded-xl border border-border p-4 text-center">
             <p className="text-2xl font-bold text-text-primary">

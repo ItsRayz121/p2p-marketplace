@@ -78,7 +78,7 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
     <div>
       <div>
         <div className="flex items-center gap-2 mb-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted flex-1">Channels</h2>
+          <h2 className="text-xs font-semibold text-text-muted flex-1">Channels</h2>
           <button
             onClick={() => {
               setShowSearch((v) => !v)
@@ -115,7 +115,7 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
 
       {mine.length > 0 && (
         <div className="mb-5">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">My channels</h2>
+          <h2 className="text-xs font-semibold text-text-muted mb-2">My channels</h2>
           <ul className="space-y-2">
             {mine.map((c) => (
               <li key={c.id}>
@@ -132,7 +132,7 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
       )}
 
       <div>
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted mb-2">Discover</h2>
+        <h2 className="text-xs font-semibold text-text-muted mb-2">Discover</h2>
         {searching && !directory ? (
           <p className="text-xs text-text-muted px-1 py-2">Loading…</p>
         ) : discoverable.length === 0 ? (

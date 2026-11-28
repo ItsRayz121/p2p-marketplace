@@ -214,7 +214,7 @@ export function ReferralEarnings() {
             <span className="flex items-center gap-2 flex-wrap min-w-0">
               <Link2 size={16} className="text-primary shrink-0" />
               <span className="text-sm font-bold text-text-primary">Your custom links</span>
-              <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">
+              <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold text-success">
                 Affiliate
               </span>
               {data.links.length > 0 && (
@@ -262,7 +262,7 @@ export function ReferralEarnings() {
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="text-base font-mono font-bold tracking-wider text-text-primary truncate">{link.code}</span>
-                      {isNew && <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase text-primary">New</span>}
+                      {isNew && <span className="flex-shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">New</span>}
                       {link.label && <span className="text-xs text-text-muted truncate">{link.label}</span>}
                       <span className="text-[11px] text-text-muted flex-shrink-0">· {link.referredCount} referred</span>
                     </span>
@@ -375,7 +375,7 @@ export function ReferralEarnings() {
             <span className="flex items-center gap-2 text-sm font-bold text-text-primary">
               <Gift size={16} className="text-primary" />
               Become an affiliate
-              {data.status === 'pending' && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Under review</span>}
+              {data.status === 'pending' && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">Under review</span>}
             </span>
             <ChevronDown size={18} className={`text-text-muted transition-transform ${showAffiliate ? 'rotate-180' : ''}`} />
           </button>

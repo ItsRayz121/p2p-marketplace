@@ -198,12 +198,12 @@ export default function OrdersPage() {
             <table className="w-full">
               <thead className="bg-surface border-b-2 border-border">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Role</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary uppercase tracking-wide">Counterparty</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide">Crypto</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide">PKR</th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary uppercase tracking-wide">Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Role</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-text-secondary">Counterparty</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary">Crypto</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary">PKR</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-text-secondary">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

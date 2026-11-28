@@ -342,7 +342,7 @@ export default function TraderProfilePage() {
       {/* Earned achievements — automatic, positive-only */}
       {(profile.earnedBadges?.length ?? 0) > 0 && (
         <div className="bg-surface shadow-card rounded-xl border border-border p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Achievements</p>
+          <p className="mb-2 text-xs font-semibold text-text-muted">Achievements</p>
           <div className="flex flex-wrap gap-2">
             {profile.earnedBadges!.map((b) => (
               <span key={b.key} title={b.description} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-alt px-3 py-1 text-xs font-semibold text-text-primary">

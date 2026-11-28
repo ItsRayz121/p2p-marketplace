@@ -65,7 +65,7 @@ function parseAmount(v: string): number | null {
 // ─── Shared UI primitives ────────────────────────────────────────────────────────
 
 const INPUT_CLS =
-  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-teal/50'
+  'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-teal/50'
 
 const SELECT_CLS =
   'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-teal/50 appearance-none cursor-pointer'
@@ -147,7 +147,7 @@ function EmptyRate() {
   return (
     <div className="rounded-lg border border-white/10 bg-white/5 px-4 py-6 text-center">
       <p className="text-sm text-slate-300">No active market rate available yet.</p>
-      <p className="mt-1 text-xs text-slate-500">Check back once traders post listings.</p>
+      <p className="mt-1 text-xs text-slate-400">Check back once traders post listings.</p>
     </div>
   )
 }
@@ -446,8 +446,8 @@ function RateFooter({
           </p>
         </div>
       ))}
-      <p className="text-[11px] text-slate-500">{depth}</p>
-      <p className="text-[11px] text-slate-500">{note}</p>
+      <p className="text-[11px] text-slate-400">{depth}</p>
+      <p className="text-[11px] text-slate-400">{note}</p>
     </div>
   )
 }
@@ -528,7 +528,7 @@ export function RateCalculator() {
         <p className="mt-1 text-sm text-slate-300">Averages across active RupChain listings</p>
         {status === 'ready' && data && (
           <div className="mt-2 flex items-center justify-between gap-3">
-            <p className={`text-[11px] ${stale ? 'text-amber-300' : 'text-slate-500'}`}>
+            <p className={`text-[11px] ${stale ? 'text-amber-300' : 'text-slate-400'}`}>
               {fresh ? (
                 <>
                   Rates as of{' '}

@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/lib/toast'
 import { Coins, Plus } from 'lucide-react'
+import { plural } from '@/lib/fmt'
 
 const RISK_COLORS: Record<string, string> = {
   low: 'bg-green-500/15 text-green-800 dark:text-green-300',
@@ -173,7 +174,7 @@ export default function CtmTokensPage() {
                 <Badge variant="default" size="sm">{token.settlementType}</Badge>
               </div>
               <div className="text-xs text-text-muted space-y-0.5">
-                <div>{token.totalTrades.toLocaleString()} trades</div>
+                <div>{token.totalTrades.toLocaleString()} {plural(token.totalTrades, 'trade')}</div>
                 {token.lastTradedAt && <div>Last: {new Date(token.lastTradedAt).toLocaleDateString()}</div>}
               </div>
             </Link>

@@ -10,7 +10,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { Tag, LayoutList, BarChart3 } from 'lucide-react'
+import { Tag, LayoutList, BarChart3, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Spinner } from '@/components/ui/Spinner'
@@ -154,7 +154,7 @@ function UsdtAdsTab() {
             {showArchived ? 'Back to active' : 'Show archived'}
           </Button>
           <Link href="/create-ad">
-            <Button size="sm">+ Create Listing</Button>
+            <Button size="sm"><Plus size={16} strokeWidth={2} aria-hidden />Create listing</Button>
           </Link>
         </div>
       </div>
@@ -545,7 +545,7 @@ function TradingAnalyticsTab() {
   return (
     <div className="space-y-6">
       {/* Combined summary */}
-      <div className="bg-gradient-to-r from-primary/5 to-pink-500/5 border border-primary/20 rounded-xl p-5">
+      <div className="bg-primary/5 border border-primary/20 rounded-xl p-5">
         <h2 className="font-semibold text-text-primary mb-3">All Marketplaces — Combined</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <StatCard label="Total Trades" value={data.combined.totalTrades} />

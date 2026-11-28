@@ -17,7 +17,7 @@ function StepIndicator({ current, total }: { current: number; total: number }) {
         <div
           key={i}
           className={cn(
-            'h-1.5 flex-1 rounded-full transition-all',
+            'h-1.5 flex-1 rounded-full transition',
             i + 1 <= current ? 'bg-primary' : 'bg-border',
           )}
         />

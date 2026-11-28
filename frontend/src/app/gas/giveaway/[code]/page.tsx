@@ -89,7 +89,7 @@ export default function GiveawayEntryPage() {
                 {campaign.kolLabel.trim().charAt(0).toUpperCase() || 'R'}
               </span>
               <div>
-                <p className="text-[11px] uppercase tracking-wide text-text-muted">Gas giveaway sponsored by</p>
+                <p className="text-[11px] text-text-muted">Gas giveaway sponsored by</p>
                 <p className="text-lg font-black text-text-primary">{campaign.kolLabel}</p>
               </div>
             </div>

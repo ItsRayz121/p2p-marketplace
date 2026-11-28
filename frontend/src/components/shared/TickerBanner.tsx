@@ -6,44 +6,78 @@ export interface TickerBannerItem {
   node: ReactNode
 }
 
-/** Horizontal auto-scrolling marquee of recent activity (trades, gas purchases, …).
+/** Shortest run that still fills a wide screen, so a feed with only two or
+ * three trades never leaves an empty gap before the loop restarts. */
+const MIN_RUN = 8
+
+/** Horizontal auto-scrolling strip of recent activity (trades, gas purchases, …).
  * Shared by CTM, USDT Marketplace, Gas Fees and the Home page so the ticker
- * mechanics (and scroll pacing) stay identical everywhere it's used. */
+ * mechanics (and scroll pacing) stay identical everywhere it's used.
+ *
+ * The track holds two identical runs and slides by exactly one run, so the
+ * loop has no visible seam. The second run is hidden from assistive tech.
+ * Hover or keyboard focus pauses it; with reduced motion it stops and the row
+ * scrolls by hand instead. */
 export function TickerBanner({
   items,
-  label = 'Recent Trades',
+  label = 'Recent trades',
   secondsPerItem = 6,
   minDurationSeconds = 30,
+  className = 'mb-4',
 }: {
   items: TickerBannerItem[]
   label?: string
   secondsPerItem?: number
   minDurationSeconds?: number
+  className?: string
 }) {
   if (!items.length) return null
-  const doubled = [...items, ...items]
-  const marqueeDuration = Math.max(items.length * secondsPerItem, minDurationSeconds)
+  const repeat = Math.ceil(MIN_RUN / items.length)
+  const run = Array.from({ length: repeat }, (_, r) => items.map((it) => ({ ...it, key: `${it.key}-${r}` }))).flat()
+  const duration = Math.max(run.length * secondsPerItem, minDurationSeconds)
+
+  // Only the first copy of each item is announced or shown with reduced motion;
+  // the padding repeats and the whole second run exist for the loop alone.
+  const renderRun = (second: boolean) => (
+    <ul className="flex shrink-0 items-stretch" aria-hidden={second || undefined}>
+      {run.map((it, i) => {
+        const repeat = second || i >= items.length
+        return (
+          <li
+            key={it.key}
+            aria-hidden={(!second && repeat) || undefined}
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-r border-border px-4 py-2.5 text-[13px] leading-5 ${repeat ? 'motion-reduce:hidden' : ''}`}
+          >
+            {it.node}
+          </li>
+        )
+      })}
+    </ul>
+  )
+
   return (
-    <div className="relative bg-surface border border-border rounded-xl overflow-hidden mb-4">
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border bg-surface-alt">
-        <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse flex-shrink-0" />
-        <span className="text-[11px] font-semibold text-text-muted uppercase tracking-wide">{label}</span>
+    <section
+      aria-label={label}
+      className={`group flex items-stretch overflow-hidden rounded-xl border border-border bg-surface ${className}`}
+    >
+      <div className="flex shrink-0 items-center gap-2 border-r border-border bg-surface-alt px-3 sm:px-4">
+        <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-primary" />
+        <span className="whitespace-nowrap text-xs font-medium text-text-secondary">
+          <span className="sm:hidden">Recent</span>
+          <span className="hidden sm:inline">{label}</span>
+        </span>
       </div>
-      <div className="flex overflow-hidden">
+      <div
+        className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-32px),transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
+      >
         <div
-          className="flex gap-3 px-3 py-2 whitespace-nowrap"
-          style={{ animation: `marquee ${marqueeDuration}s linear infinite` }}
+          className="flex w-max animate-[marquee_linear_infinite] group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused]"
+          style={{ animationDuration: `${duration}s` }}
         >
-          {doubled.map((it, i) => (
-            <span
-              key={`${it.key}-${i}`}
-              className="inline-flex items-center gap-1.5 text-xs text-text-secondary flex-shrink-0 border-r border-border pr-3 last:border-0"
-            >
-              {it.node}
-            </span>
-          ))}
+          {renderRun(false)}
+          {renderRun(true)}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

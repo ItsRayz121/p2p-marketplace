@@ -35,7 +35,7 @@ export function SeoChecklist(props: Props) {
         <span className={cn('text-sm font-bold', tone)}>{score}%</span>
       </div>
       <div className="h-1.5 w-full bg-surface-alt rounded-full overflow-hidden">
-        <div className={cn('h-full rounded-full transition-all', bar)} style={{ width: `${score}%` }} />
+        <div className={cn('h-full rounded-full transition-[width]', bar)} style={{ width: `${score}%` }} />
       </div>
       <ul className="space-y-1.5">
         {checks.map((c) => (

@@ -11,6 +11,7 @@ import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Heart } from 'lucide-react'
 import { toast } from '@/lib/toast'
+import { plural } from '@/lib/fmt'
 
 interface FavoriteTrader {
   favoritedAt: string
@@ -132,7 +133,7 @@ export default function FavoritesPage() {
                     <div className="flex items-center gap-3 mt-1 text-xs text-text-muted">
                       {completionPct !== null && <span className="text-success font-semibold">{completionPct}%</span>}
                       {rating && <span>★ {rating}</span>}
-                      {stats && <span>{stats.completedTrades} trades</span>}
+                      {stats && <span>{stats.completedTrades} {plural(stats.completedTrades, 'trade')}</span>}
                     </div>
                   </div>
 

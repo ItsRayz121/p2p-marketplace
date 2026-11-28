@@ -99,7 +99,7 @@ function MilestoneBar({ current, target }: { current: number; target: number }) 
       </div>
       <div className="h-3 w-full rounded-full bg-surface-alt overflow-hidden">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-fuchsia-500 to-primary transition-[width] duration-700"
+          className="h-full rounded-full bg-primary transition-[width] duration-700"
           style={{ width: `${Math.max(pct, 2)}%` }}
         />
       </div>
@@ -282,7 +282,7 @@ function LevelCard({ status }: { status: AirdropStatus }) {
             <span>{fmtPoints(lvl.pointsToNext)} points to go</span>
           </div>
           <div className="h-2 w-full rounded-full bg-surface-alt overflow-hidden">
-            <div className="h-full rounded-full bg-gradient-to-r from-primary to-fuchsia-500" style={{ width: `${Math.max(progress, 2)}%` }} />
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(progress, 2)}%` }} />
           </div>
         </div>
       )}
@@ -743,7 +743,7 @@ function ShopTab({ onChange }: { onChange: () => void }) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border bg-gradient-to-br from-fuchsia-500/10 to-primary/5 p-5">
+      <div className="rounded-2xl border border-border bg-surface p-5">
         <p className="text-xs text-text-muted">Your balance</p>
         <p className="text-3xl font-black text-text-primary tabular-nums">{fmtPoints(shop.balance)} <span className="text-base font-semibold text-text-muted">points</span></p>
         {activeDiscount && (
@@ -837,7 +837,7 @@ export default function PointsPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       {/* Header + total */}
-      <div className="rounded-2xl border border-border bg-gradient-to-br from-fuchsia-500/10 to-primary/5 p-6">
+      <div className="rounded-2xl border border-border bg-surface p-6">
         <div className="flex items-center gap-2 mb-1">
           <Sparkles className="w-5 h-5 text-fuchsia-500" aria-hidden />
           <h1 className="text-lg font-black text-text-primary">RupChain Points</h1>

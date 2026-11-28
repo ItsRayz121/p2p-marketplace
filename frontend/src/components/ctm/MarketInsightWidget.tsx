@@ -78,7 +78,7 @@ export function MarketInsightWidget({ tokenId, tokenSymbol, side }: Props) {
     <div className="rounded-xl border border-border bg-surface px-4 py-3 text-xs space-y-1.5">
       {/* Header row */}
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-text-primary text-[11px] uppercase tracking-wide">
+        <span className="font-semibold text-text-primary text-[11px]">
           Market insight · {tokenSymbol}
         </span>
         <div className="flex items-center gap-1.5">

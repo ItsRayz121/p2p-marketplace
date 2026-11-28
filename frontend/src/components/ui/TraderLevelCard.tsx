@@ -214,7 +214,7 @@ export function TraderLevelCard({
           </div>
           <div className="h-1.5 bg-surface-alt rounded-full overflow-hidden">
             <div
-              className="h-full bg-primary rounded-full transition-all duration-500"
+              className="h-full bg-primary rounded-full transition-[width] duration-500"
               style={{ width: `${progressPct}%` }}
             />
           </div>

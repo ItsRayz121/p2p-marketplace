@@ -77,7 +77,7 @@ export function GasAmountStep() {
       {/* Preset chips — laid out in a single row (equal columns) so 3 OR 4 presets
           never wrap onto a second line on mobile. Capped at 4 columns. */}
       <div>
-        <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-2">Quick Select</p>
+        <p className="text-xs font-semibold text-text-muted mb-2">Quick Select</p>
         <div
           className="grid gap-2"
           style={{ gridTemplateColumns: `repeat(${Math.min(selectedToken.presetAmounts.length, 4)}, minmax(0, 1fr))` }}
@@ -97,7 +97,7 @@ export function GasAmountStep() {
                   }
                 }}
                 disabled={tooHigh}
-                className={`min-w-0 px-2 py-2 rounded-xl text-sm font-bold border-2 transition-all flex flex-col items-center ${
+                className={`min-w-0 px-2 py-2 rounded-xl text-sm font-bold border-2 transition flex flex-col items-center ${
                   active    ? 'border-primary bg-primary text-white shadow-card'
                   : tooHigh ? 'border-border text-text-disabled bg-surface-alt cursor-not-allowed'
                   :           'border-border bg-surface text-text-secondary hover:border-primary/30'

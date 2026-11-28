@@ -71,7 +71,7 @@ export function RelatedTokens({ rows }: { rows: MarketRow[] }) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between px-1 pb-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+      <div className="flex items-center justify-between px-1 pb-1.5 text-[10px] font-semibold text-text-muted">
         <span>Token</span>
         <span>Price (USDT) · 24h</span>
       </div>

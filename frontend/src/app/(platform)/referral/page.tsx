@@ -73,7 +73,7 @@ function ReferralPageInner() {
       <ReferralEarningsSummary />
 
       {/* Referral Code Card */}
-      <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-6 text-white">
+      <div className="bg-brand-navy rounded-2xl p-6 text-white">
         <p className="text-sm font-medium opacity-80 mb-1">Your Referral Code</p>
         <div className="flex items-center gap-3">
           <span className="text-3xl font-black tracking-widest">{stats.referralCode}</span>
