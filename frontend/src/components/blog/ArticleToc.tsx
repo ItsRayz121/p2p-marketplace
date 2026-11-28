@@ -139,7 +139,7 @@ export function ArticleToc({ headings, variant }: { headings: TocHeading[]; vari
             {hasChildren && (
               <div
                 className={cn(
-                  'grid transition duration-200 ease-out',
+                  'grid transition-[grid-template-rows,opacity] duration-200 ease-out',
                   expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
                 )}
               >
@@ -202,7 +202,7 @@ export function ArticleToc({ headings, variant }: { headings: TocHeading[]; vari
         </span>
         <ChevronDown size={16} className={cn('shrink-0 text-text-muted transition-transform', open && 'rotate-180')} />
       </button>
-      <div className={cn('grid transition duration-300 ease-out', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+      <div className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
         <div className="overflow-hidden">
           <div className="px-2 pb-3">{list}</div>
         </div>

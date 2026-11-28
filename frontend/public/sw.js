@@ -338,7 +338,7 @@ const INLINE_FALLBACK = '<!doctype html><html lang="en"><head><meta charset="utf
   '#s{min-height:1.2rem;font-size:.8125rem;color:#566577;margin:12px 0 0;text-align:center}' +
   '@media(prefers-color-scheme:dark){body{background:#08121d;color:#e9eef3}p{color:#c2ccd6}#s{color:#97a5b5}button{background:#5ccfcc;color:#0c1a29}}' +
   '</style></head>' +
-  '<body data-reason="network" data-sw="" data-api=""><main><div class="mark" aria-hidden="true">R</div>' +
+  '<body data-reason="network" data-sw="" data-api=""><main><div class="mark" aria-hidden="true"></div>' +
   '<h1 id="t">We couldn’t connect to RupChain</h1><p>Check your mobile data or Wi‑Fi, then try again.</p>' +
   '<button type="button" id="b">Try again</button><p id="s" role="status" aria-live="polite"></p></main><script>' +
   '(function(){var B=document.body,b=document.getElementById("b"),s=document.getElementById("s"),run=false;' +

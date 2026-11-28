@@ -24,7 +24,10 @@
   "overrides": {
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "axios": "1.20.0"
+    "axios": "1.20.0",
+    "postcss": "^8.5.34",
+    "ws@>=8.0.0 <8.21.0": "^8.21.3",
+    "vite": "^6.4.6"
   },
   "engines": {
     "node": ">=20.0.0",
@@ -33,12 +36,10 @@
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@5.22.0": true,
-    "@reown/appkit@1.8.19": true,
     "@reown/appkit@1.7.8": true,
     "bigint-buffer@1.1.5": true,
     "bufferutil@4.1.0": true,
     "core-js@3.49.0": true,
-    "esbuild@0.27.7": true,
     "keccak@3.0.4": true,
     "msgpackr-extract@3.0.3": true,
     "prisma@5.22.0": true,
@@ -46,6 +47,9 @@
     "utf-8-validate@6.0.6": true,
     "utf-8-validate@5.0.10": true,
     "sharp@0.34.5": true,
-    "unrs-resolver@1.11.1": true
+    "unrs-resolver@1.11.1": true,
+    "@reown/appkit@1.8.24": true,
+    "esbuild@0.27.2": true,
+    "esbuild@0.25.12": true
   }
 }

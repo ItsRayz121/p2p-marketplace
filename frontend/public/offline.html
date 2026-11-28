@@ -69,7 +69,7 @@
       <rect class="lk l2" x="58" y="14" width="50" height="28" rx="14"/>
       <circle class="gap" cx="56" cy="28" r="3"/>
     </svg>
-    <p class="state">Connection lost</p>
+    <p class="state" id="state">Connection lost</p>
     <h1 id="title">You&rsquo;re offline</h1>
     <p id="detail">This page couldn&rsquo;t load. Check your mobile data or Wi&#8209;Fi. We&rsquo;ll bring you back as soon as the connection works.</p>
     <button type="button" id="retry">Try again</button>
@@ -93,6 +93,8 @@
     document.getElementById('title').textContent = r === 'server'
       ? "RupChain isn\u2019t responding"
       : "You\u2019re offline";
+    var state = document.getElementById('state');
+    if (state) state.textContent = r === 'server' ? 'Service unavailable' : 'Connection lost';
     var detail = document.getElementById('detail');
     if (detail) detail.textContent = r === 'server'
       ? "Our servers aren\u2019t answering right now. We\u2019ll bring you back as soon as they do."
@@ -186,6 +188,8 @@
     var calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!body.classList || calm) { location.reload(); return; }
     body.classList.add('restored');
+    var st = document.getElementById('state');
+    if (st) st.textContent = 'Connected';
     statusEl.textContent = '';
     setTimeout(function () { location.reload(); }, 450);
   }
