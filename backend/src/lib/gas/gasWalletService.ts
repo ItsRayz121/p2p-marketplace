@@ -314,10 +314,13 @@ export function validateGasWalletAtStartup(): {
     _tronAddressCache = tronHotWallet
     _evmAddressCache  = evmHotWallet
 
-    // Non-EVM validation — chains are inactive so errors are non-fatal warnings
+    // Non-EVM validation — chains are inactive so errors are non-fatal warnings.
+    // Sync require on purpose: this runs inside a sync startup check and loads the chain modules lazily.
+    /* eslint-disable @typescript-eslint/no-require-imports */
     const { validateSolanaAtStartup } = require('./solanaWalletService') as typeof import('./solanaWalletService')
     const { validateTonAtStartup }    = require('./tonWalletService')    as typeof import('./tonWalletService')
     const { validateSuiAtStartup }    = require('./suiWalletService')    as typeof import('./suiWalletService')
+    /* eslint-enable @typescript-eslint/no-require-imports */
 
     const solResult = validateSolanaAtStartup()
     const tonResult = validateTonAtStartup()

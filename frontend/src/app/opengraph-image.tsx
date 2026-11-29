@@ -82,12 +82,12 @@ export default function OgImage() {
 
           {/* Subtext */}
           <div style={{ fontSize: 24, color: 'rgba(203,213,225,0.9)', textAlign: 'center', maxWidth: 700 }}>
-            Protected P2P trading · Community Tokens · Gas Fees
+            Direct P2P trading · Community tokens · Gas top-ups
           </div>
 
           {/* Feature pills */}
           <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
-            {['Trade Protection', 'KYC Verified', 'Gas Fee Service', 'Local Payments'].map((f) => (
+            {['No custody', 'KYC-verified ad posters', 'Gas top-ups', 'Local payments'].map((f) => (
               <div
                 key={f}
                 style={{

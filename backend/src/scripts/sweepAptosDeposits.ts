@@ -33,7 +33,7 @@ async function main() {
   }
 }
 
-main()
+void main()
   .catch((e) => {
     console.error(e)
     process.exit(1)

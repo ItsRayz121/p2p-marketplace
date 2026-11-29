@@ -23,8 +23,8 @@ interface Promo {
 const PROMOS: Promo[] = [
   {
     key: 'usdt',
-    title: 'Trade USDT the safe way',
-    body: 'KYC-verified traders, on-chain proof, and dispute protection — buy & sell with JazzCash, Easypaisa & bank.',
+    title: 'Trade USDT directly with verified traders',
+    body: 'Only KYC-verified traders post ads, transfers are checked on the blockchain, and RupChain never holds your money. Pay with JazzCash, Easypaisa or bank.',
     cta: 'Get started free',
     href: '/register',
   },

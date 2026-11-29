@@ -3,7 +3,7 @@ import { buildMeta } from '@/lib/metadata'
 
 export const metadata: Metadata = buildMeta(
   'USDT Marketplace — Buy & Sell USDT P2P',
-  'Browse verified buy and sell USDT offers. Pay with local methods such as JazzCash, Easypaisa, or bank transfer. Protected P2P trades.',
+  'Buy and sell USDT with KYC-verified traders. Pay directly with JazzCash, Easypaisa or bank transfer. RupChain never holds your money, and P2P trades are fee-free.',
   '/marketplace',
 )
 

@@ -341,7 +341,7 @@ async function getTonTxStatus(bodyHashHex: string): Promise<TxStatus> {
   return { state: 'not_found' }
 }
 
-export async function getTxStatus(chain: GasChainId | string, txHash: string): Promise<TxStatus> {
+export async function getTxStatus(chain: GasChainId | (string & {}), txHash: string): Promise<TxStatus> {
   if (chain in EVM_VIEM) return getEvmTxStatus(chain, txHash)
   switch (chain) {
     case 'TRON': return getTronTxStatus(txHash)
@@ -378,7 +378,7 @@ export async function getEvmNativeTransfer(chain: string, txHash: string): Promi
  * the last observed status. Transient RPC errors count as "not seen yet".
  */
 export async function awaitTxInclusion(
-  chain: GasChainId | string,
+  chain: GasChainId | (string & {}),
   txHash: string,
   opts: { timeoutMs: number; intervalMs: number },
 ): Promise<TxStatus> {
@@ -398,7 +398,7 @@ export async function awaitTxInclusion(
 
 // ── Public dispatch ───────────────────────────────────────────────────────────
 
-export async function checkTxConfirmed(chain: GasChainId | string, txHash: string): Promise<boolean> {
+export async function checkTxConfirmed(chain: GasChainId | (string & {}), txHash: string): Promise<boolean> {
   switch (chain) {
     case 'TRON':
       return checkTronTxConfirmed(txHash)
@@ -437,7 +437,7 @@ export async function checkTxConfirmed(chain: GasChainId | string, txHash: strin
 
 // ── Required confirmations lookup (for admin display) ─────────────────────────
 
-export function getRequiredConfirmations(chain: GasChainId | string): number | null {
+export function getRequiredConfirmations(chain: GasChainId | (string & {})): number | null {
   if (chain === 'TRON') return null
   if (chain === 'SOL')  return null // finalized status, not block count
   if (chain === 'TON')  return null // instant finality

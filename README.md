@@ -1,171 +1,74 @@
-# PakSwap — P2P Crypto Marketplace
+# RupChain
 
-Pakistan-focused P2P crypto exchange + Global Gas Fee Supply System.
+Peer-to-peer crypto marketplace at [rupchain.com](https://rupchain.com). People buy and sell USDT with
+JazzCash, Easypaisa or bank transfer, trade community tokens, and top up gas on many chains.
 
-## Monorepo Structure
+In a P2P trade RupChain never holds the money: the buyer pays the seller directly and the seller sends the
+crypto straight to the buyer's wallet. Only KYC-verified traders can post ads. The public wording of these
+claims lives in one file, [`frontend/src/lib/claims.ts`](frontend/src/lib/claims.ts); a test fails if pages
+drift from it.
+
+## Repository
 
 ```
-pakswap/
-├── frontend/          → Next.js 14 (Vercel)
-├── backend/           → Fastify + Prisma (Railway)
-├── docs/              → Full specification documents
-│   ├── FULL_SPEC.md
-│   ├── GAS_FEE_SPEC.md
-│   ├── DB_TRANSACTION_RULES.md
-│   └── FRONTEND_STANDARDS.md
-├── .gitignore
-├── package.json       → npm workspaces root
-└── README.md
+frontend/   Next.js 15 app (Vercel)
+backend/    Fastify 5 + Prisma 5 + Postgres + Redis/BullMQ (Railway)
+docs/       Specs and audit notes
 ```
 
-## Quick Start (Local Development)
+npm workspaces; run commands from the repo root.
 
-### Prerequisites
-- Node.js 20+
-- PostgreSQL 15+
-- Redis 7+
+## Run it locally
 
-### 1. Clone and install
+You need Node 20+. Postgres and Redis can run without Docker: follow
+[`backend/scripts/local-stack/README.md`](backend/scripts/local-stack/README.md). In short:
+
+1. `npm install`
+2. Start the embedded Postgres (port 54329) and Redis (port 63799) from that README.
+3. Copy `backend/.env.example` to `backend/.env` and set the local values listed in that README.
+   Set `frontend/.env.local` to `NEXT_PUBLIC_API_URL=http://localhost:3001`.
+4. `cd backend && npm run db:push:local` to create the tables. Do not use `prisma migrate dev` on an empty
+   database: the migration chain cannot be replayed from scratch.
+5. `npx tsx scripts/local-stack/serve-local.ts` (API on :3001), then `npm run dev:frontend` (app on :3000).
+
+## Checks
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/pakswap.git
-cd pakswap
-npm install
+npm run typecheck          # both workspaces
+npm run lint               # both workspaces
+npm run test:ui -w frontend
+npm test -w backend
 ```
 
-### 2. Set up backend environment
-
-```bash
-cp backend/.env.example backend/.env
-# Edit backend/.env with your local DB, Redis, and secret values
-```
-
-### 3. Set up frontend environment
-
-```bash
-cp frontend/.env.local.example frontend/.env.local
-# Edit frontend/.env.local — set NEXT_PUBLIC_API_URL
-```
-
-### 4. Initialize the database
-
-```bash
-cd backend
-npx prisma migrate dev --name init
-npx prisma generate
-cd ..
-```
-
-### 5. Run locally
-
-```bash
-# Both services in one terminal:
-npm run dev
-
-# Or separately:
-npm run dev:backend   # http://localhost:3001
-npm run dev:frontend  # http://localhost:3000
-```
-
-### 6. Verify it works
-
-```bash
-# Backend health check:
-curl http://localhost:3001/health
-
-# Frontend: open http://localhost:3000 — shows API connection status
-```
-
----
+CI runs the same on every push and pull request (`.github/workflows`).
 
 ## Deployment
 
-### Backend → Railway
+Pushing to `main` deploys automatically:
 
-1. Create a new Railway project at [railway.app](https://railway.app)
-2. Add services: **PostgreSQL** and **Redis** (Railway provides both)
-3. Connect your GitHub repo → select the `backend/` root directory
-4. Railway auto-detects `railway.toml` and uses it
-5. Add all env vars from `backend/.env.example` in Railway dashboard
-6. `DATABASE_URL` and `REDIS_URL` are auto-injected by Railway — do not set them manually
-7. First deploy runs `prisma migrate deploy` automatically (see `railway.toml`)
+- **Backend → Railway** using [`backend/railway.toml`](backend/railway.toml). The start command runs
+  `npm run db:migrate` (applies pending migrations) before the server starts.
+- **Frontend → Vercel** with root directory `frontend`.
 
-```bash
-# Check backend is live:
-curl https://YOUR_BACKEND.up.railway.app/health
-```
-
-### Frontend → Vercel
-
-1. Go to [vercel.com](https://vercel.com) → New Project → Import from GitHub
-2. Set **Root Directory** to `frontend`
-3. Framework preset: **Next.js** (auto-detected)
-4. Add env vars:
-   ```
-   NEXT_PUBLIC_API_URL=https://YOUR_BACKEND.up.railway.app
-   ```
-5. Deploy — Vercel handles everything else
-
-```bash
-# Verify frontend is live and connected to backend:
-# Open https://YOUR_PROJECT.vercel.app — the status page shows API health
-```
-
----
-
-## Required Environment Variables
-
-### Backend (Railway / backend/.env)
-
-| Variable | Where to get it | Required |
-|----------|----------------|----------|
-| `DATABASE_URL` | Auto-injected by Railway PostgreSQL | Yes |
-| `REDIS_URL` | Auto-injected by Railway Redis | Yes |
-| `JWT_SECRET` | Generate: `openssl rand -hex 32` | Yes |
-| `JWT_REFRESH_SECRET` | Generate: `openssl rand -hex 32` | Yes |
-| `CSRF_SECRET` | Generate: `openssl rand -hex 32` | Yes |
-| `CNIC_HASH_SECRET` | Generate: `openssl rand -hex 32` | **Server won't start without this** |
-| `AWS_ACCESS_KEY_ID` | AWS IAM console | Yes |
-| `AWS_SECRET_ACCESS_KEY` | AWS IAM console | Yes |
-| `AWS_S3_BUCKET` | Create an S3 bucket | Yes |
-| `AWS_REGION` | e.g. `ap-south-1` | Yes |
-| `ADMIN_ALERT_EMAIL` | Your ops email | Yes |
-| See `backend/.env.example` for full list | — | — |
-
-### Frontend (Vercel / frontend/.env.local)
-
-| Variable | Value | Required |
-|----------|-------|----------|
-| `NEXT_PUBLIC_API_URL` | Your Railway backend URL | Yes |
-| See `frontend/.env.local.example` for full list | — | — |
-
----
+Set secrets in each platform's dashboard. The full list of backend variables, with notes, is in
+[`backend/.env.example`](backend/.env.example); the frontend's is in
+[`frontend/.env.local.example`](frontend/.env.local.example).
 
 ## Documentation
 
-All product and technical specifications are in `/docs`:
+- [docs/FULL_SPEC.md](docs/FULL_SPEC.md): platform specification
+- [docs/GAS_FEE_SPEC.md](docs/GAS_FEE_SPEC.md): gas top-up system
+- [docs/DB_TRANSACTION_RULES.md](docs/DB_TRANSACTION_RULES.md): rules for money-moving database writes
+- [docs/FRONTEND_STANDARDS.md](docs/FRONTEND_STANDARDS.md): component and styling standards
+- [FUTURE_PLANS.md](FUTURE_PLANS.md): deferred work
 
-- [FULL_SPEC.md](docs/FULL_SPEC.md) — Complete platform specification (32 sections)
-- [GAS_FEE_SPEC.md](docs/GAS_FEE_SPEC.md) — Gas fee infrastructure
-- [DB_TRANSACTION_RULES.md](docs/DB_TRANSACTION_RULES.md) — Atomic operation rules
-- [FRONTEND_STANDARDS.md](docs/FRONTEND_STANDARDS.md) — Component and styling standards
-
----
-
-## First Admin Account
-
-After first deploy:
+## First admin account
 
 ```sql
--- After running prisma migrate, promote your account to super_admin:
 UPDATE "User" SET role = 'super_admin' WHERE email = 'your@email.com';
 ```
 
-Or via Prisma Studio: `cd backend && npx prisma studio`
+## Legal
 
----
-
-## Legal Notice
-
-This platform must be operated by a registered business entity (SMC-Pvt Ltd or Pvt Ltd) in Pakistan. 
-Do not accept live funds without completing the legal checklist in `docs/FULL_SPEC.md` Section 26.
+The platform must be operated by a registered business entity in Pakistan. Complete the legal checklist in
+`docs/FULL_SPEC.md` section 26 before handling live trades.

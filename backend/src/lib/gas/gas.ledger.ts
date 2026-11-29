@@ -24,7 +24,7 @@ const NATIVE_SYMBOL: Record<string, string> = {
   AVAX: 'AVAX', SOL: 'SOL', TON: 'TON', SUI: 'SUI', APT: 'APT',
 }
 
-export function nativeSymbol(chain: GasChainId | string): string {
+export function nativeSymbol(chain: GasChainId | (string & {})): string {
   return NATIVE_SYMBOL[chain.toUpperCase()] ?? chain
 }
 

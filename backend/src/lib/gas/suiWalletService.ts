@@ -165,7 +165,7 @@ function deriveSuiPublicKeyAndAddress(seed: Buffer): { publicKey: Buffer; addres
     // Derive the address via the Mysten SDK's Ed25519PublicKey so it always
     // matches what the delivery keypair (Ed25519Keypair) signs as — both use the
     // SDK's pure-JS blake2b-256( 0x00 || pubkey ), independent of host OpenSSL.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- sync derivation path; the module is loaded lazily on purpose
     const { Ed25519PublicKey } = require('@mysten/sui/keypairs/ed25519') as typeof import('@mysten/sui/keypairs/ed25519')
     const address = new Ed25519PublicKey(new Uint8Array(publicKey)).toSuiAddress()
     return { publicKey: Buffer.from(publicKey), address }

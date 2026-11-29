@@ -149,7 +149,9 @@ async function monitorChain(
   let balance: number
   let attempts: number
   try {
-    ;({ balance, attempts } = await fetchBalanceWithRetry(chain, address))
+    const fetched = await fetchBalanceWithRetry(chain, address)
+    balance = fetched.balance
+    attempts = fetched.attempts
   } catch (err) {
     const msg = extractErrorMessage(err)
     logger.error({ err, chain, rpcError: msg }, 'Gas hot wallet balance fetch failed after all retries')

@@ -80,7 +80,7 @@ export async function addAddressToStream(streamId: string, address: string): Pro
  * Fetch the metadata for a Stream — used by startup validation and by the
  * admin status endpoint. Returns null if the stream id is wrong (404).
  */
-export async function getStreamMetadata(streamId: string): Promise<unknown | null> {
+export async function getStreamMetadata(streamId: string): Promise<unknown> {
   const res = await moralisFetch(`/streams/evm/${encodeURIComponent(streamId)}`, {
     method: 'GET',
   })

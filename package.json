@@ -27,7 +27,10 @@
     "axios": "1.20.0",
     "postcss": "^8.5.34",
     "ws@>=8.0.0 <8.21.0": "^8.21.3",
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "@solana/web3.js": {
+      "jayson": "^5.0.0"
+    }
   },
   "engines": {
     "node": ">=20.0.0",
@@ -36,8 +39,6 @@
   "allowScripts": {
     "@prisma/client@5.22.0": true,
     "@prisma/engines@5.22.0": true,
-    "@reown/appkit@1.7.8": true,
-    "bigint-buffer@1.1.5": true,
     "bufferutil@4.1.0": true,
     "core-js@3.49.0": true,
     "keccak@3.0.4": true,
@@ -48,7 +49,6 @@
     "utf-8-validate@5.0.10": true,
     "sharp@0.34.5": true,
     "unrs-resolver@1.11.1": true,
-    "@reown/appkit@1.8.24": true,
     "esbuild@0.27.2": true,
     "esbuild@0.25.12": true
   }

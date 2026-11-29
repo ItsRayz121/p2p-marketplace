@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import * as ToastPrimitive from '@radix-ui/react-toast'
 import { authApi, miniAppAuthenticate, isNetworkError } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
+import { hasAuthHint } from '@/lib/authCookie'
 import { initPostHog, identifyUser } from '@/lib/analytics'
 import { isTelegramMiniApp, isStaffRole } from '@/lib/telegram'
 import { initConnectionWarmup } from '@/lib/connectionWarmup'
@@ -94,6 +95,8 @@ export default function Providers({ children }: ProvidersProps) {
       // CSRF doesn't depend on the session, so fetch it in PARALLEL with the
       // refresh→me auth chain instead of after it — removes one sequential
       // round-trip from the cold-start critical path (noticeable on mobile).
+      // A browser with no session (no cached user, no hint cookie) has nothing to restore.
+      const isGuest = !isTelegramMiniApp() && !hadCachedUser && !hasAuthHint()
       const csrfPromise = authApi.getCsrf()
         .then((csrfData) => setCsrfToken(csrfData.token))
         .catch(() => { /* non-fatal */ })
@@ -107,6 +110,11 @@ export default function Providers({ children }: ProvidersProps) {
           setAccessToken(data.accessToken)
           setUser(data.user)
           identifyUser(data.user.id, { email: data.user.email, role: data.user.role, kycLevel: data.user.kycLevel })
+        } else if (isGuest) {
+          // Never signed in on this browser (or the 7-day hint lapsed with the refresh
+          // token): skip the refresh call. It could only 401, which logged a console
+          // error and cost a round-trip on every logged-out visit. Protected routes
+          // already treat a missing hint as signed out (middleware.ts).
         } else {
           const refreshData = await authApi.refresh()
           setAccessToken(refreshData.accessToken)
@@ -144,7 +152,9 @@ export default function Providers({ children }: ProvidersProps) {
       }
 
       // Ensure CSRF has settled (it ran alongside auth) before we clear loading.
-      await csrfPromise
+      // Guests skip the wait: they only browse (GET), and any unsafe request
+      // fetches the token on demand (apiRequest), so the page shows one round-trip sooner.
+      if (!isGuest) await csrfPromise
       setLoading(false)
     }
 

@@ -445,8 +445,8 @@ export async function runCtmEscrowMonitor() {
       const requiredAmount = Math.round(parseFloat(trade.escrowAmount.toString()) * 1_000_000) // USDT has 6 decimals
 
       const matchingTx = txs.find((tx) => {
-        const value = parseInt(String(tx.value ?? '0'), 10)
-        const to = String(tx.to ?? '')
+        const value = parseInt(typeof tx.value === 'string' || typeof tx.value === 'number' ? String(tx.value) : '0', 10)
+        const to = (typeof tx.to === 'string' ? tx.to : '')
         return value >= requiredAmount && to.toLowerCase() === trade.escrowAddress!.toLowerCase()
       })
 
@@ -456,7 +456,7 @@ export async function runCtmEscrowMonitor() {
             where: { id: trade.id },
             data: {
               status: 'payment_uploaded',
-              escrowTxHash: String(matchingTx.transaction_id ?? ''),
+              escrowTxHash: (typeof matchingTx.transaction_id === 'string' ? matchingTx.transaction_id : ''),
               escrowConfirmedAt: new Date(),
               paymentProofUrl: `https://tronscan.org/#/transaction/${matchingTx.transaction_id}`,
             },

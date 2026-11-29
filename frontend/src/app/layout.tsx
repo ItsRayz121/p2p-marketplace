@@ -7,7 +7,9 @@ import Toaster from '@/components/providers/Toaster'
 import SupportChatWidget from '@/components/support/SupportChatWidget'
 import TelegramPolish from '@/components/providers/TelegramPolish'
 import ReferralCapture from '@/components/providers/ReferralCapture'
+import { DeferredAnalytics } from '@/components/providers/DeferredAnalytics'
 import { THEME_SCRIPT } from '@/lib/theme'
+import { SITE_DESCRIPTION, SITE_DESCRIPTION_SHORT } from '@/lib/claims'
 import { TELEGRAM_DETECT_SCRIPT } from '@/lib/telegram'
 
 const GA_ID = 'G-8RBC5X1N38'
@@ -39,8 +41,7 @@ export const metadata: Metadata = {
     default: 'RupChain — P2P Crypto Marketplace',
     template: '%s | RupChain',
   },
-  description:
-    'RupChain is a trusted P2P crypto marketplace. Buy and sell USDT, trade community tokens and buy gas fees. Local payment options include JazzCash, Easypaisa, and bank transfer. Protected trades, on-chain verification.',
+  description: SITE_DESCRIPTION,
   keywords: [
     'buy USDT', 'sell USDT', 'P2P crypto marketplace',
     'JazzCash crypto', 'Easypaisa USDT', 'community tokens', 'crypto gas fees',
@@ -70,8 +71,7 @@ export const metadata: Metadata = {
     url: BASE_URL,
     siteName: 'RupChain',
     title: 'RupChain — P2P Crypto Marketplace',
-    description:
-      'A trusted P2P crypto marketplace. Trade USDT, community tokens and gas fees with protected trades and on-chain verification.',
+    description: SITE_DESCRIPTION_SHORT,
     images: [
       {
         url: '/opengraph-image',
@@ -84,7 +84,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'RupChain — P2P Crypto Marketplace',
-    description: 'A trusted P2P crypto marketplace. Trade USDT, community tokens and gas fees.',
+    description: SITE_DESCRIPTION_SHORT,
     images: ['/opengraph-image'],
   },
   robots: {
@@ -149,16 +149,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TelegramPolish />
           <ReferralCapture />
         </Providers>
-        {/* Trustpilot TrustBox bootstrap — hydrates any .trustpilot-widget on the
-            page (footer Review Collector, etc.). Loaded once here; the <TrustBox>
-            component re-hydrates itself after client-side navigation. */}
-        <Script
-          src="https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js"
-          strategy="lazyOnload"
-        />
-        {/* gtag() only queues onto window.dataLayer, so the init snippet below can run
-            straight away while the (heavier) gtag.js download waits until the page is idle. */}
-        <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} strategy="lazyOnload" />
+        {/* Trustpilot's bootstrap is loaded by <TrustBox> itself, only when the widget
+            nears the viewport. gtag() below only queues onto window.dataLayer; the
+            gtag.js library is fetched after load by <DeferredAnalytics>. */}
+        <DeferredAnalytics gaId={GA_ID} />
         <Script id="gtag-init" strategy="afterInteractive">{`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}

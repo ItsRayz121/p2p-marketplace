@@ -15,6 +15,17 @@ const BANNED = [
   /usually (within )?30\s*[–-]\s*60/i,
   /typically takes 1\s*[–-]\s*2 business days/i,
   /Instant Gas Buy/i,
+  // Trust claims must come from src/lib/claims.ts. P2P trades settle directly between
+  // traders and RupChain holds nothing, so nothing may imply custody or a guarantee.
+  // Only ad posters need KYC (not every trader), and a transfer is checked when the
+  // seller submits its hash (not every transfer, automatically).
+  /trade protection/i,
+  /protects both parties/i,
+  /protected (p2p )?trad/i,
+  /stays in your (own )?wallet until/i,
+  /every (crypto )?transfer (in a trade )?is verified/i,
+  /every trader is/i,
+  /the safe way/i,
 ]
 
 function walk(dir: string, out: string[] = []): string[] {

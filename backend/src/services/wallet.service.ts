@@ -306,7 +306,6 @@ async function requestWithdrawalLocked(
           amount: data.amount,
           fee,
           status: 'pending',
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           metadata: {
             withdrawalId: withdrawal.id,
             orderRef,
@@ -314,7 +313,7 @@ async function requestWithdrawalLocked(
             network: data.network,
             coin: data.coin,
             tier: 1,
-          } as any,
+          } as Prisma.InputJsonValue,
         },
       })
 
@@ -459,7 +458,6 @@ async function requestWithdrawalLocked(
         amount: data.amount,
         fee,
         status: 'pending',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         metadata: {
           withdrawalId: withdrawal.id,
           orderRef,
@@ -467,7 +465,7 @@ async function requestWithdrawalLocked(
           network: data.network,
           coin: data.coin,
           tier: risk.tier,
-        } as any,
+        } as Prisma.InputJsonValue,
       },
     })
 
@@ -592,7 +590,6 @@ export async function confirmWithdrawal(
         amount,
         fee,
         status: 'pending',
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         metadata: {
           withdrawalId: withdrawal.id,
           orderRef: wd.orderRef,
@@ -600,7 +597,7 @@ export async function confirmWithdrawal(
           network: wd.network,
           coin: wd.coin,
           tier: risk.tier,
-        } as any,
+        } as Prisma.InputJsonValue,
       },
     })
 

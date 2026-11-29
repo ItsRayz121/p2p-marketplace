@@ -89,8 +89,9 @@ jobs:
         run: npx prisma generate
       - name: Typecheck
         run: npm run typecheck
-      # Lint is not a gate yet: `npm run lint` already reports ~138 errors on main (most are test files that
-      # tsconfig.json excludes, so the type-aware parser cannot load them). Add it back once that is cleaned up.
+      # Errors fail the build; the remaining warnings (mostly no-unsafe-* on untyped API data) do not.
+      - name: Lint
+        run: npm run lint
       - name: Unit tests (no database)
         run: npm run test:unit
       # Tables come straight from prisma/schema.prisma (see scripts/local-stack/README.md for why not migrate deploy).

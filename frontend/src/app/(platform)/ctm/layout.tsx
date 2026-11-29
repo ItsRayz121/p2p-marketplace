@@ -3,7 +3,7 @@ import { buildMeta } from '@/lib/metadata'
 
 export const metadata: Metadata = buildMeta(
   'Community Token Market — Trade Community Tokens P2P',
-  'Buy and sell community tokens P2P with verified merchants. Protected trading on RupChain.',
+  'Buy and sell community tokens like BKR and SIDRA directly with KYC-verified traders, with a real dispute team if a trade goes wrong.',
   '/ctm',
 )
 

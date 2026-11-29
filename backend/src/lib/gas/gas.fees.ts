@@ -308,7 +308,7 @@ async function suiFee(): Promise<NetworkFeeResult> {
  *
  * To add a new payment chain: add a case below and implement its fetcher above.
  */
-export async function getUsdtNetworkFeeUsd(chainId: GasChainId | 'APTOS' | string): Promise<NetworkFeeResult> {
+export async function getUsdtNetworkFeeUsd(chainId: GasChainId | 'APTOS' | (string & {})): Promise<NetworkFeeResult> {
   switch (chainId) {
     case 'BSC':      return evmFee('BSC',      'BNB',  0.29)
     case 'ETHEREUM': return evmFee('ETHEREUM',  'ETH',  2.00)

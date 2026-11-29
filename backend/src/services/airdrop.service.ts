@@ -133,7 +133,7 @@ async function loadStreakTiers(): Promise<StreakTier[]> {
 async function loadLevelTiers(): Promise<LevelTier[]> {
   const tiers = parseTiersJson<LevelTier>(await getRawConfig(CFG_LEVEL_TIERS), LEVEL_TIERS, (o) => {
     const r = o as Record<string, unknown>
-    const name = String(r?.name ?? '').trim()
+    const name = (typeof r?.name === 'string' ? r.name : '').trim()
     const min = Number(r?.min), discountPct = Number(r?.discountPct)
     if (!name || !Number.isFinite(min) || min < 0 || !Number.isFinite(discountPct) || discountPct < 0) return null
     return { key: name.toLowerCase(), name, min, discountPct }

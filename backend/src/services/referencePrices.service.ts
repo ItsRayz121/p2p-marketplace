@@ -130,7 +130,7 @@ async function refresh(ids: string[]): Promise<Map<string, ReferenceData>> {
 }
 
 /** Verify a CTM token's contract on its own chain; returns the provider id only when chain AND address both match. */
-async function verifyContract(token: { id: string; network: string | null; contractAddress: string | null }): Promise<string | null | 'error'> {
+async function verifyContract(token: { id: string; network: string | null; contractAddress: string | null }): Promise<'error' | (string & {}) | null> {
   const platform = token.network ? NETWORK_TO_PLATFORM[token.network.trim().toUpperCase()] : undefined
   const address = token.contractAddress?.trim()
   if (!platform || !address) return null

@@ -22,4 +22,4 @@ async function main() {
   })
   console.log(`Backfilled releaseDeadlineAt on ${result.count} trade(s). The next tradeEscalation sweep (every 30 min) will auto-escalate them to a dispute for admin review.`)
 }
-main().then(() => db.$disconnect()).catch((e) => { console.error(e); db.$disconnect(); process.exit(1) })
+void main().then(() => db.$disconnect()).catch((e) => { console.error(e); void db.$disconnect(); process.exit(1) })

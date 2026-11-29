@@ -48,11 +48,12 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
       <div className="flex items-center gap-2 mb-3">
         <UserAvatar name={sellerName} avatarUrl={seller?.avatarUrl} size="sm" />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="text-sm font-semibold text-text-primary truncate">{sellerName}</p>
-            {seller?.badge && <BadgeChip badge={seller.badge as TraderBadge} />}
-          </div>
-          <p className="flex items-center gap-2 text-xs mt-0.5 flex-wrap" aria-label={trust.spoken}>
+          {/* Name gets the whole line; the tier badge sits with the stats below so
+              names are not cut short next to the side chip. */}
+          <p className="text-sm font-semibold text-text-primary truncate" title={sellerName}>{sellerName}</p>
+          <div className="flex items-center gap-2 text-xs mt-0.5 flex-wrap">
+          {seller?.badge && <BadgeChip badge={seller.badge as TraderBadge} />}
+          <p className="flex items-center gap-2 flex-wrap" aria-label={trust.spoken}>
             {trust.isNew ? (
               <span className="text-text-secondary">New trader</span>
             ) : (
@@ -69,6 +70,7 @@ function AdCard({ ad }: { ad: MarketplaceAd }) {
               </>
             )}
           </p>
+          </div>
         </div>
         <span className={`flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${isTraderSelling ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-blue-50 text-blue-800 dark:bg-blue-500/10 dark:text-blue-300'}`}>
           {isTraderSelling ? 'Trader sells' : 'Trader buys'}
@@ -387,8 +389,8 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
           </div>
           )
         ) : ads ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-            {usdtAds.slice(0, 4).map((ad) => <AdCard key={ad.id} ad={ad} />)}
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+            {usdtAds.slice(0, 3).map((ad) => <AdCard key={ad.id} ad={ad} />)}
             {usdtAds.length === 0 && (
               <div className="col-span-full flex flex-col items-center justify-center py-12 text-center gap-4">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">

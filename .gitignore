@@ -55,3 +55,6 @@ coverage/
 # Business/private docs — keep local, never publish to the code repo
 RupChain.html
 RupChain.pdf
+
+# Personal Claude Code settings
+.claude/settings.local.json

@@ -17,8 +17,7 @@
     },
     "frontend": {
       "ignore": [
-        "public/sw.js",
-        "src/lib/web3/empty-module.js"
+        "public/sw.js"
       ]
     }
   }

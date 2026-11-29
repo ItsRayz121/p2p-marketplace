@@ -1,22 +1,24 @@
-import { CreditCard, Coins, ShieldCheck, BadgeDollarSign, TrendingUp, Fuel, CheckCircle } from 'lucide-react'
+import { CreditCard, Coins, ShieldCheck, BadgeDollarSign, BadgeCheck, Lock, Fuel, CheckCircle } from 'lucide-react'
+import { BrandLogo } from '@/components/ui/BrandLogo'
+import { TRUST_CLAIMS } from '@/lib/claims'
 import { supportMailto } from '@/lib/contact'
 import { StaticPageNav } from '@/components/ui/StaticPageNav'
 import { buildMeta } from '@/lib/metadata'
 
 export const metadata = buildMeta(
   'About RupChain — P2P Crypto Marketplace',
-  'RupChain is a peer-to-peer crypto marketplace: protected USDT trades, local payment methods, community tokens, and a multi-chain gas station.',
+  'RupChain is a peer-to-peer crypto marketplace: USDT trades with KYC-verified ad posters, local payment methods, community tokens and a multi-chain gas station. RupChain never holds your money.',
   '/about',
 )
 
 const FEATURES = [
-  { Icon: ShieldCheck,     title: 'Trade Protection',      desc: 'All trades are monitored by RupChain. Crypto is only released after the seller confirms payment receipt.' },
-  { Icon: CreditCard,      title: 'Local Payments',        desc: 'Pay and receive with local methods such as JazzCash, Easypaisa, and bank transfer.' },
-  { Icon: Coins,           title: 'Community Tokens',      desc: 'Trade BKR, SIDRA, and other community tokens directly with verified counterparties.' },
-  { Icon: ShieldCheck,     title: 'KYC Verified',          desc: 'Traders who post ads complete KYC verification first, adding accountability to the marketplace.' },
-  { Icon: BadgeDollarSign, title: 'Zero P2P Trading Fees', desc: '0% maker and taker fees on all P2P trades.' },
-  { Icon: Fuel,            title: 'Crypto Gas Fees',       desc: 'Top up gas fees on supported chains by paying with PKR through JazzCash or Easypaisa.' },
-  { Icon: TrendingUp,      title: 'Real-time Prices',      desc: 'Live market rates ensure you always get a fair deal based on current market conditions.' },
+  { Icon: Lock,            title: TRUST_CLAIMS.noCustody.title,       desc: TRUST_CLAIMS.noCustody.text },
+  { Icon: BadgeCheck,      title: TRUST_CLAIMS.verifiedPosters.title, desc: TRUST_CLAIMS.verifiedPosters.text },
+  { Icon: ShieldCheck,     title: TRUST_CLAIMS.onChain.title,         desc: TRUST_CLAIMS.onChain.text },
+  { Icon: BadgeDollarSign, title: TRUST_CLAIMS.noFee.title,           desc: TRUST_CLAIMS.noFee.text },
+  { Icon: CreditCard,      title: 'Local payments',                   desc: 'Pay and get paid with JazzCash, Easypaisa or bank transfer.' },
+  { Icon: Coins,           title: 'Community tokens',                 desc: 'Trade BKR, SIDRA and other community tokens with verified traders.' },
+  { Icon: Fuel,            title: 'Gas top-ups',                      desc: 'Top up gas on supported chains and pay in PKR with JazzCash or Easypaisa.' },
 ]
 
 export default function AboutPage() {
@@ -25,10 +27,10 @@ export default function AboutPage() {
       <StaticPageNav />
       {/* Hero */}
       <div className="text-center space-y-3">
-        <div className="w-16 h-16 rounded-2xl bg-primary text-white font-black text-2xl flex items-center justify-center mx-auto">P</div>
+        <BrandLogo size={64} className="w-16 h-16 mx-auto" />
         <h1 className="text-3xl font-black text-text-primary">About RupChain</h1>
         <p className="text-text-muted text-base max-w-xl mx-auto">
-          A secure peer-to-peer crypto marketplace for traders, community tokens and gas fees, open to people around the world.
+          A peer-to-peer crypto marketplace for USDT, community tokens and gas top-ups, where traders pay each other directly.
         </p>
       </div>
 
@@ -60,14 +62,14 @@ export default function AboutPage() {
 
       {/* Security */}
       <section className="bg-surface shadow-card border border-border rounded-2xl p-6 space-y-4">
-        <h2 className="text-xl font-bold text-text-primary">Security First</h2>
+        <h2 className="text-xl font-bold text-text-primary">How we keep trades honest</h2>
         <div className="space-y-3">
           {[
-            { label: 'Trade Monitoring', desc: 'RupChain monitors every active trade and steps in to resolve disputes and protect all parties.' },
-            { label: 'Two-Factor Authentication', desc: 'Protect your account with TOTP-based 2FA.' },
-            { label: 'KYC Verification', desc: 'Identity verification prevents bad actors and protects all users.' },
-            { label: 'Dispute Resolution', desc: 'Our team resolves disputes fairly with evidence-based reviews.' },
-            { label: 'ID Data Encryption', desc: 'Sensitive identity documents are encrypted and stored securely.' },
+            { label: 'No custody', desc: TRUST_CLAIMS.noCustody.text },
+            { label: 'KYC for ad posters', desc: TRUST_CLAIMS.verifiedPosters.text },
+            { label: 'Dispute resolution', desc: TRUST_CLAIMS.disputes.text },
+            { label: 'Two-factor authentication', desc: 'Protect your account with a code from an authenticator app.' },
+            { label: 'ID data encryption', desc: 'Sensitive identity documents are encrypted and stored securely.' },
           ].map((item) => (
             <div key={item.label} className="flex items-start gap-3">
               <div className="w-5 h-5 rounded-full bg-success/10 text-success flex items-center justify-center flex-shrink-0 mt-0.5">

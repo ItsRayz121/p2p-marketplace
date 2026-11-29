@@ -4,6 +4,16 @@ import { useEffect, useRef } from 'react'
 // rupchain.com — verified Trustpilot business unit.
 const BUSINESS_UNIT_ID = '6a93bec893a7a59a46a48fa2'
 const REVIEW_URL = 'https://www.trustpilot.com/review/rupchain.com'
+const BOOTSTRAP_SRC = 'https://widget.trustpilot.com/bootstrap/v5/tp.widget.bootstrap.min.js'
+
+/** Adds Trustpilot's bootstrap script once per page load; later calls reuse it. */
+function loadBootstrap(): void {
+  if (document.querySelector(`script[src="${BOOTSTRAP_SRC}"]`)) return
+  const s = document.createElement('script')
+  s.src = BOOTSTRAP_SRC
+  s.async = true
+  document.head.appendChild(s)
+}
 
 /** Template + token pairs from Trustpilot's widget catalogue. */
 export const TRUSTBOX = {
@@ -34,9 +44,10 @@ type Props = {
 }
 
 /**
- * Trustpilot TrustBox widget. The bootstrap script is loaded once in the root
- * layout; on mount we ask it to hydrate this element so the widget also renders
- * after client-side navigation (the bootstrap only auto-scans on first load).
+ * Trustpilot TrustBox widget. The bootstrap script is fetched only when this
+ * element comes within 400px of the viewport (it sits in the footer, so most
+ * visits never need it), then we ask it to hydrate this element. Hydrating
+ * explicitly also covers client-side navigation.
  *
  * With zero published reviews only `reviewCollector` shows anything meaningful —
  * the rating widgets stay blank until the first review lands, then populate.
@@ -52,17 +63,34 @@ export function TrustBox({
   const cfg = TRUSTBOX[variant]
 
   useEffect(() => {
-    let tries = 0
-    const timer = setInterval(() => {
-      tries += 1
-      if (window.Trustpilot && ref.current) {
-        window.Trustpilot.loadFromElement(ref.current, true)
-        clearInterval(timer)
-      } else if (tries > 40) {
-        clearInterval(timer) // ~10s: script blocked or offline — leave the fallback link
-      }
-    }, 250)
-    return () => clearInterval(timer)
+    const el = ref.current
+    if (!el) return
+    let timer: ReturnType<typeof setInterval> | undefined
+    const hydrate = () => {
+      let tries = 0
+      timer = setInterval(() => {
+        tries += 1
+        if (window.Trustpilot && ref.current) {
+          window.Trustpilot.loadFromElement(ref.current, true)
+          clearInterval(timer)
+        } else if (tries > 40) {
+          clearInterval(timer) // ~10s: script blocked or offline — leave the fallback link
+        }
+      }, 250)
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      loadBootstrap()
+      hydrate()
+      return () => { if (timer) clearInterval(timer) }
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      io.disconnect()
+      loadBootstrap()
+      hydrate()
+    }, { rootMargin: '400px' })
+    io.observe(el)
+    return () => { io.disconnect(); if (timer) clearInterval(timer) }
   }, [variant])
 
   return (

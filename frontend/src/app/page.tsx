@@ -22,6 +22,7 @@ import Link from 'next/link'
 import { SERVER_API_ORIGIN } from '@/lib/serverApiOrigin'
 import type { LucideIcon } from 'lucide-react'
 import { ArrowLeftRight, Fuel, FileText, Coins, ShieldCheck, Lock, Headphones, BadgeCheck, Check, X, ChevronRight } from 'lucide-react'
+import { TRUST_CLAIMS, SITE_DESCRIPTION } from '@/lib/claims'
 import { RateCalculator } from './_components/home/RateCalculator'
 import { TopAdsSection } from './_components/home/TopAdsSection'
 import { HomeActivityFeed } from './_components/home/HomeActivityFeed'
@@ -168,10 +169,10 @@ function HeroStats({ stats }: { stats: MarketStats }) {
 }
 
 const PROTECTIONS: { Icon: LucideIcon; title: string; text: string }[] = [
-  { Icon: BadgeCheck, title: 'Ad posters are identity-verified', text: 'Everyone who posts an offer has passed KYC with a national ID or passport, so you know who is on the other side.' },
-  { Icon: ShieldCheck, title: 'Transfers are checked on-chain', text: 'Every crypto transfer in a trade is verified on the blockchain, so both sides can prove exactly what happened.' },
-  { Icon: Lock, title: 'Your crypto stays in your wallet', text: 'No deposit to join. Your funds stay in your own wallet until you start a trade.' },
-  { Icon: Headphones, title: 'A dispute team you can reach', text: 'Real people look at any trade or dispute and help sort it out.' },
+  { Icon: Lock, ...TRUST_CLAIMS.noCustody },
+  { Icon: BadgeCheck, ...TRUST_CLAIMS.verifiedPosters },
+  { Icon: ShieldCheck, ...TRUST_CLAIMS.onChain },
+  { Icon: Headphones, ...TRUST_CLAIMS.disputes },
 ]
 
 const PRODUCTS: { href: string; Icon: LucideIcon; title: string; text: string }[] = [
@@ -182,9 +183,9 @@ const PRODUCTS: { href: string; Icon: LucideIcon; title: string; text: string }[
 ]
 
 const STEPS = [
-  { title: 'Create your account', text: 'Sign up free with email, Google or Telegram. No deposit to join: your crypto stays in your own wallet until you start a trade.' },
-  { title: 'Verify to post ads', text: 'Optional. When you want to post your own ads, verify your identity with a national ID or passport.' },
-  { title: 'Trade', text: 'Pay with JazzCash, Easypaisa or bank transfer. Every crypto transfer is verified on the blockchain, and the dispute team is there if you need it.' },
+  { title: 'Create your account', text: 'Sign up free with email, Google or Telegram. There is nothing to deposit: RupChain never holds your money.' },
+  { title: 'Verify to post ads', text: 'Optional. To post your own ads, verify your identity with a national ID or passport. An enhanced second check lets you post more.' },
+  { title: 'Trade', text: 'Pay the seller with JazzCash, Easypaisa or bank transfer and get the crypto straight to your wallet. The transfer is checked on the blockchain, and the dispute team is there if you need it.' },
 ]
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -202,7 +203,7 @@ export default async function HomePage() {
       url: baseUrl,
       logo: `${baseUrl}/apple-touch-icon.png`,
       description:
-        "P2P crypto marketplace — buy and sell USDT, trade community tokens and buy gas fees.",
+        SITE_DESCRIPTION,
     },
     {
       '@context': 'https://schema.org',
@@ -242,8 +243,8 @@ export default async function HomePage() {
                 Buy and sell USDT with JazzCash, Easypaisa or bank&nbsp;transfer
               </h1>
               <p {...rise(1)} className="mt-5 text-lg leading-relaxed text-white/75 [text-wrap:pretty]">
-                Trade directly with other people at the rates they post. Ad posters are identity-verified,
-                crypto transfers are checked on-chain, and a real dispute team is there if a trade goes wrong.
+                Trade directly with other people at the rates they post. Only identity-verified traders can
+                post ads, RupChain never holds your money, and a real dispute team steps in if a trade goes wrong.
               </p>
               <div {...rise(2)} className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
@@ -340,11 +341,11 @@ export default async function HomePage() {
               <p className="text-base font-semibold text-text-primary">On RupChain</p>
               <ul className="mt-5 space-y-4">
                 {[
-                  'Every trader is KYC identity-verified',
-                  'Trade Protection backs every deal',
-                  'Transfers verified on-chain, in the open',
-                  'Live, transparent market rates with no markups',
-                  'A real dispute team has your back',
+                  TRUST_CLAIMS.verifiedPosters.short,
+                  'You pay each other directly; RupChain never holds the money',
+                  TRUST_CLAIMS.onChain.short,
+                  TRUST_CLAIMS.noFee.short,
+                  TRUST_CLAIMS.disputes.short,
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-3 text-[0.9375rem] text-text-primary">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={2} aria-hidden />

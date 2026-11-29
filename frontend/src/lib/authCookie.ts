@@ -42,4 +42,10 @@ export function clearAuthHint(): void {
   document.cookie = parts.join('; ')
 }
 
+/** True when the hint cookie is present, i.e. this browser signed in within the refresh-token lifetime. */
+export function hasAuthHint(): boolean {
+  if (typeof document === 'undefined') return false
+  return document.cookie.split('; ').some((c) => c.startsWith(`${COOKIE_NAME}=`) && c.length > COOKIE_NAME.length + 1)
+}
+
 export const AUTH_HINT_COOKIE = COOKIE_NAME

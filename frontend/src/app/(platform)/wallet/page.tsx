@@ -47,7 +47,7 @@ interface DepositInfo {
   memo?: string
 }
 
-// EVM networks that share one deposit address (mirrors the labels in lib/web3/chains).
+// EVM networks that share one deposit address.
 const EVM_NETWORK_LABELS = new Set(['ERC20', 'BEP20', 'POLYGON', 'ARBITRUM', 'OPTIMISM'])
 
 interface WithdrawState {

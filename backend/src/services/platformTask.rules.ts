@@ -122,12 +122,12 @@ export function waitingHours(submittedAt: Date, now: Date): number {
 /** Terms frozen at claim time so later edits to a task can't change an existing entitlement. */
 export function buildSnapshot(t: {
   title: string; instructions: string | null; proofRequirements: string | null; proofFileRequired: boolean
-  verifyMode: string; rewardType: string; rewardPoints: unknown; rewardUsdt: unknown; payoutMode: string; version: number
+  verifyMode: string; rewardType: string; rewardPoints: { toString(): string } | null; rewardUsdt: { toString(): string } | null; payoutMode: string; version: number
 }): Record<string, unknown> {
   return {
     title: t.title, instructions: t.instructions, proofRequirements: t.proofRequirements, proofFileRequired: t.proofFileRequired,
-    verifyMode: t.verifyMode, rewardType: t.rewardType, rewardPoints: t.rewardPoints != null ? String(t.rewardPoints) : null,
-    rewardUsdt: t.rewardUsdt != null ? String(t.rewardUsdt) : null, payoutMode: t.payoutMode, version: t.version,
+    verifyMode: t.verifyMode, rewardType: t.rewardType, rewardPoints: t.rewardPoints != null ? t.rewardPoints.toString() : null,
+    rewardUsdt: t.rewardUsdt != null ? t.rewardUsdt.toString() : null, payoutMode: t.payoutMode, version: t.version,
   }
 }
 

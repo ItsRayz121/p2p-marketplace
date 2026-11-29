@@ -1,11 +1,7 @@
-import path from 'path'
-import { fileURLToPath } from 'url'
 import { applyPreviewIsolation } from './scripts/preview-isolation.mjs'
 
 // Must run before anything below reads the API environment (see scripts/preview-isolation.mjs).
 if (applyPreviewIsolation()) console.warn('[RupChain] Vercel Preview build: API origins replaced with a non-resolving host (set ALLOW_PREVIEW_LIVE_API=1 to opt out).')
-
-const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -27,36 +23,6 @@ const nextConfig = {
     tsconfigPath: 'tsconfig.build.json',
   },
 
-  // Stub out optional/Node-only deps that wagmi/WalletConnect import but
-  // must not be bundled in the browser.
-  //
-  // 'ws'               — Node WebSocket used by isows; browser uses native WebSocket
-  // '@wagmi/core/tempo' — internal subpath in newer @wagmi/core, not present in
-  //                       the installed version; appkit-adapter-wagmi references it
-  // 'pino-pretty'      — WalletConnect logger prettifier (Node only)
-  // 'porto/internal'   — Porto wallet internal (optional connector)
-  // accounts/lokijs/encoding — other optional peer deps
-  webpack: (config) => {
-    config.resolve = config.resolve || {}
-
-    config.resolve.fallback = {
-      ...(config.resolve.fallback || {}),
-      'pino-pretty': false,
-      'porto/internal': false,
-      accounts: false,
-      lokijs: false,
-      encoding: false,
-      ws: false,
-    }
-
-    config.resolve.alias = {
-      ...(config.resolve.alias || {}),
-      '@wagmi/core/tempo': path.resolve(__dirname, 'src/lib/web3/empty-module.js'),
-    }
-
-    return config
-  },
-
   // API proxy — in development, proxies /api/* to backend to avoid CORS on localhost.
   // In production, NEXT_PUBLIC_API_URL is the full Railway backend URL; frontend calls it directly.
   async rewrites() {
@@ -72,20 +38,21 @@ const nextConfig = {
 
   // Security headers
   async headers() {
-    // Deliberately permissive where third parties are involved (wallet libs,
+    // Deliberately permissive where third parties are involved (
     // PostHog, Telegram, token-logo CDNs) — tighten directives one at a time
     // after launch with monitoring. Still blocks the big wins: foreign
     // <script src>, <object>, base hijacking, and plugin content.
     const csp = [
       "default-src 'self'",
       // 'unsafe-inline': Next.js inline runtime + theme/telegram boot scripts + JSON-LD.
-      // 'unsafe-eval': required by some WalletConnect/wagmi builds.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://telegram.org https://*.telegram.org https://us-assets.i.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://widget.trustpilot.com https://static.cloudflareinsights.com",
+      // No 'unsafe-eval': it was only there for the wallet-connect stack, which is removed.
+      // Dev mode (React Refresh) still needs eval, so it is added back only there.
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com https://telegram.org https://*.telegram.org https://us-assets.i.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://widget.trustpilot.com https://static.cloudflareinsights.com`,
       "style-src 'self' 'unsafe-inline'",
       // Token/chain logos come from many CDNs (see images.remotePatterns) — allow https broadly for img only.
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      // Backend API (Railway), PostHog, WalletConnect relays (wss), RPC endpoints.
+      // Backend API (Railway), PostHog, live-update sockets (wss).
       "connect-src 'self' https: wss:",
       "media-src 'self' blob: https://res.cloudinary.com",
       "worker-src 'self' blob:",
@@ -93,7 +60,7 @@ const nextConfig = {
       // backend/src/services/blog.service.ts — the sanitiser strips any iframe
       // off that list, and this CSP blocks any host missing from this one. Both
       // lists have to allow a host for an embed to render. Keep them in sync.
-      "frame-src https://challenges.cloudflare.com https://verify.walletconnect.com https://verify.walletconnect.org https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://t.me https://widget.trustpilot.com",
+      "frame-src https://challenges.cloudflare.com https://www.youtube.com https://youtube.com https://www.youtube-nocookie.com https://youtube-nocookie.com https://player.vimeo.com https://drive.google.com https://t.me https://widget.trustpilot.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

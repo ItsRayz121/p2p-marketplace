@@ -958,12 +958,12 @@ export default function TradePage() {
         </div>
       </div>
 
-      {/* Trade protection banner — only on active trades */}
+      {/* No-custody reminder — only on active trades */}
       {!['crypto_released', 'cancelled', 'expired', 'disputed', 'dispute_resolved'].includes(trade.status) && (
         <div className="mb-4 flex items-start gap-3 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3">
           <ShieldCheck size={16} className="text-primary flex-shrink-0 mt-0.5" aria-hidden />
           <p className="text-sm text-primary/90">
-            RupChain monitors this trade and protects both parties. Only confirm receipt after you have verified payment.
+            RupChain never holds the money in this trade: you pay each other directly. Only confirm once it has arrived in your own account or wallet. If something goes wrong, open a dispute.
           </p>
         </div>
       )}

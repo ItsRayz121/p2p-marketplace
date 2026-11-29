@@ -177,7 +177,7 @@ async function evmSenderFromTx(
       lastErr = err // tx not found on this node (or it errored) — try the next
     }
   }
-  if (lastErr) throw lastErr // surfaced to getSenderAddressFromTx's catch → null
+  if (lastErr) throw lastErr instanceof Error ? lastErr : new Error('tx lookup failed') // surfaced to getSenderAddressFromTx's catch → null
   return null
 }
 

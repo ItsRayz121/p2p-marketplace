@@ -43,6 +43,7 @@ import { env } from '../lib/env'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function createWorker(queueName: string, processor: Processor<any, any, string>, options?: { max?: number; duration?: number }) {
   const worker = new Worker(queueName, processor, {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     connection: redis as any, // bullmq bundles its own ioredis — types diverge but runtime is compatible
     limiter: { max: options?.max ?? 10, duration: options?.duration ?? 1000 },
   })
@@ -56,7 +57,8 @@ export function createWorker(queueName: string, processor: Processor<any, any, s
     if (job && job.attemptsMade >= (job.opts.attempts ?? 3)) {
       // Only include safe, non-sensitive fields from job.data in the alert email.
       // Never serialize the full data object — it may contain private keys or credentials.
-      const safeData = { orderId: (job.data as Record<string, unknown>)?.orderId ?? '(none)' }
+      const rawOrderId = (job.data as Record<string, unknown>)?.orderId
+      const safeData = { orderId: typeof rawOrderId === 'string' || typeof rawOrderId === 'number' ? String(rawOrderId) : '(none)' }
       void createAdminNotif({
         category: 'SYSTEM',
         title: `Background job failed permanently: ${queueName}/${job.id}`,

@@ -755,7 +755,7 @@ export async function uploadPaymentProof(tradeId: string, buyerId: string, proof
   await postTradeSystemMessage(tradeId, buyerId, 'Payment proof uploaded. Waiting for the seller to confirm the payment was received.')
 
   notify(tradeForEmail.sellerId, 'trade', 'Payment Proof Uploaded', 'The buyer has uploaded payment proof. Please review and confirm.', { tradeId }, tradeId)
-  createAdminNotif({ category: 'TRADE', title: 'Payment Proof Uploaded', body: `Trade #${tradeForEmail.orderRef} — buyer uploaded payment proof.`, href: `/admin/trades/${tradeId}` })
+  void createAdminNotif({ category: 'TRADE', title: 'Payment Proof Uploaded', body: `Trade #${tradeForEmail.orderRef} — buyer uploaded payment proof.`, href: `/admin/trades/${tradeId}` })
 
   // Notify seller via email
   await sendTradeEmail(
@@ -951,7 +951,7 @@ export async function rejectPaymentProof(
     await postTradeSystemMessage(tradeId, actorId, `Seller rejected the payment proof again (${reasonText}). The rejection limit is reached, so this is now a dispute for an admin to review.`)
     notify(otherPartyId, 'dispute', 'Trade moved to dispute', `The seller rejected your payment proof again. Because the limit was reached, an admin will now review trade #${trade.orderRef}.`, { tradeId, disputeId: dispute.id }, tradeId)
     notify(actorId, 'dispute', 'Dispute Opened', `You reached the payment-proof rejection limit on trade #${trade.orderRef}, so it was escalated to an admin.`, { tradeId, disputeId: dispute.id }, tradeId)
-    createAdminNotif({ category: 'DISPUTE', title: 'Auto-dispute — payment proof rejected past the limit', body: `Trade #${trade.orderRef}: the seller rejected the buyer's payment proof more than ${maxRejections} time(s). Latest: ${reasonText}`, href: '/admin/disputes' })
+    void createAdminNotif({ category: 'DISPUTE', title: 'Auto-dispute — payment proof rejected past the limit', body: `Trade #${trade.orderRef}: the seller rejected the buyer's payment proof more than ${maxRejections} time(s). Latest: ${reasonText}`, href: '/admin/disputes' })
     void closeEpisode({ market: 'usdt', tradeId, outcome: 'disputed' })
     return { outcome: 'disputed' as const, disputeId: dispute.id, rejectionCount: trade.proofRejectionCount + 1 }
   }
@@ -997,7 +997,7 @@ export async function rejectPaymentProof(
     { tradeId },
     tradeId,
   )
-  createAdminNotif({ category: 'TRADE', title: 'Payment proof rejected by seller', body: `Trade #${trade.orderRef}: seller rejected the buyer's proof (${reasonText}). Rejection ${newCount}/${maxRejections}.`, href: `/admin/trades/${tradeId}` })
+  void createAdminNotif({ category: 'TRADE', title: 'Payment proof rejected by seller', body: `Trade #${trade.orderRef}: seller rejected the buyer's proof (${reasonText}). Rejection ${newCount}/${maxRejections}.`, href: `/admin/trades/${tradeId}` })
 
   return { outcome: 'bounced' as const, rejectionCount: newCount, remaining }
 }
@@ -1163,7 +1163,7 @@ export async function markCryptoSent(
   const verifiedLabel = verificationResult.status === 'verified' ? ' (on-chain verified ✓)' : ''
   await postTradeSystemMessage(tradeId, sellerId, `Seller marked ${Number(updated.amount)} ${updated.coin} as sent. Buyer, confirm receipt once it arrives in your wallet/account.`)
   notify(updated.buyerId, 'trade', 'Crypto Is on the Way', `The seller has sent the crypto${verifiedLabel}. Check your wallet and release once you have received it.`, { tradeId, txVerificationStatus: verificationResult.status }, tradeId)
-  createAdminNotif({
+  void createAdminNotif({
     category: 'TRADE',
     title: `Tx Proof Submitted — ${verificationResult.status.toUpperCase()}`,
     body: `Trade #${updated.orderRef} — seller submitted transfer proof. Verification: ${verificationResult.status}. ${verificationResult.message}`,
@@ -1289,7 +1289,7 @@ export async function finalizeUsdtTrade(tradeId: string) {
     await postTradeSystemMessage(tradeId, buyerId, 'Dispute closed automatically — both sides delivered and the trade completed. No admin ruling was needed.')
     notify(tradeDetails.buyerId, 'dispute', 'Dispute Closed — Trade Completed', 'You and your counterparty settled this trade directly, so the dispute closed with no ruling against either side.', { tradeId }, tradeId)
     notify(tradeDetails.sellerId, 'dispute', 'Dispute Closed — Trade Completed', 'You and your counterparty settled this trade directly, so the dispute closed with no ruling against either side.', { tradeId }, tradeId)
-    createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade #${tradeDetails.orderRef} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
+    void createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade #${tradeDetails.orderRef} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
   }
 
   // Mutual streak — always confirm the running count; celebrate at milestones.
@@ -1305,7 +1305,7 @@ export async function finalizeUsdtTrade(tradeId: string) {
   // Notify both parties (flow-neutral — either side may be the one that completed it).
   notify(tradeDetails.sellerId, 'trade', 'Trade Completed', 'The trade is complete. 🎉', { tradeId }, tradeId)
   notify(tradeDetails.buyerId, 'trade', 'Trade Completed', 'The trade is complete. 🎉', { tradeId }, tradeId)
-  createAdminNotif({ category: 'TRADE', title: 'Trade Completed', body: `Trade #${tradeDetails.orderRef} has been completed.`, href: `/admin/trades/${tradeId}` })
+  void createAdminNotif({ category: 'TRADE', title: 'Trade Completed', body: `Trade #${tradeDetails.orderRef} has been completed.`, href: `/admin/trades/${tradeId}` })
   void maybeSendTrustpilotReviewNudge(tradeDetails.sellerId)
   void maybeSendTrustpilotReviewNudge(tradeDetails.buyerId)
 
@@ -1570,7 +1570,7 @@ export async function openDispute(
   await postTradeSystemMessage(tradeId, openedById, `A dispute was opened. Reason: ${reason}. An admin will review.`)
   notify(otherPartyId, 'dispute', 'Dispute Opened', `A dispute has been opened on your trade. Reason: ${reason}`, { tradeId, disputeId: dispute.id }, tradeId)
   notify(openedById, 'dispute', 'Dispute Submitted', 'Your dispute has been submitted and will be reviewed by an admin.', { tradeId, disputeId: dispute.id }, tradeId)
-  createAdminNotif({ category: 'DISPUTE', title: 'New Dispute Opened', body: `Dispute on Trade #${trade.orderRef}: ${reason}`, href: `/admin/disputes` })
+  void createAdminNotif({ category: 'DISPUTE', title: 'New Dispute Opened', body: `Dispute on Trade #${trade.orderRef}: ${reason}`, href: `/admin/disputes` })
 
   void closeEpisode({ market: 'usdt', tradeId, outcome: 'disputed' })
   void alertOnDisputeOpened('usdt', tradeId)
@@ -1791,7 +1791,7 @@ export async function rateTrade(
     db.user.findUnique({ where: { id: raterId }, select: { username: true } }),
     db.user.findUnique({ where: { id: rateeId }, select: { username: true } }),
   ])
-  createAdminNotif({
+  void createAdminNotif({
     category: 'TRADE',
     title: 'Rating Submitted',
     body: `${rater?.username ?? raterId} rated ${ratee?.username ?? rateeId} ${rating}★ on Trade #${trade.orderRef}${comment ? `: "${comment}"` : ''}`,

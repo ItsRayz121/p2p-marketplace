@@ -49,7 +49,7 @@ const FAQS = [
     items: [
       {
         q: 'Do I need to deposit crypto to trade or buy gas?',
-        a: 'No. You do not need to deposit anything to buy, sell or purchase gas. Your crypto stays in your own wallet until a trade starts, and gas is paid per order.',
+        a: 'No. There is nothing to deposit. RupChain never holds your money: in a trade the buyer pays the seller directly and the seller sends crypto straight to the buyer’s wallet. Gas is paid per order.',
       },
       {
         q: 'I already have a RupChain balance. How do I withdraw it?',

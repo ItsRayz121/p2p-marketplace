@@ -284,7 +284,7 @@ export async function rejectPaymentProof(
     }
     await postCtmSystemMessage(trade.id, actorId, `Seller rejected the payment proof again (${reasonText}). The rejection limit is reached, so an admin will now review this trade.`)
     notify(trade.buyerId, 'CTM_DISPUTE_OPENED', 'Trade moved to dispute', `The seller rejected your payment proof again on trade ${label}. Because the limit was reached, an admin will review it.`, { tradeRef, displayRef: trade.displayRef, dispute: true })
-    createAdminNotif({ category: 'DISPUTE', title: 'Auto-dispute — CTM payment proof rejected past the limit', body: `Trade ${label}: the seller rejected the buyer's payment proof more than ${maxRejections} time(s). Latest: ${reasonText}`, href: '/admin/ctm/disputes' })
+    void createAdminNotif({ category: 'DISPUTE', title: 'Auto-dispute — CTM payment proof rejected past the limit', body: `Trade ${label}: the seller rejected the buyer's payment proof more than ${maxRejections} time(s). Latest: ${reasonText}`, href: '/admin/ctm/disputes' })
     void closeEpisode({ market: 'ctm', tradeId: trade.id, outcome: 'disputed' })
     return { outcome: 'disputed' as const, rejectionCount: trade.proofRejectionCount + 1 }
   }
@@ -320,7 +320,7 @@ export async function rejectPaymentProof(
     `Seller reported the payment was NOT received (${reasonText}). The buyer needs to re-check and upload correct proof, or open a dispute.${remaining === 0 ? ' The next rejection will escalate to a dispute.' : ''}`,
   )
   notify(trade.buyerId, 'CTM_PAYMENT_REJECTED', 'Payment not received', `The seller says your payment for trade ${label} has not arrived: ${reasonText}. Please re-check and upload correct proof, or open a dispute.`, { tradeRef, displayRef: trade.displayRef })
-  createAdminNotif({ category: 'TRADE', title: 'CTM payment proof rejected by seller', body: `Trade ${label}: seller rejected the buyer's proof (${reasonText}). Rejection ${newCount}/${maxRejections}.`, href: `/admin/ctm/trades/${tradeRef}` })
+  void createAdminNotif({ category: 'TRADE', title: 'CTM payment proof rejected by seller', body: `Trade ${label}: seller rejected the buyer's proof (${reasonText}). Rejection ${newCount}/${maxRejections}.`, href: `/admin/ctm/trades/${tradeRef}` })
 
   return { outcome: 'bounced' as const, rejectionCount: newCount, remaining }
 }
@@ -678,7 +678,7 @@ async function finalizeCtmTrade(tradeRef: string) {
     const meta = { tradeRef, displayRef: trade.displayRef, dispute: true }
     notify(trade.buyerId, 'CTM_DISPUTE_RESOLVED', 'Dispute closed — trade completed', `You and your counterparty settled trade ${refLabel(trade.displayRef)} directly, so the dispute closed with no ruling against either side.`, meta)
     notify(trade.sellerId, 'CTM_DISPUTE_RESOLVED', 'Dispute closed — trade completed', `You and your counterparty settled trade ${refLabel(trade.displayRef)} directly, so the dispute closed with no ruling against either side.`, meta)
-    createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade ${refLabel(trade.displayRef)} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
+    void createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade ${refLabel(trade.displayRef)} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
   }
 
   // Mutual streak — confirm the running count, celebrate at milestones.

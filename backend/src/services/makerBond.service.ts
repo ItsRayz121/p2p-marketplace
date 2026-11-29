@@ -25,8 +25,7 @@ import { FLAGS, isFlagEnabled, getNumberConfig } from './platformFlags.service'
  *     so it can never drift negative.
  */
 
-const BOND_TYPES = ['usdt', 'ctm'] as const
-export type BondTradeType = (typeof BOND_TYPES)[number]
+export type BondTradeType = 'usdt' | 'ctm'
 
 export interface BondConfig {
   enabled: boolean

@@ -154,7 +154,7 @@ export function renderTradeCard(p: TradeCardProps) {
           zIndex: 1,
         }}
       >
-        <span style={{ fontSize: 20, color: '#93c5fd', fontWeight: 600 }}>Protected P2P trade · Tap to open</span>
+        <span style={{ fontSize: 20, color: '#93c5fd', fontWeight: 600 }}>Direct P2P trade · Tap to open</span>
         <span style={{ fontSize: 20, color: 'rgba(148,163,184,0.7)', fontWeight: 600 }}>rupchain.com</span>
       </div>
     </div>
