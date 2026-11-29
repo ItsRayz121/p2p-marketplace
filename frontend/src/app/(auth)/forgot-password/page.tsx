@@ -259,7 +259,7 @@ export default function ForgotPasswordPage() {
       {/* ── Step 1: Email ── */}
       {step === 1 && (
         <>
-          <h2 className="text-xl font-semibold text-text-primary mb-1">Forgot Password</h2>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Reset your password</h1>
           <p className="text-text-muted text-sm mb-6">
             Enter your email and we&apos;ll send you a reset code.
           </p>
@@ -276,7 +276,7 @@ export default function ForgotPasswordPage() {
             />
 
             <Button type="submit" fullWidth size="lg" loading={loading}>
-              Send Reset Code
+              Send reset code
             </Button>
           </form>
 
@@ -291,7 +291,7 @@ export default function ForgotPasswordPage() {
       {/* ── Step 2: OTP ── */}
       {step === 2 && (
         <>
-          <h2 className="text-xl font-semibold text-text-primary mb-1">Enter Reset Code</h2>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Enter the reset code</h1>
           <p className="text-text-muted text-sm mb-8">
             Enter the 6-digit code sent to{' '}
             <span className="font-medium text-text-primary break-all">{email}</span>
@@ -315,7 +315,7 @@ export default function ForgotPasswordPage() {
             )}
 
             <Button type="submit" fullWidth size="lg" loading={loading}>
-              Verify Code
+              Verify code
             </Button>
           </form>
 
@@ -328,7 +328,7 @@ export default function ForgotPasswordPage() {
                 loading={resendLoading}
                 disabled={resendLoading}
               >
-                Resend Code
+                Resend code
               </Button>
             ) : (
               <p className="text-sm text-text-muted">
@@ -354,7 +354,7 @@ export default function ForgotPasswordPage() {
       {/* ── Step 3: New Password ── */}
       {step === 3 && (
         <>
-          <h2 className="text-xl font-semibold text-text-primary mb-1">Set New Password</h2>
+          <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Choose a new password</h1>
           <p className="text-text-muted text-sm mb-6">
             Choose a strong password for your account.
           </p>
@@ -397,7 +397,7 @@ export default function ForgotPasswordPage() {
             )}
 
             <Button type="submit" fullWidth size="lg" loading={loading} disabled={!!successMessage}>
-              Reset Password
+              Reset password
             </Button>
           </form>
 

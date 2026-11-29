@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import { useAuthStore } from '@/store/auth.store'
+
+const refresh = vi.hoisted(() => ({ fn: vi.fn() }))
+vi.mock('@/lib/api', () => ({ refreshAccessTokenShared: () => refresh.fn() }))
 import { useSSE } from '@/hooks/useSSE'
 
 // A ticket fetch still in flight when the access token rotated (or the component
@@ -16,7 +19,7 @@ class FakeEventSource {
   close() { this.closed = true }
 }
 
-type Deferred = { resolve: (ticket: string) => void }
+type Deferred = { resolve: (ticket: string) => void; reject401: () => void }
 let pending: Deferred[] = []
 
 beforeEach(() => {
@@ -24,7 +27,10 @@ beforeEach(() => {
   pending = []
   vi.stubGlobal('EventSource', FakeEventSource)
   vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => {
-    pending.push({ resolve: (ticket) => resolve(new Response(JSON.stringify({ data: { ticket } }), { status: 200 })) })
+    pending.push({
+      resolve: (ticket) => resolve(new Response(JSON.stringify({ data: { ticket } }), { status: 200 })),
+      reject401: () => resolve(new Response('{}', { status: 401 })),
+    })
   })))
 })
 afterEach(() => { vi.unstubAllGlobals() })
@@ -54,5 +60,18 @@ describe('useSSE', () => {
     unmount()
     await act(async () => { pending[0].resolve('ticket-a') })
     expect(FakeEventSource.instances).toHaveLength(0)
+  })
+
+  it('refreshes an expired token on a ticket 401 and reconnects with the new one', async () => {
+    refresh.fn.mockImplementation(async () => { useAuthStore.setState({ accessToken: 'token-fresh' }); return 'token-fresh' })
+    act(() => { useAuthStore.setState({ accessToken: 'token-expired' }) })
+    const { unmount } = renderHook(() => useSSE(() => {}))
+    await act(async () => { pending[0].reject401() })
+    expect(refresh.fn).toHaveBeenCalledTimes(1)
+    expect(pending).toHaveLength(2) // the new token triggered a fresh ticket request
+    await act(async () => { pending[1].resolve('ticket-fresh') })
+    expect(open()).toHaveLength(1)
+    expect(open()[0].url).toContain('ticket-fresh')
+    unmount()
   })
 })

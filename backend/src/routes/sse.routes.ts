@@ -99,6 +99,14 @@ export async function sseRoutes(app: FastifyInstance) {
     }
     reply.hijack()
 
+    // The client may have hung up while we awaited Redis and the user lookup. Its
+    // 'close' already fired, so listeners added below would never run: the ping
+    // timer and the registry entry would leak for the life of the process.
+    if (req.socket.destroyed || raw.destroyed) {
+      raw.end()
+      return
+    }
+
     raw.setHeader('Content-Type', 'text/event-stream')
     // no-transform stops Cloudflare from buffering/compressing the stream, which
     // would hold events back until its buffer fills.

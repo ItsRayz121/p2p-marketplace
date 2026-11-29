@@ -457,6 +457,31 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
   return cloneData((await load()) as T)
 }
 
+/**
+ * Refresh the access token through the same single-flight as the 401 retry path,
+ * for callers that use fetch() directly (the SSE ticket). Concurrent callers share
+ * one refresh. Rejects if the session is really gone; does not sign the user out.
+ */
+export async function refreshAccessTokenShared(): Promise<string> {
+  if (isRefreshing) return new Promise<string>((resolve, reject) => { refreshQueue.push({ resolve, reject }) })
+  isRefreshing = true
+  try {
+    const token = await reauth()
+    useAuthStore.getState().setAccessToken(token)
+    isRefreshing = false
+    const waiting = refreshQueue
+    refreshQueue = []
+    waiting.forEach((q) => q.resolve(token))
+    return token
+  } catch (err) {
+    isRefreshing = false
+    const waiting = refreshQueue
+    refreshQueue = []
+    waiting.forEach((q) => q.reject(err))
+    throw err
+  }
+}
+
 // ── Session restore gate ──────────────────────────────────────────────────────
 // On a full page load a returning user's cached profile renders the shell (navbar
 // badges, banners) before Providers has swapped the refresh cookie for an access

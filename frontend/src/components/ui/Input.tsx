@@ -37,7 +37,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
       onClick={() => setReveal((v) => !v)}
       className="text-text-muted hover:text-text-primary transition-colors"
       aria-label={reveal ? 'Hide password' : 'Show password'}
-      tabIndex={-1}
+      aria-pressed={reveal}
     >
       {reveal ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
     </button>
@@ -64,6 +64,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           id={inputId}
           type={effectiveType}
           disabled={disabled}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={inputId && (error || hint) ? `${inputId}-msg` : undefined}
           className={cn(
             'w-full rounded-lg border bg-surface text-text-primary placeholder:text-text-muted',
             'text-base px-3 py-2.5',
@@ -86,10 +88,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         )}
       </div>
       {error && (
-        <p className="text-sm text-danger">{error}</p>
+        <p id={inputId ? `${inputId}-msg` : undefined} role="alert" className="text-sm text-danger animate-in fade-in slide-in-from-top-1 duration-150">{error}</p>
       )}
       {hint && !error && (
-        <p className="text-sm text-text-muted">{hint}</p>
+        <p id={inputId ? `${inputId}-msg` : undefined} className="text-sm text-text-muted">{hint}</p>
       )}
     </div>
   )

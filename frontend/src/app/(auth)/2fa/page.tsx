@@ -58,7 +58,11 @@ export default function TwoFaPage() {
         sessionStorage.removeItem('preAuthToken')
         setAccessToken(result.accessToken)
         setUser(result.user)
-        router.push(getRoleRedirect(result.user.role))
+        const role = getRoleRedirect(result.user.role)
+        const next = sessionStorage.getItem('postLoginNext')
+        sessionStorage.removeItem('postLoginNext')
+        // Staff always land in the admin panel; everyone else returns where they were going.
+        router.push(role === '/dashboard' && next && next.startsWith('/') && !next.startsWith('//') ? next : role)
       } catch (err) {
         const message =
           err instanceof ApiError && err.code === 'INVALID_OTP'
@@ -130,7 +134,7 @@ export default function TwoFaPage() {
 
   return (
     <div>
-      <h2 className="text-xl font-semibold text-text-primary mb-1">Two-Factor Authentication</h2>
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Enter your 2FA code</h1>
       <p className="text-text-muted text-sm mb-8">
         Enter the 6-digit code from your authenticator app.
       </p>

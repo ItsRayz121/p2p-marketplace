@@ -294,6 +294,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }, [listing?.token.symbol]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleStartTrade = async () => {
+    // This page is public; acting on it needs an account. Come back here after signing in.
+    if (!user) { router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`); return }
     // The taker picks the rail. USDT only when the taker chose the USDT rail on a
     // listing that offers it; otherwise the trade settles in PKR.
     const railUsdt = rail === 'usdt'
@@ -351,6 +353,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }
 
   const handlePlaceBid = async () => {
+    // This page is public; acting on it needs an account. Come back here after signing in.
+    if (!user) { router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`); return }
     if (!bidPrice.trim() || parseFloat(bidPrice) <= 0) { setError('Enter your bid price'); return }
     if (!tokenAmount.trim() || parseFloat(tokenAmount) <= 0) { setError('Enter a token amount'); return }
     setError('')

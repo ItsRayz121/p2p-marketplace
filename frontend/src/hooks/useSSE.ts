@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useCallback } from 'react'
 import { useAuthStore } from '@/store/auth.store'
+import { refreshAccessTokenShared } from '@/lib/api'
 
 type SseHandler = (event: { type: string; payload?: unknown }) => void
 
@@ -71,6 +72,13 @@ export function useSSE(onEvent: SseHandler) {
           credentials: 'include',
         })
         if (!isCurrent()) return
+        if (res.status === 401) {
+          // Expired access token. Retrying with it would keep the stream down until
+          // something else refreshed it. A refresh sets a new token, which re-runs
+          // the connect effect; only if it fails do we fall back to the back-off.
+          try { await refreshAccessTokenShared() } catch { scheduleReconnect() }
+          return
+        }
         if (!res.ok) { scheduleReconnect(); return }
         const raw = await res.json() as { data?: { ticket?: string }; ticket?: string }
         ticket = raw.data?.ticket ?? raw.ticket ?? ''

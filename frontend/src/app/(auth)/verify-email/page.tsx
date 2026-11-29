@@ -123,7 +123,7 @@ function VerifyEmailContent() {
 
   return (
     <div>
-      <h2 className="text-xl font-semibold text-text-primary mb-1">Verify Your Email</h2>
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Check your email</h1>
       <p className="text-text-muted text-sm mb-8">
         Enter the 6-digit code sent to{' '}
         <span className="font-medium text-text-primary break-all">{email || 'your email'}</span>
@@ -178,7 +178,7 @@ function VerifyEmailContent() {
           </Button>
         ) : (
           <p className="text-sm text-text-muted">
-            Resend code in <span className="font-medium text-text-primary tabular-nums">{formatted}</span>
+            Resend code in <span className="font-medium text-text-primary tabular-nums" suppressHydrationWarning>{formatted}</span>
           </p>
         )}
 

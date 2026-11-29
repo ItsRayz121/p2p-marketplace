@@ -133,7 +133,7 @@ export default function SetupUsernamePage() {
 
   return (
     <div>
-      <h2 className="text-xl font-semibold text-text-primary mb-1">Choose Your Username</h2>
+      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary mb-1.5">Choose a username</h1>
       <p className="text-text-muted text-sm mb-6">
         Pick a unique username for your RupChain profile
       </p>
@@ -189,7 +189,7 @@ export default function SetupUsernamePage() {
           loading={saving}
           disabled={!canSave}
         >
-          Save Username
+          Save username
         </Button>
 
         <Button

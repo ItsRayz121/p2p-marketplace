@@ -20,6 +20,12 @@ const AUTH_REQUIRED = [
   '/gas/orders',
 ]
 
+// Community-token pages anyone can browse, like the USDT marketplace: the market,
+// listings, buy requests and token pages. Everything that acts or is personal
+// (create, bids, trades, my-*, merchant setup, dashboard) stays behind the gate.
+// These read public endpoints only; actions inside them still require sign-in.
+const CTM_PUBLIC = [/^\/ctm\/?$/, /^\/ctm\/listings\/?$/, /^\/ctm\/listings\/(?!create(?:\/|$))[^/]+\/?$/, /^\/ctm\/requests\/?$/, /^\/ctm\/tokens(?:\/[^/]+)?\/?$/]
+
 // Routes that require admin role — handled server-side too, this is UX-only
 const ADMIN_REQUIRED = ['/admin']
 
@@ -30,6 +36,9 @@ const GUEST_ONLY = ['/login', '/register', '/forgot-password', '/verify-email']
 // Discord, LinkedIn, etc.). They don't run JS — they only read the server HTML
 // <head>. We let them past the auth gate on otherwise-gated routes (e.g. /ctm
 // listings) so a shared trade link unfurls into its rich Open Graph card.
+// Search engines are NOT in this bypass: letting Googlebot past a gate that sends
+// people to /login means indexing pages visitors can't see (treated as cloaking).
+const SEARCH_ENGINE_UA = /(googlebot|google-inspectiontool|bingbot|yandex|duckduckbot|baiduspider|applebot|petalbot|seznambot)/i
 const CRAWLER_UA =
   /(bot|crawl|spider|facebookexternalhit|telegrambot|whatsapp|twitterbot|slackbot|discordbot|linkedinbot|embedly|quora link preview|pinterest|redditbot|skypeuripreview|vkshare|W3C_Validator|preview)/i
 
@@ -43,7 +52,8 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const isCrawler = CRAWLER_UA.test(request.headers.get('user-agent') ?? '')
+  const ua = request.headers.get('user-agent') ?? ''
+  const isCrawler = CRAWLER_UA.test(ua) && !SEARCH_ENGINE_UA.test(ua)
 
   // Auth presence is read from the frontend-domain hint cookie set after a
   // successful login. The real refresh_token is HttpOnly and set by the
@@ -56,7 +66,7 @@ export function middleware(request: NextRequest) {
   const hasAuthHint = !!authHint
   const isAdminHint = authHint === 'admin'
 
-  const requiresAuth = AUTH_REQUIRED.some((p) => pathname.startsWith(p))
+  const requiresAuth = AUTH_REQUIRED.some((p) => pathname.startsWith(p)) && !CTM_PUBLIC.some((re) => re.test(pathname))
   const requiresAdmin = ADMIN_REQUIRED.some((p) => pathname.startsWith(p))
   const isGuestOnly = GUEST_ONLY.some((p) => pathname.startsWith(p))
 

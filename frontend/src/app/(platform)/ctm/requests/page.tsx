@@ -5,6 +5,7 @@ import { ctmApi, apiRequest } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { useAuth } from '@/hooks/useAuth'
+import { useRouter } from 'next/navigation'
 import { PK_MOBILE_METHODS, isOpaqueId } from '@/lib/pkPaymentMethods'
 
 const METHOD_LABELS: Record<string, string> = {
@@ -46,6 +47,7 @@ interface Request {
 
 export default function RequestBoardPage() {
   const { user } = useAuth()
+  const router = useRouter()
   const [requests, setRequests] = useState<Request[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -67,11 +69,14 @@ export default function RequestBoardPage() {
   const [acceptSubmitting, setAcceptSubmitting] = useState(false)
   const [acceptError, setAcceptError] = useState('')
 
+  // Saved payment accounts are personal: only fetch them for a signed-in user
+  // (this board is public, and a guest's request could only 401).
   useEffect(() => {
+    if (!user) return
     apiRequest<SavedPaymentMethod[]>('/wallet/payment-methods')
       .then((m) => setSavedMethods(Array.isArray(m) ? m : []))
       .catch(() => {})
-  }, [])
+  }, [user])
 
   const fetchRequests = async () => {
     try {
@@ -193,7 +198,7 @@ export default function RequestBoardPage() {
                     {isOwner ? (
                       <Link href="/ctm/my-requests" className="bg-surface border border-border px-3 py-1.5 rounded-lg text-sm font-medium">View Bids</Link>
                     ) : (
-                      <button onClick={() => { setBidModal(r); setBidError(''); setBidPrice(''); setBidMsg(''); setBidPaymentMethodId(''); setBidAddress('') }}
+                      <button onClick={() => { if (!user) { router.push('/login?redirect=%2Fctm%2Frequests'); return } setBidModal(r); setBidError(''); setBidPrice(''); setBidMsg(''); setBidPaymentMethodId(''); setBidAddress('') }}
                         className="bg-primary text-white px-4 py-1.5 rounded-lg text-sm font-semibold hover:bg-primary/90 transition-colors">
                         Bid
                       </button>
