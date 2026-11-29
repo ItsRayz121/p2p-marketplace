@@ -457,9 +457,45 @@ export async function apiRequest<T>(path: string, options?: RequestInit): Promis
   return cloneData((await load()) as T)
 }
 
+// ── Session restore gate ──────────────────────────────────────────────────────
+// On a full page load a returning user's cached profile renders the shell (navbar
+// badges, banners) before Providers has swapped the refresh cookie for an access
+// token. Those components fired their requests token-less, each got a 401, waited
+// for a refresh and retried: four wasted round-trips and console errors on every
+// load. While a restore is running, a request that has no token waits for it.
+// Providers opens the gate during its first client render (child effects run
+// before a parent's, so an effect would be too late) and closes it once the token
+// is set or the restore failed. The timeout means a request can never hang on it.
+let sessionRestore: Promise<void> | null = null
+let closeRestoreGate: (() => void) | null = null
+const RESTORE_GATE_MAX_MS = 15_000
+
+export function beginSessionRestore(): void {
+  if (sessionRestore) return
+  sessionRestore = new Promise<void>((resolve) => {
+    const close = () => {
+      clearTimeout(timer)
+      if (closeRestoreGate === close) { closeRestoreGate = null; sessionRestore = null }
+      resolve()
+    }
+    const timer = setTimeout(close, RESTORE_GATE_MAX_MS)
+    closeRestoreGate = close
+  })
+}
+
+/** Idempotent: safe to call on every exit path of the restore. */
+export function endSessionRestore(): void {
+  closeRestoreGate?.()
+}
+
 async function apiRequestUncached<T>(path: string, options?: RequestInit): Promise<T> {
   const method = (options?.method ?? 'GET').toUpperCase()
   const url = `${API_BASE}/api/v1${path}`
+
+  // Auth endpoints run the restore itself (or don't need a session): never make them wait on it.
+  if (sessionRestore && !useAuthStore.getState().accessToken && !NO_REFRESH_PATHS.has(path) && path !== '/auth/csrf') {
+    await sessionRestore
+  }
 
   const headers: Record<string, string> = {
     ...(options?.headers as Record<string, string>),

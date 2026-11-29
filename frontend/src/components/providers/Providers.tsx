@@ -1,9 +1,9 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import * as ToastPrimitive from '@radix-ui/react-toast'
-import { authApi, miniAppAuthenticate, isNetworkError } from '@/lib/api'
-import { useAuthStore } from '@/store/auth.store'
+import { authApi, miniAppAuthenticate, isNetworkError, beginSessionRestore, endSessionRestore } from '@/lib/api'
+import { useAuthStore, hasCachedUser } from '@/store/auth.store'
 import { hasAuthHint } from '@/lib/authCookie'
 import { initPostHog, identifyUser } from '@/lib/analytics'
 import { isTelegramMiniApp, isStaffRole } from '@/lib/telegram'
@@ -44,6 +44,16 @@ export default function Providers({ children }: ProvidersProps) {
   const setUser = useAuthStore((s) => s.setUser)
   const setCsrfToken = useAuthStore((s) => s.setCsrfToken)
   const setLoading = useAuthStore((s) => s.setLoading)
+
+  // Open the session-restore gate before any child effect can fire a token-less
+  // request (see lib/api.ts). Render-time on purpose: effects run child-first.
+  // Idempotent, and init() below always closes it.
+  const gateOpened = useRef(false)
+  if (typeof window !== 'undefined' && !gateOpened.current) {
+    gateOpened.current = true
+    const s = useAuthStore.getState()
+    if (!s.accessToken && (hasCachedUser() || hasAuthHint() || isTelegramMiniApp())) beginSessionRestore()
+  }
   const clearAuth = useAuthStore((s) => s.clearAuth)
 
   // ── Telegram staff landing ──
@@ -85,6 +95,8 @@ export default function Providers({ children }: ProvidersProps) {
     initPostHog()
 
     async function init() {
+      // First thing after hydration: show the cached signed-in shell (see auth.store.ts).
+      useAuthStore.getState().applyCachedUser()
       // Only force the spinner on a genuinely cold load (see auth.store.ts) —
       // when a cached snapshot already rendered the shell, this reconciliation
       // must run silently in the background. Setting loading=true here
@@ -108,6 +120,7 @@ export default function Providers({ children }: ProvidersProps) {
           try { sessionStorage.removeItem('tg_auth_error') } catch { /* ignore */ }
           const data = await miniAppAuthenticate()
           setAccessToken(data.accessToken)
+          endSessionRestore() // requests held by the restore gate can go now (lib/api.ts)
           setUser(data.user)
           identifyUser(data.user.id, { email: data.user.email, role: data.user.role, kycLevel: data.user.kycLevel })
         } else if (isGuest) {
@@ -118,6 +131,7 @@ export default function Providers({ children }: ProvidersProps) {
         } else {
           const refreshData = await authApi.refresh()
           setAccessToken(refreshData.accessToken)
+          endSessionRestore() // requests held by the restore gate can go now (lib/api.ts)
           const user = await authApi.me()
           setUser(user)
           identifyUser(user.id, { email: user.email, role: user.role, kycLevel: user.kycLevel })
@@ -154,6 +168,7 @@ export default function Providers({ children }: ProvidersProps) {
       // Ensure CSRF has settled (it ran alongside auth) before we clear loading.
       // Guests skip the wait: they only browse (GET), and any unsafe request
       // fetches the token on demand (apiRequest), so the page shows one round-trip sooner.
+      endSessionRestore() // every exit path, including a failed or skipped restore
       if (!isGuest) await csrfPromise
       setLoading(false)
     }

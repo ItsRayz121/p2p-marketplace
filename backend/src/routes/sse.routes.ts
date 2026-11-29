@@ -57,16 +57,17 @@ export async function sseRoutes(app: FastifyInstance) {
   app.get('/sse', { config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { token, ticket } = req.query as { token?: string; ticket?: string }
 
-    // Preferred path: single-use ticket (no JWT in the URL). Consume it atomically
-    // so a leaked ticket can't be replayed.
+    // Preferred path: single-use ticket (no JWT in the URL). GET and DEL run in one
+    // MULTI so two concurrent requests can't both redeem the same ticket (a separate
+    // GET then DEL let both read it before either deleted it). MULTI, not GETDEL,
+    // so it also works on Redis < 6.2.
     let resolvedUserId: string | null = null
     if (ticket) {
       const key = `sse:ticket:${ticket}`
-      const uid = await redis.get(key)
-      if (uid) {
-        await redis.del(key).catch(() => {})
-        resolvedUserId = uid
-      }
+      const res = await redis.multi().get(key).del(key).exec()
+      const [getErr, uid] = res?.[0] ?? []
+      const [, deleted] = res?.[1] ?? []
+      if (!getErr && typeof uid === 'string' && deleted === 1) resolvedUserId = uid
     } else if (token) {
       // Legacy fallback: JWT in querystring (kept for transition; frontend now
       // uses tickets). Remove once all clients have updated.
@@ -86,6 +87,17 @@ export async function sseRoutes(app: FastifyInstance) {
 
     const userId = user.id
     const raw = reply.raw
+
+    // We write the stream straight to the raw response, so Fastify never sends this
+    // reply. Headers that plugins queued on the reply (@fastify/cors sets
+    // Access-Control-Allow-Origin / -Credentials this way) would otherwise be lost,
+    // and the browser rejects the cross-origin EventSource (rupchain.com ->
+    // api.rupchain.com): it failed and reconnected forever. Copy them over, then
+    // hijack so Fastify doesn't try to finish the reply itself.
+    for (const [name, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) raw.setHeader(name, value as string | number | readonly string[])
+    }
+    reply.hijack()
 
     raw.setHeader('Content-Type', 'text/event-stream')
     // no-transform stops Cloudflare from buffering/compressing the stream, which

@@ -51,6 +51,8 @@ interface AuthStore {
   setUser: (user: AuthUser) => void
   setLoading: (loading: boolean) => void
   clearAuth: () => void
+  /** Apply the last-known-user cache. Called by Providers right after hydration. */
+  applyCachedUser: () => void
 }
 
 // ─── Last-known-user cache ───────────────────────────────────────────────────
@@ -95,17 +97,27 @@ function writeCachedUser(user: AuthUser | null): void {
   } catch { /* storage full / blocked (private mode) — cache is best-effort only */ }
 }
 
-const cachedUser = readCachedUser()
+/** True when this browser holds a last-known-user snapshot (readable before hydration). */
+export function hasCachedUser(): boolean {
+  return readCachedUser() !== null
+}
 
-export const useAuthStore = create<AuthStore>((set) => ({
+// The store starts exactly as the server renders it (no user, loading). Reading the
+// cache at creation made the first client render differ from the server HTML for
+// every component that shows signed-in UI: hydration errors and a full client
+// re-render on each load. Providers applies the cache right after hydration
+// (applyCachedUser), so a returning visit still shows the signed-in shell at once.
+export const useAuthStore = create<AuthStore>((set, get) => ({
   accessToken: null,
   csrfToken: null,
-  user: cachedUser,
-  // A genuinely cold, never-before-seen load has nothing to show and must
-  // wait for the real network round trip — that's the only case this starts
-  // `true` for. Anything with a cached snapshot starts `false` so the signed-in
-  // shell renders immediately instead of gating on that round trip.
-  isLoading: cachedUser === null,
+  user: null,
+  isLoading: true,
+  applyCachedUser: () => {
+    if (get().user) return
+    const cached = readCachedUser()
+    // A cached snapshot lets the shell render without waiting for the round trip.
+    if (cached) set({ user: cached, isLoading: false })
+  },
   setAccessToken: (token) => set({ accessToken: token }),
   setCsrfToken: (token) => set({ csrfToken: token }),
   setUser: (user) => {

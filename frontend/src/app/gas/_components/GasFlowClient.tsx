@@ -44,6 +44,11 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
   initialTokenSymbol?: string
 } = {}) {
   const { user }  = useAuth()
+  // The signed-in bar depends on the user cached in this browser, which the server
+  // can't know. Rendering it on the first pass made server and client markup differ
+  // (a hydration error, and React re-rendered the whole page). Show it after mount.
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => { setHydrated(true) }, [])
   const router    = useRouter()
 
   // ── Phase ──────────────────────────────────────────────────────────────────
@@ -699,7 +704,7 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
             they sit tucked under the avatar on both desktop and mobile. Renders
             only for signed-in users: a bar holding a lone referral link read as
             stray chrome to visitors. */}
-        {user && (
+        {hydrated && user && (
           <div className="bg-surface border-b border-border">
             <div className="max-w-5xl mx-auto px-4 py-2 flex items-center justify-end gap-2">
               {referralEnabled && (

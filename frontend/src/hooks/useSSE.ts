@@ -34,6 +34,13 @@ export function useSSE(onEvent: SseHandler) {
   const retryRef = useRef(1000)
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const hiddenSinceRef = useRef<number | null>(null)
+  // Bumped by every connect attempt, unmount and forced reconnect. An attempt only
+  // opens its EventSource (or schedules a retry) if it is still the latest one.
+  // Without this, a ticket fetch still in flight when the token rotated, the tab
+  // resumed or the component unmounted opened a second, orphaned stream that
+  // nothing could close and that kept reconnecting on its own: duplicate events
+  // and connections that piled up over a long session.
+  const genRef = useRef(0)
 
   useEffect(() => { onEventRef.current = onEvent }, [onEvent])
 
@@ -42,8 +49,11 @@ export function useSSE(onEvent: SseHandler) {
     if (typeof EventSource === 'undefined') return
 
     const base = resolveApiBase()
+    const gen = ++genRef.current
+    const isCurrent = () => gen === genRef.current
 
     const scheduleReconnect = () => {
+      if (!isCurrent()) return
       const delay = Math.min(retryRef.current, 30_000)
       retryRef.current = Math.min(delay * 2, 30_000)
       retryTimerRef.current = setTimeout(connect, delay)
@@ -60,6 +70,7 @@ export function useSSE(onEvent: SseHandler) {
           headers: { Authorization: `Bearer ${accessToken}` },
           credentials: 'include',
         })
+        if (!isCurrent()) return
         if (!res.ok) { scheduleReconnect(); return }
         const raw = await res.json() as { data?: { ticket?: string }; ticket?: string }
         ticket = raw.data?.ticket ?? raw.ticket ?? ''
@@ -69,6 +80,7 @@ export function useSSE(onEvent: SseHandler) {
         return
       }
 
+      if (!isCurrent()) return
       const url = `${base}/api/v1/sse?ticket=${encodeURIComponent(ticket)}`
       const es = new EventSource(url, { withCredentials: true })
       esRef.current = es
@@ -83,7 +95,7 @@ export function useSSE(onEvent: SseHandler) {
 
       es.onerror = () => {
         es.close()
-        esRef.current = null
+        if (esRef.current === es) esRef.current = null
         scheduleReconnect()
       }
     })()
@@ -92,6 +104,8 @@ export function useSSE(onEvent: SseHandler) {
   useEffect(() => {
     connect()
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately invalidates the latest attempt
+      genRef.current++ // cancels any attempt still fetching its ticket
       esRef.current?.close()
       esRef.current = null
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current)
