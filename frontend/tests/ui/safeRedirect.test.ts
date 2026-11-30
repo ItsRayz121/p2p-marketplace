@@ -9,6 +9,7 @@ describe('safeNextPath', () => {
   it.each([
     '//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '\\\\evil.com',
     'https://evil.com', 'javascript:alert(1)', 'evil.com', '', ' /dashboard',
+    '/.//evil.com', '/..//evil.com', '/%2e//evil.com', '/a/..//evil.com',
   ])('rejects %j', (p) => {
     expect(safeNextPath(p)).toBeNull()
   })

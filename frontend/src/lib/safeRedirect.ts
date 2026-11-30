@@ -17,7 +17,12 @@ export function safeNextPath(raw: string | null | undefined): string | null {
     const base = 'https://rupchain.invalid'
     const u = new URL(raw, base)
     if (u.origin !== base) return null
-    return u.pathname + u.search + u.hash
+    // Check what we return, not just the input: resolving dot segments can turn
+    // `/.//evil.com`, `/..//evil.com` or `/%2e//evil.com` into `//evil.com`,
+    // which a browser treats as another site.
+    const out = u.pathname + u.search + u.hash
+    if (!out.startsWith('/') || out.startsWith('//')) return null
+    return out
   } catch {
     return null
   }
