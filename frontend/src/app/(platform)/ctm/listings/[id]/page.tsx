@@ -137,6 +137,9 @@ function AddPaymentMethodLink({ href, label }: { href: string; label: string }) 
 export default function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
   const router = useRouter()
+  // Guests can browse this listing; trading needs an account. Send them to sign in
+  // before they fill in a form they can't submit, and bring them back here after.
+  const goSignIn = () => router.push(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`)
   const { user } = useAuth()
   const [listing, setListing] = useState<Listing | null>(null)
   const [loading, setLoading] = useState(true)
@@ -295,7 +298,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   const handleStartTrade = async () => {
     // This page is public; acting on it needs an account. Come back here after signing in.
-    if (!user) { router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`); return }
+    if (!user) { goSignIn(); return }
     // The taker picks the rail. USDT only when the taker chose the USDT rail on a
     // listing that offers it; otherwise the trade settles in PKR.
     const railUsdt = rail === 'usdt'
@@ -354,7 +357,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   const handlePlaceBid = async () => {
     // This page is public; acting on it needs an account. Come back here after signing in.
-    if (!user) { router.push(`/login?redirect=${encodeURIComponent(window.location.pathname)}`); return }
+    if (!user) { goSignIn(); return }
     if (!bidPrice.trim() || parseFloat(bidPrice) <= 0) { setError('Enter your bid price'); return }
     if (!tokenAmount.trim() || parseFloat(tokenAmount) <= 0) { setError('Enter a token amount'); return }
     setError('')
@@ -910,7 +913,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
       {!isMine && listing.status === 'active' && (!myActiveBid || (myActiveBid.status === 'accepted_pending_buyer' && new Date(myActiveBid.expiresAt).getTime() <= nowTs)) && (
         <div className="flex gap-3">
           <button
-            onClick={() => { setShowModal(true); setWizStep(1); setRail(hasPkr ? 'pkr' : 'usdt'); setPaymentMethodId(''); setBuyerFromMethodId(''); setPaymentMethodIds([]); setAcceptedBuyerMethodIds([]); setUsdtMethod(''); setUsdtKind(null); setUsdtAddress(''); setUsdtFromAddress(''); setTokenAmount(''); setError('') }}
+            onClick={() => { if (!user) { goSignIn(); return } setShowModal(true); setWizStep(1); setRail(hasPkr ? 'pkr' : 'usdt'); setPaymentMethodId(''); setBuyerFromMethodId(''); setPaymentMethodIds([]); setAcceptedBuyerMethodIds([]); setUsdtMethod(''); setUsdtKind(null); setUsdtAddress(''); setUsdtFromAddress(''); setTokenAmount(''); setError('') }}
             className={`flex-1 py-3.5 rounded-xl font-bold text-white transition-colors inline-flex items-center justify-center gap-1.5 ${listing.side === 'sell' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'}`}
           >
             {listing.side === 'sell' ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}
@@ -919,7 +922,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           {/* Bidding uses the PKR payment flow — available whenever a PKR rail is offered. */}
           {hasPkr && (
             <button
-              onClick={() => { setShowBidModal(true); setTokenAmount(''); setBidPrice(''); setError('') }}
+              onClick={() => { if (!user) { goSignIn(); return } setShowBidModal(true); setTokenAmount(''); setBidPrice(''); setError('') }}
               className="flex-1 py-3.5 rounded-xl font-bold border-2 border-primary text-primary hover:bg-primary/5 transition-colors"
             >
               Bid

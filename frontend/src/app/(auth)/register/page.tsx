@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button'
 import { TurnstileWidget, TURNSTILE_ENABLED } from '@/components/ui/TurnstileWidget'
 import { analytics } from '@/lib/analytics'
 import { GoogleButton, OrDivider, PasswordStrength } from '../_components/AuthPieces'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 const schema = z
   .object({
@@ -95,7 +96,7 @@ export default function RegisterPage() {
       setGoogleRef(localStorage.getItem('referralCode') ?? '')
       const q = new URLSearchParams(window.location.search)
       const n = q.get('next') ?? q.get('redirect')
-      setNextPath(n && n.startsWith('/') && !n.startsWith('//') ? n : null)
+      setNextPath(safeNextPath(n))
     }
   }, [])
   const googleParams = new URLSearchParams()

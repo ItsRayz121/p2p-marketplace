@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuthStore } from '@/store/auth.store'
 import { loadTelegramSdk, getInitData, getStartParam, parseStartParamToPath, isStaffRole } from '@/lib/telegram'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 export default function MiniAppBridge() {
   const router = useRouter()
@@ -33,8 +34,8 @@ export default function MiniAppBridge() {
     let dest = staff ? '/admin' : '/dashboard'
     try {
       const q = new URLSearchParams(window.location.search)
-      const p = q.get('path')
-      if (p && p.startsWith('/') && !p.startsWith('//')) {
+      const p = safeNextPath(q.get('path'))
+      if (p) {
         // A bare user landing page is not a real destination for staff: send them to the admin panel
         // unless they asked for the user view on purpose (the bot's "User view" button).
         dest = staff && q.get('view') !== 'user' && (p === '/' || p === '/dashboard') ? '/admin' : p

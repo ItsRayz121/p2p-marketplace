@@ -478,6 +478,14 @@ export async function refreshAccessTokenShared(): Promise<string> {
     const waiting = refreshQueue
     refreshQueue = []
     waiting.forEach((q) => q.reject(err))
+    // Same outcome as the 401 path: a session that is really gone signs the user out
+    // (requests queued behind this refresh would otherwise leave a stale signed-in
+    // screen). A dropped connection is not an expired session; leave it alone.
+    if (!isNetworkError(err)) {
+      const wasAuthenticated = !!useAuthStore.getState().user
+      useAuthStore.getState().clearAuth()
+      if (typeof window !== 'undefined' && wasAuthenticated) window.location.href = '/login'
+    }
     throw err
   }
 }

@@ -8,9 +8,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { announcementApi, type AnnouncementBanner as Banner } from '@/lib/api'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 function isInternal(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//')
+  return safeNextPath(url) !== null
 }
 
 export function AnnouncementBanner() {

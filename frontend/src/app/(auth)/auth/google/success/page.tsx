@@ -3,6 +3,7 @@ import { Suspense, useEffect } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 const Spinner = () => (
   <div className="flex flex-col items-center justify-center py-12 gap-3">
@@ -21,7 +22,7 @@ function GoogleSuccessInner() {
     const token = params.get('token')
     const error = params.get('error')
     const nextRaw = params.get('next')
-    const next = nextRaw && nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : null
+    const next = safeNextPath(nextRaw)
 
     if (error || !token) {
       const msg =

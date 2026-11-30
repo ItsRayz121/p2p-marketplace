@@ -83,7 +83,7 @@ export function middleware(request: NextRequest) {
 
   if (requiresAuth && !hasAuthHint && !isCrawler) {
     const loginUrl = new URL('/login', request.url)
-    loginUrl.searchParams.set('redirect', pathname)
+    loginUrl.searchParams.set('redirect', pathname + request.nextUrl.search)
     // Preserve a shared trade link's referral code across the auth gate (e.g. a
     // brand-new visitor opening /ctm/listings/<id>?ref=<code>) so signup still
     // attributes them to the sharer.

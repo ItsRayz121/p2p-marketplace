@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { TurnstileWidget, TURNSTILE_ENABLED } from '@/components/ui/TurnstileWidget'
 import { GoogleButton, OrDivider } from '../_components/AuthPieces'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 const schema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -56,7 +57,7 @@ function LoginInner() {
   // used to be needed and only `next` was read, so a gated deep link always landed
   // on /dashboard after sign-in.
   const nextRaw = searchParams.get('next') ?? searchParams.get('redirect')
-  const nextPath = nextRaw && nextRaw.startsWith('/') && !nextRaw.startsWith('//') ? nextRaw : null
+  const nextPath = safeNextPath(nextRaw)
   const googleParams = new URLSearchParams()
   if (googleRef) googleParams.set('ref', googleRef)
   if (nextPath) googleParams.set('next', nextPath)

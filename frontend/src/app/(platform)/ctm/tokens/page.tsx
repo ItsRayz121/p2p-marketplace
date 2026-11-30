@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/Button'
 import { toast } from '@/lib/toast'
 import { Coins, Plus } from 'lucide-react'
 import { plural } from '@/lib/fmt'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/hooks/useAuth'
 
 const RISK_COLORS: Record<string, string> = {
   low: 'bg-green-500/15 text-green-800 dark:text-green-300',
@@ -37,6 +39,8 @@ interface CtmToken {
 const blankRequest = { tokenName: '', tokenSymbol: '', description: '', officialWebsite: '', evidenceUrl: '' }
 
 export default function CtmTokensPage() {
+  const router = useRouter()
+  const { user } = useAuth()
   const [showRequest, setShowRequest] = useState(false)
   const [req, setReq] = useState(blankRequest)
   const [sending, setSending] = useState(false)
@@ -88,7 +92,7 @@ export default function CtmTokensPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-text-primary">Featured Tokens</h1>
         <div className="flex items-center gap-3">
-          <Button size="sm" variant="secondary" onClick={() => setShowRequest(true)}><Plus className="w-4 h-4 mr-1" />Request a token</Button>
+          <Button size="sm" variant="secondary" onClick={() => (user ? setShowRequest(true) : router.push('/login?redirect=%2Fctm%2Ftokens'))}><Plus className="w-4 h-4 mr-1" />Request a token</Button>
           <Link href="/ctm" className="text-sm text-primary hover:underline">← CTM Home</Link>
         </div>
       </div>

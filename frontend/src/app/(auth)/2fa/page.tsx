@@ -5,6 +5,7 @@ import { authApi, ApiError } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
+import { safeNextPath } from '@/lib/safeRedirect'
 
 const OTP_LENGTH = 6
 
@@ -62,7 +63,7 @@ export default function TwoFaPage() {
         const next = sessionStorage.getItem('postLoginNext')
         sessionStorage.removeItem('postLoginNext')
         // Staff always land in the admin panel; everyone else returns where they were going.
-        router.push(role === '/dashboard' && next && next.startsWith('/') && !next.startsWith('//') ? next : role)
+        router.push(role === '/dashboard' ? (safeNextPath(next) ?? role) : role)
       } catch (err) {
         const message =
           err instanceof ApiError && err.code === 'INVALID_OTP'

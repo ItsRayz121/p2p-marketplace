@@ -29,6 +29,11 @@ describe('middleware auth gate', () => {
     },
   )
 
+  it('keeps the query string in the sign-in destination', () => {
+    const r = visit('/ctm/listings/create?tokenId=t1')
+    expect(new URL(r.location!).searchParams.get('redirect')).toBe('/ctm/listings/create?tokenId=t1')
+  })
+
   it('does not let search engines past the gate (indexing pages people cannot see)', () => {
     expect(visit('/ctm/my-bids', GOOGLEBOT).status).toBe(307)
     expect(visit('/ctm', GOOGLEBOT).status).toBe(200)

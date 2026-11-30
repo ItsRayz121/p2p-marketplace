@@ -74,4 +74,16 @@ describe('useSSE', () => {
     expect(open()[0].url).toContain('ticket-fresh')
     unmount()
   })
+
+  it('refreshes only once if the ticket keeps returning 401 with a fresh token', async () => {
+    refresh.fn.mockReset()
+    refresh.fn.mockImplementation(async () => { useAuthStore.setState({ accessToken: 'token-fresh-2' }); return 'token-fresh-2' })
+    act(() => { useAuthStore.setState({ accessToken: 'token-old' }) })
+    const { unmount } = renderHook(() => useSSE(() => {}))
+    await act(async () => { pending[0].reject401() })
+    await act(async () => { pending[1].reject401() }) // still 401 after the refresh
+    expect(refresh.fn).toHaveBeenCalledTimes(1)
+    expect(open()).toHaveLength(0) // backing off, not looping
+    unmount()
+  })
 })

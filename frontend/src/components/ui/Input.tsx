@@ -1,5 +1,5 @@
 'use client'
-import { forwardRef, useState } from 'react'
+import { forwardRef, useId, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -23,11 +23,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
   type,
   ...props
 }, ref) => {
-  const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined)
+  // Unique per field even when two inputs share a label on one page (a label-only id
+  // gave both the same id, so the label or error message could point at the wrong one).
+  const reactId = useId().replace(/:/g, '')
+  const inputId = id ?? (label ? `${label.toLowerCase().replace(/\s+/g, '-')}-${reactId}` : `input-${reactId}`)
 
   // Built-in show/hide toggle for password fields (unless the caller supplies its
   // own rightElement). Lets users verify what they typed — important on mobile
-  // where mistypes are common. tabIndex={-1} keeps tab order on the inputs.
+  // where mistypes are common. It is keyboard-reachable and reports its state.
   const [reveal, setReveal] = useState(false)
   const isPassword = type === 'password'
   const effectiveType = isPassword && reveal ? 'text' : type
@@ -65,7 +68,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
           type={effectiveType}
           disabled={disabled}
           aria-invalid={error ? true : undefined}
-          aria-describedby={inputId && (error || hint) ? `${inputId}-msg` : undefined}
+          aria-describedby={error || hint ? `${inputId}-msg` : undefined}
           className={cn(
             'w-full rounded-lg border bg-surface text-text-primary placeholder:text-text-muted',
             'text-base px-3 py-2.5',
@@ -88,10 +91,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({
         )}
       </div>
       {error && (
-        <p id={inputId ? `${inputId}-msg` : undefined} role="alert" className="text-sm text-danger animate-in fade-in slide-in-from-top-1 duration-150">{error}</p>
+        <p id={`${inputId}-msg`} aria-live="polite" className="text-sm text-danger animate-in fade-in slide-in-from-top-1 duration-150">{error}</p>
       )}
       {hint && !error && (
-        <p id={inputId ? `${inputId}-msg` : undefined} className="text-sm text-text-muted">{hint}</p>
+        <p id={`${inputId}-msg`} className="text-sm text-text-muted">{hint}</p>
       )}
     </div>
   )

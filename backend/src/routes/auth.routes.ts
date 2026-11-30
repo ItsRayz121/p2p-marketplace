@@ -37,6 +37,7 @@ import {
 import { env } from '../lib/env'
 import { logger } from '../lib/logger'
 import { assertTurnstileValid } from '../lib/turnstile'
+import { safeNextPath } from '../lib/safeRedirect'
 
 // ─── Validation Schemas ───────────────────────────────────────────────────────
 
@@ -583,7 +584,8 @@ export async function authRoutes(app: FastifyInstance) {
     })
     const statePayload: Record<string, string> = {}
     if (ref && typeof ref === 'string') statePayload.r = ref.trim().slice(0, 64)
-    if (next && typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')) statePayload.n = next.slice(0, 200)
+    const safeNext = safeNextPath(next)
+    if (safeNext && safeNext.length <= 200) statePayload.n = safeNext
     if (Object.keys(statePayload).length > 0) {
       params.set('state', Buffer.from(JSON.stringify(statePayload)).toString('base64url'))
     }
@@ -607,7 +609,7 @@ export async function authRoutes(app: FastifyInstance) {
       try {
         const decoded = JSON.parse(Buffer.from(state, 'base64url').toString()) as { r?: string; n?: string }
         if (decoded.r) refCode = decoded.r
-        if (decoded.n && decoded.n.startsWith('/') && !decoded.n.startsWith('//')) nextPath = decoded.n
+        nextPath = safeNextPath(decoded.n)
       } catch {
         refCode = state
       }

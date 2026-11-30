@@ -42,6 +42,10 @@ export function useSSE(onEvent: SseHandler) {
   // nothing could close and that kept reconnecting on its own: duplicate events
   // and connections that piled up over a long session.
   const genRef = useRef(0)
+  // One token refresh per run of ticket 401s. If the ticket still 401s with a fresh
+  // token, fall back to the back-off instead of refreshing in a loop. Reset once a
+  // ticket is issued.
+  const refreshedRef = useRef(false)
 
   useEffect(() => { onEventRef.current = onEvent }, [onEvent])
 
@@ -72,7 +76,8 @@ export function useSSE(onEvent: SseHandler) {
           credentials: 'include',
         })
         if (!isCurrent()) return
-        if (res.status === 401) {
+        if (res.status === 401 && !refreshedRef.current) {
+          refreshedRef.current = true
           // Expired access token. Retrying with it would keep the stream down until
           // something else refreshed it. A refresh sets a new token, which re-runs
           // the connect effect; only if it fails do we fall back to the back-off.
@@ -83,6 +88,7 @@ export function useSSE(onEvent: SseHandler) {
         const raw = await res.json() as { data?: { ticket?: string }; ticket?: string }
         ticket = raw.data?.ticket ?? raw.ticket ?? ''
         if (!ticket) { scheduleReconnect(); return }
+        refreshedRef.current = false
       } catch {
         scheduleReconnect()
         return
