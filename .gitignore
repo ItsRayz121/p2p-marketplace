@@ -43,8 +43,9 @@ Thumbs.db
 coverage/
 .nyc_output/
 
-# Railway
-.railway/
+# Railway (local CLI state ignored; the IaC authoring file is tracked)
+.railway/*
+!.railway/railway.ts
 
 # Vercel
 .vercel/

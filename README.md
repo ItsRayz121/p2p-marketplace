@@ -46,8 +46,10 @@ CI runs the same on every push and pull request (`.github/workflows`).
 
 Pushing to `main` deploys automatically:
 
-- **Backend → Railway** using [`backend/railway.toml`](backend/railway.toml). The start command runs
-  `npm run db:migrate` (applies pending migrations) before the server starts.
+- **Backend → Railway**, configured as code in [`backend/.railway/railway.ts`](backend/.railway/railway.ts).
+  The start command runs `npm run db:migrate` (applies pending migrations) before the server starts.
+  Pushing does not apply changes to that file: after editing it, run `railway config plan` then
+  `railway config apply` from `backend/` (on Windows Git Bash, run from PowerShell instead).
 - **Frontend → Vercel** with root directory `frontend`.
 
 Set secrets in each platform's dashboard. The full list of backend variables, with notes, is in
