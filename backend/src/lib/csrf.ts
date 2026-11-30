@@ -23,6 +23,8 @@ const CSRF_EXEMPT = new Set([
   // Telegram Mini App: auth-bootstrap (analogous to /auth/login) + bot webhook
   // (authenticated via the X-Telegram-Bot-Api-Secret-Token header, not CSRF).
   '/api/v1/miniapp/auth',
+  // Telegram website login: pre-auth like /auth/login, proven by the widget HMAC.
+  '/api/v1/auth/telegram/widget',
   '/api/v1/telegram/webhook',
   // Gas fee order creation uses optionalAuth — guests can create orders (no funds move at creation time).
   // Authenticated users can call these too; their browsers should send a CSRF token if available.

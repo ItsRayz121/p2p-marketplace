@@ -1124,6 +1124,12 @@ export const authApi = {
       user?: AuthUser
       restricted?: { status: 'banned' | 'suspended'; reason: string | null; until: string | null; appealToken: string }
     }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  /** Telegram Login Widget result → session. The backend verifies Telegram's signature. */
+  telegramWidget: (auth: Record<string, string | number>, referralCode?: string) =>
+    apiRequest<{ accessToken?: string; user?: AuthUser; isNew?: boolean }>('/auth/telegram/widget', {
+      method: 'POST',
+      body: JSON.stringify({ auth, ...(referralCode ? { referralCode } : {}) }),
+    }),
   refresh: () =>
     apiRequest<{ accessToken: string }>('/auth/refresh', { method: 'POST' }),
   logout: () =>

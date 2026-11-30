@@ -1,6 +1,6 @@
 'use client'
-import { useState, useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState, useEffect, useRef } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { TurnstileWidget, TURNSTILE_ENABLED } from '@/components/ui/TurnstileWidget'
 import { analytics } from '@/lib/analytics'
-import { GoogleButton, OrDivider, PasswordStrength } from '../_components/AuthPieces'
+import { MethodChooser, BackToMethods, PasswordStrength } from '../_components/AuthPieces'
 import { safeNextPath } from '@/lib/safeRedirect'
 
 const schema = z
@@ -30,7 +30,16 @@ const schema = z
 type FormValues = z.infer<typeof schema>
 
 export default function RegisterPage() {
+  return (
+    <Suspense>
+      <RegisterInner />
+    </Suspense>
+  )
+}
+
+function RegisterInner() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const [showReferral, setShowReferral] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
   const [conflictEmail, setConflictEmail] = useState<string | null>(null)
@@ -83,39 +92,57 @@ export default function RegisterPage() {
     }
   }
 
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? ''
-  // Carry the stored referral code into the Google OAuth flow so a Google signup
-  // credits the referrer just like an email/password signup does.
-  const [googleRef, setGoogleRef] = useState('')
-  // Post-signup destination (e.g. a giveaway a new user opened) — read client-side
-  // (no useSearchParams → no Suspense boundary needed) and threaded into Google +
-  // the "Sign in" link so they return there after authenticating.
-  const [nextPath, setNextPath] = useState<string | null>(null)
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setGoogleRef(localStorage.getItem('referralCode') ?? '')
-      const q = new URLSearchParams(window.location.search)
-      const n = q.get('next') ?? q.get('redirect')
-      setNextPath(safeNextPath(n))
-    }
-  }, [])
-  const googleParams = new URLSearchParams()
-  if (googleRef) googleParams.set('ref', googleRef)
-  if (nextPath) googleParams.set('next', nextPath)
-  const googleHref = `${API_BASE}/api/v1/auth/google${googleParams.toString() ? `?${googleParams.toString()}` : ''}`
+  // Post-signup destination (e.g. a giveaway a new user opened), threaded into
+  // every provider and the "Sign in" link so they return there afterwards.
+  const nextPath = safeNextPath(searchParams.get('next') ?? searchParams.get('redirect'))
   const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'
+
+  // Step one is choosing a method; the email form only appears after "email"
+  // is picked. Kept in the URL so the browser's Back returns to the choice.
+  const showEmail = searchParams.get('method') === 'email'
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return }
+    headingRef.current?.focus()
+  }, [showEmail])
+  function setMethod(email: boolean) {
+    const q = new URLSearchParams(searchParams.toString())
+    if (email) q.set('method', 'email')
+    else q.delete('method')
+    router.push(`/register${q.toString() ? `?${q.toString()}` : ''}`, { scroll: false })
+  }
+
+  if (!showEmail) {
+    return (
+      <div>
+        <h1 ref={headingRef} tabIndex={-1} className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary outline-none">Create your account</h1>
+        <p className="mt-1.5 text-[0.9375rem] text-text-secondary [text-wrap:pretty]">Free to join. You only verify your ID when you want to post your own ads.</p>
+        <div className="mt-7">
+          <MethodChooser mode="signup" nextPath={nextPath} onEmail={() => setMethod(true)} />
+        </div>
+        <p className="mt-5 text-center text-[0.8125rem] leading-relaxed text-text-muted [text-wrap:pretty]">
+          By continuing you agree to our{' '}
+          <a href="/terms" className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">Terms of Service</a>{' '}
+          and{' '}
+          <a href="/privacy" className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+        </p>
+        <p className="mt-6 text-center text-[0.9375rem] text-text-secondary">
+          Already have an account?{' '}
+          <Link href={loginHref} className="text-primary font-medium hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div>
-      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary">Create your account</h1>
-      <p className="mt-1.5 text-[0.9375rem] text-text-secondary [text-wrap:pretty]">Free to join. You only verify your ID when you want to post your own ads.</p>
+      <BackToMethods onClick={() => setMethod(false)}>Other ways to sign up</BackToMethods>
+      <h1 ref={headingRef} tabIndex={-1} className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary outline-none">Sign up with email</h1>
 
-      <div className="mt-7">
-        <GoogleButton href={googleHref}>Sign up with Google</GoogleButton>
-      </div>
-      <OrDivider>or with email</OrDivider>
-
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
         <Input
           label="Full name"
           type="text"

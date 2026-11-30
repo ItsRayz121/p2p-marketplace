@@ -7,7 +7,7 @@
 // verified user + deep-link start_param.
 //
 // Reference: https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { env } from './env'
 import { logger } from './logger'
 
@@ -167,4 +167,64 @@ export function extractReferralFromStartParam(startParam: string | undefined): s
   if (!startParam) return null
   const m = /^L_(?:usdt|ctm)_[A-Za-z0-9]+_r_([A-Za-z0-9_-]{1,64})$/.exec(startParam)
   return m ? m[1]! : null
+}
+
+// ─── Telegram Login Widget (website sign-in) ──────────────────────────────────
+//
+// Different from Mini App initData: the widget hands the site a flat set of
+// fields (id, first_name, last_name, username, photo_url, auth_date, hash) and
+// the HMAC key is SHA-256(bot_token), not HMAC("WebAppData", bot_token).
+// Reference: https://core.telegram.org/widgets/login#checking-authorization
+
+export interface ValidatedLoginWidget {
+  user: TelegramInitUser
+  authDate: number
+}
+
+// The widget result is used immediately after the redirect back, so a short
+// window is enough and keeps a leaked payload from being replayed for long.
+const MAX_WIDGET_AGE_SECONDS = 15 * 60
+
+const WIDGET_FIELDS = ['id', 'first_name', 'last_name', 'username', 'photo_url', 'auth_date'] as const
+
+export function validateLoginWidgetData(raw: Record<string, unknown>): ValidatedLoginWidget | null {
+  const botToken = env.TELEGRAM_BOT_TOKEN
+  if (!botToken) return null
+  const hash = typeof raw.hash === 'string' ? raw.hash : ''
+  if (!/^[0-9a-f]{64}$/i.test(hash)) return null
+
+  // data-check-string: every received field except hash, "key=value", sorted,
+  // joined by \n. Only the known widget fields are accepted, so an attacker
+  // can't pad the payload with extra keys.
+  const pairs: string[] = []
+  for (const key of WIDGET_FIELDS) {
+    const v = raw[key]
+    if (v === undefined || v === null || v === '') continue
+    if (typeof v !== 'string' && typeof v !== 'number') return null
+    pairs.push(`${key}=${String(v)}`)
+  }
+  pairs.sort()
+  const secretKey = createHash('sha256').update(botToken).digest()
+  const expected = createHmac('sha256', secretKey).update(pairs.join('\n')).digest()
+  const actual = Buffer.from(hash, 'hex')
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null
+
+  const authDate = Number(raw.auth_date)
+  if (!Number.isFinite(authDate)) return null
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (nowSec - authDate > MAX_WIDGET_AGE_SECONDS || authDate - nowSec > 60) return null
+
+  const id = Number(raw.id)
+  if (!Number.isSafeInteger(id) || id <= 0) return null
+
+  return {
+    authDate,
+    user: {
+      id,
+      firstName: typeof raw.first_name === 'string' ? raw.first_name : '',
+      ...(typeof raw.last_name === 'string' ? { lastName: raw.last_name } : {}),
+      ...(typeof raw.username === 'string' ? { username: raw.username } : {}),
+      ...(typeof raw.photo_url === 'string' ? { photoUrl: raw.photo_url } : {}),
+    },
+  }
 }

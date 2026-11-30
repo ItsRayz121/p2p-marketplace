@@ -256,6 +256,12 @@ const envSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_CALLBACK_URL: z.string().url().optional(),
 
+  // Discord OAuth (sign in / sign up with Discord). All three must be set for
+  // the Discord button to appear. Callback: <api>/api/v1/auth/discord/callback
+  DISCORD_CLIENT_ID: z.string().optional(),
+  DISCORD_CLIENT_SECRET: z.string().optional(),
+  DISCORD_CALLBACK_URL: z.string().url().optional(),
+
   // ── Telegram Mini App + Bot ──
   // TELEGRAM_BOT_TOKEN: the BotFather token. Used both as the HMAC key when
   // validating Mini App initData and to drive the bot (webhook + /start).

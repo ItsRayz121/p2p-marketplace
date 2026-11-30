@@ -281,8 +281,8 @@ export default function ForgotPasswordPage() {
           </form>
 
           <p className="text-center text-sm text-text-muted mt-6">
-            <Link href="/login" className="text-primary font-medium hover:underline">
-              Back to login
+            <Link href="/login?method=email" className="text-primary font-medium hover:underline">
+              Back to sign in
             </Link>
           </p>
         </>

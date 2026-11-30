@@ -382,6 +382,9 @@ model User {
   username      String    @unique
   passwordHash  String
   googleId      String?   @unique
+  // Discord user id (snowflake, kept as a string). Set when the account signed
+  // up or signed in with Discord OAuth; only ever linked from a verified email.
+  discordId     String?   @unique
 
   // ── Telegram Mini App identity ──
   // telegramId is the numeric Telegram user id (stored as BigInt — ids exceed

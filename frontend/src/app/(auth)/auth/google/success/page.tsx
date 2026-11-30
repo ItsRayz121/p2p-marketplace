@@ -8,7 +8,7 @@ import { safeNextPath } from '@/lib/safeRedirect'
 const Spinner = () => (
   <div className="flex flex-col items-center justify-center py-12 gap-3">
     <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-    <p className="text-sm text-text-muted">Signing you in with Google…</p>
+    <p className="text-sm text-text-muted">Signing you in…</p>
   </div>
 )
 
@@ -25,10 +25,12 @@ function GoogleSuccessInner() {
     const next = safeNextPath(nextRaw)
 
     if (error || !token) {
+      // Discord lands here too (?provider=discord), so name the right one.
+      const name = params.get('provider') === 'discord' ? 'Discord' : 'Google'
       const msg =
         error === 'account_suspended' ? 'Your account has been suspended.'
-        : error === 'google_cancelled' ? 'Google sign-in was cancelled.'
-        : 'Google sign-in failed. Please try again.'
+        : error === 'google_cancelled' ? `${name} sign-in was cancelled.`
+        : `${name} sign-in failed. Please try again.`
       router.replace(`/login?googleError=${encodeURIComponent(msg)}`)
       return
     }

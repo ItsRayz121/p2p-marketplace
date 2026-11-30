@@ -1,5 +1,5 @@
 'use client'
-import { Suspense, useState, useEffect } from 'react'
+import { Suspense, useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -11,7 +11,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { TurnstileWidget, TURNSTILE_ENABLED } from '@/components/ui/TurnstileWidget'
-import { GoogleButton, OrDivider } from '../_components/AuthPieces'
+import { MethodChooser, BackToMethods } from '../_components/AuthPieces'
 import { safeNextPath } from '@/lib/safeRedirect'
 
 const schema = z.object({
@@ -22,7 +22,6 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 function LoginInner() {
   const router = useRouter()
@@ -32,25 +31,27 @@ function LoginInner() {
   // Google sign-in can surface errors two ways: a pre-formatted `googleError`
   // (from our /auth/google/success page) or a raw `error` code (from the backend
   // OAuth callback redirect). Map both to a friendly message.
-  const GOOGLE_ERROR_MESSAGES: Record<string, string> = {
+  const PROVIDER_ERROR_MESSAGES: Record<string, string> = {
     google_failed: 'Google sign-in failed. Please try again.',
     google_cancelled: 'Google sign-in was cancelled.',
     account_suspended: 'Your account is restricted. Please use email sign-in to appeal.',
-    google_not_configured: 'Google sign-in is temporarily unavailable. Please use email and password.',
+    google_not_configured: 'Google sign-in is temporarily unavailable. Please use another method.',
+    discord_failed: 'Discord sign-in failed. Please try again.',
+    discord_cancelled: 'Discord sign-in was cancelled.',
+    discord_not_configured: 'Discord sign-in is temporarily unavailable. Please use another method.',
+    discord_email_unverified: 'Your Discord email isn’t verified. Verify it in Discord, or sign in another way.',
+    discord_conflict: 'That email already belongs to an account linked to a different Discord user.',
+    telegram_failed: 'Telegram sign-in failed. Please try again.',
+    telegram_not_configured: 'Telegram sign-in is temporarily unavailable. Please use another method.',
   }
   const rawError = searchParams.get('error')
-  const googleError = searchParams.get('googleError') ?? (rawError ? (GOOGLE_ERROR_MESSAGES[rawError] ?? 'Google sign-in failed. Please try again.') : null)
-  const [serverError, setServerError] = useState<string | null>(googleError)
+  const providerError = searchParams.get('googleError') ?? (rawError ? (PROVIDER_ERROR_MESSAGES[rawError] ?? 'Sign-in failed. Please try again.') : null)
+  const [serverError, setServerError] = useState<string | null>(providerError)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [savedCredentials, setSavedCredentials] = useState<FormValues | null>(null)
   const [alreadyVerified, setAlreadyVerified] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [turnstileToken, setTurnstileToken] = useState('')
-  // Carry a stored referral code through Google sign-in (it's login-or-register).
-  const [googleRef, setGoogleRef] = useState('')
-  useEffect(() => {
-    if (typeof window !== 'undefined') setGoogleRef(localStorage.getItem('referralCode') ?? '')
-  }, [])
   // A post-login destination (e.g. a giveaway a new user opened) — carried through
   // email login, Google OAuth, and the register link so they return there.
   // `next` from our own links, `redirect` from the auth gate in middleware.ts. Both
@@ -58,10 +59,25 @@ function LoginInner() {
   // on /dashboard after sign-in.
   const nextRaw = searchParams.get('next') ?? searchParams.get('redirect')
   const nextPath = safeNextPath(nextRaw)
-  const googleParams = new URLSearchParams()
-  if (googleRef) googleParams.set('ref', googleRef)
-  if (nextPath) googleParams.set('next', nextPath)
-  const googleHref = `${API_BASE}/api/v1/auth/google${googleParams.toString() ? `?${googleParams.toString()}` : ''}`
+
+  // Step one is choosing a method; the email form only appears after "email"
+  // is picked. Kept in the URL so the browser's Back returns to the choice.
+  const showEmail = searchParams.get('method') === 'email'
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return }
+    headingRef.current?.focus()
+  }, [showEmail])
+  function setMethod(email: boolean) {
+    const q = new URLSearchParams(searchParams.toString())
+    q.delete('error')
+    q.delete('googleError')
+    if (email) q.set('method', 'email')
+    else q.delete('method')
+    setServerError(null)
+    router.push(`/login${q.toString() ? `?${q.toString()}` : ''}`, { scroll: false })
+  }
 
   const {
     register,
@@ -151,15 +167,25 @@ function LoginInner() {
 
   return (
     <div>
-      <h1 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary">Sign in</h1>
-      <p className="mt-1.5 text-[0.9375rem] text-text-secondary">Welcome back. Pick up your trades where you left off.</p>
+      {!showEmail ? (
+        <>
+          <h1 ref={headingRef} tabIndex={-1} className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary outline-none">Sign in to RupChain</h1>
+          <p className="mt-1.5 text-[0.9375rem] text-text-secondary">Welcome back. Use the same method you signed up with.</p>
+          {serverError && (
+            <p role="alert" className="mt-5 text-sm text-danger bg-danger/5 border border-danger/20 rounded-lg px-3 py-2">
+              {serverError}
+            </p>
+          )}
+          <div className="mt-7">
+            <MethodChooser mode="signin" nextPath={nextPath} onEmail={() => setMethod(true)} />
+          </div>
+        </>
+      ) : (
+        <>
+      <BackToMethods onClick={() => setMethod(false)}>All sign-in options</BackToMethods>
+      <h1 ref={headingRef} tabIndex={-1} className="text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-text-primary outline-none">Sign in with email</h1>
 
-      <div className="mt-7">
-        <GoogleButton href={googleHref}>Continue with Google</GoogleButton>
-      </div>
-      <OrDivider>or with email</OrDivider>
-
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-6 flex flex-col gap-4">
         <Input
           label="Email address"
           type="email"
@@ -243,6 +269,8 @@ function LoginInner() {
           Sign in
         </Button>
       </form>
+        </>
+      )}
 
       <p className="mt-8 text-center text-[0.9375rem] text-text-secondary">
         New to RupChain?{' '}

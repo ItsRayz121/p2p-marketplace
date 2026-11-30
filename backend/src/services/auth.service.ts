@@ -255,6 +255,7 @@ const USER_SELECT = {
   telegramId: true,
   telegramUsername: true,
   googleId: true,
+  discordId: true,
   dailyBuyUsed: true,
   dailyBuyLimit: true,
   createdAt: true,
@@ -842,7 +843,9 @@ export async function verify2Fa(
 
 // ─── Google OAuth ─────────────────────────────────────────────────────────────
 
-export async function loginOrRegisterWithGoogle(
+export type OAuthProvider = 'google' | 'discord'
+
+export function loginOrRegisterWithGoogle(
   googleId: string,
   email: string,
   fullName: string,
@@ -850,14 +853,31 @@ export async function loginOrRegisterWithGoogle(
   ip?: string,
   referralCode?: string,
 ): Promise<LoginResult> {
-  // Find by googleId first, fall back to email (links existing account)
-  let user = await db.user.findFirst({
-    where: { OR: [{ googleId }, { email }] },
-    select: USER_SELECT,
-  })
+  return loginOrRegisterWithOAuth('google', googleId, email, fullName, userAgent, ip, referralCode)
+}
+
+// Shared get-or-create for OAuth providers that hand us a VERIFIED email
+// (Google always does; the Discord route rejects unverified emails before it
+// gets here). Find by provider id first, then by email, which links the
+// provider to an existing email/password account.
+export async function loginOrRegisterWithOAuth(
+  provider: OAuthProvider,
+  providerId: string,
+  email: string,
+  fullName: string,
+  userAgent?: string,
+  ip?: string,
+  referralCode?: string,
+): Promise<LoginResult> {
+  const idField = provider === 'google' ? 'googleId' : 'discordId'
+  // Provider id wins over email, so a returning user always lands on the
+  // account that identity is linked to.
+  let user =
+    (await db.user.findFirst({ where: { [idField]: providerId }, select: USER_SELECT })) ??
+    (await db.user.findFirst({ where: { email }, select: USER_SELECT }))
 
   if (!user) {
-    // New user — auto-generate username from their Google name. Checked against
+    // New user — auto-generate username from their provider name. Checked against
     // UsernameHistory (not just the live User table) so a handle someone else
     // used to hold — then renamed away from — can never be reassigned here.
     const base = fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'user'
@@ -867,7 +887,7 @@ export async function loginOrRegisterWithGoogle(
     }
 
     // Resolve the inbound referral code (carried through the OAuth `state` param) the
-    // same way email/password + Telegram signups do, so a Google signup credits the
+    // same way email/password + Telegram signups do, so an OAuth signup credits the
     // referrer. Invalid/self codes simply produce no binding — never block the signup.
     let referredById: string | undefined
     if (referralCode) {
@@ -881,7 +901,7 @@ export async function loginOrRegisterWithGoogle(
         fullName,
         username,
         passwordHash: randomBytes(32).toString('hex'),
-        googleId,
+        [idField]: providerId,
         isEmailVerified: true,
         referralCode: randomBytes(8).toString('hex'),
         ...(referredById ? { referredById } : {}),
@@ -893,19 +913,23 @@ export async function loginOrRegisterWithGoogle(
 
     // Mirror the signup attribution into the gas referral system (best-effort, idempotent).
     if (referredById) {
-      bindReferral(created.id).catch((err) => logger.error({ err, userId: created.id }, 'gas referral heal on google register failed'))
-      // Google identity is proven by OAuth, so this is a real join — notify the
+      bindReferral(created.id).catch((err) => logger.error({ err, userId: created.id }, `gas referral heal on ${provider} register failed`))
+      // The provider proved the identity, so this is a real join — notify the
       // referrer right away (de-duped, best-effort).
       void notifyReferralJoined(referredById, created.id)
     }
-  } else if (!user.googleId) {
-    // Existing email/password user — link their Google account
+  } else if (!user[idField]) {
+    // Existing email/password user — link this provider to it.
     const updated = await db.user.update({
       where: { id: user.id },
-      data: { googleId, isEmailVerified: true },
+      data: { [idField]: providerId, isEmailVerified: true },
       select: USER_SELECT,
     })
     user = updated
+  } else if (user[idField] !== providerId) {
+    // The email matches an account already linked to a DIFFERENT identity at
+    // this provider. Never sign one person into another person's account.
+    throw new AppError('CONFLICT', `This email is already linked to another ${provider} account`, 409)
   }
 
   if (user.isSuspended || user.isBanned) {

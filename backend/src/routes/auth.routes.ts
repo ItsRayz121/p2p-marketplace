@@ -23,6 +23,8 @@ import {
   disable2Fa,
   verify2Fa,
   loginOrRegisterWithGoogle,
+  loginOrRegisterWithOAuth,
+  loginOrRegisterWithTelegram,
   isUsernameAvailable,
   reserveUsername,
   COOKIE_OPTIONS,
@@ -38,6 +40,8 @@ import { env } from '../lib/env'
 import { logger } from '../lib/logger'
 import { assertTurnstileValid } from '../lib/turnstile'
 import { safeNextPath } from '../lib/safeRedirect'
+import { validateLoginWidgetData } from '../lib/telegram'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 
 // ─── Validation Schemas ───────────────────────────────────────────────────────
 
@@ -668,4 +672,178 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.redirect(`${frontendUrl}/login?error=${msg}`)
     }
   })
+
+  // ─── Which sign-in providers are switched on ───────────────────────────────
+  // The sign-in page shows a provider's button only when the backend can
+  // complete that flow, so an unconfigured provider never shows a dead button.
+  app.get('/providers', async (_req, reply) => {
+    reply.header('Cache-Control', 'public, max-age=300')
+    return reply.send({
+      success: true,
+      data: {
+        google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CALLBACK_URL),
+        discord: Boolean(env.DISCORD_CLIENT_ID && env.DISCORD_CLIENT_SECRET && env.DISCORD_CALLBACK_URL),
+        telegram: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_USERNAME),
+      },
+    })
+  })
+
+  // ─── Discord OAuth ─────────────────────────────────────────────────────────
+
+  const DISCORD_STATE_COOKIE = 'discord_oauth_state'
+  const discordStateCookie = {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    // Lax: the cookie must ride along on Discord's top-level redirect back.
+    sameSite: 'lax' as const,
+    path: '/api/v1/auth/discord',
+    maxAge: 10 * 60,
+  }
+
+  app.get('/discord', async (req, reply) => {
+    if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_CALLBACK_URL) {
+      return reply.redirect(`${env.FRONTEND_URL}/login?error=discord_not_configured`)
+    }
+    const { ref, next } = req.query as { ref?: string; next?: string }
+    // `state` carries a random nonce (checked against an httpOnly cookie on the
+    // way back, so a forged callback can't sign someone into the wrong account)
+    // plus the referral code and post-login destination.
+    const nonce = randomBytes(16).toString('base64url')
+    const payload: Record<string, string> = { s: nonce }
+    if (ref && typeof ref === 'string') payload.r = ref.trim().slice(0, 64)
+    const safeNext = safeNextPath(next)
+    if (safeNext && safeNext.length <= 200) payload.n = safeNext
+    reply.setCookie(DISCORD_STATE_COOKIE, nonce, discordStateCookie)
+    const params = new URLSearchParams({
+      client_id: env.DISCORD_CLIENT_ID,
+      redirect_uri: env.DISCORD_CALLBACK_URL,
+      response_type: 'code',
+      scope: 'identify email',
+      state: Buffer.from(JSON.stringify(payload)).toString('base64url'),
+    })
+    return reply.redirect(`https://discord.com/oauth2/authorize?${params.toString()}`)
+  })
+
+  app.get('/discord/callback', async (req, reply) => {
+    const { code, error, state } = req.query as { code?: string; error?: string; state?: string }
+    const frontendUrl = env.FRONTEND_URL
+    const cookieNonce = req.cookies?.[DISCORD_STATE_COOKIE]
+    reply.clearCookie(DISCORD_STATE_COOKIE, { path: discordStateCookie.path })
+
+    if (error || !code) return reply.redirect(`${frontendUrl}/login?error=discord_cancelled`)
+
+    let decoded: { s?: string; r?: string; n?: string } = {}
+    try {
+      decoded = JSON.parse(Buffer.from(String(state ?? ''), 'base64url').toString()) as typeof decoded
+    } catch { /* falls through to the nonce check below */ }
+    const a = Buffer.from(String(decoded.s ?? ''))
+    const b = Buffer.from(String(cookieNonce ?? ''))
+    if (!cookieNonce || a.length !== b.length || !timingSafeEqual(a, b)) {
+      return reply.redirect(`${frontendUrl}/login?error=discord_failed`)
+    }
+    const nextPath = safeNextPath(decoded.n)
+
+    try {
+      const tokenRes = await fetch('https://discord.com/api/oauth2/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: env.DISCORD_CLIENT_ID!,
+          client_secret: env.DISCORD_CLIENT_SECRET!,
+          grant_type: 'authorization_code',
+          code,
+          redirect_uri: env.DISCORD_CALLBACK_URL!,
+        }).toString(),
+        signal: AbortSignal.timeout(10_000),
+      })
+      const tokenData = await tokenRes.json() as { access_token?: string }
+      if (!tokenData.access_token) {
+        logger.warn({ status: tokenRes.status }, 'Discord token exchange failed')
+        return reply.redirect(`${frontendUrl}/login?error=discord_failed`)
+      }
+
+      const userRes = await fetch('https://discord.com/api/users/@me', {
+        headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        signal: AbortSignal.timeout(10_000),
+      })
+      const du = await userRes.json() as { id?: string; email?: string | null; verified?: boolean; global_name?: string | null; username?: string }
+      if (!du.id) return reply.redirect(`${frontendUrl}/login?error=discord_failed`)
+      // We link accounts by email, so an unverified Discord email can't be trusted.
+      if (!du.email || du.verified !== true) {
+        return reply.redirect(`${frontendUrl}/login?error=discord_email_unverified`)
+      }
+
+      const result = await loginOrRegisterWithOAuth(
+        'discord',
+        du.id,
+        du.email,
+        du.global_name || du.username || du.email.split('@')[0] || 'user',
+        req.headers['user-agent'],
+        req.ip,
+        decoded.r,
+      )
+      if (result.restricted) {
+        return reply.redirect(`${frontendUrl}/account/restricted?token=${encodeURIComponent(result.restricted.appealToken)}&status=${result.restricted.status}`)
+      }
+      if (result.refreshToken) reply.setCookie('refresh_token', result.refreshToken, COOKIE_OPTIONS)
+      const nextQuery = nextPath ? `&next=${encodeURIComponent(nextPath)}` : ''
+      return reply.redirect(`${frontendUrl}/auth/google/success?provider=discord&token=${encodeURIComponent(result.accessToken ?? '')}${nextQuery}`)
+    } catch (err) {
+      logger.error({ err }, 'Discord OAuth callback error')
+      const msg = err instanceof AppError && err.statusCode === 409 ? 'discord_conflict' : 'discord_failed'
+      return reply.redirect(`${frontendUrl}/login?error=${msg}`)
+    }
+  })
+
+  // ─── Telegram Login (website) ──────────────────────────────────────────────
+
+  // Step 1: send the browser to Telegram's login page. Telegram returns to
+  // /auth/telegram/callback on the frontend with the signed result.
+  app.get('/telegram', async (_req, reply) => {
+    const botId = env.TELEGRAM_BOT_TOKEN?.split(':')[0]
+    if (!botId || !/^\d+$/.test(botId) || !env.TELEGRAM_BOT_USERNAME) {
+      return reply.redirect(`${env.FRONTEND_URL}/login?error=telegram_not_configured`)
+    }
+    const origin = new URL(env.FRONTEND_URL).origin
+    const params = new URLSearchParams({
+      bot_id: botId,
+      origin,
+      request_access: 'write',
+      return_to: `${origin}/auth/telegram/callback`,
+    })
+    return reply.redirect(`https://oauth.telegram.org/auth?${params.toString()}`)
+  })
+
+  // Step 2: the frontend posts the signed fields here; we verify the HMAC.
+  app.post(
+    '/telegram/widget',
+    { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } },
+    async (req, reply) => {
+      if (!env.TELEGRAM_BOT_TOKEN) {
+        throw new AppError('SERVICE_UNAVAILABLE', 'Telegram sign-in is not configured', 503)
+      }
+      const body = z.object({
+        auth: z.record(z.string(), z.union([z.string(), z.number()])),
+        referralCode: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+      }).parse(req.body)
+      const validated = validateLoginWidgetData(body.auth)
+      if (!validated) throw new AppError('UNAUTHORIZED', 'Telegram sign-in could not be verified. Please try again.', 401)
+
+      const ua = req.headers['user-agent']
+      const result = await loginOrRegisterWithTelegram({
+        telegramId: validated.user.id,
+        firstName: validated.user.firstName,
+        ...(validated.user.username ? { username: validated.user.username } : {}),
+        ...(validated.user.photoUrl ? { photoUrl: validated.user.photoUrl } : {}),
+        ...(body.referralCode ? { referralCode: body.referralCode } : {}),
+        ...(ua ? { userAgent: ua } : {}),
+        ip: req.ip,
+      })
+      if (result.restricted) {
+        return reply.status(403).send({ success: false, error: 'ACCOUNT_RESTRICTED', data: { restricted: result.restricted } })
+      }
+      if (result.refreshToken) reply.setCookie('refresh_token', result.refreshToken, COOKIE_OPTIONS)
+      return reply.send({ success: true, data: { accessToken: result.accessToken, user: result.user, isNew: result.isNew } })
+    },
+  )
 }
