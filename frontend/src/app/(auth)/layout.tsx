@@ -57,7 +57,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <div data-rise="" style={{ '--rise-i': 0 } as React.CSSProperties} className="w-full max-w-[25rem]">
             {children}
 
-            <section aria-label="What your account includes" className="mt-10 lg:hidden">
+            <section aria-label="What your account includes" className="mt-8 lg:hidden">
               <Suspense fallback={<ShowcaseRowsFallback tone="light" />}>
                 <ShowcaseRows tone="light" />
               </Suspense>
