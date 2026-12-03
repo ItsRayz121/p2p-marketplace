@@ -104,7 +104,6 @@ export function MethodChooser({ mode, nextPath, onEmail }: { mode: 'signin' | 's
           {verb} with Discord
         </a>
       )}
-      <OrDivider>or</OrDivider>
       <button type="button" onClick={onEmail} className={PROVIDER_BTN}>
         <Mail className="h-5 w-5 text-text-secondary" strokeWidth={1.75} aria-hidden />
         {verb} with email
@@ -124,16 +123,6 @@ export function BackToMethods({ onClick, children }: { onClick: () => void; chil
       <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden />
       {children}
     </button>
-  )
-}
-
-export function OrDivider({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="my-2 flex items-center gap-3" role="separator">
-      <span className="h-px flex-1 bg-border" />
-      <span className="text-sm text-text-muted">{children}</span>
-      <span className="h-px flex-1 bg-border" />
-    </div>
   )
 }
 

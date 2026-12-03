@@ -11,11 +11,11 @@ const TRUST = [TRUST_CLAIMS.noCustody.short, TRUST_CLAIMS.verifiedPosters.short,
 // Large screens: a navy panel pinned to the viewport height sits beside the
 // form, and the form is centred in the visible screen, so every sign-in option
 // shows at once without scrolling. Phones: the form comes first on a clean page,
-// with what the account opens up underneath it.
+// with the same demo of what the account does underneath it.
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="hidden bg-brand-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:gap-8 lg:overflow-y-auto lg:px-12 lg:py-10 xl:px-16">
+      <aside className="hidden bg-brand-navy text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:gap-6 lg:overflow-y-auto lg:px-12 lg:py-10 xl:px-16 [@media(max-height:720px)]:lg:py-6">
         <Link href="/" className="flex w-fit items-center gap-2.5 rounded-lg focus-visible:outline-white">
           <BrandLogo size={34} className="h-[2.125rem] w-[2.125rem]" />
           <span className="text-lg font-semibold tracking-tight">RupChain</span>
@@ -25,17 +25,17 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <h2 data-rise="" style={{ '--rise-i': 0 } as React.CSSProperties} className="text-[2rem] font-semibold leading-[1.15] tracking-[-0.025em] [text-wrap:balance] xl:text-[2.25rem]">
             One account for USDT, community tokens and gas
           </h2>
-          <p data-rise="" style={{ '--rise-i': 1 } as React.CSSProperties} className="mt-3 text-[0.9375rem] leading-relaxed text-white/65 [text-wrap:pretty]">
+          <p data-rise="" style={{ '--rise-i': 1 } as React.CSSProperties} className="mt-3 text-[0.9375rem] leading-relaxed text-white/65 [text-wrap:pretty] [@media(max-height:880px)]:hidden">
             Trade directly with verified people, hold the tokens your community uses, and never get stuck without gas.
           </p>
-          <div data-rise="" style={{ '--rise-i': 2 } as React.CSSProperties} className="mt-8 border-y border-white/10">
+          <div data-rise="" style={{ '--rise-i': 2 } as React.CSSProperties} className="mt-6">
             <Suspense fallback={<ShowcaseRowsFallback tone="dark" />}>
               <ShowcaseRows tone="dark" />
             </Suspense>
           </div>
         </div>
 
-        <ul className="flex flex-col gap-2 text-sm text-white/60 [@media(max-height:660px)]:hidden">
+        <ul className="flex flex-col gap-2 text-sm text-white/60 [@media(max-height:940px)]:hidden">
           {TRUST.map((claim) => (
             <li key={claim} className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 shrink-0 text-brand-teal" strokeWidth={1.75} aria-hidden />
@@ -57,7 +57,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <div data-rise="" style={{ '--rise-i': 0 } as React.CSSProperties} className="w-full max-w-[25rem]">
             {children}
 
-            <section aria-label="What your account includes" className="mt-10 rounded-2xl border border-border bg-surface px-4 lg:hidden">
+            <section aria-label="What your account includes" className="mt-10 lg:hidden">
               <Suspense fallback={<ShowcaseRowsFallback tone="light" />}>
                 <ShowcaseRows tone="light" />
               </Suspense>
