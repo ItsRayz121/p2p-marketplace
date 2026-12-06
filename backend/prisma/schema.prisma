@@ -439,6 +439,12 @@ model User {
   tradingHoldReason      String?   @db.VarChar(1000)
   tradingHoldSince       DateTime?
   tradingHoldBy          String?   // admin user id
+  // ── Feature restrictions (finer than a trading hold) ──
+  // Each entry blocks one feature: "post_ads" | "trade" | "withdraw". Empty = no limits.
+  restrictedFeatures     String[]  @default([])
+  restrictionReason      String?   @db.VarChar(1000)
+  restrictedAt           DateTime?
+  restrictedBy           String?   // admin user id
   // Trusted accounts skip maker deposit/approval/ad-review rules (never the hold).
   isTrusted              Boolean   @default(false)
 

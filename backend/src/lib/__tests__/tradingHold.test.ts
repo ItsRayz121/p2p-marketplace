@@ -17,7 +17,7 @@ vi.mock('../prisma', () => ({
   },
 }))
 
-import { assertNotOnTradingHold, assertCounterpartyNotOnHold, countOpenDisputesAgainst, getDisputedUserIds } from '../tradingHold'
+import { assertNotOnTradingHold, assertCounterpartyNotOnHold, assertFeatureAllowed, countOpenDisputesAgainst, getDisputedUserIds } from '../tradingHold'
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -42,6 +42,36 @@ describe('assertCounterpartyNotOnHold', () => {
     mocks.userFindUnique.mockResolvedValueOnce({ tradingHold: true })
     await expect(assertCounterpartyNotOnHold('u2')).rejects.toMatchObject({ code: 'COUNTERPARTY_ON_HOLD' })
     mocks.userFindUnique.mockResolvedValueOnce({ tradingHold: false })
+    await expect(assertCounterpartyNotOnHold('u2')).resolves.toBeUndefined()
+  })
+})
+
+describe('feature restrictions', () => {
+  it('blocks only the feature an admin switched off', async () => {
+    mocks.userFindUnique.mockResolvedValueOnce({ restrictedFeatures: ['withdraw'], restrictionReason: 'chargeback' })
+    await expect(assertFeatureAllowed('u1', 'withdraw')).rejects.toMatchObject({ code: 'FEATURE_RESTRICTED', statusCode: 403 })
+    mocks.userFindUnique.mockResolvedValueOnce({ restrictedFeatures: ['withdraw'], restrictionReason: 'chargeback' })
+    await expect(assertFeatureAllowed('u1', 'post_ads')).resolves.toBeUndefined()
+  })
+
+  it('a post_ads limit stops posting but not trading, without a hold', async () => {
+    const row = { tradingHold: false, tradingHoldReason: null, restrictedFeatures: ['post_ads'], restrictionReason: 'bad prices' }
+    mocks.userFindUnique.mockResolvedValueOnce(row)
+    await expect(assertNotOnTradingHold('u1', 'post')).rejects.toThrow(/bad prices/)
+    mocks.userFindUnique.mockResolvedValueOnce(row)
+    await expect(assertNotOnTradingHold('u1', 'trade')).resolves.toBeUndefined()
+    expect(mocks.userFindUnique).toHaveBeenCalledTimes(2)
+  })
+
+  it('a trade limit makes the user unavailable as a counterparty', async () => {
+    mocks.userFindUnique.mockResolvedValueOnce({ tradingHold: false, restrictedFeatures: ['trade'] })
+    await expect(assertCounterpartyNotOnHold('u2')).rejects.toMatchObject({ code: 'COUNTERPARTY_ON_HOLD' })
+  })
+
+  it('a post_ads limit blocks the user only as the poster of what is being answered', async () => {
+    mocks.userFindUnique.mockResolvedValueOnce({ tradingHold: false, restrictedFeatures: ['post_ads'] })
+    await expect(assertCounterpartyNotOnHold('u2', { asPoster: true })).rejects.toMatchObject({ code: 'COUNTERPARTY_ON_HOLD' })
+    mocks.userFindUnique.mockResolvedValueOnce({ tradingHold: false, restrictedFeatures: ['post_ads'] })
     await expect(assertCounterpartyNotOnHold('u2')).resolves.toBeUndefined()
   })
 })

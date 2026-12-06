@@ -63,6 +63,33 @@ export interface PendingAdItem {
   maker: { id: string; username: string | null; kycLevel: string; tradeStats: { totalTrades: number; completedTrades: number } | null }
 }
 
+/** One past approve / reject decision from the ad review queue. */
+export interface AdReviewHistoryItem {
+  id: string
+  kind: 'usdt' | 'ctm'
+  targetId: string
+  decision: 'approved' | 'rejected'
+  reason: string | null
+  decidedAt: string
+  reviewer: { id: string; username: string | null } | null
+  maker: { id: string; username: string | null } | null
+  title: string
+  price: string | null
+  minOrder: string | null
+  maxOrder: string | null
+  totalAmount: string | null
+  paymentMethods: string[]
+  terms: string | null
+  /** The ad's status today (null when it was deleted). */
+  currentStatus: string | null
+}
+
+export interface AdReviewHistoryPage {
+  items: AdReviewHistoryItem[]
+  totals: { approved: number; rejected: number }
+  pagination: { total: number; page: number; limit: number; pages: number }
+}
+
 export interface MakerReviewSettings {
   /** A maker's first N ads/listings wait for approval. 0 = never review by count. */
   reviewFirstN: number
@@ -81,6 +108,14 @@ export const adminMakerApi = {
   decideMaker: (id: string, data: { approve: boolean; note?: string }) =>
     apiRequest<void>(`/admin/makers/${id}/decision`, { method: 'POST', body: JSON.stringify(data) }),
   getAdReview: () => apiRequest<{ ads: PendingAdItem[]; listings: PendingAdItem[] }>('/admin/ad-review'),
+  getAdReviewHistory: (params: { decision?: 'all' | 'approved' | 'rejected'; page?: number; limit?: number } = {}) => {
+    const q = new URLSearchParams()
+    if (params.decision) q.set('decision', params.decision)
+    if (params.page) q.set('page', String(params.page))
+    if (params.limit) q.set('limit', String(params.limit))
+    const qs = q.toString()
+    return apiRequest<AdReviewHistoryPage>(`/admin/ad-review/history${qs ? `?${qs}` : ''}`)
+  },
   decideAd: (kind: 'usdt' | 'ctm', id: string, data: { approve: boolean; note?: string }) =>
     apiRequest<void>(`/admin/ad-review/${kind}/${id}/decision`, { method: 'POST', body: JSON.stringify(data) }),
 }

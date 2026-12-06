@@ -187,8 +187,8 @@ export async function listPendingAds() {
 }
 
 async function assertOwnerNotRestricted(ownerId: string, what: string): Promise<void> {
-  const owner = await db.user.findUnique({ where: { id: ownerId }, select: { tradingHold: true, isBanned: true, isSuspended: true } })
-  if (owner?.tradingHold || owner?.isBanned || owner?.isSuspended) {
+  const owner = await db.user.findUnique({ where: { id: ownerId }, select: { tradingHold: true, isBanned: true, isSuspended: true, restrictedFeatures: true } })
+  if (owner?.tradingHold || owner?.isBanned || owner?.isSuspended || owner?.restrictedFeatures?.includes('post_ads')) {
     throw new AppError('CONFLICT', `The maker is restricted — cannot approve this ${what}`, 409)
   }
 }
@@ -200,8 +200,12 @@ export async function reviewPendingAd(adminId: string, kind: 'usdt' | 'ctm', id:
 
   let ownerId: string
   let label: string
+  let snapshot: Record<string, unknown>
   if (kind === 'usdt') {
-    const ad = await db.ad.findUnique({ where: { id }, select: { userId: true, status: true, side: true, coin: true } })
+    const ad = await db.ad.findUnique({
+      where: { id },
+      select: { userId: true, status: true, side: true, coin: true, network: true, price: true, minOrder: true, maxOrder: true, totalAmount: true, paymentMethods: true, terms: true },
+    })
     if (!ad) throw new AppError('NOT_FOUND', 'Ad not found', 404)
     if (ad.status !== 'pending_review') throw new AppError('CONFLICT', 'This ad is not waiting for review', 409)
     // A hold applied while the ad waited must win over approval.
@@ -209,11 +213,18 @@ export async function reviewPendingAd(adminId: string, kind: 'usdt' | 'ctm', id:
     await db.ad.update({ where: { id }, data: { status: approve ? 'active' : 'rejected', ...stamp } })
     ownerId = ad.userId
     label = `${ad.side === 'sell' ? 'Sell' : 'Buy'} ${ad.coin}`
+    snapshot = {
+      title: `${label}${ad.network ? ` (${ad.network})` : ''}`, price: ad.price.toString(), minOrder: ad.minOrder.toString(), maxOrder: ad.maxOrder.toString(),
+      totalAmount: ad.totalAmount.toString(), paymentMethods: ad.paymentMethods, terms: ad.terms,
+    }
     if (approve) void autoShareToOwnerChannels(ownerId, { market: 'usdt', id })
   } else {
     const l = await db.ctmListing.findUnique({
       where: { id },
-      select: { status: true, side: true, token: { select: { symbol: true } }, merchantProfile: { select: { userId: true } } },
+      select: {
+        status: true, side: true, pricePerUnit: true, minOrderTokens: true, maxOrderTokens: true, totalAmount: true, paymentMethods: true, terms: true,
+        token: { select: { symbol: true, name: true } }, merchantProfile: { select: { userId: true } },
+      },
     })
     if (!l) throw new AppError('NOT_FOUND', 'Listing not found', 404)
     if (l.status !== 'pending_review') throw new AppError('CONFLICT', 'This listing is not waiting for review', 409)
@@ -221,10 +232,14 @@ export async function reviewPendingAd(adminId: string, kind: 'usdt' | 'ctm', id:
     if (approve) await assertOwnerNotRestricted(ownerId, 'listing')
     await db.ctmListing.update({ where: { id }, data: { status: approve ? 'active' : 'cancelled', ...stamp } })
     label = `${l.side === 'sell' ? 'Sell' : 'Buy'} ${l.token.symbol}`
+    snapshot = {
+      title: `${label} (${l.token.name})`, price: l.pricePerUnit.toString(), minOrder: l.minOrderTokens.toString(), maxOrder: l.maxOrderTokens.toString(),
+      totalAmount: l.totalAmount.toString(), paymentMethods: l.paymentMethods, terms: l.terms,
+    }
     if (approve) void autoShareToOwnerChannels(ownerId, { market: 'ctm', id })
   }
 
-  await recordAuditLog(adminId, approve ? 'AD_REVIEW_APPROVED' : 'AD_REVIEW_REJECTED', kind === 'usdt' ? 'Ad' : 'CtmListing', id, { note: note ?? null })
+  await recordAuditLog(adminId, approve ? 'AD_REVIEW_APPROVED' : 'AD_REVIEW_REJECTED', kind === 'usdt' ? 'Ad' : 'CtmListing', id, { note: reviewNote, kind, ownerId, ...snapshot })
   notify(
     ownerId,
     'ad_review',
@@ -234,6 +249,123 @@ export async function reviewPendingAd(adminId: string, kind: 'usdt' | 'ctm', id:
     undefined,
     kind === 'usdt' ? '/my-ads' : '/ctm/my-listings',
   )
+}
+
+// ─── Ad review history (admin) ───────────────────────────────────────────────
+// Every decision is an append-only audit row, so the history survives the ad being
+// edited, paused, deleted or reviewed again. Older rows only carry the note, so their
+// title and figures are filled in from the ad as it is now.
+
+export type AdReviewDecision = 'approved' | 'rejected'
+
+export interface AdReviewHistoryItem {
+  id: string
+  kind: 'usdt' | 'ctm'
+  targetId: string
+  decision: AdReviewDecision
+  reason: string | null
+  decidedAt: Date
+  reviewer: { id: string; username: string | null } | null
+  maker: { id: string; username: string | null } | null
+  title: string
+  price: string | null
+  minOrder: string | null
+  maxOrder: string | null
+  totalAmount: string | null
+  paymentMethods: string[]
+  terms: string | null
+  currentStatus: string | null
+}
+
+const REVIEW_ACTIONS: Record<AdReviewDecision, string> = { approved: 'AD_REVIEW_APPROVED', rejected: 'AD_REVIEW_REJECTED' }
+
+export async function listAdReviewHistory(opts: { decision?: AdReviewDecision | 'all' | undefined; page?: number | undefined; limit?: number | undefined }) {
+  const page = Math.max(1, Math.floor(opts.page ?? 1))
+  const limit = Math.min(100, Math.max(1, Math.floor(opts.limit ?? 25)))
+  const actions = opts.decision && opts.decision !== 'all' ? [REVIEW_ACTIONS[opts.decision]] : Object.values(REVIEW_ACTIONS)
+  const where = { action: { in: actions } }
+  const [total, rows, counts] = await Promise.all([
+    db.auditLog.count({ where }),
+    db.auditLog.findMany({
+      where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit,
+      select: { id: true, action: true, targetType: true, targetId: true, metadata: true, createdAt: true, actor: { select: { id: true, username: true } } },
+    }),
+    db.auditLog.groupBy({ by: ['action'], where: { action: { in: Object.values(REVIEW_ACTIONS) } }, _count: { _all: true } }),
+  ])
+
+  const adIds = rows.filter((r) => r.targetType === 'Ad' && r.targetId).map((r) => r.targetId!)
+  const listingIds = rows.filter((r) => r.targetType === 'CtmListing' && r.targetId).map((r) => r.targetId!)
+  const [ads, listings] = await Promise.all([
+    adIds.length ? db.ad.findMany({
+      where: { id: { in: adIds } },
+      select: { id: true, side: true, coin: true, network: true, price: true, minOrder: true, maxOrder: true, totalAmount: true, paymentMethods: true, terms: true, status: true, user: { select: { id: true, username: true } } },
+    }) : [],
+    listingIds.length ? db.ctmListing.findMany({
+      where: { id: { in: listingIds } },
+      select: {
+        id: true, side: true, pricePerUnit: true, minOrderTokens: true, maxOrderTokens: true, totalAmount: true, paymentMethods: true, terms: true, status: true,
+        token: { select: { symbol: true, name: true } }, merchantProfile: { select: { user: { select: { id: true, username: true } } } },
+      },
+    }) : [],
+  ])
+  const adById = new Map(ads.map((a) => [a.id, a]))
+  const listingById = new Map(listings.map((l) => [l.id, l]))
+  const makerIds = new Set<string>()
+  for (const r of rows) {
+    const m = (r.metadata ?? {}) as Record<string, unknown>
+    if (typeof m.ownerId === 'string') makerIds.add(m.ownerId)
+  }
+  const makers = makerIds.size ? await db.user.findMany({ where: { id: { in: [...makerIds] } }, select: { id: true, username: true } }) : []
+  const makerById = new Map(makers.map((u) => [u.id, u]))
+  const str = (v: unknown) => (typeof v === 'string' ? v : null)
+
+  const items: AdReviewHistoryItem[] = rows.map((r) => {
+    const m = (r.metadata ?? {}) as Record<string, unknown>
+    const kind: 'usdt' | 'ctm' = r.targetType === 'CtmListing' ? 'ctm' : 'usdt'
+    const decision: AdReviewDecision = r.action === REVIEW_ACTIONS.approved ? 'approved' : 'rejected'
+    const ad = kind === 'usdt' ? adById.get(r.targetId ?? '') : undefined
+    const l = kind === 'ctm' ? listingById.get(r.targetId ?? '') : undefined
+    const live = ad
+      ? {
+          title: `${ad.side === 'sell' ? 'Sell' : 'Buy'} ${ad.coin}${ad.network ? ` (${ad.network})` : ''}`, price: ad.price.toString(),
+          minOrder: ad.minOrder.toString(), maxOrder: ad.maxOrder.toString(), totalAmount: ad.totalAmount.toString(),
+          paymentMethods: ad.paymentMethods, terms: ad.terms, status: ad.status as string, maker: ad.user,
+        }
+      : l
+        ? {
+            title: `${l.side === 'sell' ? 'Sell' : 'Buy'} ${l.token.symbol} (${l.token.name})`, price: l.pricePerUnit.toString(),
+            minOrder: l.minOrderTokens.toString(), maxOrder: l.maxOrderTokens.toString(), totalAmount: l.totalAmount.toString(),
+            paymentMethods: l.paymentMethods, terms: l.terms, status: l.status as string, maker: l.merchantProfile.user,
+          }
+        : null
+    const ownerId = str(m.ownerId)
+    return {
+      id: r.id,
+      kind,
+      targetId: r.targetId ?? '',
+      decision,
+      reason: decision === 'rejected' ? str(m.note) : null,
+      decidedAt: r.createdAt,
+      reviewer: r.actor ? { id: r.actor.id, username: r.actor.username } : null,
+      maker: (ownerId ? makerById.get(ownerId) : undefined) ?? live?.maker ?? null,
+      // Prefer what the reviewer saw at the time; fall back to the ad as it is now.
+      title: str(m.title) ?? live?.title ?? (kind === 'ctm' ? 'CTM listing (deleted)' : 'USDT ad (deleted)'),
+      price: str(m.price) ?? live?.price ?? null,
+      minOrder: str(m.minOrder) ?? live?.minOrder ?? null,
+      maxOrder: str(m.maxOrder) ?? live?.maxOrder ?? null,
+      totalAmount: str(m.totalAmount) ?? live?.totalAmount ?? null,
+      paymentMethods: Array.isArray(m.paymentMethods) ? (m.paymentMethods as unknown[]).filter((x): x is string => typeof x === 'string') : (live?.paymentMethods ?? []),
+      terms: str(m.terms) ?? live?.terms ?? null,
+      currentStatus: live?.status ?? null,
+    }
+  })
+
+  const countOf = (a: string) => counts.find((c) => c.action === a)?._count._all ?? 0
+  return {
+    items,
+    totals: { approved: countOf(REVIEW_ACTIONS.approved), rejected: countOf(REVIEW_ACTIONS.rejected) },
+    pagination: { total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) },
+  }
 }
 
 // ─── Review rules (admin) ────────────────────────────────────────────────────

@@ -21,7 +21,7 @@ type KycStatus = 'pending' | 'approved' | 'rejected'
 interface KycSubmission {
   id: string
   userId: string
-  user?: { email: string; username: string }
+  user?: { email: string; username: string; kycLevel?: string; kycStatus?: string }
   tier: 'basic' | 'enhanced'
   status: KycStatus
   basicState?: KycPartState
@@ -67,6 +67,13 @@ const STATUS_BADGE: Record<KycStatus, 'gold' | 'success' | 'danger'> = {
   pending: 'gold',
   approved: 'success',
   rejected: 'danger',
+}
+
+/** The level the user actually holds now. A submission's tier is only what they applied for. */
+function LevelBadge({ level, size }: { level?: string | undefined; size?: 'sm' }) {
+  if (!level) return <span className="text-sm text-text-muted">—</span>
+  const text = level === 'enhanced' ? 'Enhanced' : level === 'basic' ? 'Basic' : 'Not verified'
+  return <Badge variant={level === 'enhanced' ? 'gold' : level === 'basic' ? 'success' : 'default'} {...(size ? { size } : {})}>{text}</Badge>
 }
 
 function daysAgo(date: string) {
@@ -283,7 +290,8 @@ export default function KycQueuePage() {
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Tier</th>
+                  <th className="text-left px-4 py-3 font-medium text-text-muted">Applied for</th>
+                  <th className="text-left px-4 py-3 font-medium text-text-muted">Current level</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Submitted</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Waiting</th>
@@ -301,13 +309,14 @@ export default function KycQueuePage() {
                         <p className="text-text-muted text-xs">{sub.user?.email}</p>
                       </div>
                     </td>
-                    <td className="px-4 py-3" data-label="Tier">
-                      <Badge variant={sub.tier === 'enhanced' ? 'gold' : 'default'} size="sm">
-                        {sub.tier}
-                      </Badge>
+                    <td className="px-4 py-3" data-label="Applied for">
+                      <span className="text-sm text-text-secondary capitalize">{sub.tier}</span>
+                    </td>
+                    <td className="px-4 py-3" data-label="Current level">
+                      <LevelBadge level={sub.user?.kycLevel} size="sm" />
                     </td>
                     <td className="px-4 py-3" data-label="Status">
-                      {sub.status === 'pending' && sub.basicState ? (
+                      {sub.basicState ? (
                         <div className="flex flex-wrap gap-1">
                           <Badge variant={PART_BADGE[sub.basicState]} size="sm">Basic: {PART_TEXT[sub.basicState]}</Badge>
                           {sub.enhancedState && sub.enhancedState !== 'not_requested' && (
@@ -476,8 +485,10 @@ export default function KycQueuePage() {
                   <p className="text-text-secondary">{selected.user?.email}</p>
                 </div>
                 <div>
-                  <p className="text-text-muted">Tier</p>
-                  <Badge variant={selected.tier === 'enhanced' ? 'gold' : 'default'}>{selected.tier}</Badge>
+                  <p className="text-text-muted">Applied for</p>
+                  <p className="font-medium text-text-primary capitalize">{selected.tier}</p>
+                  <p className="text-text-muted mt-2">Current level</p>
+                  <LevelBadge level={selected.user?.kycLevel} />
                 </div>
                 <div>
                   <p className="text-text-muted">Verification</p>

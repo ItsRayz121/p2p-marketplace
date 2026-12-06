@@ -2793,6 +2793,8 @@ export const adminApi = {
     apiRequest<{ paused: { ads: number; listings: number } }>(`/admin/users/${id}/trading-hold`, { method: 'POST', body: JSON.stringify(data) }),
   releaseTradingHold: (id: string, data?: { reason?: string }) =>
     apiRequest<void>(`/admin/users/${id}/trading-hold/release`, { method: 'POST', body: JSON.stringify(data ?? {}) }),
+  setUserRestrictions: (id: string, data: { features: Array<'post_ads' | 'trade' | 'withdraw'>; reason?: string }) =>
+    apiRequest<{ restrictedFeatures: string[]; paused: { ads: number; listings: number } | null }>(`/admin/users/${id}/restrictions`, { method: 'PUT', body: JSON.stringify(data) }),
   setUserTrusted: (id: string, data: { trusted: boolean; reason?: string }) =>
     apiRequest<void>(`/admin/users/${id}/trusted`, { method: 'POST', body: JSON.stringify(data) }),
   getScammerList: () =>

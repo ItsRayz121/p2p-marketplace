@@ -162,7 +162,7 @@ async function createAuditLog(
 
 import { notify } from '../lib/notify'
 import { computeModerationStatus, recordModerationAction, notifyModeration, moderationStatusLabel } from '../lib/moderation'
-import { pauseUserListings } from '../lib/tradingHold'
+import { pauseUserListings, RESTRICTABLE_FEATURES, FEATURE_LABEL, type RestrictableFeature } from '../lib/tradingHold'
 import { restoreAfterNoFaultClose } from '../services/disputeResume'
 
 // ─── Route Export ─────────────────────────────────────────────────────────────
@@ -692,6 +692,9 @@ export async function adminRoutes(app: FastifyInstance) {
           tradingHoldReason: user.tradingHoldReason,
           tradingHoldSince: user.tradingHoldSince,
           isTrusted: user.isTrusted,
+          restrictedFeatures: user.restrictedFeatures,
+          restrictionReason: user.restrictionReason,
+          restrictedAt: user.restrictedAt,
           suspendedUntil: user.suspendedUntil,
           banType: user.banType,
           underReview: user.underReview,
@@ -912,6 +915,67 @@ export async function adminRoutes(app: FastifyInstance) {
     await createAuditLog(req.user!.id, 'USER_TRADING_HOLD_RELEASED', 'User', id, { reason }, clientIp(req), req.headers['user-agent'] as string | undefined)
     notify(id, 'moderation', 'Trading hold lifted', 'You can post ads and start trades again. Any ads that were paused can be re-activated from My Ads.', { action: 'trading_hold_release' })
     return reply.send({ success: true })
+  })
+
+  // ── Feature restrictions ──
+  // Switch single features off (posting ads, trading, withdrawing) without a full
+  // trading hold. Sends the full set each time; an empty list lifts every limit.
+  app.put('/admin/users/:id/restrictions', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const parsed = z.object({
+      features: z.array(z.enum(RESTRICTABLE_FEATURES)).max(RESTRICTABLE_FEATURES.length),
+      reason: z.string().trim().max(1000).optional(),
+    }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
+    const features = Array.from(new Set(parsed.data.features)) as RestrictableFeature[]
+    const reason = parsed.data.reason?.trim() || ''
+    const user = await db.user.findUnique({ where: { id }, select: { ...MODERATION_SELECT, role: true, restrictedFeatures: true } })
+    if (!user) throw Errors.NOT_FOUND('User')
+    if (user.role === 'admin' || user.role === 'super_admin') throw new AppError('FORBIDDEN', 'Cannot restrict a staff account', 403)
+    const before = user.restrictedFeatures as RestrictableFeature[]
+    const added = features.filter((f) => !before.includes(f))
+    const removed = before.filter((f) => !features.includes(f))
+    if (added.length === 0 && removed.length === 0) return reply.send({ success: true, data: { restrictedFeatures: before, paused: null } })
+    if (added.length > 0 && !reason) throw new AppError('VALIDATION_ERROR', 'A reason is required when adding a restriction (it is shown to the user).', 400)
+
+    await db.user.update({
+      where: { id },
+      // The reason shown to the user only changes when a limit is added; a note typed
+      // while lifting one goes to the audit trail, not to the limits that remain.
+      data: features.length === 0
+        ? { restrictedFeatures: [], restrictionReason: null, restrictedAt: null, restrictedBy: null }
+        : added.length > 0
+          ? { restrictedFeatures: features, restrictionReason: reason, restrictedAt: new Date(), restrictedBy: req.user!.id }
+          : { restrictedFeatures: features },
+    })
+    // Live ads would keep taking orders (post_ads) or fail every order (trade), so pause them.
+    const paused = added.includes('post_ads') || added.includes('trade') ? await pauseUserListings(id) : null
+    // Open CTM buy requests are postings too.
+    if (added.includes('post_ads') || added.includes('trade')) {
+      // Same as the owner cancelling: the request closes and its pending bids are rejected.
+      await db.$transaction([
+        db.ctmBid.updateMany({ where: { request: { userId: id, status: 'open' }, status: 'pending' }, data: { status: 'rejected' } }),
+        db.ctmRequest.updateMany({ where: { userId: id, status: 'open' }, data: { status: 'cancelled' } }),
+      ])
+    }
+    const status = computeModerationStatus(user)
+    const note = reason || 'Restrictions updated by admin'
+    await recordModerationAction({
+      targetUserId: id, moderatorId: req.user!.id,
+      action: features.length === 0 ? 'restrictions_lifted' : 'restrictions_updated',
+      reason: `${note} [limited: ${features.join(', ') || 'none'}]`.slice(0, 1000), previousStatus: status, newStatus: status,
+    })
+    await createAuditLog(req.user!.id, 'USER_RESTRICTIONS_UPDATED', 'User', id, { before, after: features, reason: reason || null, paused }, clientIp(req), req.headers['user-agent'] as string | undefined)
+    const list = (fs: RestrictableFeature[]) => fs.map((f) => FEATURE_LABEL[f]).join(', ')
+    if (added.length > 0) {
+      notify(id, 'moderation', 'Your account has been limited',
+        `You can no longer use: ${list(added)}. Reason: ${reason}`, { action: 'restrictions_updated', added, reason }, undefined, '/messages')
+    }
+    if (removed.length > 0) {
+      notify(id, 'moderation', 'A limit on your account was lifted',
+        `You can use these again: ${list(removed)}.${removed.includes('post_ads') ? ' Paused ads can be re-activated from My Ads.' : ''}`, { action: 'restrictions_updated', removed })
+    }
+    return reply.send({ success: true, data: { restrictedFeatures: features, paused } })
   })
 
   // Trusted accounts skip maker deposit / approval / ad-review rules — never the
@@ -1555,7 +1619,7 @@ export async function adminRoutes(app: FastifyInstance) {
         skip,
         take: limit,
         include: {
-          user: { select: { id: true, email: true, username: true, fullName: true } },
+          user: { select: { id: true, email: true, username: true, fullName: true, kycStatus: true, kycLevel: true } },
         },
       }),
       db.kycSubmission.count({ where }),

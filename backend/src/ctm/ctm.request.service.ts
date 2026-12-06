@@ -1,4 +1,4 @@
-import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/tradingHold'
+import { assertNotOnTradingHold, assertCounterpartyNotOnHold, assertFeatureAllowed } from '../lib/tradingHold'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { Prisma } from '@prisma/client'
@@ -167,6 +167,8 @@ export async function submitBid(bidderId: string, requestId: string, data: {
   if (!request) throw new AppError('NOT_FOUND', 'Request not found', 404)
   if (request.status !== 'open') throw new AppError('CONFLICT', 'Request is not open', 409)
   if (request.userId === bidderId) throw new AppError('FORBIDDEN', 'Cannot bid on your own request', 403)
+  // A request is a posting: its owner must be free to post and to trade.
+  await assertCounterpartyNotOnHold(request.userId, { asPoster: true })
   if (new Date() > request.expiresAt) throw new AppError('CONFLICT', 'Request has expired', 409)
 
   const existingBid = await db.ctmBid.findFirst({
@@ -246,6 +248,8 @@ export async function acceptBid(userId: string, requestId: string, bidId: string
   settlementId?: string      // requester's token receiving address (only when requester is the buyer)
 }) {
   await assertNotOnTradingHold(userId, 'trade')
+  // Accepting a bid answers the user's own request, which counts as posting.
+  await assertFeatureAllowed(userId, 'post_ads')
   // Concurrency cap (anti-scam): pre-check BOTH parties before opening the
   // transaction (avoids nested DB reads inside the tx). Existence/status are
   // re-validated inside the tx below.

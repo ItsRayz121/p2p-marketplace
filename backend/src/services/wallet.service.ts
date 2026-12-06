@@ -8,6 +8,7 @@ import { generateOrderRef } from '../lib/hash'
 import { getChainByNetworkLabel, isEvmNetwork } from './chainRegistry.service'
 import { getOrCreateEvmDepositAddress, getOrCreateAptosDepositAddress } from './depositAddress.service'
 import { recordAuditLog } from '../lib/audit'
+import { assertFeatureAllowed } from '../lib/tradingHold'
 import { assessWithdrawalRisk, getWithdrawalTierConfig } from './withdrawal-risk.service'
 import { sendWithdrawalEmail, sendWithdrawalConfirmationEmail } from './email.service'
 import { env } from '../lib/env'
@@ -191,6 +192,7 @@ async function requestWithdrawalLocked(
 ) {
   // Phase 1: hard-block if account is under a security lock
   await assertWithdrawalNotLocked(userId)
+  await assertFeatureAllowed(userId, 'withdraw')
 
   // A real on-chain network needs a well-formed destination. Without this a typo
   // is only discovered after the balance was debited and the broadcast failed.
@@ -508,6 +510,9 @@ export async function confirmWithdrawal(
   userId: string,
   rawToken: string,
 ) {
+  // A limit added after the request was made must still stop the withdrawal.
+  await assertFeatureAllowed(userId, 'withdraw')
+
   // Verify and consume the token (replay-safe)
   const valid = await consumeConfirmToken(withdrawalId, rawToken)
   if (!valid) {

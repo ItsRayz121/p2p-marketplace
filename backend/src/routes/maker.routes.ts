@@ -4,7 +4,7 @@ import { authenticate, requireRole } from '../middleware/auth.middleware'
 import { AppError } from '../lib/errors'
 import { getMakerStatus, isMakerGateOn } from '../lib/makerGate'
 import {
-  saveWhatsappNumber, applyForMaker, listMakerApplications, decideMaker, listPendingAds, reviewPendingAd,
+  saveWhatsappNumber, applyForMaker, listMakerApplications, decideMaker, listPendingAds, reviewPendingAd, listAdReviewHistory,
   getMakerReviewSettings, saveMakerReviewSettings,
 } from '../services/maker.service'
 
@@ -64,6 +64,17 @@ export async function makerRoutes(app: FastifyInstance) {
   // ── Admin: ad review queue ──
   app.get('/admin/ad-review', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
     return reply.send({ success: true, data: await listPendingAds() })
+  })
+
+  // Every past approve / reject decision, newest first, with the reason.
+  app.get('/admin/ad-review/history', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const parsed = z.object({
+      decision: z.enum(['all', 'approved', 'rejected']).optional(),
+      page: z.coerce.number().int().min(1).max(10_000).optional(),
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+    }).safeParse(req.query)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Invalid history filter', 400)
+    return reply.send({ success: true, data: await listAdReviewHistory(parsed.data) })
   })
 
   app.post('/admin/ad-review/:kind/:id/decision', { preHandler: [authenticate, adminOrSuper], config: rate }, async (req, reply) => {
