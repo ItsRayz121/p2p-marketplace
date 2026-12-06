@@ -3,7 +3,7 @@
  * Thresholds define when and how much to refill the hot wallet from treasury.
  */
 
-import type { GasChain } from '@prisma/client'
+import type { GasChain } from './gas.chains'
 import { db } from '../prisma'
 import type { GasChainId } from './gas.chains'
 import { toDbChain } from './gas.chains'
@@ -68,7 +68,7 @@ export function validateThreshold(data: ThresholdData): string | null {
 
 // ── DB chain → GasChainId conversion (for display) ───────────────────────────
 
-const DB_CHAIN_TO_ID: Record<GasChain, GasChainId> = {
+const DB_CHAIN_TO_ID: Record<string, GasChainId> = {
   TRON: 'TRON', BSC: 'BSC', OPBNB: 'OPBNB', ETH: 'ETHEREUM', SOL: 'SOL',
   MATIC: 'MATIC', ARB: 'ARB', BASE: 'BASE', OP: 'OP',
   AVAX: 'AVAX', TON: 'TON', SUI: 'SUI',
@@ -78,5 +78,6 @@ const DB_CHAIN_TO_ID: Record<GasChain, GasChainId> = {
 }
 
 export function dbChainToId(chain: GasChain): GasChainId {
-  return DB_CHAIN_TO_ID[chain]
+  // Built-ins map to their legacy id; an admin-added chain's key is its own id.
+  return DB_CHAIN_TO_ID[chain] ?? (chain as GasChainId)
 }

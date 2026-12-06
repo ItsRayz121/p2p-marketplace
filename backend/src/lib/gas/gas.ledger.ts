@@ -8,7 +8,9 @@
  *   - Every delivery, refund, refill, and drain must produce a ledger entry.
  */
 
-import type { GasChain, GasLedgerEntryType } from '@prisma/client'
+import type { GasLedgerEntryType } from '@prisma/client'
+import type { GasChain } from './gas.chains'
+import { getCustomEvmChainSync } from './customEvmChains'
 import { Prisma } from '@prisma/client'
 import { db } from '../prisma'
 import { logger } from '../logger'
@@ -25,7 +27,7 @@ const NATIVE_SYMBOL: Record<string, string> = {
 }
 
 export function nativeSymbol(chain: GasChainId | (string & {})): string {
-  return NATIVE_SYMBOL[chain.toUpperCase()] ?? chain
+  return NATIVE_SYMBOL[chain.toUpperCase()] ?? getCustomEvmChainSync(chain)?.symbol ?? chain
 }
 
 // ── Append helpers ─────────────────────────────────────────────────────────────
@@ -154,7 +156,7 @@ export async function getLedgerSummary(chain?: GasChainId): Promise<ChainLedgerS
   // The old approach was an unbounded findMany + JS reduce — fine at thousands of
   // rows, a memory/latency hazard at millions.
   const whereSql = chain
-    ? Prisma.sql`WHERE "chain" = ${toDbChain(chain)}::"GasChain"`
+    ? Prisma.sql`WHERE "chain" = ${toDbChain(chain)}`
     : Prisma.empty
 
   const rows = await db.$queryRaw<Array<{

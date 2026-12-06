@@ -10,6 +10,7 @@ import { env } from '../lib/env'
 import { queues } from '../queues/definitions'
 import { logger } from '../lib/logger'
 import { GAS_CHAINS, type GasChainId, toDbChain } from '../lib/gas/gas.chains'
+import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync, isCustomEvmChainSync } from '../lib/gas/customEvmChains'
 import { getChainCapabilities, isPubliclyVisible, isOrderable, READINESS_BADGE, type ChainReadinessState } from '../lib/gas/chainMeta'
 import { flagIfRisky } from '../lib/gas/gas.risk'
 import { getUsdtNetworkFeeUsd } from '../lib/gas/gas.fees'
@@ -137,7 +138,8 @@ function isTokenOrderable(backendChainId: string | null, token: { tokenType: str
   if (token.tokenType === 'native') {
     if (backendChainId === 'APT') return true
     const legacyId = backendChainId === 'ETH' ? 'ETHEREUM' : backendChainId
-    return !!GAS_CHAINS[legacyId as GasChainId]
+    // Built-in chain, or an EVM chain added in the admin panel (customEvmChains.ts).
+    return !!GAS_CHAINS[legacyId as GasChainId] || isCustomEvmChainSync(backendChainId)
   }
   return tokenDeliverySupported(backendChainId) && token.deliveryLive === true
 }
@@ -327,6 +329,9 @@ async function isGasMethodHidden(flagKey: string | undefined): Promise<boolean> 
 }
 
 export async function gasFeeRoutes(app: FastifyInstance) {
+  // Admin-added EVM chains are read from the DB (cached 30 s). Load them before any
+  // gas route runs so the sync orderability/delivery checks below can see them.
+  app.addHook('preHandler', async () => { await ensureCustomEvmChainsLoaded() })
 
   // ── GET /api/gas-fee/chains — DB-driven list ───────────────────────────────
 
@@ -362,6 +367,12 @@ export async function gasFeeRoutes(app: FastifyInstance) {
               const hotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
               const isPaused = await redis.get(`gas_wallet_paused:${c.backendChainId}`)
               isAvailable = !!(depositAddress && hotWallet && !isPaused)
+            } else if (isCustomEvmChainSync(c.backendChainId)) {
+              // Admin-added EVM chain: delivery-only (users pay on the existing payment
+              // rails), so it needs an active hot wallet and no auto-pause — no deposit address.
+              const hotWallet = await db.gasHotWallet.findFirst({ where: { chain: c.backendChainId, isActive: true } })
+              const isPaused = await redis.get(`gas_wallet_paused:${c.backendChainId}`)
+              isAvailable = !!(hotWallet && !isPaused)
             }
           }
         }
@@ -558,15 +569,19 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     // EVM chains
     const legacyId = dbChain === 'ETH' ? 'ETHEREUM' : dbChain
-    const gasChain = GAS_CHAINS[legacyId as GasChainId]
+    const builtinChain = GAS_CHAINS[legacyId as GasChainId]
+    const customChain = builtinChain ? null : getCustomEvmChainSync(dbChain)
+    const gasChain = builtinChain
+      ? { nativeSymbol: builtinChain.nativeSymbol, rpc: builtinChain.getRpcUrl(), decimals: 18 }
+      : customChain ? { nativeSymbol: customChain.symbol, rpc: customChain.rpcUrls[0]!, decimals: customChain.decimals } : null
     if (!gasChain) return reply.send({ success: true, data: { supported: false } })
 
     try {
       const { getEvmGasPrice } = await import('../lib/evmRpc')
       const { getWorkingRpcUrlOrPrimary } = await import('../lib/gas/rpcFallback')
-      const gasPriceWei = await getEvmGasPrice(await getWorkingRpcUrlOrPrimary(legacyId as GasChainId, gasChain.getRpcUrl()), dbChain)
+      const gasPriceWei = await getEvmGasPrice(await getWorkingRpcUrlOrPrimary(legacyId as GasChainId, gasChain.rpc), dbChain)
       const feeWei = gasPriceWei * 21_000n
-      const feeNative = Number(feeWei) / 1e18
+      const feeNative = Number(feeWei) / 10 ** gasChain.decimals
 
       const priceSymbol = chainCfg.tokens[0]?.priceSymbol ?? gasChain.nativeSymbol
       const usdPrice = await getNativeUsdRate(priceSymbol)
@@ -706,7 +721,10 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const legacyId = chainCfg.backendChainId === 'ETH' ? 'ETHEREUM' : chainCfg.backendChainId
     const legacyChainConfig = GAS_CHAINS[legacyId as GasChainId]
     if (!legacyChainConfig) {
-      throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
+      // Admin-added EVM chains are delivery-only: pay through /orders/crypto, /pkr or /exchange.
+      throw new AppError('CHAIN_NOT_SUPPORTED', isCustomEvmChainSync(chainCfg.backendChainId)
+        ? `Choose a payment method to buy ${chainCfg.name} gas`
+        : `${chainCfg.name} gas delivery not configured`, 400)
     }
 
     const depositAddress = legacyChainConfig.getDepositAddress()
@@ -1350,7 +1368,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const legacyChainConfig = GAS_CHAINS[legacyId as GasChainId]
     // Aptos (APT) is an inbound rail with no GAS_CHAINS native-delivery config, but
     // it supports fungible-asset (USDT/USDC) delivery — allow it through.
-    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT') throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
+    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT' && !isCustomEvmChainSync(chainCfg.backendChainId)) throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
 
     const dbHotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
     // Aptos has no GasHotWallet row — its hot wallet is the derived FA address.
@@ -1603,7 +1621,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     const legacyId = chainCfg.backendChainId === 'ETH' ? 'ETHEREUM' : chainCfg.backendChainId
     const legacyChainConfig = GAS_CHAINS[legacyId as GasChainId]
-    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT') throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
+    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT' && !isCustomEvmChainSync(chainCfg.backendChainId)) throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
 
     const dbHotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
     const aptosHotAddr = chainCfg.backendChainId === 'APT' ? getAptosHotWalletAddress() : null
@@ -1882,7 +1900,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const legacyChainConfig = GAS_CHAINS[legacyId as GasChainId]
     // Aptos (APT) is an inbound rail with no GAS_CHAINS native-delivery config, but
     // it supports fungible-asset (USDT/USDC) delivery — allow it through.
-    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT') throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
+    if (!legacyChainConfig && chainCfg.backendChainId !== 'APT' && !isCustomEvmChainSync(chainCfg.backendChainId)) throw new AppError('CHAIN_NOT_SUPPORTED', `${chainCfg.name} gas delivery not configured`, 400)
 
     const dbHotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
     // Aptos has no GasHotWallet row — its hot wallet is the derived FA address.

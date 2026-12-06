@@ -5,6 +5,7 @@ import { env } from '../env'
 import type { GasChainId } from './gas.chains'
 import { getWorkingRpcUrl, getRpcUrlsInOrder, markRpcFailure } from './rpcFallback'
 import { logger } from '../logger'
+import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync } from './customEvmChains'
 import { classifyTronNodeAnswer, classifyTronscan, mergeTronObservations, type TronObserved } from './gas.tronStatus'
 
 // ── Required confirmations per chain ─────────────────────────────────────────
@@ -18,6 +19,14 @@ const REQUIRED_CONFIRMATIONS: Partial<Record<GasChainId, number>> = {
   OP:       3,
   MATIC:    5,
   AVAX:     3,
+}
+
+// EVM chains added in the admin panel: unknown finality profile, so wait a little
+// longer than the L2s before calling a delivery final.
+const CUSTOM_EVM_CONFIRMATIONS = 5
+
+function requiredConfirmationsFor(id: string): number {
+  return REQUIRED_CONFIRMATIONS[id as GasChainId] ?? (getCustomEvmChainSync(id) ? CUSTOM_EVM_CONFIRMATIONS : 3)
 }
 
 // ── TRON confirmation ─────────────────────────────────────────────────────────
@@ -34,7 +43,7 @@ async function checkEvmTxConfirmed(
   primaryRpcUrl: string,
   txHash: string,
 ): Promise<boolean> {
-  const required = REQUIRED_CONFIRMATIONS[chain] ?? 3
+  const required = requiredConfirmationsFor(chain)
   const rpcUrl = await getWorkingRpcUrl(chain, primaryRpcUrl)
   const client = createPublicClient({ chain: viemChain, transport: http(rpcUrl) })
 
@@ -158,21 +167,33 @@ const EVM_VIEM: Record<string, { id: GasChainId; chain: Chain; rpc: string }> = 
   AVAX:     { id: 'AVAX',     chain: avalanche, rpc: env.AVALANCHE_RPC_URL },
 }
 
-/** True for chains whose txs can be looked up on an EVM JSON-RPC node. */
+/** Built-in EVM chain, or an EVM chain added in the admin panel (custom key = its own id). */
+function evmMeta(chain: string): { id: GasChainId; chain: Chain; rpc: string } | null {
+  const builtin = EVM_VIEM[chain]
+  if (builtin) return builtin
+  const custom = getCustomEvmChainSync(chain)
+  return custom ? { id: custom.key as GasChainId, chain: custom.viemChain, rpc: custom.rpcUrls[0]! } : null
+}
+
+/**
+ * True for chains whose txs can be looked up on an EVM JSON-RPC node. Sync: reads the
+ * custom-chain snapshot, which callers on the delivery path have already loaded.
+ */
 export function isEvmGasChain(chain: string): boolean {
-  return chain in EVM_VIEM
+  return evmMeta(chain) !== null
 }
 
 /** A reachable RPC url + label for an EVM gas chain (used for sender-nonce proofs). */
 export async function evmRpcFor(chain: string): Promise<{ url: string; key: string } | null> {
-  const meta = EVM_VIEM[chain]
+  await ensureCustomEvmChainsLoaded()
+  const meta = evmMeta(chain)
   if (!meta) return null
   return { url: await getWorkingRpcUrl(meta.id, meta.rpc), key: meta.id }
 }
 
 async function getEvmTxStatus(chain: string, txHash: string): Promise<TxStatus> {
-  const meta = EVM_VIEM[chain]!
-  const required = REQUIRED_CONFIRMATIONS[meta.id] ?? 3
+  const meta = evmMeta(chain)!
+  const required = requiredConfirmationsFor(meta.id)
   // Ask several independent endpoints before concluding "not found": a single lagging
   // or load-balanced node routinely answers null for a tx another node already has.
   const urls = getRpcUrlsInOrder(meta.id, meta.rpc).slice(0, 4)
@@ -342,7 +363,8 @@ async function getTonTxStatus(bodyHashHex: string): Promise<TxStatus> {
 }
 
 export async function getTxStatus(chain: GasChainId | (string & {}), txHash: string): Promise<TxStatus> {
-  if (chain in EVM_VIEM) return getEvmTxStatus(chain, txHash)
+  await ensureCustomEvmChainsLoaded()
+  if (evmMeta(chain)) return getEvmTxStatus(chain, txHash)
   switch (chain) {
     case 'TRON': return getTronTxStatus(txHash)
     case 'APT':
@@ -359,7 +381,8 @@ export async function getTxStatus(chain: GasChainId | (string & {}), txHash: str
  * an admin-supplied manual-delivery hash really paid the customer. Null if not found.
  */
 export async function getEvmNativeTransfer(chain: string, txHash: string): Promise<{ to: string | null; valueWei: bigint } | null> {
-  const meta = EVM_VIEM[chain]
+  await ensureCustomEvmChainsLoaded()
+  const meta = evmMeta(chain)
   if (!meta) return null
   for (const url of getRpcUrlsInOrder(meta.id, meta.rpc).slice(0, 4)) {
     const client = createPublicClient({ chain: meta.chain, transport: http(url, { timeout: 8_000, retryCount: 0 }) })
@@ -430,8 +453,12 @@ export async function checkTxConfirmed(chain: GasChainId | (string & {}), txHash
       return checkTonTxConfirmed(txHash)
     case 'SUI':
       return checkSuiTxConfirmed(txHash)
-    default:
-      throw new Error(`checkTxConfirmed: unsupported chain ${chain}`)
+    default: {
+      await ensureCustomEvmChainsLoaded()
+      const custom = getCustomEvmChainSync(chain)
+      if (!custom) throw new Error(`checkTxConfirmed: unsupported chain ${chain}`)
+      return checkEvmTxConfirmed(custom.key as GasChainId, custom.viemChain, custom.rpcUrls[0]!, txHash)
+    }
   }
 }
 
@@ -444,5 +471,6 @@ export function getRequiredConfirmations(chain: GasChainId | (string & {})): num
   if (chain === 'APT' || chain === 'APTOS') return null // success-flag check, not block count
   if (chain === 'SUI')  return null // effects.status check, not block count
   if (chain === 'ETH')  return REQUIRED_CONFIRMATIONS['ETHEREUM'] ?? null
+  if (getCustomEvmChainSync(chain)) return CUSTOM_EVM_CONFIRMATIONS
   return REQUIRED_CONFIRMATIONS[chain as GasChainId] ?? null
 }

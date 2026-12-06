@@ -13,6 +13,7 @@ import { arbitrum, avalanche, base, bsc, mainnet, opBNB, optimism, polygon } fro
 import { env } from '../env'
 import { getWorkingRpcUrlOrPrimary } from './rpcFallback'
 import type { GasChainId } from './gas.chains'
+import { getCustomEvmChain } from './customEvmChains'
 
 export interface TokenBalanceResult {
   balance: number
@@ -43,7 +44,8 @@ async function getEvmTokenBalance(
   owner: string,
   knownDecimals?: number,
 ): Promise<TokenBalanceResult> {
-  const m = EVM_MAP[dbChain]
+  const custom = EVM_MAP[dbChain] ? null : await getCustomEvmChain(dbChain)
+  const m = EVM_MAP[dbChain] ?? (custom ? { chain: custom.viemChain, rpc: custom.rpcUrls[0]! } : undefined)
   if (!m) throw new Error(`getEvmTokenBalance: unsupported EVM chain ${dbChain}`)
   const rpc = await getWorkingRpcUrlOrPrimary(dbChain === 'ETH' ? 'ETHEREUM' : (dbChain as GasChainId), m.rpc)
   const client = createPublicClient({ chain: m.chain, transport: http(rpc, { timeout: 10_000 }) })

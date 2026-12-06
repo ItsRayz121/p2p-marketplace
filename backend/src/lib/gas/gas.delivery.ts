@@ -1,6 +1,6 @@
 import type { GasFeeOrder } from '@prisma/client'
 import type { Chain } from 'viem'
-import { createPublicClient, createWalletClient, encodeFunctionData, http, keccak256, parseEther, parseUnits } from 'viem'
+import { createPublicClient, createWalletClient, encodeFunctionData, http, keccak256, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrum, avalanche, base, bsc, mainnet, opBNB, optimism, polygon } from 'viem/chains'
 import { db } from '../prisma'
@@ -35,6 +35,7 @@ import {
   getSuiRpcEndpoints,
 } from './suiWalletService'
 import { getAptosHotWalletAddress } from './aptosWalletService'
+import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync } from './customEvmChains'
 
 // Map GasFeeOrder.chain (GasChain enum) to GasChainId used by balance helpers.
 const CHAIN_TO_BALANCE_ID: Partial<Record<string, GasChainId>> = {
@@ -65,9 +66,31 @@ const EVM_TOKEN_CHAINS: Record<string, { chain: Chain; rpc: string }> = {
   AVAX:  { chain: avalanche, rpc: env.AVALANCHE_RPC_URL },
 }
 
+/**
+ * viem chain + primary RPC for an EVM gas chain: a built-in, or an EVM chain an admin
+ * added in the panel (resolved from GasChainConfig — see customEvmChains.ts).
+ * Sync: async entry points call ensureCustomEvmChainsLoaded() first.
+ */
+function evmChainFor(dbChain: string): { chain: Chain; rpc: string } | null {
+  const builtin = EVM_TOKEN_CHAINS[dbChain]
+  if (builtin) return builtin
+  const custom = getCustomEvmChainSync(dbChain)
+  return custom ? { chain: custom.viemChain, rpc: custom.rpcUrls[0]! } : null
+}
+
+/** Failover key for rpcFallback: legacy 'ETHEREUM' spelling for ETH, else the chain key itself. */
+function rpcKey(dbChain: string): GasChainId {
+  return (dbChain === 'ETH' ? 'ETHEREUM' : dbChain) as GasChainId
+}
+
+/** Native-coin amount in base units, honouring the chain's native decimals (18 on every built-in). */
+function nativeUnits(order: Pick<GasFeeOrder, 'gasAmountNative'>, viemChain: Chain): bigint {
+  return parseUnits(order.gasAmountNative.toString(), viemChain.nativeCurrency.decimals)
+}
+
 /** True when the delivery engine can send a non-native token on this chain. */
 export function tokenDeliverySupported(dbChain: string): boolean {
-  return dbChain === 'TRON' || dbChain === 'APT' || dbChain === 'SOL' || dbChain === 'SUI' || dbChain in EVM_TOKEN_CHAINS
+  return dbChain === 'TRON' || dbChain === 'APT' || dbChain === 'SOL' || dbChain === 'SUI' || evmChainFor(dbChain) !== null
 }
 
 const ERC20_TRANSFER_ABI = [
@@ -105,10 +128,13 @@ async function pickEip1559Fees(
 }
 
 async function relayToOtherNodes(viemChain: Chain, usedUrl: string, serialized: `0x${string}`): Promise<void> {
-  const id = (Object.entries(EVM_TOKEN_CHAINS).find(([, v]) => v.chain.id === viemChain.id)?.[0]) ?? null
-  if (!id) return
-  const urls = getRpcUrlsInOrder(id === 'ETH' ? 'ETHEREUM' : (id as GasChainId), EVM_TOKEN_CHAINS[id]!.rpc)
-    .filter((u) => u !== usedUrl).slice(0, 2)
+  const builtinId = Object.entries(EVM_TOKEN_CHAINS).find(([, v]) => v.chain.id === viemChain.id)?.[0] ?? null
+  // Admin-added chains: viemChain.rpcUrls holds their configured list (primary + fallbacks).
+  const urls = (builtinId
+    ? getRpcUrlsInOrder(rpcKey(builtinId), EVM_TOKEN_CHAINS[builtinId]!.rpc)
+    : [...viemChain.rpcUrls.default.http]
+  ).filter((u) => u !== usedUrl).slice(0, 2)
+  if (urls.length === 0) return
   await Promise.all(urls.map(async (url) => {
     try {
       await createPublicClient({ chain: viemChain, transport: http(url, { timeout: 8_000, retryCount: 0 }) })
@@ -187,14 +213,14 @@ async function deliverEvmTokenTransfer(
 }
 
 async function deliverEvmToken(order: GasFeeOrder, contract: string, decimals: number, hdIndex: number, journal?: DeliveryJournal): Promise<string> {
-  const m = EVM_TOKEN_CHAINS[order.chain]
+  const m = evmChainFor(order.chain)
   if (!m) throw new Error(`deliverEvmToken: unsupported EVM chain ${order.chain}`)
   const seed = decryptGasSeed()
   try {
     const privateKey = deriveEvmPrivateKeyHex(seed, hdIndex)
     // Resolve a working endpoint (primary -> operator extras -> public fallbacks) so a dead
     // primary can't strand a paid token-gas order.
-    const rpc = await getWorkingRpcUrl(order.chain === 'ETH' ? 'ETHEREUM' : (order.chain as GasChainId), m.rpc)
+    const rpc = await getWorkingRpcUrl(rpcKey(order.chain), m.rpc)
     return await deliverEvmTokenTransfer(order, m.chain, rpc, privateKey, order.chain, contract as `0x${string}`, decimals, journal)
   } finally {
     seed.fill(0)
@@ -392,7 +418,7 @@ async function assertHotWalletSufficient(order: GasFeeOrder): Promise<void> {
     return
   }
 
-  const balanceChain = CHAIN_TO_BALANCE_ID[order.chain]
+  const balanceChain = CHAIN_TO_BALANCE_ID[order.chain] ?? (getCustomEvmChainSync(order.chain) ? (order.chain as GasChainId) : undefined)
   if (!balanceChain) return
 
   const hotAddr = getHotWalletAddressForChain(order.chain)
@@ -460,7 +486,7 @@ async function deliverEvm(
     const nonce = await getTransactionCount(rpcUrl, chainKey, account.address, 'pending')
     return signJournalBroadcast({
       viemChain, rpcUrl, account, nonce, highFee: order.retryCount > 0,
-      tx: { to: order.toAddress as `0x${string}`, value: parseEther(order.gasAmountNative.toString()) },
+      tx: { to: order.toAddress as `0x${string}`, value: nativeUnits(order, viemChain) },
       ...(journal ? { journal } : {}),
     })
   })
@@ -957,6 +983,7 @@ export type { NormalizedDeliveryError } from './gas.deliveryError'
 // ── Public dispatch ───────────────────────────────────────────────────────────
 
 export async function deliverGas(order: GasFeeOrder, hdIndex = HOT_WALLET_INDEX, journal?: DeliveryJournal): Promise<string> {
+  await ensureCustomEvmChainsLoaded()
   // Non-native token order? Route to the token-delivery path. The deliveryLive
   // re-check here is belt-and-suspenders: even if an order was created while a
   // token was live, a subsequent take-offline blocks delivery.
@@ -993,7 +1020,13 @@ export async function deliverGas(order: GasFeeOrder, hdIndex = HOT_WALLET_INDEX,
     case 'TON':   return deliverTon(order, hdIndex, journal)
     case 'SUI':   return deliverSui(order, hdIndex, journal)
     case 'APT':   return deliverAptosNative(order, journal)
-    default: throw new Error(`deliverGas: unsupported chain ${order.chain}`)
+    default: {
+      // An EVM chain added in the admin panel: same signed, journaled, locked send as
+      // the built-in EVM chains, with the chain definition and RPCs taken from its config.
+      const custom = getCustomEvmChainSync(order.chain)
+      if (!custom) throw new Error(`deliverGas: unsupported chain ${order.chain}`)
+      return deliverEvmMnemonic(order, custom.viemChain, await getWorkingRpcUrl(rpcKey(order.chain), custom.rpcUrls[0]!), hdIndex, journal)
+    }
   }
 }
 
@@ -1004,7 +1037,8 @@ export async function deliverGas(order: GasFeeOrder, hdIndex = HOT_WALLET_INDEX,
  * Admin-triggered only; never called by automation.
  */
 export async function cancelStuckEvmDelivery(order: Pick<GasFeeOrder, 'chain' | 'unconfirmedDeliveryTxHash' | 'deliveryNonce' | 'fromHotWallet'>): Promise<{ cancelTxHash: string; nonce: number }> {
-  const m = EVM_TOKEN_CHAINS[order.chain]
+  await ensureCustomEvmChainsLoaded()
+  const m = evmChainFor(order.chain)
   if (!m) throw new Error(`Cancel is only available for EVM chains (got ${order.chain})`)
   if (order.deliveryNonce === null || !order.fromHotWallet || !order.unconfirmedDeliveryTxHash) {
     throw new Error('This order has no journaled nonce / sender, so the stuck tx cannot be cancelled automatically.')
@@ -1015,7 +1049,7 @@ export async function cancelStuckEvmDelivery(order: Pick<GasFeeOrder, 'chain' | 
   if (!hw) throw new Error(`Hot wallet ${sender} not found for ${order.chain}`)
 
   const nonce = order.deliveryNonce
-  const rpcUrl = await getWorkingRpcUrl(order.chain === 'ETH' ? 'ETHEREUM' : (order.chain as GasChainId), m.rpc)
+  const rpcUrl = await getWorkingRpcUrl(rpcKey(order.chain), m.rpc)
   const seed = decryptGasSeed()
   try {
     const account = privateKeyToAccount(deriveEvmPrivateKeyHex(seed, hw.hdIndex) as `0x${string}`)
@@ -1062,9 +1096,10 @@ export function bumpedFees(prev: { maxFeePerGas: bigint; maxPriorityFeePerGas: b
 
 /** Fees of the currently stuck delivery tx, read from any reachable node. null = no node still has it. */
 export async function readStuckTxFees(chain: string, txHash: string): Promise<{ maxFeePerGas: bigint; maxPriorityFeePerGas: bigint; gas: bigint; to: `0x${string}` | null; value: bigint; input: `0x${string}` } | null> {
-  const m = EVM_TOKEN_CHAINS[chain]
+  await ensureCustomEvmChainsLoaded()
+  const m = evmChainFor(chain)
   if (!m) return null
-  for (const url of getRpcUrlsInOrder(chain === 'ETH' ? 'ETHEREUM' : (chain as GasChainId), m.rpc).slice(0, 4)) {
+  for (const url of getRpcUrlsInOrder(rpcKey(chain), m.rpc).slice(0, 4)) {
     try {
       const tx = await createPublicClient({ chain: m.chain, transport: http(url, { timeout: 8_000, retryCount: 0 }) })
         .getTransaction({ hash: txHash as `0x${string}` })
@@ -1088,7 +1123,8 @@ export async function speedUpEvmDelivery(
   order: Pick<GasFeeOrder, 'chain' | 'unconfirmedDeliveryTxHash' | 'deliveryNonce' | 'fromHotWallet' | 'toAddress' | 'gasAmountNative'>,
   journal: (a: { newTxHash: string; replacedTxHash: string; nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }) => Promise<void>,
 ): Promise<{ txHash: string; nonce: number; maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }> {
-  const m = EVM_TOKEN_CHAINS[order.chain]
+  await ensureCustomEvmChainsLoaded()
+  const m = evmChainFor(order.chain)
   if (!m) throw new Error(`Speed-up is only available for EVM chains (got ${order.chain})`)
   if (order.deliveryNonce === null || !order.fromHotWallet || !order.unconfirmedDeliveryTxHash) {
     throw new Error('This order has no journaled nonce / sender, so it cannot be sped up.')
@@ -1100,7 +1136,7 @@ export async function speedUpEvmDelivery(
   if (!hw) throw new Error(`Hot wallet ${sender} not found for ${order.chain}`)
 
   const nonce = order.deliveryNonce
-  const rpcUrl = await getWorkingRpcUrl(order.chain === 'ETH' ? 'ETHEREUM' : (order.chain as GasChainId), m.rpc)
+  const rpcUrl = await getWorkingRpcUrl(rpcKey(order.chain), m.rpc)
   const seed = decryptGasSeed()
   try {
     const account = privateKeyToAccount(deriveEvmPrivateKeyHex(seed, hw.hdIndex) as `0x${string}`)
@@ -1108,7 +1144,7 @@ export async function speedUpEvmDelivery(
     return await withHotWalletLock(order.chain, async () => {
       const confirmed = await getTransactionCount(rpcUrl, order.chain, account.address, 'latest')
       if (confirmed > nonce) throw new Error('That nonce is already used on-chain — nothing to speed up. Use Verify on-chain.')
-      const value = parseEther(order.gasAmountNative.toString())
+      const value = nativeUnits(order, m.chain)
       const prev = await readStuckTxFees(order.chain, replaced)
       let fees: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }
       let gas = 21_000n

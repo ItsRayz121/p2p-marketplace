@@ -43,7 +43,6 @@ import { getAllThresholds, getThreshold, upsertThreshold, setThresholdEnabled, v
 import { approveRefill, cancelRefill, checkAndQueueRefills, processApprovedRefills } from '../lib/gas/gas.refill'
 import { getTronHotWalletAddress, getEvmHotWalletAddress, getTronTreasuryAddress, getEvmTreasuryAddress } from '../lib/gas/gasWalletService'
 import type { GasChainId } from '../lib/gas/gas.chains'
-import { GasChain } from '@prisma/client'
 import { listReconciliationRuns, getReconciliationRun, resolveDiscrepancy } from '../lib/gas/gas.reconciliation'
 import { getChainBurnRates, getChainRunways, getProfitabilityByChain, getVolumeTimeSeries } from '../lib/gas/gas.analytics'
 import { listFlaggedOrders, reviewFlaggedOrder } from '../lib/gas/gas.risk'
@@ -169,6 +168,16 @@ import { restoreAfterNoFaultClose } from '../services/disputeResume'
 // ─── Route Export ─────────────────────────────────────────────────────────────
 
 export async function adminRoutes(app: FastifyInstance) {
+  // Any write to gas chains or coins can change an admin-added EVM chain (RPCs, chain id,
+  // price symbol) — drop this process's registry cache so the change applies at once
+  // (other processes pick it up within 30 s).
+  app.addHook('onResponse', async (req) => {
+    if (req.method === 'GET') return
+    if (!/\/admin\/gas\/(chains|tokens)(\/|$|\?)/.test(req.url)) return
+    const { invalidateCustomEvmChains } = await import('../lib/gas/customEvmChains')
+    invalidateCustomEvmChains()
+  })
+
   // ── Dashboard Stats ────────────────────────────────────────────────────────
 
   app.get(
@@ -2388,7 +2397,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { page, limit, skip } = paginationParams(query)
     const where: Record<string, unknown> = {}
     if (query.status) where.status = query.status
-    if (query.chain && (Object.values(GasChain) as string[]).includes(query.chain)) where.chain = query.chain
+    if (query.chain && /^[A-Z0-9_]{2,24}$/.test(query.chain)) where.chain = query.chain
     const [subscriptions, total] = await Promise.all([
       db.moralisStreamSubscription.findMany({
         where,
@@ -4088,7 +4097,9 @@ export async function adminRoutes(app: FastifyInstance) {
     const thresholdMap = Object.fromEntries(chainThresholds.map((c) => [c.backendChainId!, c]))
     const hotWallets = await Promise.all(
       allWallets.map(async (w) => {
-        const chainConfig = GAS_CHAINS[fromDbChain(w.chain)]
+        // Built-in chain, or an EVM chain added in the panel (only nativeSymbol is read here).
+        const chainConfig: { nativeSymbol: string } | undefined = GAS_CHAINS[fromDbChain(w.chain)]
+          ?? await import('../lib/gas/customEvmChains').then((m) => m.getCustomEvmChain(w.chain)).then((c) => c ? { nativeSymbol: c.symbol } : undefined)
         const [balanceCached, isPaused, balanceUsdCached, lastFetchError] = await Promise.all([
           redisClient.get(`gas_wallet_balance:${w.chain}`),
           redisClient.get(`gas_wallet_paused:${w.chain}`),
@@ -5135,7 +5146,9 @@ export async function adminRoutes(app: FastifyInstance) {
     const statsThresholdMap = Object.fromEntries(statsThresholds.map((c) => [c.backendChainId!, c]))
     const wallets = await Promise.all(
       allWallets.map(async (w) => {
-        const chainConfig = GAS_CHAINS[fromDbChain(w.chain)]
+        // Built-in chain, or an EVM chain added in the panel (only nativeSymbol is read here).
+        const chainConfig: { nativeSymbol: string } | undefined = GAS_CHAINS[fromDbChain(w.chain)]
+          ?? await import('../lib/gas/customEvmChains').then((m) => m.getCustomEvmChain(w.chain)).then((c) => c ? { nativeSymbol: c.symbol } : undefined)
         const [balanceCached, isPaused, balanceUsdCached, rpcError] = await Promise.all([
           redisClient.get(`gas_wallet_balance:${w.chain}`),
           redisClient.get(`gas_wallet_paused:${w.chain}`),
@@ -6272,6 +6285,38 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // GET /admin/gas/chains — list all chains (including inactive)
+  // Admin-added EVM chains (no code change): validate the EVM fields and derive the
+  // delivery key. When chainType=EVM and an EVM chain id is set, backendChainId
+  // defaults to the slug, which is what orders / hot wallets for this chain store.
+  async function resolveCustomEvmFields(args: {
+    slug: string; chainType: string; evmChainId: number | null; backendChainId: string | null; excludeId?: string
+  }): Promise<{ backendChainId: string | null }> {
+    if (args.evmChainId == null) return { backendChainId: args.backendChainId }
+    if (args.chainType !== 'EVM') throw new AppError('VALIDATION_ERROR', 'EVM chain ID only applies to chain type EVM', 400)
+    const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
+    if (args.backendChainId && isBuiltinGasChain(args.backendChainId)) {
+      throw new AppError('VALIDATION_ERROR', `${args.backendChainId} is built in — leave EVM chain ID blank for it`, 400)
+    }
+    const { BUILTIN_EVM_CHAIN_IDS } = await import('../lib/gas/customEvmCheck')
+    const builtin = BUILTIN_EVM_CHAIN_IDS.get(args.evmChainId)
+    if (builtin) throw new AppError('VALIDATION_ERROR', `Chain ID ${args.evmChainId} is ${builtin}, which is already built in`, 400)
+    // Two configs on one network would share the hot wallet's nonce under different
+    // lock keys and could collide — one config per EVM network.
+    const clash = await db.gasChainConfig.findFirst({
+      where: { evmChainId: args.evmChainId, ...(args.excludeId ? { id: { not: args.excludeId } } : {}) },
+      select: { name: true },
+    })
+    if (clash) throw new AppError('DUPLICATE_CHAIN', `Chain ID ${args.evmChainId} is already used by ${clash.name}`, 409)
+    // Orders and hot wallets are keyed by this exact string: one row per key, upper-case.
+    const key = (args.backendChainId || args.slug).trim().toUpperCase()
+    const keyClash = await db.gasChainConfig.findFirst({
+      where: { backendChainId: key, ...(args.excludeId ? { id: { not: args.excludeId } } : {}) },
+      select: { name: true },
+    })
+    if (keyClash) throw new AppError('DUPLICATE_CHAIN', `Delivery key ${key} is already used by ${keyClash.name}`, 409)
+    return { backendChainId: key }
+  }
+
   app.get('/admin/gas/chains', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
     const chains = await db.gasChainConfig.findMany({
       orderBy: { displayOrder: 'asc' },
@@ -6316,16 +6361,19 @@ export async function adminRoutes(app: FastifyInstance) {
       depositAddressOverride: z.string().nullable().default(null),
       usdtContractAddress:   z.string().nullable().default(null),
       usdtDecimals:          z.number().int().min(0).max(18).default(6),
+      evmChainId:            z.number().int().positive().nullable().default(null),
+      nativeDecimals:        z.number().int().min(1).max(36).default(18),
     })
     const d = schema.parse(req.body)
     const dupe = await db.gasChainConfig.findUnique({ where: { slug: d.slug.toUpperCase() } })
     if (dupe) throw new AppError('DUPLICATE_CHAIN', `A gas chain with slug ${d.slug.toUpperCase()} already exists (${dupe.name})`, 409)
+    const evmFields = await resolveCustomEvmFields({ slug: d.slug, chainType: d.chainType, evmChainId: d.evmChainId, backendChainId: d.backendChainId })
     const chain = await db.gasChainConfig.create({
       data: {
         name: d.name, slug: d.slug.toUpperCase(), symbol: d.symbol,
         category: d.category, networkLabel: d.networkLabel, addressType: d.addressType,
         logoUrl: d.logoUrl, explorerBase: d.explorerBase,
-        backendChainId: d.backendChainId, platformFeeUsdt: d.platformFeeUsdt,
+        backendChainId: evmFields.backendChainId, platformFeeUsdt: d.platformFeeUsdt,
         alertThresholdUsd: d.alertThresholdUsd, pauseThresholdUsd: d.pauseThresholdUsd,
         defaultMinAmount: d.defaultMinAmount, defaultMaxUsdValue: d.defaultMaxUsdValue,
         isActive: d.isActive, isVisibleToUsers: d.isVisibleToUsers,
@@ -6334,8 +6382,11 @@ export async function adminRoutes(app: FastifyInstance) {
         feeMethod: d.feeMethod, fixedFeeUsd: d.fixedFeeUsd, coingeckoId: d.coingeckoId,
         isPaymentEnabled: d.isPaymentEnabled, depositAddressOverride: d.depositAddressOverride,
         usdtContractAddress: d.usdtContractAddress, usdtDecimals: d.usdtDecimals,
+        evmChainId: d.evmChainId, nativeDecimals: d.nativeDecimals,
       },
     })
+    const { invalidateCustomEvmChains } = await import('../lib/gas/customEvmChains')
+    invalidateCustomEvmChains()
     await createAuditLog(req.user!.id, 'GAS_CHAIN_CREATED', 'GasChainConfig', chain.id, { slug: chain.slug }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.code(201).send({ success: true, data: chain })
   })
@@ -6402,6 +6453,87 @@ export async function adminRoutes(app: FastifyInstance) {
     if ('depositAddressOverride' in body) updateData.depositAddressOverride = body.depositAddressOverride ?? null
     if ('usdtContractAddress' in body) updateData.usdtContractAddress = body.usdtContractAddress ?? null
     if ('usdtDecimals' in body) updateData.usdtDecimals = Math.max(0, Math.min(18, Number(body.usdtDecimals) || 6))
+    if ('nativeDecimals' in body) {
+      const nd = Number(body.nativeDecimals)
+      if (!Number.isInteger(nd) || nd < 1 || nd > 36) throw new AppError('VALIDATION_ERROR', 'nativeDecimals must be a whole number from 1 to 36', 400)
+      updateData.nativeDecimals = nd
+    }
+    if ('evmChainId' in body) {
+      const raw = body.evmChainId
+      const v = raw === null || raw === '' || raw === undefined ? null : Number(raw)
+      if (v !== null && (!Number.isInteger(v) || v <= 0)) throw new AppError('VALIDATION_ERROR', 'EVM chain ID must be a positive whole number', 400)
+      updateData.evmChainId = v
+    }
+    if ('evmChainId' in body || 'chainType' in body || 'backendChainId' in body) {
+      // An added EVM chain with orders still in flight must keep resolving to the same
+      // network: changing its chain id / type / key mid-delivery could strand or
+      // mis-confirm those orders. Allow it only once they have all settled.
+      const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
+      const wasAddedEvm = chain.chainType === 'EVM' && chain.evmChainId != null && !!chain.backendChainId && !isBuiltinGasChain(chain.backendChainId)
+      if (wasAddedEvm) {
+        const nextChainType = String(updateData.chainType ?? chain.chainType)
+        const nextEvmId = 'evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId
+        const nextKey = 'backendChainId' in body ? (body.backendChainId || chain.backendChainId) : chain.backendChainId
+        const changes = nextChainType !== chain.chainType || nextEvmId !== chain.evmChainId || nextKey !== chain.backendChainId
+        if (changes) {
+          const { GAS_ACTIVE_STATUSES } = await import('../lib/gas/gas.orderStates')
+          const inFlight = await db.gasFeeOrder.count({
+            where: {
+              chain: chain.backendChainId!,
+              OR: [
+                { status: { in: ['created', ...GAS_ACTIVE_STATUSES, 'awaiting_refund', 'refund_pending'] } },
+                // A broadcast whose outcome is not settled yet (any status, incl. failed):
+                // its proof of landing/not-landing must keep reading the same network.
+                { unconfirmedDeliveryTxHash: { not: null }, deliveryTxHash: null },
+                { status: 'delivered', deliveryConfirmed: false },
+              ],
+            },
+          })
+          if (inFlight > 0) {
+            throw new AppError('CONFLICT', `${inFlight} ${chain.name} order(s) are still in progress. Pause the chain and wait for them to finish before changing its network settings.`, 409)
+          }
+        }
+      }
+      const effEvmChainId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
+      const resolved = await resolveCustomEvmFields({
+        slug: chain.slug,
+        chainType: String(updateData.chainType ?? chain.chainType),
+        evmChainId: effEvmChainId,
+        backendChainId: ('backendChainId' in updateData ? updateData.backendChainId : chain.backendChainId) as string | null,
+        excludeId: chain.id,
+      })
+      updateData.backendChainId = resolved.backendChainId
+    }
+
+    // An added EVM chain's RPCs are also where delivery evidence (nonce, tx status) is
+    // read from: every new URL must answer for the chain's own network id.
+    if ('rpcUrl' in body || 'rpcUrlFallback' in body) {
+      const { isBuiltinGasChain, parseRpcList } = await import('../lib/gas/customEvmChains')
+      const effType = String(updateData.chainType ?? chain.chainType)
+      const effEvmId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
+      const effKey = (updateData.backendChainId ?? chain.backendChainId) as string | null
+      if (effType === 'EVM' && effEvmId != null && effKey && !isBuiltinGasChain(effKey)) {
+        const before = new Set(parseRpcList(chain.rpcUrl, chain.rpcUrlFallback))
+        const after = parseRpcList(
+          ('rpcUrl' in updateData ? updateData.rpcUrl : chain.rpcUrl) as string | null,
+          ('rpcUrlFallback' in updateData ? updateData.rpcUrlFallback : chain.rpcUrlFallback) as string | null,
+        )
+        for (const url of after.filter((u) => !before.has(u))) {
+          let got: number | null = null
+          try {
+            const res = await fetch(url, {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+              signal: AbortSignal.timeout(8_000),
+            })
+            const j = (await res.json()) as { result?: string }
+            got = j.result ? Number(BigInt(j.result)) : null
+          } catch { /* unreachable → reported below */ }
+          if (got === null) throw new AppError('VALIDATION_ERROR', `RPC ${url} did not answer — check the URL`, 400)
+          if (got !== effEvmId) throw new AppError('VALIDATION_ERROR', `RPC ${url} is for chain ID ${got}, not ${effEvmId} — wrong network`, 400)
+        }
+      }
+    }
 
     // ── Activation guardrails: refuse to enable a chain that isn't operationally ready ──
     const activating = updateData.isActive === true && chain.isActive === false
@@ -6416,7 +6548,23 @@ export async function adminRoutes(app: FastifyInstance) {
       const effectiveDepositOverride = (updateData.depositAddressOverride as string | null | undefined) ?? chain.depositAddressOverride
       const isInboundOnlyRail = !!effectiveDepositOverride
 
-      if (!effectiveBackendId && !isInboundOnlyRail) {
+      const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
+      const effectiveChainType = String(updateData.chainType ?? chain.chainType)
+      const effectiveEvmChainId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
+      const isCustomEvm = effectiveChainType === 'EVM' && effectiveEvmChainId != null && !!effectiveBackendId && !isBuiltinGasChain(effectiveBackendId)
+
+      if (isCustomEvm) {
+        // Admin-added EVM chain: run the same live check as the "Test chain" button on
+        // the settings being saved — wrong network, empty wallet, no price all block.
+        const { checkCustomEvmChain } = await import('../lib/gas/customEvmCheck')
+        const tokens = await db.gasTokenConfig.findMany({
+          where: { chainConfigId: chain.id },
+          select: { tokenType: true, priceSymbol: true, symbol: true, contractAddress: true, isActive: true, deliveryLive: true },
+        })
+        const merged = { ...chain, ...updateData } as typeof chain
+        const result = await checkCustomEvmChain({ ...merged, tokens })
+        for (const i of result.items) if (i.blocking && !i.ok) failures.push(`${i.label}: ${i.detail}`)
+      } else if (!effectiveBackendId && !isInboundOnlyRail) {
         failures.push('backendChainId is not set — delivery is not wired for this chain')
       } else if (effectiveBackendId && !isInboundOnlyRail) {
         // Hot wallet must exist and be active in DB
@@ -6451,6 +6599,8 @@ export async function adminRoutes(app: FastifyInstance) {
     }
 
     const updated = await db.gasChainConfig.update({ where: { id }, data: updateData })
+    const { invalidateCustomEvmChains } = await import('../lib/gas/customEvmChains')
+    invalidateCustomEvmChains()
 
     // Fine-grained audit: log threshold changes and activation separately
     if ('alertThresholdUsd' in updateData || 'pauseThresholdUsd' in updateData) {
@@ -6479,6 +6629,47 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     await createAuditLog(req.user!.id, 'GAS_CHAIN_UPDATED', 'GasChainConfig', id, updateData)
     return reply.send({ success: true, data: updated })
+  })
+
+  // POST /admin/gas/chains/:id/check — live readiness check for an admin-added EVM chain:
+  // RPCs on the right network, hot wallet set up and funded, price available, tokens readable.
+  app.post('/admin/gas/chains/:id/check', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const chain = await db.gasChainConfig.findUnique({
+      where: { id },
+      include: { tokens: { select: { tokenType: true, priceSymbol: true, symbol: true, contractAddress: true, isActive: true, deliveryLive: true } } },
+    })
+    if (!chain) throw Errors.NOT_FOUND('Gas chain config')
+    const { checkCustomEvmChain } = await import('../lib/gas/customEvmCheck')
+    const result = await checkCustomEvmChain(chain)
+    return reply.send({ success: true, data: result })
+  })
+
+  // POST /admin/gas/chains/:id/setup-hot-wallet — create (or re-activate) the delivery hot
+  // wallet for an admin-added EVM chain. Uses the shared EVM hot-wallet key (index 0), so
+  // the address is the same as on BSC/Base/etc. — but its balance on this network is
+  // separate and must be funded on this network.
+  app.post('/admin/gas/chains/:id/setup-hot-wallet', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+    const { id } = req.params as { id: string }
+    const chain = await db.gasChainConfig.findUnique({ where: { id } })
+    if (!chain) throw Errors.NOT_FOUND('Gas chain config')
+    const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
+    const key = chain.backendChainId?.toUpperCase()
+    if (chain.chainType !== 'EVM' || !chain.evmChainId || !key || isBuiltinGasChain(key)) {
+      throw new AppError('VALIDATION_ERROR', 'Only for EVM chains added in the panel: set chain type EVM and the EVM chain ID first.', 400)
+    }
+    const { gasWalletIsConfigured, getEvmHotWalletAddress, HOT_WALLET_INDEX } = await import('../lib/gas/gasWalletService')
+    if (!gasWalletIsConfigured()) throw new AppError('CONFIG_ERROR', 'Gas mnemonic not configured', 503)
+    const address = getEvmHotWalletAddress(HOT_WALLET_INDEX)
+    if (!address) throw new AppError('DERIVATION_ERROR', 'Could not derive the EVM hot wallet address', 500)
+
+    const existing = await db.gasHotWallet.findUnique({ where: { chain_hdIndex: { chain: key, hdIndex: HOT_WALLET_INDEX } } })
+    const wallet = existing
+      ? await db.gasHotWallet.update({ where: { id: existing.id }, data: { isActive: true, weight: existing.weight > 0 ? existing.weight : 100 } })
+      : await db.gasHotWallet.create({ data: { chain: key, address, hdIndex: HOT_WALLET_INDEX, weight: 100, isActive: true } })
+    await createAuditLog(req.user!.id, existing ? 'GAS_HOT_WALLET_TOGGLED' : 'GAS_HOT_WALLET_ADDED', 'GasHotWallet', wallet.id,
+      { chain: key, hdIndex: HOT_WALLET_INDEX, address, isActive: true }, clientIp(req), req.headers['user-agent'] as string | undefined)
+    return reply.code(existing ? 200 : 201).send({ success: true, data: wallet })
   })
 
   // DELETE /admin/gas/chains/:id — delete chain (only if no orders reference its tokens)
@@ -7022,8 +7213,10 @@ export async function adminRoutes(app: FastifyInstance) {
       if ((transfer.to ?? '').toLowerCase() !== order.toAddress.toLowerCase()) {
         throw new AppError('VALIDATION_ERROR', `That transaction was not sent to this order's destination (${order.toAddress}).`, 400)
       }
-      const { parseEther } = await import('viem')
-      if (transfer.valueWei < parseEther(order.gasAmountNative.toString())) {
+      const { parseUnits } = await import('viem')
+      const { getCustomEvmChainSync } = await import('../lib/gas/customEvmChains')
+      const nativeDecimals = getCustomEvmChainSync(order.chain)?.decimals ?? 18
+      if (transfer.valueWei < parseUnits(order.gasAmountNative.toString(), nativeDecimals)) {
         throw new AppError('VALIDATION_ERROR', `That transaction sent less than the ordered ${order.gasAmountNative.toString()}.`, 400)
       }
     }
@@ -7898,7 +8091,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { page, limit, skip } = paginationParams(q)
 
     const where: Prisma.GasRefillRequestWhereInput = {}
-    if (q.chain)  where.chain  = q.chain  as import('@prisma/client').GasChain
+    if (q.chain)  where.chain  = q.chain
     if (q.status) where.status = q.status as import('@prisma/client').GasRefillRequestStatus
 
     const [refills, total] = await Promise.all([

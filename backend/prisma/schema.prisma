@@ -206,22 +206,6 @@ enum TraderBadge {
   elite
 }
 
-enum GasChain {
-  TRON
-  BSC
-  ETH
-  SOL
-  MATIC
-  ARB
-  BASE
-  OP
-  AVAX
-  TON
-  SUI
-  APT
-  OPBNB
-}
-
 enum GasFeeTier {
   SMALL
   MEDIUM
@@ -2158,7 +2142,7 @@ model GasFeeOrder {
   ipAddress           String?
   riskScore           Int?              // 0-100; set by gas.risk.ts on order creation
 
-  chain               GasChain
+  chain               String
   tier                GasFeeTier?       // nullable: new custom-amount orders skip fixed tiers
   gasTokenConfigId    String?
   gasTokenConfig      GasTokenConfig?   @relation(fields: [gasTokenConfigId], references: [id], onDelete: SetNull)
@@ -2619,7 +2603,7 @@ model PromoGiveawayEntry {
 
 model GasHotWallet {
   id                   String    @id @default(cuid())
-  chain                GasChain
+  chain                String
   address              String
   hdIndex              Int       @default(0)   // BIP44 child index for this wallet
   weight               Int       @default(100) // load-balancing weight; higher = preferred
@@ -2680,6 +2664,12 @@ model GasChainConfig {
   // USDT contract address on this chain (for payment detection).
   usdtContractAddress   String?
   usdtDecimals          Int              @default(6)
+  // Admin-added EVM chains (no code change): the EIP-155 chain id and native-coin
+  // decimals. With chainType=EVM + evmChainId + rpcUrl set on a chain whose
+  // backendChainId is not a built-in, delivery/confirmation/balance resolve the
+  // chain from this row at runtime (lib/gas/customEvmChains.ts).
+  evmChainId            Int?
+  nativeDecimals        Int              @default(18)
 
   tokens         GasTokenConfig[]
   createdAt      DateTime         @default(now())
@@ -2878,7 +2868,7 @@ model GasCustomRequest {
 // the same mnemonic as the hot wallet (index 0). Never signs delivery txns.
 model GasTreasuryWallet {
   id                   String    @id @default(cuid())
-  chain                GasChain  @unique  // representative chain (TRON or ETH for EVM family)
+  chain                String    @unique  // representative chain (TRON or ETH for EVM family)
   chainFamily          String    // 'TRON' | 'EVM'
   address              String    @unique
   derivationIndex      Int                // 100 = TRON treasury, 101 = EVM treasury
@@ -2899,7 +2889,7 @@ model GasTreasuryWallet {
 model GasLedgerEntry {
   id             String               @id @default(cuid())
   entryType      GasLedgerEntryType
-  chain          GasChain
+  chain          String
   // nativeAmount: positive = inflow to hot wallet; negative = outflow
   nativeAmount   Decimal              @db.Decimal(28, 10)
   nativeSymbol   String               // "TRX", "BNB", "ETH", etc.
@@ -2931,7 +2921,7 @@ model GasLedgerEntry {
 // Per-chain thresholds that drive auto-refill. One row per GasChain.
 model GasRefillThreshold {
   id                  String    @id @default(cuid())
-  chain               GasChain  @unique
+  chain               String    @unique
   // Trigger a refill when hot wallet native balance falls below this amount
   triggerBelowNative  Decimal   @db.Decimal(18, 8)
   // After a refill, target this native balance (what to refill TO)
@@ -2950,7 +2940,7 @@ model GasRefillThreshold {
 //                                        â†˜ failed (retriable)
 model GasRefillRequest {
   id              String                  @id @default(cuid())
-  chain           GasChain
+  chain           String
   fromWalletId    String
   fromWallet      GasTreasuryWallet       @relation(fields: [fromWalletId], references: [id], onDelete: Restrict)
   fromAddress     String
@@ -2988,7 +2978,7 @@ model GasRefillRequest {
 model GasReconciliationRun {
   id               String   @id @default(cuid())
   ranAt            DateTime @default(now())
-  chain            GasChain?
+  chain            String?
   totalOrders      Int      @default(0)
   ordersChecked    Int      @default(0)
   discrepancyCount Int      @default(0)

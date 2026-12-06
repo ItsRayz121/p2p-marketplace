@@ -3,7 +3,7 @@
  * All derived from existing GasLedgerEntry + GasFeeOrder — no new DB tables.
  */
 
-import type { GasChain } from '@prisma/client'
+import type { GasChain } from './gas.chains'
 import { db } from '../prisma'
 import { getHotWalletBalance } from './gas.balance'
 import { fromDbChain } from './gas.chains'

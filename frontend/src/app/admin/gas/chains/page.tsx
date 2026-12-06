@@ -1,6 +1,6 @@
 'use client'
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { adminApi, type AdminGasChain, type AdminGasToken, type AdminDepositToken, type TokenLookupResult, type GasChainLookupResult, type TokenAddressLookupResult } from '@/lib/api'
+import { adminApi, type AdminGasChain, type GasChainCheckResult, type AdminGasToken, type AdminDepositToken, type TokenLookupResult, type GasChainLookupResult, type TokenAddressLookupResult } from '@/lib/api'
 import { CHAIN_META, CHAIN_CATEGORIES, ADDRESS_TYPES } from '@/lib/chainTokenStandards'
 import { useAdminLogoUpload } from '@/hooks/useAdminLogoUpload'
 import { invalidateLogoCache } from '@/hooks/useLogoRegistry'
@@ -51,6 +51,9 @@ interface ChainFormState {
   depositAddressOverride: string
   usdtContractAddress: string
   usdtDecimals: string
+  // EVM network added in the panel: delivery works from these alone (no code change)
+  evmChainId: string
+  nativeDecimals: string
 }
 
 const BLANK_CHAIN: ChainFormState = {
@@ -62,6 +65,14 @@ const BLANK_CHAIN: ChainFormState = {
   chainType: 'EVM', rpcUrl: '', rpcUrlFallback: '', feeMethod: 'EVM_RPC',
   fixedFeeUsd: '', coingeckoId: '', isPaymentEnabled: false,
   depositAddressOverride: '', usdtContractAddress: '', usdtDecimals: '6',
+  evmChainId: '', nativeDecimals: '18',
+}
+
+// Chains with hand-written delivery code. Anything else with chain type EVM + an EVM
+// chain ID is delivered by the generic EVM engine using the settings in this form.
+const BUILTIN_BACKEND_IDS = ['TRON','BSC','OPBNB','ETH','BASE','ARB','OP','MATIC','AVAX','SOL','TON','SUI','APT']
+function isAddedEvmChain(c: { chainType?: string | null; evmChainId?: number | null; backendChainId?: string | null }): boolean {
+  return c.chainType === 'EVM' && !!c.evmChainId && !!c.backendChainId && !BUILTIN_BACKEND_IDS.includes(c.backendChainId)
 }
 
 // ─── Token Form ───────────────────────────────────────────────────────────────
@@ -485,7 +496,17 @@ function ChainModal({
                     .filter((c) => c.id !== editing?.id && c.backendChainId)
                     .map((c) => c.backendChainId as string)
                 )
-                const GAS_CHAINS = ['TRON','BSC','OPBNB','ETH','BASE','ARB','OP','MATIC','AVAX','SOL','TON','SUI','APT']
+                const GAS_CHAINS = BUILTIN_BACKEND_IDS
+                // An EVM network added in this panel is wired by its EVM chain ID below,
+                // not by picking a built-in engine.
+                if (form.chainType === 'EVM' && form.evmChainId.trim()) {
+                  return (
+                    <div className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary">
+                      {(form.backendChainId && !GAS_CHAINS.includes(form.backendChainId) ? form.backendChainId : form.slug.toUpperCase()) || 'Slug'}
+                      <span className="text-text-muted"> · set from the EVM chain ID</span>
+                    </div>
+                  )
+                }
                 return (
                   <select className="w-full border border-border rounded-lg px-3 py-2 text-sm" value={form.backendChainId} onChange={field('backendChainId')}>
                     <option value="">Not deliverable yet</option>
@@ -639,6 +660,47 @@ function ChainModal({
               <p className="text-xs text-text-muted mt-0.5">Controls which scanning and delivery engine is used.</p>
             </div>
 
+            {form.chainType === 'EVM' && (
+              <div className="col-span-2 rounded-lg border border-border bg-surface px-3 py-3 space-y-3">
+                <div>
+                  <div className="text-sm font-medium text-text-primary">New EVM network</div>
+                  <p className="text-xs text-text-muted mt-0.5">
+                    For an EVM chain that isn&apos;t built in (e.g. Pharos). Fill the EVM chain ID and RPC URL below,
+                    save, then use <span className="font-medium text-text-primary">Test</span> on the chain row:
+                    set up the hot wallet, fund it, add the coin, and activate. Users pay as they do today; gas is sent
+                    automatically. Leave blank for built-in chains (BSC, Base, …).
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-medium text-text-muted block mb-1">EVM Chain ID</label>
+                    <Input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="e.g. 688688"
+                      value={form.evmChainId}
+                      onChange={field('evmChainId')}
+                    />
+                    <p className="text-xs text-text-muted mt-0.5">From the chain&apos;s docs or chainlist.org. Checked against the RPC before going live.</p>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-text-muted block mb-1">Native Coin Decimals</label>
+                    <Input
+                      type="number"
+                      min="1"
+                      max="36"
+                      step="1"
+                      placeholder="18"
+                      value={form.nativeDecimals}
+                      onChange={field('nativeDecimals')}
+                    />
+                    <p className="text-xs text-text-muted mt-0.5">Almost always 18.</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div>
               <label className="text-xs font-medium text-text-muted block mb-1">Fee Estimation Method</label>
               <select className="w-full border border-border rounded-lg px-3 py-2 text-sm" value={form.feeMethod} onChange={field('feeMethod')}>
@@ -717,12 +779,13 @@ function ChainModal({
             <div className="col-span-2">
               <label className="text-xs font-medium text-text-muted block mb-1">Fallback RPC URL</label>
               <input
-                type="url"
+                type="text"
                 placeholder={RPC_SUGGESTIONS[form.chainType]?.fallback ?? 'https://...'}
                 value={form.rpcUrlFallback}
                 onChange={(e) => setForm({ ...form, rpcUrlFallback: e.target.value })}
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
               />
+              <p className="text-xs text-text-muted mt-0.5">Several allowed, separated by commas. Used in order if the primary fails.</p>
               {!form.rpcUrlFallback && RPC_SUGGESTIONS[form.chainType] && (
                 <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">
                   Recommended:{' '}
@@ -774,6 +837,120 @@ function ChainModal({
           </div>
 
           {error && <p className="text-sm text-danger">{error}</p>}
+      </div>
+    </Modal>
+  )
+}
+
+// ─── Chain readiness check (EVM networks added in the panel) ─────────────────
+
+function ChainCheckModal({
+  chain,
+  isSuperAdmin,
+  onClose,
+  onChanged,
+}: {
+  chain: AdminGasChain
+  isSuperAdmin: boolean
+  onClose: () => void
+  onChanged: () => void
+}) {
+  const [result, setResult] = useState<GasChainCheckResult | null>(null)
+  const [running, setRunning] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [settingUp, setSettingUp] = useState(false)
+
+  const run = useCallback(async () => {
+    setRunning(true)
+    setError(null)
+    try {
+      setResult(await adminApi.checkGasChain(chain.id))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Check failed')
+    } finally {
+      setRunning(false)
+    }
+  }, [chain.id])
+
+  useEffect(() => { void run() }, [run])
+
+  async function setupHotWallet() {
+    setSettingUp(true)
+    setError(null)
+    try {
+      await adminApi.setupGasChainHotWallet(chain.id)
+      onChanged()
+      await run()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not set up the hot wallet')
+    } finally {
+      setSettingUp(false)
+    }
+  }
+
+  const hotWalletMissing = result?.items.some((i) => i.key === 'hot_wallet' && !i.ok) ?? false
+  const blockers = result?.items.filter((i) => i.blocking && !i.ok) ?? []
+
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      title={`Test ${chain.name}`}
+      size="lg"
+      footer={
+        <div className="flex gap-3">
+          <Button variant="secondary" className="flex-1" onClick={onClose}>Close</Button>
+          <Button className="flex-1" onClick={() => void run()} disabled={running}>
+            {running ? 'Testing…' : 'Test again'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {result && !running && (
+          <div className={`rounded-lg border px-3 py-2 text-sm ${result.ok ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>
+            {result.ok
+              ? <>Ready. Activate the chain and set it to Beta or Stable to start selling {result.symbol}.</>
+              : <>{blockers.length} {blockers.length === 1 ? 'step' : 'steps'} left before this chain can go live.</>}
+          </div>
+        )}
+
+        {result?.hotWalletAddress && (
+          <div>
+            <div className="text-xs font-medium text-text-muted mb-1">Hot wallet (fund it with {result.symbol} on {chain.name})</div>
+            <div className="font-mono text-sm text-text-primary break-all select-all">{result.hotWalletAddress}</div>
+          </div>
+        )}
+
+        {hotWalletMissing && (
+          isSuperAdmin
+            ? <Button onClick={() => void setupHotWallet()} disabled={settingUp}>{settingUp ? 'Setting up…' : 'Set up hot wallet'}</Button>
+            : <p className="text-xs text-text-muted">A super admin needs to set up the hot wallet.</p>
+        )}
+
+        {error && <p className="text-sm text-danger">{error}</p>}
+
+        {running && !result && <LoadingState message="Checking the chain…" />}
+
+        {result && (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {result.items.map((i) => (
+              <li key={i.key} className="flex gap-3 px-3 py-2">
+                <span
+                  aria-hidden
+                  className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${i.ok ? 'bg-success' : i.blocking ? 'bg-danger' : 'bg-warning'}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-medium text-text-primary">
+                    {i.label}
+                    <span className="sr-only">{i.ok ? ' — passed' : i.blocking ? ' — must fix' : ' — warning'}</span>
+                  </div>
+                  <div className="text-xs text-text-muted break-words">{i.detail}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Modal>
   )
@@ -1517,6 +1694,7 @@ export default function GasChainsAdminPage() {
 
   const [showChainModal, setShowChainModal] = useState(false)
   const [editingChain, setEditingChain] = useState<AdminGasChain | null>(null)
+  const [checkingChain, setCheckingChain] = useState<AdminGasChain | null>(null)
   const [chainForm, setChainForm] = useState<ChainFormState>(BLANK_CHAIN)
   const [chainSaving, setChainSaving] = useState(false)
   const [chainFormError, setChainFormError] = useState('')
@@ -1611,6 +1789,8 @@ export default function GasChainsAdminPage() {
       depositAddressOverride: c.depositAddressOverride ?? '',
       usdtContractAddress: c.usdtContractAddress ?? '',
       usdtDecimals: String(c.usdtDecimals ?? 6),
+      evmChainId: c.evmChainId != null ? String(c.evmChainId) : '',
+      nativeDecimals: String(c.nativeDecimals ?? 18),
     })
     setChainFormError('')
     setShowChainModal(true)
@@ -1649,6 +1829,8 @@ export default function GasChainsAdminPage() {
         depositAddressOverride: chainForm.depositAddressOverride || null,
         usdtContractAddress: chainForm.usdtContractAddress || null,
         usdtDecimals: parseInt(chainForm.usdtDecimals) || 6,
+        evmChainId: chainForm.chainType === 'EVM' && chainForm.evmChainId.trim() ? parseInt(chainForm.evmChainId, 10) : null,
+        nativeDecimals: parseInt(chainForm.nativeDecimals, 10) || 18,
       }
       if (editingChain) {
         await adminApi.updateGasChain(editingChain.id, payload)
@@ -1987,6 +2169,9 @@ export default function GasChainsAdminPage() {
                           {c.backendChainId
                             ? <Badge variant="success" size="sm">{c.backendChainId}</Badge>
                             : <Badge variant="default" size="sm">Not Set</Badge>}
+                          {isAddedEvmChain(c) && (
+                            <div className="text-xs text-text-muted mt-0.5">EVM · chain ID {c.evmChainId}</div>
+                          )}
                         </td>
                         <td className="px-3 py-2">
                           <div className="text-sm font-semibold text-text-primary">${c.platformFeeUsdt ?? 0.25} USDT</div>
@@ -2026,6 +2211,9 @@ export default function GasChainsAdminPage() {
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1.5 flex-wrap">
                             <Button size="sm" variant="ghost" onClick={() => openEditChain(c)}>Edit</Button>
+                            {isAddedEvmChain(c) && (
+                              <Button size="sm" variant="ghost" onClick={() => setCheckingChain(c)}>Test</Button>
+                            )}
                             <Button size="sm" variant="ghost" onClick={() => { setTab('tokens'); openAddToken(c.id) }}>
                               + Token
                             </Button>
@@ -2245,6 +2433,14 @@ export default function GasChainsAdminPage() {
       )}
 
       {/* ── Modals ─────────────────────────────────────────────────────────── */}
+      {checkingChain && (
+        <ChainCheckModal
+          chain={checkingChain}
+          isSuperAdmin={isSuperAdmin}
+          onClose={() => setCheckingChain(null)}
+          onChanged={() => void fetchChains()}
+        />
+      )}
       {showChainModal && (
         <ChainModal
           editing={editingChain}

@@ -617,11 +617,19 @@ export async function updateRates(): Promise<void> {
     const activeCoinMap = { ...COINGECKO_IDS }
     try {
       const [dbChains, dbTokens] = await Promise.all([
-        db.gasChainConfig.findMany({ where: { isActive: true, coingeckoId: { not: null } }, select: { symbol: true, coingeckoId: true } }),
+        // Not limited to active chains: a chain an admin is preparing must have a
+        // price BEFORE it can be activated (the activation check requires one).
+        db.gasChainConfig.findMany({ where: { isArchived: false, coingeckoId: { not: null } }, select: { symbol: true, coingeckoId: true, isActive: true } }),
         db.gasTokenConfig.findMany({ where: { isActive: true, coingeckoId: { not: null } }, select: { priceSymbol: true, coingeckoId: true } }),
       ])
+      // Inactive (draft) chains only ADD a symbol nobody prices yet — they must never
+      // override a built-in or live chain's feed (e.g. a draft L2 row with symbol ETH).
       for (const c of dbChains) {
-        if (c.coingeckoId) activeCoinMap[c.symbol.toUpperCase()] = c.coingeckoId
+        const sym = c.symbol.toUpperCase()
+        if (c.coingeckoId && !c.isActive && !(sym in activeCoinMap)) activeCoinMap[sym] = c.coingeckoId
+      }
+      for (const c of dbChains) {
+        if (c.coingeckoId && c.isActive) activeCoinMap[c.symbol.toUpperCase()] = c.coingeckoId
       }
       for (const t of dbTokens) {
         if (t.coingeckoId) activeCoinMap[t.priceSymbol.toUpperCase()] = t.coingeckoId

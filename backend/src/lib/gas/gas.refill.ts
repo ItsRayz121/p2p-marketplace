@@ -29,6 +29,7 @@ import { getHotWalletBalance, getNativeUsdPrice } from './gas.balance'
 import { getTreasuryAddress, sendNativeFromTreasury } from './gas.treasury'
 import { gasWalletIsConfigured, getTronHotWalletAddress, getEvmHotWalletAddress } from './gasWalletService'
 import { getEnabledThresholds, dbChainToId } from './gas.thresholds'
+import { ensureCustomEvmChainsLoaded } from './customEvmChains'
 import { appendLedgerEntry } from './gas.ledger'
 
 // ── Approval mode check ────────────────────────────────────────────────────────
@@ -62,6 +63,7 @@ export async function checkAndQueueRefills(): Promise<{
 
   const thresholds = await getEnabledThresholds()
   const needsApproval = await requiresApproval()
+  await ensureCustomEvmChainsLoaded() // getTreasuryAddress reads the added-chain snapshot
   let queued = 0
   let skipped = 0
   const errors: string[] = []
@@ -84,7 +86,7 @@ export async function checkAndQueueRefills(): Promise<{
 
       // Look up the GasTreasuryWallet row for this chain's family.
       // EVM family is keyed by chain = ETH regardless of which EVM chain we're refilling.
-      const representativeChain = (chainId === 'TRON' ? 'TRON' : 'ETH') as import('@prisma/client').GasChain
+      const representativeChain = (chainId === 'TRON' ? 'TRON' : 'ETH') as import('./gas.chains').GasChain
       const treasuryWallet = await db.gasTreasuryWallet.findUnique({
         where: { chain: representativeChain },
       })

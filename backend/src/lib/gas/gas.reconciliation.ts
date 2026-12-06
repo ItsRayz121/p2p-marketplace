@@ -8,7 +8,7 @@
  *   - stuck_sending           : order in `sending` state for > 30 min
  */
 
-import type { GasChain } from '@prisma/client'
+import type { GasChain } from './gas.chains'
 import { parseEther } from 'viem'
 import { db } from '../prisma'
 import { logger } from '../logger'

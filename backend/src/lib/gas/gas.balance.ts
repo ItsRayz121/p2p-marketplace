@@ -1,5 +1,5 @@
 import type { Chain } from 'viem'
-import { createPublicClient, http, formatEther } from 'viem'
+import { createPublicClient, http, formatUnits } from 'viem'
 import { arbitrum, avalanche, base, bsc, mainnet, opBNB, optimism, polygon } from 'viem/chains'
 import { redis } from '../redis'
 import { env } from '../env'
@@ -9,6 +9,7 @@ import { getWorkingRpcUrlOrPrimary } from './rpcFallback'
 import { getSolanaBalance, checkSolanaRpc } from './solanaWalletService'
 import { getTonBalance, checkTonRpc } from './tonWalletService'
 import { getSuiBalance, checkSuiRpc } from './suiWalletService'
+import { getCustomEvmChain } from './customEvmChains'
 
 // ── RPC health result ─────────────────────────────────────────────────────────
 
@@ -93,7 +94,10 @@ async function readCoinEntry(symbol: string): Promise<CoinEntry> {
 }
 
 export async function getNativeUsdPrice(chain: GasChainId): Promise<number> {
-  const symbol = CHAIN_PRICE_SYMBOL[chain]
+  // Admin-added EVM chains price their native coin by the rate symbol set in the panel
+  // (the rate updater fetches it from the configured CoinGecko id).
+  const symbol = CHAIN_PRICE_SYMBOL[chain] ?? (await getCustomEvmChain(chain))?.priceSymbol
+  if (!symbol) return 0
 
   let entry = await readCoinEntry(symbol)
 
@@ -273,7 +277,7 @@ async function getEvmNativeBalance(
 ): Promise<number> {
   const client = createPublicClient({ chain: viemChain, transport: http(rpcUrl, { timeout: 10_000 }) })
   const balanceWei = await client.getBalance({ address: address as `0x${string}` })
-  return parseFloat(formatEther(balanceWei))
+  return parseFloat(formatUnits(balanceWei, viemChain.nativeCurrency.decimals))
 }
 
 // ── RPC health checks ─────────────────────────────────────────────────────────
@@ -358,7 +362,11 @@ export async function testRpcHealth(chain: GasChainId): Promise<RpcHealthResult>
     case 'SOL':      return checkSolanaRpc()
     case 'TON':      return checkTonRpc()
     case 'SUI':      return checkSuiRpc()
-    default: return { reachable: false, latencyMs: 0, error: `Unsupported chain: ${chain}` }
+    default: {
+      const custom = await getCustomEvmChain(chain)
+      if (custom) return checkEvmWithFallback(custom.viemChain, chain, custom.rpcUrls[0]!)
+      return { reachable: false, latencyMs: 0, error: `Unsupported chain: ${chain}` }
+    }
   }
 }
 
@@ -378,6 +386,10 @@ export async function getHotWalletBalance(chain: GasChainId, address: string): P
     case 'SOL':      return getSolanaBalance(address)
     case 'TON':      return getTonBalance(address)
     case 'SUI':      return getSuiBalance(address)
-    default: throw new Error(`getHotWalletBalance: unsupported chain ${chain}`)
+    default: {
+      const custom = await getCustomEvmChain(chain)
+      if (custom) return getEvmNativeBalance(custom.viemChain, await getWorkingRpcUrlOrPrimary(chain, custom.rpcUrls[0]!), address)
+      throw new Error(`getHotWalletBalance: unsupported chain ${chain}`)
+    }
   }
 }

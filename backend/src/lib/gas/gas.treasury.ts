@@ -8,12 +8,14 @@
  */
 
 import type { Chain } from 'viem'
-import { createWalletClient, http, parseEther } from 'viem'
+import { createWalletClient, http, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from 'viem/chains'
 import { env } from '../env'
 import type { GasChainId } from './gas.chains'
 import { EVM_GAS_CHAINS } from './gas.chains'
+import { getCustomEvmChain, getCustomEvmChainSync } from './customEvmChains'
+import { getWorkingRpcUrl } from './rpcFallback'
 import {
   decryptGasSeed,
   deriveTronPrivateKeyHex,
@@ -29,7 +31,8 @@ import { getHotWalletBalance } from './gas.balance'
 
 export function getTreasuryAddress(chain: GasChainId): string | null {
   if (chain === 'TRON') return getTronTreasuryAddress()
-  if (EVM_GAS_CHAINS.includes(chain)) return getEvmTreasuryAddress()
+  // EVM networks added in the panel share the same EVM treasury key.
+  if (EVM_GAS_CHAINS.includes(chain) || getCustomEvmChainSync(chain)) return getEvmTreasuryAddress()
   return null
 }
 
@@ -93,7 +96,7 @@ async function sendEvmFromTreasury(
     return await client.sendTransaction({
       account,
       to: toAddress as `0x${string}`,
-      value: parseEther(nativeAmount.toString()),
+      value: parseUnits(nativeAmount.toString(), viemChain.nativeCurrency.decimals),
     })
   } finally {
     seed.fill(0)
@@ -119,7 +122,10 @@ export async function sendNativeFromTreasury(
     case 'OP':       return sendEvmFromTreasury(optimism,  env.OPTIMISM_RPC_URL,  toAddress, nativeAmount)
     case 'MATIC':    return sendEvmFromTreasury(polygon,   env.POLYGON_RPC_URL,   toAddress, nativeAmount)
     case 'AVAX':     return sendEvmFromTreasury(avalanche, env.AVALANCHE_RPC_URL, toAddress, nativeAmount)
-    default:
+    default: {
+      const custom = await getCustomEvmChain(chain)
+      if (custom) return sendEvmFromTreasury(custom.viemChain, await getWorkingRpcUrl(chain, custom.rpcUrls[0]!), toAddress, nativeAmount)
       throw new Error(`sendNativeFromTreasury: unsupported chain ${chain}`)
+    }
   }
 }

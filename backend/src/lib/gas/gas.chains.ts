@@ -224,6 +224,13 @@ export const NON_EVM_GAS_CHAINS: GasChainId[] = ['SOL', 'TON', 'SUI']
 // GasChain enum: TRON | BSC | ETH | SOL | MATIC | ARB | BASE | OP | AVAX | TON | SUI
 // GasChainId:    same but 'ETHEREUM' instead of 'ETH'
 
+/**
+ * Chain key stored on every gas table (orders, hot wallets, ledger, refills): a
+ * built-in id ('TRON', 'BSC', 'ETH', ...) or the slug of an EVM chain an admin
+ * added at runtime (e.g. 'PHAROS', see customEvmChains.ts). Plain text in the DB.
+ */
+export type GasChain = string
+
 export type DbGasChain = 'TRON' | 'BSC' | 'ETH' | 'SOL' | 'MATIC' | 'ARB' | 'BASE' | 'OP' | 'AVAX' | 'TON' | 'SUI' | 'APT' | 'OPBNB'
 
 export function toDbChain(chain: GasChainId): DbGasChain {

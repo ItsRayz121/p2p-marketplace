@@ -13,7 +13,7 @@ import { appendLedgerEntry } from '../lib/gas/gas.ledger'
 import { getHotWalletBalance } from '../lib/gas/gas.balance'
 import { fromDbChain } from '../lib/gas/gas.chains'
 import type { GasChainId } from '../lib/gas/gas.chains'
-import type { GasChain } from '@prisma/client'
+import type { GasChain } from '../lib/gas/gas.chains'
 import { env } from '../lib/env'
 
 const args = process.argv.slice(2)

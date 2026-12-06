@@ -3,7 +3,15 @@ import { db } from '../lib/prisma'
 import { deliverGas, describeDeliveryError } from '../lib/gas/gas.delivery'
 import type { DeliveryJournal } from '../lib/gas/gas.delivery'
 import { assessPriorAttempt } from '../lib/gas/gas.attemptSafety'
-import { supportsAttemptJournal } from '../lib/gas/gas.attemptRules'
+import { supportsAttemptJournal as supportsBuiltinAttemptJournal } from '../lib/gas/gas.attemptRules'
+import { isCustomEvmChainSync } from '../lib/gas/customEvmChains'
+
+// Admin-added EVM chains send through the same pre-broadcast journal as the built-in
+// EVM chains (deliverEvmMnemonic), so a pre-journal failure is a provable no-send there too.
+// deliverGas() loads the registry before any failure reaches these checks.
+function supportsAttemptJournal(chain: string): boolean {
+  return supportsBuiltinAttemptJournal(chain) || isCustomEvmChainSync(chain)
+}
 import { logger } from '../lib/logger'
 import { queues } from '../queues/definitions'
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'

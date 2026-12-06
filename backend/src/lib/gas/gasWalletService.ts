@@ -199,7 +199,7 @@ export function getEvmHotWalletAddress(index = HOT_WALLET_INDEX): string | null 
 // ── Multi-hot-wallet selector ─────────────────────────────────────────────────
 
 import { db } from '../prisma'
-import type { GasChain } from '@prisma/client'
+import type { GasChain } from './gas.chains'
 
 /**
  * Select the best hot wallet for delivery on a chain using weighted random selection.

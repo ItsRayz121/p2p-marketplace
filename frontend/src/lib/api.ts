@@ -2582,10 +2582,30 @@ export interface AdminGasChain {
   depositAddressOverride: string | null
   usdtContractAddress: string | null
   usdtDecimals: number
+  /** EIP-155 chain id — set for an EVM network added in the panel (delivers with no code change). */
+  evmChainId: number | null
+  nativeDecimals: number
   createdAt: string
   updatedAt: string
   tokens?: AdminGasToken[]
   _count?: { tokens: number }
+}
+
+export interface GasChainCheckItem {
+  key: string
+  label: string
+  ok: boolean
+  blocking: boolean
+  detail: string
+}
+
+export interface GasChainCheckResult {
+  ok: boolean
+  chainKey: string | null
+  symbol: string
+  hotWalletAddress: string | null
+  nativeBalance: number | null
+  items: GasChainCheckItem[]
 }
 
 export interface AdminGasToken {
@@ -3519,6 +3539,10 @@ export const adminApi = {
     apiRequest<AdminGasChain>(`/admin/gas/chains/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteGasChain: (id: string) =>
     apiRequest<void>(`/admin/gas/chains/${id}`, { method: 'DELETE' }),
+  checkGasChain: (id: string) =>
+    apiRequest<GasChainCheckResult>(`/admin/gas/chains/${id}/check`, { method: 'POST' }),
+  setupGasChainHotWallet: (id: string) =>
+    apiRequest<{ id: string; address: string; isActive: boolean }>(`/admin/gas/chains/${id}/setup-hot-wallet`, { method: 'POST' }),
   toggleGasChainVisibility: (id: string, isVisibleToUsers: boolean) =>
     apiRequest<AdminGasChain>(`/admin/gas/chains/${id}`, { method: 'PATCH', body: JSON.stringify({ isVisibleToUsers }) }),
   archiveGasChain: (id: string, isArchived: boolean) =>

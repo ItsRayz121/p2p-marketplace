@@ -134,8 +134,18 @@ export function orderByRpcHealth(urls: string[]): string[] {
   return [...urls.filter((u) => !isCoolingDown(u)), ...urls.filter((u) => isCoolingDown(u))]
 }
 
+// Extra candidate lists supplied at runtime (admin-added EVM chains register their
+// configured RPC list here — see customEvmChains.ts). Kept as a hook so this module
+// stays free of DB imports.
+type RuntimeRpcProvider = (chain: string) => string[] | null
+let runtimeRpcProvider: RuntimeRpcProvider | null = null
+export function setRuntimeRpcProvider(fn: RuntimeRpcProvider | null): void {
+  runtimeRpcProvider = fn
+}
+
 function candidateUrls(chain: GasChainId, primaryUrl?: string): string[] {
-  const ordered = [primaryUrl, ...getExtraRpcUrls(chain), ...(FALLBACK_RPCS[chain] ?? [])].filter(
+  const runtime = FALLBACK_RPCS[chain] ? [] : (runtimeRpcProvider?.(chain) ?? [])
+  const ordered = [primaryUrl, ...getExtraRpcUrls(chain), ...(FALLBACK_RPCS[chain] ?? []), ...runtime].filter(
     (u): u is string => typeof u === 'string' && u.length > 0,
   )
   return [...new Set(ordered)]

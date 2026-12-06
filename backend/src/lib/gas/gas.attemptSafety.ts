@@ -7,6 +7,7 @@ import {
   classifyPriorAttempt, describePriorAttempt,
   type ObservedTxState, type PriorAttemptVerdict,
 } from './gas.attemptRules'
+import { ensureCustomEvmChainsLoaded } from './customEvmChains'
 
 export interface PriorAttemptAssessment {
   verdict: PriorAttemptVerdict
@@ -25,6 +26,7 @@ export async function assessPriorAttempt(order: OrderFacts): Promise<PriorAttemp
   const txHash = order.unconfirmedDeliveryTxHash
   if (!txHash) return { verdict: 'none', txHash: null, detail: describePriorAttempt('none') }
 
+  await ensureCustomEvmChainsLoaded() // isEvmGasChain reads the admin-added chain snapshot
   const evm = isEvmGasChain(order.chain)
 
   // EVM proof input: read the sender's CONFIRMED tx count FIRST, then the tx status — if our
