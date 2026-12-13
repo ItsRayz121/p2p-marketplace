@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Eye, EyeOff } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type WalletStatus = Awaited<ReturnType<typeof adminApi.getWalletStatus>>
 
@@ -253,6 +254,14 @@ export default function WalletPage() {
         <PageHeader
           title="Platform Wallet Status"
           subtitle={<>Deposit addresses, hot wallet health, and gas order summary</>}
+          hint={
+            <Hint kind="info" title="Notes">
+              <p>Deposit addresses are where users send payment. Private keys are never shown.</p>
+              <p>Hot wallet balances come from the last blockchain check and can be up to 30 minutes old.</p>
+              <p>With the mnemonic system active, EVM deposit addresses are derived automatically: no env var needed for BSC or ETH. To override one, set its env var in Railway or add a DB entry on the Config page.</p>
+              <p>Gas order counts refresh on page load; use Refresh for the latest.</p>
+            </Hint>
+          }
         />
         <Button variant="secondary" size="sm" onClick={fetchData}>Refresh</Button>
       </div>
@@ -281,11 +290,12 @@ export default function WalletPage() {
           )}
         </div>
       ) : (
-        <div className="rounded-xl border border-warning/20 bg-warning/5 px-5 py-4">
-          <p className="text-warning font-semibold text-sm">Mnemonic wallet system not configured</p>
-          <p className="text-xs text-text-muted mt-1">
-            Running in legacy mode — using GAS_WALLET_PRIVATE_KEY_* env vars.
-            Set GAS_MASTER_KEY + GAS_SEED_CIPHERTEXT in Railway to enable the mnemonic system.
+        <div className="rounded-xl border border-warning/20 bg-warning/5 px-5 py-3">
+          <p className="text-warning font-semibold text-sm">
+            Mnemonic wallet system not configured
+            <Hint kind="issue" className="ml-1.5" title="Legacy wallet mode" issueKey="wallet:legacy-mode" fix={<>Set <code>GAS_MASTER_KEY</code> and <code>GAS_SEED_CIPHERTEXT</code> in Railway.</>}>
+              Running in legacy mode with <code>GAS_WALLET_PRIVATE_KEY_*</code> env vars.
+            </Hint>
           </p>
         </div>
       )}
@@ -456,15 +466,6 @@ export default function WalletPage() {
         )}
       </div>
 
-      {/* Section 4: Info panel */}
-      <div className="bg-surface rounded-xl border border-border px-5 py-4 text-xs text-text-muted space-y-1">
-        <p className="font-semibold text-text-secondary text-sm mb-2">Notes</p>
-        <p>• Deposit addresses shown here are what users send payment to. Private keys are never shown.</p>
-        <p>• Hot wallet balances are cached from the last blockchain check (up to 30 min stale).</p>
-        <p>• When the mnemonic system is active, EVM deposit addresses are derived automatically. No env var required for BSC / ETH.</p>
-        <p>• To override a derived address, set the corresponding ENV var in Railway or add a DB entry via the Config page.</p>
-        <p>• Gas order counts refresh on page load. Click Refresh to get the latest.</p>
-      </div>
     </div>
   )
 }

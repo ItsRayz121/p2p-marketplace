@@ -241,10 +241,12 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
 
   return (
     <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-1">Withdrawal Destination (Your External Wallet)</h2>
-      <p className="text-xs text-text-muted mb-3">
-        Funds are withdrawn from the hot wallet to <strong>these</strong> addresses. Set the wallet you control for each network. {isSuperAdmin ? '' : 'Only a super-admin can change these.'}
-      </p>
+      <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-1">
+        Withdrawal Destination (Your External Wallet)
+        <Hint className="ml-1.5" title="Withdrawal destination">Revenue is withdrawn from the hot wallet to these addresses. Set a wallet you control for each network.</Hint>
+      </h2>
+      {!isSuperAdmin && <p className="text-xs text-text-muted mb-3">Only a super-admin can change these.</p>}
+      <div className={isSuperAdmin ? 'mb-3' : ''} />
       {err && <p className="text-xs text-red-600 dark:text-red-400 mb-2">{err}</p>}
       <div className="space-y-3">
         {families.map(family => {
@@ -510,10 +512,14 @@ export default function PlatformRevenuePage() {
 
       {/* Withdraw to external wallet */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-1">Withdraw Platform Revenue to External Wallet</h2>
-        <p className="text-xs text-text-muted mb-3">
-          &ldquo;Available&rdquo; = on-chain balance − funds owed to users − pending user withdrawals. Only this platform-owned headroom can be withdrawn.
-        </p>
+        <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">
+          Withdraw Platform Revenue to External Wallet
+          <Hint kind="info" className="ml-1.5" title="How withdrawing works">
+            <p>The hot wallet holds both user balances and platform revenue. <strong>Available</strong> = on-chain balance − funds owed to users − pending user withdrawals, so only platform-owned funds can be withdrawn.</p>
+            <p><strong>Withdraw →</strong> sends that amount on-chain to the destination above and records it only after on-chain confirmation.</p>
+            <p>TRON (TRC20) and other non-EVM/Aptos networks are withdrawn manually for now.</p>
+          </Hint>
+        </h2>
         {!wConfig ? (
           <p className="text-sm text-text-muted">Loading balances…</p>
         ) : withdrawable.length === 0 ? (
@@ -735,13 +741,6 @@ export default function PlatformRevenuePage() {
         )}
       </div>
 
-      {/* Info box */}
-      <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 text-xs text-blue-700 dark:text-blue-300 space-y-1">
-        <p className="font-semibold text-blue-800 dark:text-blue-300">How it works</p>
-        <p>The hot wallet holds both user balances and platform revenue (gas-order payments + withdrawal fees). The <strong>Available</strong> figure subtracts everything owed to users and every pending user withdrawal, so only platform-owned funds can ever be withdrawn.</p>
-        <p>Clicking <strong>Withdraw →</strong> sends that amount on-chain to the external wallet you configured above, and waits for on-chain confirmation before recording it.</p>
-        <p>TRON (TRC20) and other non-EVM/Aptos networks are withdrawn manually for now.</p>
-      </div>
 
       {/* Withdraw confirmation modal */}
       {withdrawModal && (

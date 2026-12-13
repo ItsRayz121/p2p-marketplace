@@ -190,8 +190,10 @@ function Inner() {
 
       <section id="programs" className="scroll-mt-4 overflow-hidden rounded-xl border border-border bg-surface shadow-card">
         <div className="border-b border-border px-4 py-3">
-          <h2 className="text-sm font-semibold text-text-primary">Programs</h2>
-          <p className="text-xs text-text-muted">Different programs fund rewards differently — they are separate on purpose and only compared on cost and contribution here.</p>
+          <h2 className="text-sm font-semibold text-text-primary">
+            Programs
+            <Hint className="ml-1.5" title="Programs">Each program funds rewards differently, so they stay separate and are only compared here on cost and contribution.</Hint>
+          </h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

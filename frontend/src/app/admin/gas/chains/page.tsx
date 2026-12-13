@@ -1414,10 +1414,10 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   return (
     <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
       <div className="px-5 py-4 border-b border-border">
-        <h2 className="text-sm font-semibold text-text-primary">Wallet Withdrawal Fees</h2>
-        <p className="text-xs text-text-muted mt-0.5">
-          Fees charged when users withdraw from their platform wallet. Shown as a breakdown (Gas Fee + Platform Fee) in the withdrawal modal.
-        </p>
+        <h2 className="text-sm font-semibold text-text-primary">
+          Wallet Withdrawal Fees
+          <Hint className="ml-1.5" title="Wallet withdrawal fees">Charged when users withdraw from their platform wallet. Users see it split into Gas Fee + Platform Fee in the withdrawal window.</Hint>
+        </h2>
       </div>
 
       {msg && (
@@ -1600,11 +1600,11 @@ function NonEvmSetupPanel({
   return (
     <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
       <div className="px-5 py-4 border-b border-border">
-        <h3 className="text-sm font-semibold text-text-primary">Non-EVM Hot Wallet Setup</h3>
-        <p className="text-xs text-text-muted mt-0.5">
-          SOL, TON, and SUI require a hot wallet DB row derived from your mnemonic before they can be activated.
-          Seed → Fund → Activate, then set the chain to Active.
-        </p>
+        <h3 className="text-sm font-semibold text-text-primary">
+          Non-EVM Hot Wallet Setup
+          <Hint className="ml-1.5" title="Non-EVM hot wallets">SOL, TON and SUI need a hot wallet derived from your mnemonic before they can be activated.</Hint>
+        </h3>
+        <p className="text-xs text-text-muted mt-0.5">Seed → Fund → Activate, then set the chain to Active.</p>
       </div>
       <div className="divide-y divide-border">
         {nonEvmChains.map((chain) => {
@@ -1638,7 +1638,7 @@ function NonEvmSetupPanel({
                 )}
                 {!wallet && !loading && (
                   <p className="text-xs text-text-muted mt-0.5">
-                    No hot wallet yet. Seed to derive address from your mnemonic, fund it with {bid}, then activate.
+                    No hot wallet yet.
                   </p>
                 )}
                 {wallet && !wallet.isActive && (

@@ -34,7 +34,7 @@ Rules: UI-only changes keep the same payloads and API calls. Marketing pages (ho
 | 3 | CTM user pages + light pass on public pages | done |
 | 4 | Admin shell, page headers, analytics | done |
 | 5 | Admin queues: KYC, disputes, appeals, trades, transactions, ad review, ratings, users, user detail | done |
-| 6 | Admin gas and finance: gas ops, payment orders, treasury, reconciliation, chains, promotions and codes, affiliates, referrals | todo |
+| 6 | Admin gas and finance: gas ops, payment orders, treasury, reconciliation, chains, promotions and codes, affiliates, referrals | done |
 | 7 | Admin settings pages: config, settings, logos, announcements, blog editor, tasks, makers, airdrop | todo |
 
 ## Bugs found in the audit (Phase 1)
@@ -66,3 +66,4 @@ Admin config (42 paragraphs, 24 full-width number inputs, raw flag names, inline
 - 2026-12-13: Phase 3 landed. CTM user pages already met the rules (no hidden-text candidates, no sideways scroll at any width; verified 10 CTM pages and 7 public pages at 375/768/1440). Levels "Rank perks" table (30 px too wide on phones) is now cards on phones. Marketing copy left visible as agreed.
 - 2026-12-13: Phase 4 landed. 47 admin page headers use the shared PageHeader: 27 long intros (including raw feature-switch names) moved behind a ? icon, 20 short or live lines (counts, status) kept as the one subtitle. Admin dashboard and 2FA banner untouched as agreed. Tab bars on Promotions, Affiliates, Tasks, Settings and User detail use ScrollTabs (edge fade, active tab scrolled into view).
 - 2026-12-13: Phase 5 landed. Every admin table (all phases) now restacks into labelled cards below 1024 px through `.admin-tables` CSS + `AdminTableLabels` (labels copied from column headers; markup and handlers unchanged; opt out with `data-no-stack`). Admin dropdowns can no longer push past the screen. Appeals card header and Support header buttons wrap on phones. Transactions summary note moved behind an i icon. Verification now also measures the admin scroll column: 222 admin page/width checks, all pass after these fixes.
+- 2026-12-13: Phase 6 landed. Platform Revenue: three explanation blocks and the "How it works" box folded into ? / i icons. Platform Wallet: Notes panel into the header i icon; legacy wallet mode is an amber ! with the fix and "Noted". Gas Chains and Promotions section notes behind ? icons. Free Gas real-funds warning kept visible on purpose (shown right before a money-moving action).
