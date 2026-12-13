@@ -1,13 +1,13 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { adminApi } from '@/lib/api'
+import { adminApi, ApiError } from '@/lib/api'
 import { chainDisplayName } from '@/lib/chainDisplayName'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { TokenChainLogo } from '@/components/ui/TokenChainLogo'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { ErrorState, isNotFoundError } from '@/components/ui/ErrorState'
+import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
@@ -42,7 +42,8 @@ export default function HotWalletDetailPage() {
     try {
       setData(await adminApi.getHotWalletTokens(chain))
     } catch (e: unknown) {
-      setMissing(isNotFoundError(e))
+      // Only 404 means "not set up"; a 403 is a permission problem and shows its own message.
+      setMissing(e instanceof ApiError && e.status === 404)
       setError(e instanceof Error ? e.message : 'Failed to load wallet balances')
     } finally {
       setLoading(false); setRefreshing(false)

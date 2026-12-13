@@ -30,7 +30,7 @@ const SHOW_CARDS = { md: 'md:hidden', lg: 'lg:hidden' } as const
 const MIN_WIDTH = { md: 768, lg: 1024 } as const
 
 /** 'table' | 'cards' once mounted; null before (render both). Without matchMedia: table. */
-function useView(breakpoint: 'md' | 'lg'): 'table' | 'cards' | null {
+export function useView(breakpoint: 'md' | 'lg'): 'table' | 'cards' | null {
   const [view, setView] = useState<'table' | 'cards' | null>(null)
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') { setView('table'); return }

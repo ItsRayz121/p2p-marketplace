@@ -1638,7 +1638,7 @@ function NonEvmSetupPanel({
                 )}
                 {!wallet && !loading && (
                   <p className="text-xs text-text-muted mt-0.5">
-                    No hot wallet yet.
+                    No hot wallet yet. Seed it, then fund it with {bid}.
                   </p>
                 )}
                 {wallet && !wallet.isActive && (

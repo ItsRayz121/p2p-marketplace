@@ -6,6 +6,7 @@ import { ATTENTION_TEXT } from '@/lib/portfolio/importText'
 import { formatDecimal, formatQuantity } from '@/lib/portfolio/format'
 import { EventForm } from './EventForm'
 import { Pager } from './Pager'
+import { useView } from '@/components/ui/ResponsiveTable'
 
 export const EXCLUDED_PAGE_SIZE = 25
 
@@ -96,6 +97,25 @@ export function ExcludedTradesView({ load, onRecord, onRecordBatch, onBack, back
   const problems = report?.results.filter((r) => r.outcome === 'failed' || r.outcome === 'skipped') ?? []
   const failedIds = report?.results.filter((r) => r.outcome === 'failed').map((r) => r.tradeId) ?? []
 
+  const view = useView('lg')
+  const actionCell = (t: ExcludedTrade) => (
+    <>
+    {t.recorded ? (
+      <span className="text-xs text-text-muted">Recorded by you</span>
+    ) : t.canRecord ? (
+      <button
+        type="button" className="text-primary font-medium hover:underline"
+        onClick={() => { setDone(null); setReport(null); setConfirming(null); setRecording(t.tradeId) }}
+        aria-label={`Record trade ${t.tradeRef} by hand`}
+      >
+        Record it
+      </button>
+    ) : (
+      <span className="text-xs text-text-muted">{t.reason === 'in_progress' ? 'Not finished yet' : 'Cannot be recorded'}</span>
+    )}
+    </>
+  )
+
   return (
     <div className="space-y-4">
       <button ref={backRef} type="button" onClick={onBack} className="text-sm font-medium text-primary hover:underline">← Back to review</button>
@@ -172,7 +192,8 @@ export function ExcludedTradesView({ load, onRecord, onRecordBatch, onBack, back
             </div>
           )}
 
-          <div className="bg-surface shadow-card rounded-xl border border-border overflow-x-auto">
+          {view !== 'cards' && (
+          <div className={`bg-surface shadow-card rounded-xl border border-border overflow-x-auto ${view === null ? 'hidden lg:block' : ''}`}>
             <table className="w-full text-sm">
               <caption className="sr-only">RupChain trades that were left out of automatic tracking</caption>
               <thead>
@@ -202,7 +223,7 @@ export function ExcludedTradesView({ load, onRecord, onRecordBatch, onBack, back
                         )}
                       </td>
                     )}
-                    <td className="px-3 py-2 whitespace-nowrap">{t.tradeRef}</td>
+                    <td className="px-3 py-2">{t.tradeRef}</td>
                     <td className="px-3 py-2 break-words max-w-[10rem]">{t.tokenName}</td>
                     <td className="px-3 py-2">{t.side === 'BUY' ? 'Bought' : 'Sold'}</td>
                     <td className="px-3 py-2 text-right">{formatQuantity(t.quantity)}</td>
@@ -210,25 +231,48 @@ export function ExcludedTradesView({ load, onRecord, onRecordBatch, onBack, back
                     <td className="px-3 py-2 whitespace-nowrap">{t.date ? new Date(t.date).toLocaleDateString() : '—'}</td>
                     <td className="px-3 py-2 text-xs text-text-secondary max-w-[14rem]">{ATTENTION_TEXT[t.reason]}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-right">
-                      {t.recorded ? (
-                        <span className="text-xs text-text-muted">Recorded by you</span>
-                      ) : t.canRecord ? (
-                        <button
-                          type="button" className="text-primary font-medium hover:underline"
-                          onClick={() => { setDone(null); setReport(null); setConfirming(null); setRecording(t.tradeId) }}
-                          aria-label={`Record trade ${t.tradeRef} by hand`}
-                        >
-                          Record it
-                        </button>
-                      ) : (
-                        <span className="text-xs text-text-muted">{t.reason === 'in_progress' ? 'Not finished yet' : 'Cannot be recorded'}</span>
-                      )}
+                      {actionCell(t)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          )}
+          {view !== 'table' && (
+          // Phones: one card per trade. Select-all sits above the list.
+          <div className={`space-y-2 ${view === null ? 'lg:hidden' : ''}`}>
+            {onRecordBatch && recordable.length > 0 && (
+              <label className="flex min-h-[44px] items-center gap-2 px-1 text-sm text-text-primary">
+                <input type="checkbox" checked={allOnPageSelected} onChange={togglePage} />
+                Select all trades on this page
+              </label>
+            )}
+            <ul className="space-y-2" aria-label="RupChain trades that were left out of automatic tracking">
+              {page.items.map((t) => (
+                <li key={t.tradeId} className="rounded-xl border border-border bg-surface p-3 text-sm">
+                  <div className="mb-2 flex items-center gap-2 font-medium text-text-primary">
+                    {onRecordBatch && t.canRecord && !t.recorded && (
+                      <input type="checkbox" aria-label={`Select trade ${t.tradeRef}`} checked={selected.has(t.tradeId)} onChange={() => toggle(t.tradeId)} />
+                    )}
+                    <span className="min-w-0 break-words">{t.tradeRef} · {t.side === 'BUY' ? 'Bought' : 'Sold'} {t.tokenName}</span>
+                  </div>
+                  <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                    <dt className="text-xs text-text-muted">Quantity</dt>
+                    <dd className="min-w-0 break-words text-right text-text-primary">{formatQuantity(t.quantity)}</dd>
+                    <dt className="text-xs text-text-muted">Amount</dt>
+                    <dd className="min-w-0 break-words text-right text-text-primary">{t.consideration === null ? 'Not shown' : `${formatDecimal(t.consideration)} ${t.quote ?? currency}`}</dd>
+                    <dt className="text-xs text-text-muted">Date</dt>
+                    <dd className="min-w-0 break-words text-right text-text-primary">{t.date ? new Date(t.date).toLocaleDateString() : '—'}</dd>
+                    <dt className="text-xs text-text-muted">Why it was left out</dt>
+                    <dd className="min-w-0 break-words text-right text-xs text-text-secondary">{ATTENTION_TEXT[t.reason]}</dd>
+                  </dl>
+                  <div className="mt-3 flex justify-end border-t border-border pt-3">{actionCell(t)}</div>
+                </li>
+              ))}
+            </ul>
+          </div>
+          )}
 
           <Pager offset={offset} pageSize={EXCLUDED_PAGE_SIZE} total={page.total} onChange={(o) => { setRecording(null); setOffset(o) }} />
         </>

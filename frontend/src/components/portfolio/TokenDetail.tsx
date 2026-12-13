@@ -16,7 +16,7 @@ import { EventForm } from './EventForm'
 import { InfoTip } from './InfoTip'
 import { ListingInterestBlock } from './ListingInterestBlock'
 import { TokenMonogram } from './TokenMonogram'
-import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
+import { ResponsiveTable, useView } from '@/components/ui/ResponsiveTable'
 
 export type StartWith = 'price' | 'buy' | 'sell' | 'opening' | 'history'
 
@@ -206,10 +206,10 @@ function EarlierHistory({ assetId, assetName, load }: { assetId: string; assetNa
                 columns={[
                   { key: 'date', header: 'Date', className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{new Date(ev.occurredAt).toLocaleString()}</span> },
                   { key: 'type', header: 'Type', primary: true, className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{TYPE_LABEL[ev.type]} <span className="text-xs text-text-muted">· {originName(ev)}</span></span> },
-                  { key: 'qty', header: 'Quantity', align: 'right', cell: (ev) => formatQuantity(ev.quantity) },
+                  { key: 'qty', header: 'Quantity', align: 'right', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{formatQuantity(ev.quantity)}</span> },
                   {
                     key: 'amount', header: 'Amount', align: 'right',
-                    cell: (ev) => (ev.type === 'OPENING' ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded') : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`),
+                    cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{ev.type === 'OPENING' ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded') : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}</span>,
                   },
                 ]}
               />
@@ -320,6 +320,112 @@ export function TokenDetail(p: TokenDetailProps) {
 
   const editTarget = mode.name === 'edit' ? events?.find((e) => e.id === mode.eventId) : undefined
   const sourceOk = asset.sourceUrl ? parseSourceUrl(asset.sourceUrl).ok : false
+
+  const entriesView = useView('lg')
+  // One renderer per cell, shared by the table (tablets and up) and the phone cards.
+  const typeCell = (ev: PortfolioEvent) => (
+    <>
+      {typeName(ev)} <span className="text-xs text-text-muted no-underline">· {originName(ev)}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
+      {ev.voided && (
+        <span className="block text-xs text-amber-800 no-underline" style={{ textDecoration: 'none' }}>
+          Not counted: {VOID_TEXT[ev.voidReason ?? ''] ?? 'it no longer qualifies'}
+        </span>
+      )}
+    </>
+  )
+  const amountCell = (ev: PortfolioEvent) => (
+    <>
+      {ev.type === 'OPENING'
+        ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded')
+        : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}
+      {ev.fxRate !== null && ev.type !== 'OPENING' && (
+        <span className="block text-xs text-text-muted">
+          @ {formatDecimal(ev.fxRate)} PKR/USDT{ev.fxSource === 'manual' ? ' (entered by you)' : ''}
+        </span>
+      )}
+    </>
+  )
+  const feeText = (ev: PortfolioEvent) => (ev.fee && !isZeroAmount(ev.fee) ? `${formatDecimal(ev.fee)} ${ev.quote}` : '—')
+  const actionsCell = (ev: PortfolioEvent) => (
+    <>
+    {ev.source !== 'manual' || ev.archived ? (
+      <span className="text-xs text-text-muted">Read-only</span>
+    ) : confirmDelete === ev.id ? (
+      <span className="inline-flex flex-col items-end gap-1">
+        {(() => {
+          const extra = newlyOversold(events ?? [], { remove: ev.id })
+          return extra === '0' ? null : (
+            <span role="alert" className="block max-w-[16rem] whitespace-normal text-left text-xs text-amber-800">
+              Removing this leaves {formatQuantity(extra)} units sold beyond what your history shows, so no profit would be counted for them.
+            </span>
+          )
+        })()}
+        <span className="inline-flex gap-2">
+          <button
+            type="button" className="text-danger font-medium hover:underline"
+            onClick={async () => {
+              setActionError(null)
+              try { await p.onDeleteEvent(asset.id, ev.id); setConfirmDelete(null); setHistoryOpen(null); await reload() }
+              catch (e) { setConfirmDelete(null); setActionError(e instanceof Error ? e.message : 'Could not remove this entry.') }
+            }}
+          >
+            Confirm remove
+          </button>
+          <button type="button" className="text-text-muted hover:underline" onClick={() => setConfirmDelete(null)}>Keep</button>
+        </span>
+      </span>
+    ) : (
+      <span className="inline-flex gap-3">
+        {p.onUpdateEvent && !archived && (
+          <button
+            type="button" className="text-primary font-medium hover:underline"
+            onClick={() => setMode({ name: 'edit', eventId: ev.id })}
+            aria-label={`Edit ${TYPE_LABEL[ev.type]} entry from ${new Date(ev.occurredAt).toLocaleDateString()}`}
+          >
+            Edit
+          </button>
+        )}
+        {p.loadHistory && ev.editedAt && (
+          <button
+            type="button" className="text-text-muted hover:underline" aria-expanded={historyOpen === ev.id}
+            onClick={async () => {
+              if (historyOpen === ev.id) { setHistoryOpen(null); return }
+              setHistoryOpen(ev.id); setRevisions(null); setRevisionError(null)
+              try { setRevisions(await p.loadHistory!(asset.id, ev.id)) }
+              catch (e) { setRevisionError(e instanceof Error ? e.message : 'Could not load the history.') }
+            }}
+          >
+            History
+          </button>
+        )}
+        <button type="button" className="text-text-muted hover:text-danger hover:underline" onClick={() => setConfirmDelete(ev.id)} aria-label={`Remove ${TYPE_LABEL[ev.type]} entry from ${new Date(ev.occurredAt).toLocaleDateString()}`}>
+          Remove
+        </button>
+      </span>
+    )}
+    </>
+  )
+  const revisionsPanel = () => (
+    <>
+      <p className="text-xs font-semibold text-text-primary mb-1">Earlier versions of this entry</p>
+      {revisionError ? (
+        <p role="alert" className="text-xs text-danger">{revisionError}</p>
+      ) : revisions === null ? (
+        <p role="status" className="text-xs text-text-muted">Loading…</p>
+      ) : revisions.length === 0 ? (
+        <p className="text-xs text-text-muted">No earlier versions.</p>
+      ) : (
+        <ul className="space-y-1">
+          {revisions.map((r) => (
+            <li key={r.id} className="text-xs text-text-secondary">
+              <span className="text-text-muted">{new Date(r.changedAt).toLocaleString()}, {r.action === 'delete' ? 'removed' : 'corrected'}: </span>
+              {describeBefore(r.before)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
 
   return (
     <div ref={rootRef} className="space-y-4">
@@ -539,7 +645,9 @@ export function TokenDetail(p: TokenDetailProps) {
         ) : events.length === 0 ? (
           <p className="text-sm text-text-muted">No entries yet.</p>
         ) : (
-          <div className="bg-surface shadow-card rounded-xl border border-border overflow-x-auto">
+          <>
+          {entriesView !== 'cards' && (
+          <div className={`bg-surface shadow-card rounded-xl border border-border overflow-x-auto ${entriesView === null ? 'hidden lg:block' : ''}`}>
             <table className="w-full text-sm">
               <caption className="sr-only">Entries you recorded for {asset.name}</caption>
               <thead>
@@ -557,107 +665,17 @@ export function TokenDetail(p: TokenDetailProps) {
                 {newestFirst(events).map((ev) => (
                   <Fragment key={ev.id}>
                   <tr>
-                    <td className="px-3 py-2 whitespace-nowrap">{new Date(ev.occurredAt).toLocaleString()}</td>
-                    <td className={`px-3 py-2 whitespace-nowrap ${ev.voided ? 'text-text-muted line-through' : ''}`}>
-                      {typeName(ev)} <span className="text-xs text-text-muted no-underline">· {originName(ev)}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
-                      {ev.voided && (
-                        <span className="block text-xs text-amber-800 no-underline" style={{ textDecoration: 'none' }}>
-                          Not counted: {VOID_TEXT[ev.voidReason ?? ''] ?? 'it no longer qualifies'}
-                        </span>
-                      )}
-                    </td>
+                    <td className="px-3 py-2">{new Date(ev.occurredAt).toLocaleString()}</td>
+                    <td className={`px-3 py-2 whitespace-nowrap ${ev.voided ? 'text-text-muted line-through' : ''}`}>{typeCell(ev)}</td>
                     <td className="px-3 py-2 text-right">{formatQuantity(ev.quantity)}</td>
-                    <td className="px-3 py-2 text-right">
-                      {ev.type === 'OPENING'
-                        ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded')
-                        : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}
-                      {ev.fxRate !== null && ev.type !== 'OPENING' && (
-                        <span className="block text-xs text-text-muted">
-                          @ {formatDecimal(ev.fxRate)} PKR/USDT{ev.fxSource === 'manual' ? ' (entered by you)' : ''}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right">{ev.fee && !isZeroAmount(ev.fee) ? `${formatDecimal(ev.fee)} ${ev.quote}` : '—'}</td>
+                    <td className="px-3 py-2 text-right">{amountCell(ev)}</td>
+                    <td className="px-3 py-2 text-right">{feeText(ev)}</td>
                     <td className="px-3 py-2 break-words max-w-[12rem]">{ev.note ?? ''}</td>
-                    <td className="px-3 py-2 whitespace-nowrap text-right">
-                      {ev.source !== 'manual' || ev.archived ? (
-                        <span className="text-xs text-text-muted">Read-only</span>
-                      ) : confirmDelete === ev.id ? (
-                        <span className="inline-flex flex-col items-end gap-1">
-                          {(() => {
-                            const extra = newlyOversold(events, { remove: ev.id })
-                            return extra === '0' ? null : (
-                              <span role="alert" className="block max-w-[16rem] whitespace-normal text-left text-xs text-amber-800">
-                                Removing this leaves {formatQuantity(extra)} units sold beyond what your history shows, so no profit would be counted for them.
-                              </span>
-                            )
-                          })()}
-                          <span className="inline-flex gap-2">
-                            <button
-                              type="button" className="text-danger font-medium hover:underline"
-                              onClick={async () => {
-                                setActionError(null)
-                                try { await p.onDeleteEvent(asset.id, ev.id); setConfirmDelete(null); setHistoryOpen(null); await reload() }
-                                catch (e) { setConfirmDelete(null); setActionError(e instanceof Error ? e.message : 'Could not remove this entry.') }
-                              }}
-                            >
-                              Confirm remove
-                            </button>
-                            <button type="button" className="text-text-muted hover:underline" onClick={() => setConfirmDelete(null)}>Keep</button>
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex gap-3">
-                          {p.onUpdateEvent && !archived && (
-                            <button
-                              type="button" className="text-primary font-medium hover:underline"
-                              onClick={() => setMode({ name: 'edit', eventId: ev.id })}
-                              aria-label={`Edit ${TYPE_LABEL[ev.type]} entry from ${new Date(ev.occurredAt).toLocaleDateString()}`}
-                            >
-                              Edit
-                            </button>
-                          )}
-                          {p.loadHistory && ev.editedAt && (
-                            <button
-                              type="button" className="text-text-muted hover:underline" aria-expanded={historyOpen === ev.id}
-                              onClick={async () => {
-                                if (historyOpen === ev.id) { setHistoryOpen(null); return }
-                                setHistoryOpen(ev.id); setRevisions(null); setRevisionError(null)
-                                try { setRevisions(await p.loadHistory!(asset.id, ev.id)) }
-                                catch (e) { setRevisionError(e instanceof Error ? e.message : 'Could not load the history.') }
-                              }}
-                            >
-                              History
-                            </button>
-                          )}
-                          <button type="button" className="text-text-muted hover:text-danger hover:underline" onClick={() => setConfirmDelete(ev.id)} aria-label={`Remove ${TYPE_LABEL[ev.type]} entry from ${new Date(ev.occurredAt).toLocaleDateString()}`}>
-                            Remove
-                          </button>
-                        </span>
-                      )}
-                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-right">{actionsCell(ev)}</td>
                   </tr>
                   {historyOpen === ev.id && (
                     <tr>
-                      <td colSpan={7} className="px-3 py-2 bg-surface-hover/40">
-                        <p className="text-xs font-semibold text-text-primary mb-1">Earlier versions of this entry</p>
-                        {revisionError ? (
-                          <p role="alert" className="text-xs text-danger">{revisionError}</p>
-                        ) : revisions === null ? (
-                          <p role="status" className="text-xs text-text-muted">Loading…</p>
-                        ) : revisions.length === 0 ? (
-                          <p className="text-xs text-text-muted">No earlier versions.</p>
-                        ) : (
-                          <ul className="space-y-1">
-                            {revisions.map((r) => (
-                              <li key={r.id} className="text-xs text-text-secondary">
-                                <span className="text-text-muted">{new Date(r.changedAt).toLocaleString()}, {r.action === 'delete' ? 'removed' : 'corrected'}: </span>
-                                {describeBefore(r.before)}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
+                      <td colSpan={7} className="px-3 py-2 bg-surface-hover/40">{revisionsPanel()}</td>
                     </tr>
                   )}
                   </Fragment>
@@ -665,6 +683,36 @@ export function TokenDetail(p: TokenDetailProps) {
               </tbody>
             </table>
           </div>
+          )}
+          {entriesView !== 'table' && (
+          // Phones: one card per entry, every field labelled, actions in the footer.
+          <ul className={`space-y-2 ${entriesView === null ? 'lg:hidden' : ''}`} aria-label={`Entries you recorded for ${asset.name}`}>
+            {newestFirst(events).map((ev) => (
+              <li key={ev.id} className="rounded-xl border border-border bg-surface p-3 text-sm">
+                <div className={`mb-2 min-w-0 break-words font-medium text-text-primary ${ev.voided ? 'text-text-muted line-through' : ''}`}>{typeCell(ev)}</div>
+                <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                  <dt className="text-xs text-text-muted">Date</dt>
+                  <dd className="min-w-0 break-words text-right text-text-primary">{new Date(ev.occurredAt).toLocaleString()}</dd>
+                  <dt className="text-xs text-text-muted">Quantity</dt>
+                  <dd className="min-w-0 break-words text-right text-text-primary">{formatQuantity(ev.quantity)}</dd>
+                  <dt className="text-xs text-text-muted">Amount</dt>
+                  <dd className="min-w-0 break-words text-right text-text-primary">{amountCell(ev)}</dd>
+                  <dt className="text-xs text-text-muted">Fee</dt>
+                  <dd className="min-w-0 break-words text-right text-text-primary">{feeText(ev)}</dd>
+                  {ev.note && (
+                    <>
+                      <dt className="text-xs text-text-muted">Note</dt>
+                      <dd className="min-w-0 break-words text-right text-text-primary">{ev.note}</dd>
+                    </>
+                  )}
+                </dl>
+                <div className="mt-3 flex justify-end border-t border-border pt-3">{actionsCell(ev)}</div>
+                {historyOpen === ev.id && <div className="mt-2 rounded-lg bg-surface-hover/40 p-2">{revisionsPanel()}</div>}
+              </li>
+            ))}
+          </ul>
+          )}
+          </>
         )}
         {hasRecords && <p className="sr-only">A token with records can be archived but not deleted, so your history is never lost.</p>}
       </section>

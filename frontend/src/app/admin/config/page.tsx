@@ -937,16 +937,14 @@ export default function ConfigPage() {
                 </p>
               </div>
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <FieldGrid cols={2}>
-                <Field label="Pay + upload window (minutes)" hint="PKR / exchange orders expire for good if no proof is uploaded in this time. 30 recommended (5 to 120)">
-                  <input className={inputCls} type="number" min="5" max="120" value={manualPayMin} onChange={(e) => setManualPayMin(e.target.value)} />
-                </Field>
-                <Field label="Review window after upload (hours)" hint="Once proof is uploaded the order stays open this long for you to verify it, even while you are offline">
-                  <input className={inputCls} type="number" min="1" max="168" value={manualReviewHrs} onChange={(e) => setManualReviewHrs(e.target.value)} />
-                </Field>
-              </FieldGrid>
-            </div>
+            <FieldGrid cols={2}>
+              <Field label="Pay + upload window (minutes)" hint="PKR / exchange orders expire for good if no proof is uploaded in this time. 30 recommended (5 to 120)">
+                <input className={inputCls} type="number" min="5" max="120" value={manualPayMin} onChange={(e) => setManualPayMin(e.target.value)} />
+              </Field>
+              <Field label="Review window after upload (hours)" hint="Once proof is uploaded the order stays open this long for you to verify it, even while you are offline">
+                <input className={inputCls} type="number" min="1" max="168" value={manualReviewHrs} onChange={(e) => setManualReviewHrs(e.target.value)} />
+              </Field>
+            </FieldGrid>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Offline from" hint="Platform timezone">
                 <input className={inputCls} type="time" value={mvOffStart} onChange={(e) => setMvOffStart(e.target.value)} />
@@ -994,16 +992,14 @@ export default function ConfigPage() {
             <Field label="Visible to (emails)" hint="Comma-separated test accounts. Type * to open it to everyone.">
               <input className={inputCls} value={shareEmails} onChange={(e) => setShareEmails(e.target.value)} placeholder="fazalelahi057@gmail.com" />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <FieldGrid cols={2}>
-                <Field label="Minimum discount (%)" hint="Most rewards land near this">
-                  <input className={inputCls} type="number" min="1" max="100" value={shareMin} onChange={(e) => setShareMin(e.target.value)} />
-                </Field>
-                <Field label="Maximum discount (%)" hint="Rare: about 3% of draws land within 2 points of it">
-                  <input className={inputCls} type="number" min="1" max="100" value={shareMax} onChange={(e) => setShareMax(e.target.value)} />
-                </Field>
-              </FieldGrid>
-            </div>
+            <FieldGrid cols={2}>
+              <Field label="Minimum discount (%)" hint="Most rewards land near this">
+                <input className={inputCls} type="number" min="1" max="100" value={shareMin} onChange={(e) => setShareMin(e.target.value)} />
+              </Field>
+              <Field label="Maximum discount (%)" hint="Rare: about 3% of draws land within 2 points of it">
+                <input className={inputCls} type="number" min="1" max="100" value={shareMax} onChange={(e) => setShareMax(e.target.value)} />
+              </Field>
+            </FieldGrid>
             <Field label="Offer window (hours)" hint="How long after delivery the share offer (and its countdown) stays open">
               <input className={inputCls} type="number" min="0.25" step="0.25" max="720" value={shareWindow} onChange={(e) => setShareWindow(e.target.value)} />
             </Field>
