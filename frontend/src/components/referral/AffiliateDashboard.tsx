@@ -8,6 +8,7 @@ import { usePolling } from '@/hooks/usePolling'
 import { buildReferralLinks } from '@/lib/telegram'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { LoadingState } from '@/components/ui/LoadingState'
+import { Hint } from '@/components/ui/Hint'
 
 const usd = (n: number) => `$${n.toFixed(2)}`
 
@@ -52,10 +53,13 @@ function TierCard({ d }: { d: AffiliateDashboardData }) {
 
       {standard ? (
         <div className="rounded-lg border border-border bg-surface p-3 text-xs text-text-secondary">
-          Approved affiliates start at <strong>{tiers[0]?.pct}%</strong> and can climb to <strong>{tiers[tiers.length - 1]?.pct}%</strong> as their referrals place more orders.
+          <span className="inline-flex items-center gap-1.5">
+            Affiliates earn {tiers[0]?.pct}% to {tiers[tiers.length - 1]?.pct}%.
+            <Hint kind="info" title="Affiliate tiers">Approved affiliates start at {tiers[0]?.pct}% of our fee and move up to {tiers[tiers.length - 1]?.pct}% as their referrals place more orders.</Hint>
+          </span>
           {d.affiliateStatus === 'pending'
             ? ' Your application is being reviewed.'
-            : d.affiliateStatus === 'rejected' ? ' Your last application was not approved. You can apply again below.' : ' Apply below to become an affiliate.'}
+            : d.affiliateStatus === 'rejected' ? ' Your last application was not approved. You can apply again below.' : ' Apply below.'}
         </div>
       ) : (
         <>

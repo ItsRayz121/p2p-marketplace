@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+'use client'
+import { useEffect, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
@@ -6,6 +7,9 @@ import { cn } from '@/lib/utils'
  * Every column shows on the card too (label: value), so phones lose nothing.
  * Mark one column `primary` to use it as the card heading, and `actions` for buttons
  * that go in the card footer.
+ *
+ * First paint renders both views and CSS shows the right one (no layout shift). After
+ * mount only the matching view stays in the DOM, so screen readers and tests see one copy.
  */
 export interface Column<T> {
   key: string
@@ -23,6 +27,21 @@ export interface Column<T> {
 
 const SHOW_TABLE = { md: 'hidden md:block', lg: 'hidden lg:block' } as const
 const SHOW_CARDS = { md: 'md:hidden', lg: 'lg:hidden' } as const
+const MIN_WIDTH = { md: 768, lg: 1024 } as const
+
+/** 'table' | 'cards' once mounted; null before (render both). Without matchMedia: table. */
+function useView(breakpoint: 'md' | 'lg'): 'table' | 'cards' | null {
+  const [view, setView] = useState<'table' | 'cards' | null>(null)
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') { setView('table'); return }
+    const mq = window.matchMedia(`(min-width: ${MIN_WIDTH[breakpoint]}px)`)
+    const update = () => setView(mq.matches ? 'table' : 'cards')
+    update()
+    mq.addEventListener?.('change', update)
+    return () => mq.removeEventListener?.('change', update)
+  }, [breakpoint])
+  return view
+}
 
 export function ResponsiveTable<T>({
   rows,
@@ -44,6 +63,7 @@ export function ResponsiveTable<T>({
   className?: string
   caption?: string
 }) {
+  const view = useView(breakpoint)
   if (rows.length === 0 && empty) return <>{empty}</>
   const primary = columns.find((c) => c.primary)
   const actions = columns.filter((c) => c.actions)
@@ -52,6 +72,7 @@ export function ResponsiveTable<T>({
 
   return (
     <div className={className}>
+      {view !== 'cards' && (
       <div className={cn(SHOW_TABLE[breakpoint], 'overflow-x-auto')}>
         <table className="w-full text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
@@ -77,7 +98,9 @@ export function ResponsiveTable<T>({
           </tbody>
         </table>
       </div>
+      )}
 
+      {view !== 'table' && (
       <ul className={cn(SHOW_CARDS[breakpoint], 'space-y-2')}>
         {rows.map((r, i) => (
           <li
@@ -102,6 +125,7 @@ export function ResponsiveTable<T>({
           </li>
         ))}
       </ul>
+      )}
     </div>
   )
 }

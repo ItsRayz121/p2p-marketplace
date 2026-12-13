@@ -16,6 +16,7 @@ import { Clock, ShieldCheck, ShieldPlus } from 'lucide-react'
 import { TraderLevelCard } from '@/components/ui/TraderLevelCard'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import Link from 'next/link'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -606,7 +607,7 @@ export default function KycPage() {
                 </ul>
               </div>
             </div>
-            <p className="text-xs text-text-muted">Ensure photos are well-lit and all text is readable.</p>
+            <p className="text-xs text-text-muted">Use clear, well-lit photos where all text is readable.</p>
           </div>
 
           <h2 className="text-base font-semibold text-text-primary">Start with Level 1</h2>
@@ -625,9 +626,14 @@ export default function KycPage() {
               <ul className="text-sm text-text-secondary space-y-2 mb-4 flex-1">
                 <li className="flex gap-2"><span className="text-text-muted">+</span> WhatsApp number + your community link</li>
                 <li className="flex gap-2"><span className="text-text-muted">+</span> Optional: video, socials, trusted reference</li>
-                <li className="flex gap-2"><span className="text-text-muted">+</span> Daily limit: PKR 200,000</li>
+                {enhancedDailyLimit !== null && (
+                  <li className="flex gap-2"><span className="text-text-muted">+</span> Daily limit: PKR {enhancedDailyLimit.toLocaleString('en-US')}</li>
+                )}
               </ul>
-              <p className="text-xs text-text-muted">Needed only to post ads. Tick &ldquo;I also want to post ads&rdquo; while doing Level 1, or come back and do it later: your ID and selfie are reused.</p>
+              <p className="text-xs text-text-muted">
+                Needed only to post ads.
+                <Hint className="ml-1.5" title="Getting Level 2">Tick &ldquo;I also want to post ads&rdquo; while doing Level 1, or come back later. Your ID and selfie from Level 1 are reused.</Hint>
+              </p>
             </div>
           </div>
         </div>

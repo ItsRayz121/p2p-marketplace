@@ -22,6 +22,7 @@ import { toast } from '@/lib/toast'
 import { Lock, Camera, Mail, Send, Check, Download, Heart, HelpCircle, Users } from 'lucide-react'
 import { SUPPORT_EMAIL, openSupportEmail } from '@/lib/contact'
 import { openInstallPrompt, isRunningStandalone } from '@/lib/installApp'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
@@ -190,9 +191,9 @@ function ProfileTab() {
           <div className="bg-surface border border-border rounded-xl px-5 py-4 flex items-start gap-3">
             <Lock size={16} className="text-text-muted flex-shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="text-sm font-medium text-text-primary">Public profile — KYC required</p>
-              <p className="text-xs text-text-muted mt-0.5">
-                Your profile is private by default. Complete KYC verification to optionally show your trade history and social links on a public trader profile.
+              <p className="text-sm font-medium text-text-primary">
+                Public profile: KYC required
+                <Hint className="ml-1.5" title="Public profile">Your profile is private by default. After KYC you can choose to show your trade history and social links on a public trader page.</Hint>
               </p>
               <Link href="/kyc" className="text-xs font-medium text-primary hover:underline mt-1.5 inline-block">
                 Start KYC verification →

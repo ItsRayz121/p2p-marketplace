@@ -6,6 +6,7 @@ import { D } from '@/lib/portfolio/engine/decimal'
 import { formatDecimal, formatQuantity, isZeroAmount } from '@/lib/portfolio/format'
 import { VOID_TEXT } from '@/lib/portfolio/importText'
 import { Pager } from './Pager'
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 
 export const HISTORY_PAGE_SIZE = 25
 const SEARCH_DELAY_MS = 300
@@ -106,56 +107,44 @@ export function TransactionHistory({
         <p className="text-sm text-text-muted">{filtered ? 'Nothing matches these filters.' : 'No transactions yet.'}</p>
       ) : (
         <>
-          <div className="bg-surface shadow-card rounded-xl border border-border overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">Your recorded transactions across all tokens</caption>
-              <thead>
-                <tr className="text-left text-xs text-text-muted border-b border-border">
-                  <th scope="col" className="px-3 py-2 font-medium">Date</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Token</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Type</th>
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Quantity</th>
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Unit price</th>
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Fee</th>
-                  <th scope="col" className="px-3 py-2 font-medium text-right">Total</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Source</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {page.items.map((e) => {
-                  const unit = unitPrice(e)
-                  const total = totalValue(e)
-                  return (
-                    <tr key={e.id}>
-                      <td className="px-3 py-2 whitespace-nowrap">{new Date(e.occurredAt).toLocaleDateString()}</td>
-                      <td className="px-3 py-2 break-words max-w-[10rem]">
-                        <button type="button" className="text-primary hover:underline text-left" onClick={() => onOpenToken(e.assetId)}>{e.assetName}</button>
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">{TYPE_LABEL[e.type]}</td>
-                      <td className="px-3 py-2 text-right">{formatQuantity(e.quantity)}</td>
-                      <td className="px-3 py-2 text-right">{unit === null ? '—' : `${unit} ${e.quote}`}</td>
-                      <td className="px-3 py-2 text-right">{e.fee && !isZeroAmount(e.fee) ? `${formatDecimal(e.fee)} ${e.quote}` : '—'}</td>
-                      <td className="px-3 py-2 text-right">
-                        {total === null ? <span className="text-text-muted">Cost not recorded</span> : `${formatDecimal(total)} ${e.quote}`}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {e.source !== 'manual' ? 'RupChain trade' : 'Entered by me'}
-                        {e.priceBasis && <span className="block text-xs text-text-muted">{e.priceBasis === 'platform' ? 'RupChain price' : 'Price I got'}</span>}
-                      </td>
-                      <td className="px-3 py-2 text-xs">
-                        {e.voided
-                          ? <span className="text-amber-800">Not counted: {VOID_TEXT[e.voidReason ?? ''] ?? 'it no longer qualifies'}</span>
-                          : e.archived
-                            ? <span className="text-text-secondary" title="From before tracking started. Kept for the record; what you held then is carried forward as your opening holdings.">Earlier history</span>
-                            : <span className="text-text-secondary">Counted</span>}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            className="rounded-xl border border-border bg-surface shadow-card max-md:border-0 max-md:bg-transparent max-md:shadow-none"
+            caption="Your recorded transactions across all tokens"
+            rows={page.items}
+            rowKey={(e) => e.id}
+            columns={[
+              { key: 'date', header: 'Date', cell: (e) => new Date(e.occurredAt).toLocaleDateString(), className: 'whitespace-nowrap' },
+              {
+                key: 'token', header: 'Token', primary: true, className: 'break-words max-w-[10rem]',
+                cell: (e) => <button type="button" className="text-primary hover:underline text-left" onClick={() => onOpenToken(e.assetId)}>{e.assetName}</button>,
+              },
+              { key: 'type', header: 'Type', cell: (e) => TYPE_LABEL[e.type], className: 'whitespace-nowrap' },
+              { key: 'qty', header: 'Quantity', align: 'right', cell: (e) => formatQuantity(e.quantity) },
+              { key: 'unit', header: 'Unit price', align: 'right', cell: (e) => { const unit = unitPrice(e); return unit === null ? '—' : `${unit} ${e.quote}` } },
+              { key: 'fee', header: 'Fee', align: 'right', cell: (e) => (e.fee && !isZeroAmount(e.fee) ? `${formatDecimal(e.fee)} ${e.quote}` : '—') },
+              {
+                key: 'total', header: 'Total', align: 'right',
+                cell: (e) => { const total = totalValue(e); return total === null ? <span className="text-text-muted">Cost not recorded</span> : `${formatDecimal(total)} ${e.quote}` },
+              },
+              {
+                key: 'source', header: 'Source', className: 'whitespace-nowrap',
+                cell: (e) => (
+                  <>
+                    {e.source !== 'manual' ? 'RupChain trade' : 'Entered by me'}
+                    {e.priceBasis && <span className="block text-xs text-text-muted">{e.priceBasis === 'platform' ? 'RupChain price' : 'Price I got'}</span>}
+                  </>
+                ),
+              },
+              {
+                key: 'status', header: 'Status', className: 'text-xs',
+                cell: (e) => e.voided
+                  ? <span className="text-amber-800">Not counted: {VOID_TEXT[e.voidReason ?? ''] ?? 'it no longer qualifies'}</span>
+                  : e.archived
+                    ? <span className="text-text-secondary" title="From before tracking started. Kept for the record; what you held then is carried forward as your opening holdings.">Earlier history</span>
+                    : <span className="text-text-secondary">Counted</span>,
+              },
+            ]}
+          />
           <Pager offset={offset} pageSize={HISTORY_PAGE_SIZE} total={page.total} onChange={setOffset} />
         </>
       )}

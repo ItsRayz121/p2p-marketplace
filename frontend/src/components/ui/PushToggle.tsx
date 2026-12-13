@@ -4,6 +4,7 @@ import { subscribeToPush, savePushSubscription, unsubscribeFromPush } from '@/li
 import { analytics } from '@/lib/analytics'
 import { isTelegramMiniApp } from '@/lib/telegram'
 import { Button } from './Button'
+import { Hint } from '@/components/ui/Hint'
 
 type PushState = 'loading' | 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
 
@@ -71,7 +72,10 @@ export function PushToggle() {
   )
   if (state === 'denied') return (
     <p className="text-sm text-text-muted">
-      Push notifications are blocked. Enable them in your browser settings to receive trade alerts.
+      Push notifications are blocked
+      <Hint className="ml-1.5" kind="issue" title="Push is blocked" issueKey="push:denied" fix="Allow notifications for this site in your browser settings, then reload the page.">
+        Your browser is blocking notifications from RupChain, so trade alerts can&apos;t reach this device.
+      </Hint>
     </p>
   )
   if (state === 'subscribed') return (

@@ -28,9 +28,10 @@ export function PageHeader({
       {back}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-56">
-          <h1 className="flex items-center gap-2 text-xl font-bold text-text-primary sm:text-2xl">
-            <span className="min-w-0 break-words">{title}</span>
-            {hint}
+          {/* Inline, so a wrapped title keeps its hint icon right after the last word. */}
+          <h1 className="break-words text-xl font-bold text-text-primary sm:text-2xl">
+            {title}
+            {hint && <span className="ml-2 inline-flex align-middle">{hint}</span>}
           </h1>
           {subtitle && <p className="mt-0.5 text-sm text-text-muted">{subtitle}</p>}
         </div>

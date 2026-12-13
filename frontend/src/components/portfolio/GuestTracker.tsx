@@ -6,6 +6,7 @@ import { openStore } from '@/lib/portfolio/local/idb'
 import { createLocalTracker, type LocalTracker } from '@/lib/portfolio/local/localApi'
 import { PortfolioPanel } from './PortfolioPanel'
 import { GuestBackupTools } from './GuestBackupTools'
+import { Hint } from '@/components/ui/Hint'
 
 export const GUEST_DB = 'rupchain-portfolio-guest'
 
@@ -47,9 +48,12 @@ export function GuestTracker() {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl font-bold text-text-primary">Local portfolio tracker</h1>
-        <p role="note" className="rounded-xl border border-border bg-surface p-4 text-sm text-text-secondary">
-          No account needed. Everything you record here stays in this browser: nothing is uploaded, and nothing about it is sent to RupChain. It is an estimate based only on what you type in, not verified ownership.
+        <h1 className="text-2xl font-bold text-text-primary">
+          Local portfolio tracker
+          <Hint className="ml-1.5" title="How this tracker works">No account needed. Nothing you record here is sent to RupChain. Values are worked out only from what you type in.</Hint>
+        </h1>
+        <p role="note" className="text-sm text-text-secondary">
+          Everything stays in this browser: nothing is uploaded. An estimate, not verified ownership.
         </p>
         {!tracker.persistent && (
           <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800">
@@ -64,10 +68,10 @@ export function GuestTracker() {
       </div>
 
       <section aria-labelledby="guest-rate-h" className="rounded-xl border border-border bg-surface p-4 space-y-2">
-        <h2 id="guest-rate-h" className="text-sm font-semibold text-text-primary">Current USDT/PKR rate (optional)</h2>
-        <p className="text-xs text-text-muted">
-          Used only to show prices you enter in the other currency, and stored on this device. You type it in; nothing is looked up. Entries dated today use it automatically; for older entries, type the rate for their date when you record them.
-        </p>
+        <h2 id="guest-rate-h" className="text-sm font-semibold text-text-primary">
+          Current USDT/PKR rate (optional)
+          <Hint className="ml-1.5" title="USDT/PKR rate">Used only to show prices you enter in the other currency, and kept on this device. Nothing is looked up. Entries dated today use it; for older entries, type the rate for their date when you record them.</Hint>
+        </h2>
         <div className="flex flex-wrap gap-2 items-center">
           <label htmlFor="guest-rate" className="sr-only">Current USDT/PKR rate</label>
           <input

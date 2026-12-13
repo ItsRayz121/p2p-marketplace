@@ -6,6 +6,7 @@ import type { ActiveHoursSettings } from '@/lib/api'
 import { Button } from '@/components/ui/Button'
 import { toast } from '@/lib/toast'
 import { TimezoneSelect } from '@/components/ui/TimezoneSelect'
+import { Hint } from '@/components/ui/Hint'
 
 const inputCls = 'w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40'
 
@@ -54,11 +55,11 @@ export function ActiveHoursCard() {
     <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold text-text-primary">Active hours</h3>
-          <p className="text-sm text-text-muted mt-1">
-            Set the hours you are available. Outside them your ads stay visible but show you as offline and nobody can start a trade.
-            The same hours apply to your affiliate activity.
-          </p>
+          <h3 className="text-base font-semibold text-text-primary">
+            Active hours
+            <Hint className="ml-1.5" title="Active hours">Outside these hours your ads stay visible but show you as offline, and nobody can start a trade with you. The same hours apply to your affiliate activity.</Hint>
+          </h3>
+          <p className="text-sm text-text-muted mt-1">When people can start trades with you.</p>
         </div>
         <label className="relative inline-flex flex-shrink-0 cursor-pointer items-center">
           <input type="checkbox" className="peer sr-only" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} aria-label="Enable active hours" />

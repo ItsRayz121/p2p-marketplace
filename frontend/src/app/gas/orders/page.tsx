@@ -170,7 +170,7 @@ function OrderRow({ order }: { order: GasHistoryOrder }) {
       <div className="min-w-0">
         <p className="text-xs text-text-muted">{date}</p>
         <p className="text-sm font-mono font-medium text-text-primary truncate">{order.orderRef}</p>
-        <p className="text-xs text-text-muted truncate">{order.toAddress}</p>
+        <p className="text-xs text-text-muted truncate" title={order.toAddress}>{order.toAddress}</p>
       </div>
       <div className="flex flex-col items-end gap-1 flex-shrink-0">
         {order.deliveryTxHash && (
@@ -209,7 +209,7 @@ function OrderRow({ order }: { order: GasHistoryOrder }) {
       <div className="min-w-0">
         <p className="text-xs text-text-muted">{date}</p>
         <p className="text-sm font-mono font-medium text-text-primary truncate">{order.orderRef}</p>
-        <p className="text-xs text-text-muted truncate">{order.toAddress}</p>
+        <p className="text-xs text-text-muted truncate" title={order.toAddress}>{order.toAddress}</p>
       </div>
 
       {/* Chain + tier */}

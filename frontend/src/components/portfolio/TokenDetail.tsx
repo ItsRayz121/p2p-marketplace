@@ -16,6 +16,7 @@ import { EventForm } from './EventForm'
 import { InfoTip } from './InfoTip'
 import { ListingInterestBlock } from './ListingInterestBlock'
 import { TokenMonogram } from './TokenMonogram'
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 
 export type StartWith = 'price' | 'buy' | 'sell' | 'opening' | 'history'
 
@@ -197,27 +198,21 @@ function EarlierHistory({ assetId, assetName, load }: { assetId: string; assetNa
             : rows === null ? <p role="status" className="text-sm text-text-muted">Loading…</p>
             : rows.length === 0 ? <p className="text-sm text-text-muted">No earlier entries.</p>
             : (
-              <div className="bg-surface shadow-card rounded-xl border border-border overflow-x-auto">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">Earlier entries for {assetName}</caption>
-                  <thead><tr className="text-left text-xs text-text-muted border-b border-border">
-                    <th scope="col" className="px-3 py-2 font-medium">Date</th><th scope="col" className="px-3 py-2 font-medium">Type</th>
-                    <th scope="col" className="px-3 py-2 font-medium text-right">Quantity</th><th scope="col" className="px-3 py-2 font-medium text-right">Amount</th>
-                  </tr></thead>
-                  <tbody className="divide-y divide-border">
-                    {[...rows].reverse().map((ev) => (
-                      <tr key={ev.id} className={ev.voided ? 'text-text-muted' : ''}>
-                        <td className="px-3 py-2 whitespace-nowrap">{new Date(ev.occurredAt).toLocaleString()}</td>
-                        <td className="px-3 py-2 whitespace-nowrap">{TYPE_LABEL[ev.type]} <span className="text-xs text-text-muted">· {originName(ev)}</span></td>
-                        <td className="px-3 py-2 text-right">{formatQuantity(ev.quantity)}</td>
-                        <td className="px-3 py-2 text-right">
-                          {ev.type === 'OPENING' ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded') : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ResponsiveTable
+                className="rounded-xl border border-border bg-surface shadow-card max-md:border-0 max-md:bg-transparent max-md:shadow-none"
+                caption={`Earlier entries for ${assetName}`}
+                rows={[...rows].reverse()}
+                rowKey={(ev) => ev.id}
+                columns={[
+                  { key: 'date', header: 'Date', className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{new Date(ev.occurredAt).toLocaleString()}</span> },
+                  { key: 'type', header: 'Type', primary: true, className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{TYPE_LABEL[ev.type]} <span className="text-xs text-text-muted">· {originName(ev)}</span></span> },
+                  { key: 'qty', header: 'Quantity', align: 'right', cell: (ev) => formatQuantity(ev.quantity) },
+                  {
+                    key: 'amount', header: 'Amount', align: 'right',
+                    cell: (ev) => (ev.type === 'OPENING' ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded') : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`),
+                  },
+                ]}
+              />
             )}
         </div>
       )}

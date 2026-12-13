@@ -11,6 +11,7 @@ import { CopyButton } from '@/components/ui/CopyButton'
 import { promoGiveawayApi, type PromoGiveaway, type PromoTask } from '@/lib/promoGiveaway'
 import { PromoEntriesManager } from '@/components/referral/PromoEntriesManager'
 import { Gift, Plus, Trash2, X, ChevronDown } from 'lucide-react'
+import { Hint } from '@/components/ui/Hint'
 
 interface DraftTask { id: string; label: string; url: string; required: boolean }
 
@@ -64,8 +65,8 @@ export function CommunityGiveaways() {
       {open && (
         <div className="border-t border-border p-4 space-y-4">
           <p className="text-xs text-text-muted">
-            Run a giveaway for your audience: set tasks (follow your channel, join Telegram…), collect winners&apos;
-            wallet addresses, and export them as CSV to send rewards yourself. No platform funds are used.
+            Collect winners for your own giveaway.
+            <Hint className="ml-1.5" title="Community giveaways">Set tasks (follow your channel, join your Telegram), collect winners&apos; wallet addresses and export them as CSV. You send the rewards yourself: no platform funds are used.</Hint>
           </p>
 
           {eligible ? (

@@ -172,7 +172,7 @@ function UsdtAdsTab() {
         )
       ) : (
         <>
-          <div className="hidden md:block bg-surface shadow-card border border-border rounded-xl overflow-hidden">
+          <div className="hidden lg:block bg-surface shadow-card border border-border rounded-xl overflow-hidden">
             <table className="w-full">
               <thead className="bg-surface border-b border-border">
                 <tr>
@@ -235,7 +235,7 @@ function UsdtAdsTab() {
             </table>
           </div>
 
-          <div className="md:hidden space-y-3">
+          <div className="lg:hidden space-y-3">
             {ads.map((ad) => (
               <div key={ad.id} className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
                 <div className="flex items-center justify-between">

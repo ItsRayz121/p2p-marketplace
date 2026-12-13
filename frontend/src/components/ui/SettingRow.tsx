@@ -28,9 +28,9 @@ export function SettingRow({
   return (
     <div className={cn(stack ? 'space-y-1.5' : 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2', className)}>
       <div className="min-w-0 flex-1 basis-48">
-        <div className="flex items-center gap-1.5">
+        <div>
           <Label {...(htmlFor ? { htmlFor } : {})} className="text-sm font-medium text-text-primary">{label}</Label>
-          {hint}
+          {hint && <span className="ml-1.5 inline-flex align-middle">{hint}</span>}
         </div>
         {description && <p className="mt-0.5 text-xs text-text-muted">{description}</p>}
       </div>

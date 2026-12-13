@@ -30,7 +30,7 @@ Rules: UI-only changes keep the same payloads and API calls. Marketing pages (ho
 | # | Area | Status |
 |---|---|---|
 | 1 | Shared components, keyboard fix, audit bugs below | done |
-| 2 | User app: dashboard, marketplace, trade, orders, wallet, my ads, settings, referral, notifications, KYC, tracker | todo |
+| 2 | User app: dashboard, marketplace, trade, orders, wallet, my ads, settings, referral, notifications, KYC, tracker | done |
 | 3 | CTM user pages + light pass on public pages | todo |
 | 4 | Admin shell, page headers, analytics | todo |
 | 5 | Admin queues: KYC, disputes, appeals, trades, transactions, ad review, ratings, users, user detail | todo |
@@ -62,3 +62,4 @@ Admin config (42 paragraphs, 24 full-width number inputs, raw flag names, inline
 ## Progress log
 - 2026-12-13: audit done, plan approved.
 - 2026-12-13: Phase 1 landed. Shared components in `frontend/src/components/ui/` (Hint, PageHeader, Section, SettingRow + FieldGrid + ButtonRow, ResponsiveTable, ScrollTabs), `humanize()` in `lib/fmt.ts`, keyboard fix (`lib/keepFocusVisible.ts` + viewport). All audit bugs above fixed; admin config sections now use `Section`. Remaining raw statuses not caught by the sweep (CTM trades, gas overview, review inbox) get fixed with their pages in phases 5 and 6.
+- 2026-12-13: Phase 2 landed. Wallet, settings, active hours, referral, affiliate, giveaways, push, KYC and tracker explanations moved behind ?, i and ! icons (tracker privacy promises stay visible on purpose; trade-room safety warnings stay visible on purpose). My Ads shows cards below 1024 px; portfolio transaction history and earlier-entries tables are cards on phones. KYC Level 2 card shows the configured daily limit instead of a fixed PKR 200,000. Full names, emails and addresses that truncate now show in full on hover/long-press. Left for later: TokenDetail entries table (inline edit history rows) and Excluded trades table (select-all header) still scroll inside their own box on phones.

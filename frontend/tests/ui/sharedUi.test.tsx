@@ -76,20 +76,32 @@ describe('Section', () => {
 })
 
 describe('ResponsiveTable', () => {
-  it('renders every column in both the table and the card list', () => {
-    const rows = [{ id: 'a', name: 'Order 1', status: 'paid' }]
-    render(
-      <ResponsiveTable
-        rows={rows}
-        rowKey={(r) => r.id}
-        columns={[
-          { key: 'name', header: 'Name', cell: (r) => r.name, primary: true },
-          { key: 'status', header: 'Status', cell: (r) => r.status },
-        ]}
-      />,
-    )
-    expect(screen.getAllByText('Order 1')).toHaveLength(2)
-    expect(screen.getAllByText('paid')).toHaveLength(2)
+  const rows = [{ id: 'a', name: 'Order 1', status: 'paid' }]
+  const table = () => (
+    <ResponsiveTable
+      rows={rows}
+      rowKey={(r) => r.id}
+      columns={[
+        { key: 'name', header: 'Name', cell: (r) => r.name, primary: true },
+        { key: 'status', header: 'Status', cell: (r) => r.status },
+      ]}
+    />
+  )
+  const stubWidth = (wide: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener() {}, removeEventListener() {} }))
+
+  it('wide screen: one real table', () => {
+    stubWidth(true)
+    render(table())
     expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.getAllByText('Order 1')).toHaveLength(1)
+  })
+
+  it('phone: cards with every field labelled, no table', () => {
+    stubWidth(false)
+    render(table())
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByText('Order 1')).toBeInTheDocument()
+    expect(screen.getByText('Status')).toBeInTheDocument()
+    expect(screen.getByText('paid')).toBeInTheDocument()
   })
 })

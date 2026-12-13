@@ -239,7 +239,7 @@ export default function Navbar() {
                         avatarUrl={user.avatarUrl}
                         size="sm"
                       />
-                      <span className="hidden sm:block text-sm font-medium text-text-primary max-w-[120px] truncate">
+                      <span className="hidden sm:block text-sm font-medium text-text-primary max-w-[120px] truncate" title={user.fullName || user.username || user.email}>
                         {user.fullName || user.username || user.email}
                       </span>
                       <ChevronDown className="w-3.5 h-3.5 text-text-muted hidden sm:block" aria-hidden />
@@ -255,7 +255,7 @@ export default function Navbar() {
                       {/* User info header */}
                       <div className="px-3 py-2 border-b border-border">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="text-sm font-semibold text-text-primary truncate">
+                          <p className="text-sm font-semibold text-text-primary truncate" title={user.fullName || user.username || undefined}>
                             {user.fullName || user.username || 'No username'}
                           </p>
                           {kycBadge && (
@@ -265,7 +265,7 @@ export default function Navbar() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-text-muted truncate mt-0.5">{user.email}</p>
+                        <p className="text-xs text-text-muted truncate mt-0.5" title={user.email}>{user.email}</p>
                       </div>
 
                       {dropdownItems.map(({ href, Icon, label, group, badge }, i) => (

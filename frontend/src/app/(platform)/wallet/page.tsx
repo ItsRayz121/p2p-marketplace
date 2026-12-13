@@ -35,6 +35,7 @@ import { BankSelect } from '@/components/ui/BankSelect'
 import { validateAddressForNetwork } from '@/lib/addressValidation'
 import { ArrowUpDown, Lock, Clock, AlertTriangle, Pencil, Eye, EyeOff, Trash2, Share2 } from 'lucide-react'
 import { toast } from '@/lib/toast'
+import { Hint } from '@/components/ui/Hint'
 import { makerApi } from '@/lib/makerApi'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -669,10 +670,13 @@ function TrustedAddressesSection({ twoFaEnabled }: { twoFaEnabled: boolean }) {
     <section className="space-y-3">
       <div>
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-base font-semibold text-text-primary">Trusted Withdrawal Addresses</h2>
+          <h2 className="text-base font-semibold text-text-primary">
+            Trusted Withdrawal Addresses
+            <Hint className="ml-1.5" kind="info" title="Trusted addresses">Withdrawals to an address on this list skip the &ldquo;new wallet&rdquo; risk check. A newly added address can be used after 24 hours.</Hint>
+          </h2>
           <Button size="sm" className="flex-shrink-0 whitespace-nowrap" onClick={() => setShowForm((v) => !v)}>{showForm ? 'Cancel' : '+ Add'}</Button>
         </div>
-        <p className="text-xs text-text-muted mt-1">Whitelisted addresses skip the NEW_WALLET risk flag. New addresses have a 24h activation delay.</p>
+        <p className="text-xs text-text-muted mt-1">New addresses work 24 hours after you add them.</p>
       </div>
 
       {showForm && (
@@ -1446,12 +1450,14 @@ function SavedDeliveryAddressesSection() {
     <section>
       <div className="mb-3">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-base font-semibold text-text-primary">Saved Delivery Addresses</h2>
+          <h2 className="text-base font-semibold text-text-primary">
+            Saved Delivery Addresses
+            <Hint className="ml-1.5" title="Saved delivery addresses">Your wallet addresses, exchange UIDs and community-token accounts. Pick one when you start a trade instead of typing it again.</Hint>
+          </h2>
           {!showForm && (
             <Button size="sm" variant="secondary" className="flex-shrink-0 whitespace-nowrap" onClick={() => { setForm((f) => ({ ...f, tokenSymbol: ctmTokens[0]?.symbol ?? '' })); setShowForm(true) }}>+ Add Address</Button>
           )}
         </div>
-        <p className="text-xs text-text-muted mt-1">Your wallet addresses, exchange UIDs and community-token accounts — auto-fill when starting a trade</p>
       </div>
 
       {showForm && (
@@ -1621,7 +1627,6 @@ function SavedDeliveryAddressesSection() {
       ) : addresses.length === 0 ? (
         <div className="bg-surface shadow-card border border-border rounded-xl px-4 py-8 text-center">
           <p className="text-sm text-text-muted">No saved addresses yet.</p>
-          <p className="text-xs text-text-muted mt-1">Save your wallet addresses, exchange UIDs and community-token accounts once — select them instantly in every trade.</p>
         </div>
       ) : (
         <div className="space-y-4">

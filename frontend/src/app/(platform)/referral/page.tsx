@@ -12,6 +12,8 @@ import { AffiliateDashboard } from '@/components/referral/AffiliateDashboard'
 import { CommunityGiveaways } from '@/components/referral/CommunityGiveaways'
 import { SocialProfilesManager } from '@/components/referral/SocialProfilesManager'
 import { ChevronDown, HelpCircle, Gift } from 'lucide-react'
+import { Hint } from '@/components/ui/Hint'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -64,10 +66,10 @@ function ReferralPageInner() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Referral Program</h1>
-        <p className="text-sm text-text-muted">Invite friends to RupChain and earn on every gas top-up they make.</p>
-      </div>
+      <PageHeader
+        title="Referral Program"
+        hint={<Hint title="Referral Program">Invite friends to RupChain and earn part of our fee on every gas top-up they make. It never costs them extra.</Hint>}
+      />
 
       {/* At-a-glance earnings snapshot (4 stat boxes) + collapsible Withdraw — pinned to the top */}
       <ReferralEarningsSummary />

@@ -5,6 +5,7 @@ import { downloadTextFile } from '@/lib/portfolio/exportFile'
 import type { ExportData } from '@/lib/portfolio/exportFile'
 import { encryptBackup, passphraseProblem } from '@/lib/portfolio/local/encryptedBackup'
 import { loadBackup, readFileAsText } from '@/lib/portfolio/local/backupFile'
+import { Hint } from '@/components/ui/Hint'
 
 interface Props {
   /** Plain JSON text of everything on this device. */
@@ -95,23 +96,25 @@ export function GuestBackupTools({ backupText, counts, onRestore, onClear }: Pro
   return (
     <section aria-labelledby={`${uid}-h`} className="rounded-xl border border-border bg-surface p-4 space-y-5">
       <div>
-        <h2 id={`${uid}-h`} className="text-base font-semibold text-text-primary">Back up and restore</h2>
-        <p className="text-xs text-text-muted mt-1">
-          Your records exist only in this browser. If you clear site data, use a private window or lose this device, they are gone, and RupChain cannot recover them. Save a backup file somewhere safe.
-        </p>
+        <h2 id={`${uid}-h`} className="text-base font-semibold text-text-primary">
+          Back up and restore
+          <Hint className="ml-1.5" kind="info" title="Why back up">If you clear site data, use a private window or lose this device, your records are gone and RupChain cannot recover them.</Hint>
+        </h2>
+        <p className="text-xs text-text-muted mt-1">Your records exist only in this browser. Keep a backup file somewhere safe.</p>
       </div>
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold text-text-primary">Download a backup</h3>
         <button type="button" onClick={plainBackup} className={btn}>Download plain backup (readable by anyone who has the file)</button>
         <div className="space-y-2 pt-2">
-          <label htmlFor={`${uid}-p1`} className="text-sm font-medium text-text-primary block">Passphrase for an encrypted backup</label>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor={`${uid}-p1`} className="text-sm font-medium text-text-primary">Passphrase for an encrypted backup</label>
+            <Hint kind="info" title="About the passphrase">It is never stored or sent anywhere. Encryption protects the file, not this device from other software on it.</Hint>
+          </div>
           <input id={`${uid}-p1`} type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} className={field} />
           <label htmlFor={`${uid}-p2`} className="text-sm font-medium text-text-primary block">Repeat the passphrase</label>
           <input id={`${uid}-p2`} type="password" autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} className={field} />
-          <p className="text-xs text-text-muted">
-            The passphrase is never stored or sent anywhere. If you forget it, the encrypted file cannot be opened. Encryption protects the file; it does not protect this device from other software on it.
-          </p>
+          <p className="text-xs text-text-muted">If you forget the passphrase, the file cannot be opened.</p>
           {encError && <p role="alert" className="text-sm text-danger">{encError}</p>}
           <button type="button" disabled={busy} onClick={encryptedBackup} className={btn}>{busy ? 'Encrypting…' : 'Download encrypted backup'}</button>
         </div>
