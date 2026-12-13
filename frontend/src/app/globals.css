@@ -252,6 +252,44 @@
     radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0)) 100% 0 / 12px 100% no-repeat scroll;
 }
 
+/* A <select> sizes to its longest option; never let that push past the screen. */
+.admin-tables select { max-width: 100%; }
+
+/* ─── Admin tables become stacked cards below 1024 px ─────────────────────────
+   Every real table in the admin panel (not sr-only ones, not [data-no-stack])
+   turns each row into a card: one "Label   value" line per cell. Labels come
+   from the column headers via data-label, set by AdminTableLabels.tsx. Cells
+   spanning several columns (empty states, expanded detail rows) get no label
+   and use the full card width. The markup and handlers are unchanged. */
+@media (max-width: 1023.98px) {
+  .admin-tables table:not(.sr-only):not([data-no-stack]) { display: block; width: 100%; min-width: 0 !important; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody,
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot { display: block; width: 100%; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr,
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr {
+    display: block; padding: 0.625rem 0.75rem; border: 1px solid rgb(var(--color-border));
+    border-radius: 0.75rem; background: rgb(var(--color-surface)); margin-bottom: 0.5rem;
+  }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
+    width: 100% !important; max-width: none !important; padding: 0.25rem 0 !important;
+    border: 0 !important; text-align: right; white-space: normal !important; overflow-wrap: anywhere;
+  }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label]::before {
+    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
+    font-size: 0.75rem; line-height: 1.25rem; color: rgb(var(--color-text-muted));
+  }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:not([data-label]),
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""] { justify-content: flex-start; text-align: left; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""]::before { content: none; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:empty { display: none; }
+  /* Wrappers no longer need to scroll sideways. */
+  .admin-tables div:has(> table:not(.sr-only):not([data-no-stack])) { overflow-x: visible; background: none; border: 0; box-shadow: none; }
+}
+
 /* ─── Single-line scroll strip for admin tab / filter / action rows ───────────
    Admin sub-tab rows (Disputes filters, Referrals tabs, KYC filters, Gas page
    header actions, etc.) used flex-wrap, so on a phone they wrapped onto a 2nd/

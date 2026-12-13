@@ -277,10 +277,11 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-text-muted">
-                Completed movements in the selected range, for one asset (mixed units are never added together).
+                Completed movements
+                <Hint kind="info" className="ml-1.5" title="Summary">Completed movements in the selected range, for one asset at a time. Different units are never added together.</Hint>
               </p>
               {summary && summary.assets.length > 1 && (
-                <select value={activeAsset} onChange={(e) => { setAsset(e.target.value); setPage(1) }} aria-label="Summary asset" className="px-3 py-1.5 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                <select value={activeAsset} onChange={(e) => { setAsset(e.target.value); setPage(1) }} aria-label="Summary asset" className="max-w-full min-w-0 px-3 py-1.5 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
                   {summary.assets.map((a) => <option key={a} value={a}>{a}</option>)}
                 </select>
               )}

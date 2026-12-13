@@ -63,11 +63,11 @@ export function AppealCard({ appeal, onChange, showUser = true }: { appeal: Appe
   return (
     <div className="border border-border rounded-xl p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {showUser && appeal.user && (
             <Link href={`/admin/users/${appeal.user.id}`} className="text-primary hover:underline font-medium text-sm">{appeal.user.username}</Link>
           )}
-          {showUser && appeal.user && <span className="text-xs text-text-muted">{appeal.user.email}</span>}
+          {showUser && appeal.user && <span className="min-w-0 break-all text-xs text-text-muted">{appeal.user.email}</span>}
           <Badge variant={STATUS_VARIANT[appeal.status]} size="sm">{STATUS_LABEL[appeal.status]}</Badge>
           <Badge variant="default" size="sm">{appeal.subjectStatus.replace(/_/g, ' ')}</Badge>
         </div>
