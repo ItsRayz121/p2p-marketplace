@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireRole } from '../middleware/auth.middleware'
+import { authenticate, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
 import { recordAuditLog } from '../lib/audit'
 import {
   listSeasons,
@@ -107,7 +107,7 @@ export async function boostAdminRoutes(app: FastifyInstance) {
   })
 
   // POST /api/v1/admin/boost/refund — end every running boost and return the unused Points.
-  app.post('/admin/boost/refund', { preHandler: [authenticate, superAdmin] }, async (req, reply) => {
+  app.post('/admin/boost/refund', { preHandler: [authenticate, superAdmin, requireAdminStepUp] }, async (req, reply) => {
     const result = await refundActiveBoosts()
     await recordAuditLog(req.user!.id, 'BOOST_REFUND_ALL', 'PlatformConfig', BOOST_ENABLED_KEY, { ...result })
     return reply.send({ success: true, data: result })

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate, optionalAuth, requireRole } from '../middleware/auth.middleware'
+import { authenticate, optionalAuth, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { AppError, Errors } from '../lib/errors'
@@ -2385,7 +2385,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     return { orderId: order.id, orderRef, gasAmountUSD, fullCoverUsdt, chain: order.chain }
   }
 
-  app.post('/gas-fee/admin/free-deliver', { preHandler: [authenticate, requireRole('super_admin')] }, async (req, reply) => {
+  app.post('/gas-fee/admin/free-deliver', { preHandler: [authenticate, requireRole('super_admin'), requireAdminStepUp] }, async (req, reply) => {
     if (!(await isFlagEnabled(FLAGS.GAS_FREE_GRANT))) {
       throw new AppError('FREE_GRANT_DISABLED', 'Free-gas delivery is not enabled.', 400)
     }
@@ -2629,7 +2629,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   // `selected` state, then POST .../send delivers free gas to them. This gives the
   // admin a chance to review who won before real on-chain funds are released.
   const giveawayDrawSchema = z.object({ count: z.number().int().positive().max(10000).optional() })
-  app.post('/gas-fee/admin/giveaways/:id/draw', { preHandler: [authenticate, requireRole('super_admin')] }, async (req, reply) => {
+  app.post('/gas-fee/admin/giveaways/:id/draw', { preHandler: [authenticate, requireRole('super_admin'), requireAdminStepUp] }, async (req, reply) => {
     if (!(await isFlagEnabled(FLAGS.GAS_GIVEAWAY))) throw new AppError('GIVEAWAY_DISABLED', 'Giveaways are not enabled.', 400)
     const { id } = req.params as { id: string }
     const parsed = giveawayDrawSchema.safeParse(req.body ?? {})
@@ -2669,7 +2669,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   // POST /gas-fee/admin/giveaways/:id/send — deliver free gas to all `selected` winners.
   // Step 2 of the draw→send flow. Each winner that delivers moves `selected → won`;
   // failures stay `selected` so the admin can press Send again to retry just those.
-  app.post('/gas-fee/admin/giveaways/:id/send', { preHandler: [authenticate, requireRole('super_admin')] }, async (req, reply) => {
+  app.post('/gas-fee/admin/giveaways/:id/send', { preHandler: [authenticate, requireRole('super_admin'), requireAdminStepUp] }, async (req, reply) => {
     if (!(await isFlagEnabled(FLAGS.GAS_GIVEAWAY))) throw new AppError('GIVEAWAY_DISABLED', 'Giveaways are not enabled.', 400)
     const { id } = req.params as { id: string }
 
@@ -3270,6 +3270,29 @@ export async function gasFeeRoutes(app: FastifyInstance) {
         throw new AppError('VERIFICATION_ERROR', `USDT transfer found but the amount doesn't match the order. Expected ~${paymentAmountFloat.toFixed(4)} USDT (±1%).`, 400)
       }
       throw new AppError('VERIFICATION_ERROR', `This transaction does not send USDT to our deposit address. Please check you used the correct address.`, 400)
+    }
+
+    // ── Whose payment: orders carry unique amounts, and ±1% spans many of them. If
+    // another open order's amount is closer to this transfer, it is that customer's
+    // payment, not this one's (stops claiming someone else's fresh transfer). The
+    // poller still credits it to the right order.
+    const myDiff = Math.abs(matchedAmount - paymentAmountFloat)
+    if (myDiff > 0) {
+      const closer = await db.gasFeeOrder.findFirst({
+        where: {
+          id: { not: order.id },
+          paymentNetwork: order.paymentNetwork,
+          status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
+          paymentTxHash: null,
+          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+          paymentAmount: { gt: matchedAmount - myDiff, lt: matchedAmount + myDiff },
+        },
+        select: { id: true },
+      })
+      if (closer) {
+        logger.warn({ orderRef, txHash, matchedAmount, paymentAmountFloat }, 'verify-payment: rejected — transfer matches another open order more closely')
+        throw new AppError('VERIFICATION_ERROR', `This transfer's amount belongs to a different order. Send exactly ${paymentAmountFloat.toFixed(4)} USDT for this one.`, 400)
+      }
     }
 
     // ── Who paid: the platform's own wallets never pay for customer orders ──────

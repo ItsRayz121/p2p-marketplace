@@ -128,7 +128,17 @@ export async function requireAdminStepUp(req: FastifyRequest, _reply: FastifyRep
     where: { id: req.user.id },
     select: { twoFaEnabled: true, twoFaSecret: true },
   })
-  if (!record?.twoFaEnabled || !record.twoFaSecret) return
+  if (!record?.twoFaEnabled || !record.twoFaSecret) {
+    // Admin actions that move money or change accounts need 2FA. Without it a stolen
+    // password alone was enough (Dec 2026 gas incident). ADMIN_2FA_OPTIONAL=true in the
+    // server env turns this off for recovery, e.g. a lost authenticator.
+    if (process.env.ADMIN_2FA_OPTIONAL === 'true') return
+    throw new AppError(
+      'TWO_FA_SETUP_REQUIRED',
+      'Turn on 2FA in Admin Settings → Security before doing this. Actions that move money or change accounts need it.',
+      403,
+    )
+  }
 
   const graceKey = `totp:stepup:${req.user.id}`
   const code = (req.headers['x-totp-code'] as string | undefined)?.trim()

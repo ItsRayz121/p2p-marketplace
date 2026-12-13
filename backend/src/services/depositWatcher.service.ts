@@ -93,6 +93,8 @@ export interface NormalizedDepositEvent {
   /** Token decimals when provided by the source (Moralis erc20Transfers). Undefined for native. */
   decimals?: number
   confirmations: number
+  /** Block time in ms when the source gives it (Moralis Streams `block.timestamp`). */
+  blockTimestampMs?: number
 }
 
 export type ProcessResult =
@@ -452,6 +454,11 @@ export async function normalizeMoralisEvent(
     confirmations = 0
   }
 
+  // Moralis sends `block.timestamp` as unix seconds; accept ms too.
+  const rawTs = Number(p.block?.timestamp)
+  const blockTimestampMs = Number.isFinite(rawTs) && rawTs > 0 ? (rawTs > 1e12 ? rawTs : rawTs * 1000) : undefined
+  const stamp = blockTimestampMs !== undefined ? { blockTimestampMs } : {}
+
   const out: NormalizedDepositEvent[] = []
 
   // Native transfers
@@ -469,6 +476,7 @@ export async function normalizeMoralisEvent(
         symbol: '',
         amount: value,
         confirmations,
+        ...stamp,
       })
     }
   }
@@ -494,6 +502,7 @@ export async function normalizeMoralisEvent(
         amount: String(t.value ?? '0'),
         ...(decimals !== undefined ? { decimals } : {}),
         confirmations,
+        ...stamp,
       })
     }
   }

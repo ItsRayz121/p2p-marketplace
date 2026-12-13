@@ -2753,7 +2753,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // gas hot wallet). Recovery tool for deposits detection missed — it does NOT
   // credit the user's internal balance (use deposits rescan for that).
   // A custom external destination requires super_admin. Heavily audit-logged.
-  app.post('/admin/deposit-addresses/:id/sweep', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/deposit-addresses/:id/sweep', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
 
     const row = await db.depositAddress.findUnique({ where: { id } })
@@ -2826,7 +2826,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // straggler sweep on demand (normally on a ~10-min timer). Walks every per-user
   // Aptos deposit address and consolidates any USDT it holds into the Aptos hot
   // wallet, so auto-withdrawals have a funded place to pay from. Idempotent.
-  app.post('/admin/gas/aptos/sweep-stragglers', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/aptos/sweep-stragglers', { preHandler: adminStepUp }, async (req, reply) => {
     log.warn({ adminId: req.user!.id }, 'Admin-triggered Aptos straggler sweep')
     const { sweepAllAptosDepositStragglers } = await import('../services/aptosDepositSweep.service')
     const summary = await sweepAllAptosDepositStragglers()
@@ -2883,7 +2883,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // not reverted, and was sent to the deposit row's `toAddress`, OR (b) the
   // `skipChainVerification: true` override + a super_admin (NOT admin) actor.
   // Heavily audit-logged either way.
-  app.post('/admin/deposits/:id/force-credit', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/deposits/:id/force-credit', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const schema = z.object({
       reason: z.string().min(10).max(500),
@@ -3467,7 +3467,7 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // Release a held withdrawal back to pending for normal approval flow.
-  app.post('/admin/withdrawals/:id/release-hold', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/withdrawals/:id/release-hold', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
 
     const withdrawal = await db.withdrawal.findUnique({ where: { id } })
@@ -3490,7 +3490,7 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // Mark a withdrawal as manually resolved/refunded (for withdrawals handled outside platform).
-  app.post('/admin/withdrawals/:id/mark-resolved', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/withdrawals/:id/mark-resolved', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const bodySchema = z.object({ note: z.string().min(1).max(500) })
     const parsed = bodySchema.safeParse(req.body)
@@ -3804,7 +3804,7 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // PUT /admin/withdrawal-tiers — update tier thresholds + risk config
-  app.put('/admin/withdrawal-tiers', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.put('/admin/withdrawal-tiers', { preHandler: adminStepUp }, async (req, reply) => {
     const schema = z.object({
       tier1MaxUsd: z.number().positive().optional(),
       tier2MaxUsd: z.number().positive().optional(),
@@ -4940,13 +4940,13 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.code(201).send({ success: true, data: entry })
   })
 
-  app.post('/admin/gas/orders/:id/retry', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/retry', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const r = await retryGasDelivery(id, adminActor(req))
     return reply.send({ success: true, ...(r.message ? { message: r.message } : {}) })
   })
 
-  app.post('/admin/gas/orders/:id/refund', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/refund', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const order = await db.gasFeeOrder.findUnique({ where: { id } })
     if (!order) throw Errors.NOT_FOUND('Gas fee order')
@@ -5704,7 +5704,7 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // POST /admin/gas/free-codes — create a code (super-admin: it gives away real funds)
-  app.post('/admin/gas/free-codes', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.post('/admin/gas/free-codes', { preHandler: superStepUp }, async (req, reply) => {
     const parsed = freeCodeCreateSchema.safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const p = parsed.data
@@ -5740,7 +5740,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // PATCH /admin/gas/free-codes/:id — edit terms / kill switch (super-admin).
   // The code string and token/chain restriction are immutable once created.
-  app.patch('/admin/gas/free-codes/:id', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.patch('/admin/gas/free-codes/:id', { preHandler: superStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const parsed = freeCodeUpdateSchema.safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
@@ -6504,8 +6504,9 @@ export async function adminRoutes(app: FastifyInstance) {
     if ('chainType' in body) {
       const valid = ['EVM', 'APTOS', 'TRON', 'SOLANA', 'TON', 'SUI', 'CUSTOM']
       if (!valid.includes(String(body.chainType))) throw new AppError('VALIDATION_ERROR', `chainType must be one of: ${valid.join(', ')}`, 400)
-      updateData.chainType = body.chainType
+      updateData.chainType = String(body.chainType)
     }
+    const effChainType: string = typeof updateData.chainType === 'string' ? updateData.chainType : chain.chainType
     if ('rpcUrl' in body) updateData.rpcUrl = body.rpcUrl ?? null
     if ('rpcUrlFallback' in body) updateData.rpcUrlFallback = body.rpcUrlFallback ?? null
     if ('feeMethod' in body) {
@@ -6537,7 +6538,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
       const wasAddedEvm = chain.chainType === 'EVM' && chain.evmChainId != null && !!chain.backendChainId && !isBuiltinGasChain(chain.backendChainId)
       if (wasAddedEvm) {
-        const nextChainType = String(updateData.chainType ?? chain.chainType)
+        const nextChainType = effChainType
         const nextEvmId = 'evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId
         const nextKey = 'backendChainId' in body ? (body.backendChainId || chain.backendChainId) : chain.backendChainId
         const changes = nextChainType !== chain.chainType || nextEvmId !== chain.evmChainId || nextKey !== chain.backendChainId
@@ -6563,7 +6564,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const effEvmChainId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
       const resolved = await resolveCustomEvmFields({
         slug: chain.slug,
-        chainType: String(updateData.chainType ?? chain.chainType),
+        chainType: effChainType,
         evmChainId: effEvmChainId,
         backendChainId: ('backendChainId' in updateData ? updateData.backendChainId : chain.backendChainId) as string | null,
         excludeId: chain.id,
@@ -6575,7 +6576,7 @@ export async function adminRoutes(app: FastifyInstance) {
     // read from: every new URL must answer for the chain's own network id.
     if ('rpcUrl' in body || 'rpcUrlFallback' in body) {
       const { isBuiltinGasChain, parseRpcList } = await import('../lib/gas/customEvmChains')
-      const effType = String(updateData.chainType ?? chain.chainType)
+      const effType = effChainType
       const effEvmId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
       const effKey = (updateData.backendChainId ?? chain.backendChainId) as string | null
       if (effType === 'EVM' && effEvmId != null && effKey && !isBuiltinGasChain(effKey)) {
@@ -6615,7 +6616,7 @@ export async function adminRoutes(app: FastifyInstance) {
       const isInboundOnlyRail = !!effectiveDepositOverride
 
       const { isBuiltinGasChain } = await import('../lib/gas/customEvmChains')
-      const effectiveChainType = String(updateData.chainType ?? chain.chainType)
+      const effectiveChainType = effChainType
       const effectiveEvmChainId = ('evmChainId' in updateData ? updateData.evmChainId : chain.evmChainId) as number | null
       const isCustomEvm = effectiveChainType === 'EVM' && effectiveEvmChainId != null && !!effectiveBackendId && !isBuiltinGasChain(effectiveBackendId)
 
@@ -6715,7 +6716,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // wallet for an admin-added EVM chain. Uses the shared EVM hot-wallet key (index 0), so
   // the address is the same as on BSC/Base/etc. — but its balance on this network is
   // separate and must be funded on this network.
-  app.post('/admin/gas/chains/:id/setup-hot-wallet', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.post('/admin/gas/chains/:id/setup-hot-wallet', { preHandler: superStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const chain = await db.gasChainConfig.findUnique({ where: { id } })
     if (!chain) throw Errors.NOT_FOUND('Gas chain config')
@@ -7036,7 +7037,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ── POST /admin/gas/orders/:id/approve-pkr — approve a payment_uploaded PKR order ──
 
-  app.post('/admin/gas/orders/:id/approve-pkr', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/approve-pkr', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const r = await approveManualGasPayment(id, adminActor(req))
     return reply.send({ success: true, data: { status: r.status } })
@@ -7061,7 +7062,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // The platform does NOT send anything here. The admin already transferred the gas
   // from their own wallet and supplies the tx hash. No hot-wallet ledger entry is
   // written (the hot wallet did not move); the order is stamped deliveryMode='manual'.
-  app.post('/admin/gas/orders/:id/manual-deliver', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/manual-deliver', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const body = (req.body ?? {}) as { txHash?: unknown; note?: unknown; confirmed?: unknown }
     const txHash = normalizeTxHash(body.txHash)
@@ -7234,7 +7235,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // admin supplies the REAL tx hash; it is verified on-chain, the order is stamped as a
   // manual delivery, and the phantom hot-wallet ledger debit is reversed (the hot wallet
   // never moved). Nothing is sent by the platform.
-  app.post('/admin/gas/orders/:id/replace-delivery-tx', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/replace-delivery-tx', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const body = (req.body ?? {}) as { txHash?: unknown; note?: unknown; confirmed?: unknown }
     const txHash = normalizeTxHash(body.txHash)
@@ -8376,7 +8377,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: result })
   })
 
-  app.post('/admin/gas/settlements/:id/approve', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.post('/admin/gas/settlements/:id/approve', { preHandler: superStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const { adminNote } = (req.body ?? {}) as { adminNote?: string }
     const settlement = await approveSettlement(id, req.user!.id, adminNote)
@@ -8445,7 +8446,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: { wallets: withBalances } })
   })
 
-  app.post('/admin/gas/hot-wallets/:chain/add', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.post('/admin/gas/hot-wallets/:chain/add', { preHandler: superStepUp }, async (req, reply) => {
     const { chain } = req.params as { chain: string }
     const { gasWalletIsConfigured, getTronHotWalletAddress, getEvmHotWalletAddress } = await import('../lib/gas/gasWalletService')
 
@@ -8502,7 +8503,7 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.code(201).send({ success: true, data: wallet })
   })
 
-  app.patch('/admin/gas/hot-wallets/:id/toggle', { preHandler: [authenticate, superAdminOnly] }, async (req, reply) => {
+  app.patch('/admin/gas/hot-wallets/:id/toggle', { preHandler: superStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const wallet = await db.gasHotWallet.findUnique({ where: { id } })
     if (!wallet) throw Errors.NOT_FOUND('Gas hot wallet')

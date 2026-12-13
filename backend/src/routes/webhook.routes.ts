@@ -118,8 +118,8 @@ async function tryMatchGasPaymentFromWebhook(event: NormalizedDepositEvent): Pro
     ...(event.fromAddress ? { senderAddress: event.fromAddress } : {}),
     depositAddress,
     graceCutoff: new Date(Date.now() - GRACE_MS),
-    // Webhook fired ⇒ payment is recent; no block-timestamp lookup needed for grace.
-    getBlockTimestampMs: async () => null,
+    // Block time from the payload, so a redelivered old event can't pay a newer order.
+    getBlockTimestampMs: async () => event.blockTimestampMs ?? null,
   })
   // Whether matched or parked, this WAS a gas payment to the deposit address —
   // suppress the external-deposit fallback to avoid a duplicate ledger row.

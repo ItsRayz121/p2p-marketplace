@@ -28,7 +28,7 @@ vi.mock('../../prisma', () => ({
 vi.mock('../../../queues/definitions', () => ({ queues: new Proxy({}, { get: () => ({ add: vi.fn() }) }) }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 vi.mock('../gas.ledger', () => ({ appendLedgerEntry: vi.fn() }))
-vi.mock('../gasWalletService', () => ({ getEvmHotWalletAddress: () => HOT }))
+vi.mock('../gasWalletService', () => ({ getEvmHotWalletAddress: () => HOT, getEvmTreasuryAddress: () => null, getTronHotWalletAddress: () => 'TXyzTronHotWallet', getTronTreasuryAddress: () => null }))
 vi.mock('../aptosWalletService', () => ({ getAptosHotWalletAddress: () => null }))
 vi.mock('../gas.chains', () => ({
   GAS_CHAINS: { BSC: { getDepositAddress: () => DEPOSIT } },
@@ -36,7 +36,7 @@ vi.mock('../gas.chains', () => ({
   paymentNetworkSettlementChain: () => 'BSC',
 }))
 
-import { amountWithinTolerance, clearInternalSendersCache, isInternalSender, getInternalSenders, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
+import { amountWithinTolerance, clearInternalSendersCache, isInternalSender, getInternalSenders, normalizeAddress, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
 import { matchAndDeliverGasPayment } from '../gas.matching'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
@@ -76,7 +76,7 @@ describe('pure guards', () => {
   })
 
   it('parses owner-listed addresses case-insensitively', async () => {
-    expect(parseAddressList(` ${OWNER.toUpperCase()}, 0xAB\n0xcd `)).toEqual([OWNER, '0xab', '0xcd'])
+    expect(parseAddressList(` ${OWNER.toUpperCase()}, 0xAB\n0xcd `)).toEqual([OWNER, '0x' + 'ab'.padStart(64, '0'), '0x' + 'cd'.padStart(64, '0')])
     configRows.push({ key: 'gas_internal_sender_addresses', value: OWNER })
     const set = await getInternalSenders()
     expect(isInternalSender(OWNER.toUpperCase(), set)).toBe(true)
@@ -123,5 +123,23 @@ describe('matchAndDeliverGasPayment', () => {
     const r = await matchAndDeliverGasPayment(params())
     expect(r.matched).toBe(true)
     expect(r.orderRef).toBe('ORD3')
+  })
+})
+
+describe('normalizeAddress', () => {
+  it('pads short Aptos addresses so both spellings match', () => {
+    expect(normalizeAddress('0x1AB')).toBe('0x' + '1ab'.padStart(64, '0'))
+    expect(normalizeAddress('0x' + '0'.repeat(61) + '1ab')).toBe(normalizeAddress('0x1ab'))
+  })
+  it('leaves EVM addresses at 20 bytes and lowercases them', () => {
+    expect(normalizeAddress('0x9fe17b21303312CFe6e35CE0cdC1C35dE1F13bDe')).toBe('0x9fe17b21303312cfe6e35ce0cdc1c35de1f13bde')
+  })
+  it('treats a short and padded Aptos sender as the same internal wallet', () => {
+    const set = new Set(parseAddressList('0x00abc'))
+    expect(isInternalSender('0xabc', set)).toBe(true)
+  })
+  it('includes the TRON hot wallet in the internal senders', async () => {
+    clearInternalSendersCache()
+    expect(isInternalSender('TXyzTronHotWallet', await getInternalSenders())).toBe(true)
   })
 })

@@ -938,7 +938,23 @@ async function scanAptos(): Promise<void> {
 
   let maxTsStr = minTs
   let maxTsMs = Date.parse(minTs)
+  const senders = new Map<string, string | null>()
   for (const a of activities) {
+    // Who signed the transaction: a top-up from a platform or owner wallet is never a
+    // customer payment. The indexer row has no sender, so ask the fullnode. If that
+    // fails, stop here and retry from this deposit next tick rather than credit blind.
+    const senderVersion = a.transaction_version != null ? String(a.transaction_version) : null
+    let senderAddress: string | undefined
+    if (senderVersion) {
+      if (!senders.has(senderVersion)) senders.set(senderVersion, await fetchAptosTxSender(senderVersion))
+      const s = senders.get(senderVersion)
+      if (!s) {
+        logger.warn({ network: 'APTOS', version: senderVersion }, 'gasPaymentPoller: could not read Aptos tx sender — retrying next tick')
+        break
+      }
+      senderAddress = s
+    }
+
     const ts = a.transaction_timestamp
     // Aptos indexer timestamps are UTC; append Z when absent for correct parsing.
     const tsMs = ts ? Date.parse(ts.endsWith('Z') ? ts : `${ts}Z`) : NaN
@@ -966,6 +982,7 @@ async function scanAptos(): Promise<void> {
       incoming,
       confirmations: 1, // is_transaction_success already filtered; Aptos finalizes on commit
       depositAddress,
+      ...(senderAddress ? { senderAddress } : {}),
       graceCutoff,
       getBlockTimestampMs: async () => (Number.isFinite(tsMs) ? tsMs : null),
     })
@@ -973,6 +990,23 @@ async function scanAptos(): Promise<void> {
 
   await redis.set(cursorKey, maxTsStr)
   await writePollerHeartbeat('APTOS', activities.length)
+}
+
+/** Signer of an Aptos transaction, from the fullnode. Null when it can't be read. */
+async function fetchAptosTxSender(version: string): Promise<string | null> {
+  try {
+    const headers: Record<string, string> = {}
+    if (env.APTOS_API_KEY) headers['authorization'] = `Bearer ${env.APTOS_API_KEY}`
+    const res = await fetch(`${env.APTOS_FULLNODE_URL.replace(/\/$/, '')}/transactions/by_version/${encodeURIComponent(version)}`, {
+      headers,
+      signal: AbortSignal.timeout(8_000),
+    })
+    if (!res.ok) return null
+    const tx = (await res.json()) as { sender?: unknown }
+    return typeof tx.sender === 'string' && tx.sender ? tx.sender : null
+  } catch {
+    return null
+  }
 }
 
 export async function runGasPaymentPoller(): Promise<void> {

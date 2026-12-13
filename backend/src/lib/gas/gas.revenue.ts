@@ -94,11 +94,15 @@ export async function getAllWithdrawDestinations(): Promise<Record<WithdrawFamil
 }
 
 export async function setWithdrawDestination(family: WithdrawFamily, address: string) {
-  return db.platformConfig.upsert({
+  const row = await db.platformConfig.upsert({
     where:  { key: WITHDRAW_DEST_KEY[family] },
     create: { key: WITHDRAW_DEST_KEY[family], value: address.trim() },
     update: { value: address.trim() },
   })
+  // Payout wallets count as internal senders for gas payment matching.
+  const { clearInternalSendersCache } = await import('./gas.paymentGuards')
+  clearInternalSendersCache()
+  return row
 }
 
 async function getBuffer(family: WithdrawFamily): Promise<number> {

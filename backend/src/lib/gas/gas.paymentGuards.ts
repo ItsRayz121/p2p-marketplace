@@ -13,9 +13,10 @@
 
 import { db } from '../prisma'
 import { logger } from '../logger'
-import { getEvmHotWalletAddress } from './gasWalletService'
+import { getEvmHotWalletAddress, getEvmTreasuryAddress, getTronHotWalletAddress, getTronTreasuryAddress } from './gasWalletService'
 import { getAptosHotWalletAddress } from './aptosWalletService'
 import { GAS_CHAINS } from './gas.chains'
+import { WITHDRAW_DEST_KEY } from './gas.revenue'
 
 /** Allowed clock difference between our server time and block time. */
 export const ORDER_CREATION_SKEW_MS = 2 * 60 * 1000
@@ -46,13 +47,26 @@ export function amountWithinTolerance(incoming: number, expected: number): boole
   return incoming >= expected * (1 - AMOUNT_TOLERANCE) && incoming <= expected * (1 + AMOUNT_TOLERANCE)
 }
 
+/**
+ * One spelling per address so lists and senders compare equal: lowercased, and hex
+ * addresses that are not 20-byte EVM ones (Aptos, Sui) zero-padded to 32 bytes, since
+ * Aptos writes `0x1ab…` and `0x0001ab…` for the same account.
+ */
+export function normalizeAddress(a: string): string {
+  const v = a.trim().toLowerCase()
+  const m = /^0x([0-9a-f]{1,64})$/.exec(v)
+  const hex = m?.[1]
+  if (hex !== undefined && hex.length !== 40) return '0x' + hex.padStart(64, '0')
+  return v
+}
+
 export function parseAddressList(raw: string | null | undefined): string[] {
   if (!raw) return []
-  return raw.split(/[\s,;]+/).map((a) => a.trim().toLowerCase()).filter(Boolean)
+  return raw.split(/[\s,;]+/).map((a) => a.trim()).filter(Boolean).map(normalizeAddress)
 }
 
 export function isInternalSender(sender: string | null | undefined, internal: Set<string>): boolean {
-  return !!sender && internal.has(sender.trim().toLowerCase())
+  return !!sender && !!sender.trim() && internal.has(normalizeAddress(sender))
 }
 
 let cache: { at: number; set: Set<string> } | null = null
@@ -62,15 +76,20 @@ const CACHE_MS = 60_000
 export async function getInternalSenders(): Promise<Set<string>> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.set
   const set = new Set<string>()
-  const add = (a: string | null | undefined) => { if (a) set.add(a.trim().toLowerCase()) }
+  const add = (a: string | null | undefined) => { if (a && a.trim()) set.add(normalizeAddress(a)) }
   try { add(getEvmHotWalletAddress()) } catch { /* wallet not configured */ }
+  try { add(getEvmTreasuryAddress()) } catch { /* wallet not configured */ }
+  try { add(getTronHotWalletAddress()) } catch { /* wallet not configured */ }
+  try { add(getTronTreasuryAddress()) } catch { /* wallet not configured */ }
   try { add(getAptosHotWalletAddress()) } catch { /* wallet not configured */ }
   for (const chain of Object.values(GAS_CHAINS)) {
     try { add(chain.getDepositAddress()) } catch { /* not configured */ }
   }
   try {
     const rows = await db.platformConfig.findMany({
-      where: { key: { in: [INTERNAL_SENDERS_KEY, 'gas_usdt_trc20_address', 'gas_usdt_bep20_address', 'gas_usdt_erc20_address', 'gas_usdt_aptos_address'] } },
+      // Owner-listed addresses, deposit overrides, and the owner's revenue payout wallets
+      // (the usual source of a manual hot-wallet top-up).
+      where: { key: { in: [INTERNAL_SENDERS_KEY, 'gas_usdt_trc20_address', 'gas_usdt_bep20_address', 'gas_usdt_erc20_address', 'gas_usdt_aptos_address', ...Object.values(WITHDRAW_DEST_KEY)] } },
       select: { key: true, value: true },
     })
     for (const r of rows) for (const a of parseAddressList(r.value)) set.add(a)

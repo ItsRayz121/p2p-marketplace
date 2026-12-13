@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate, requireRole } from '../middleware/auth.middleware'
+import { authenticate, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
 import { recordAuditLog } from '../lib/audit'
 import { AppError } from '../lib/errors'
 import {
@@ -228,7 +228,7 @@ export async function platformTaskRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data })
   })
 
-  app.post('/admin/platform-tasks/submissions/:id/start-payout', { preHandler: [authenticate, superAdmin] }, async (req, reply) => {
+  app.post('/admin/platform-tasks/submissions/:id/start-payout', { preHandler: [authenticate, superAdmin, requireAdminStepUp] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const data = await startPayout(req.user!.id, id)
     await recordAuditLog(req.user!.id, 'PLATFORM_TASK_PAYOUT_STARTED', 'PlatformTaskCompletion', id, {})
