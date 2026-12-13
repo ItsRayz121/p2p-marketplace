@@ -14,6 +14,8 @@ import { DisputeFilterBar } from '@/components/admin/disputes/DisputeFilterBar'
 import { DisputeCasesTable } from '@/components/admin/disputes/DisputeCasesTable'
 import { DisputeInsightsPanel } from '@/components/admin/disputes/DisputeInsightsPanel'
 import { disputeOutcomeLabel, disputeOutcomeVariant } from '@/components/admin/disputes/disputeLabels'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -149,10 +151,10 @@ export default function AdminCtmDisputesPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">CTM Marketplace Disputes</h1>
-          <p className="text-text-muted text-sm mt-0.5">Review evidence, rule on the outcome, then settle funds manually and record the decision. Completed cases stay in the history.</p>
-        </div>
+        <PageHeader
+          title="CTM Marketplace Disputes"
+          hint={<Hint title="CTM Marketplace Disputes">Review evidence, rule on the outcome, then settle funds manually and record the decision. Completed cases stay in the history.</Hint>}
+        />
         <DisputeMarketTabs active="ctm" />
       </div>
 

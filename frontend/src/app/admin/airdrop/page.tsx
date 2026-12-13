@@ -10,6 +10,8 @@ import {
 import { LoadingState } from '@/components/ui/LoadingState'
 import { toast } from '@/lib/toast'
 import { ShopSafetyControls } from '@/components/admin/ShopSafetyControls'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 4 })
 
@@ -105,14 +107,10 @@ export default function AdminAirdropPage() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 space-y-6">
-      <div>
-        <h1 className="text-xl font-black text-text-primary">Airdrop — Seasons & TGE</h1>
-        <p className="text-sm text-text-muted mt-1">
-          Manage points seasons and compute the share-of-pool token allocation for the token
-          generation event. Setting a pool + exporting the allocation table is the last step
-          before the manual on-chain distribution — nothing here deploys a token or moves value.
-        </p>
-      </div>
+      <PageHeader
+        title={<>Airdrop — Seasons & TGE</>}
+        hint={<Hint title="Airdrop — Seasons & TGE">Manage points seasons and compute the share-of-pool token allocation for the token generation event. Setting a pool + exporting the allocation table is the last step before the manual on-chain distribution — nothing here deploys a token or moves value.</Hint>}
+      />
 
       <ShopSafetyControls />
 

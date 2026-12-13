@@ -24,6 +24,7 @@ import { KycDocImage } from '@/components/admin/KycDocImage'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
+import { ScrollTabs } from '@/components/ui/ScrollTabs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -454,20 +455,22 @@ export default function AdminUserProfilePage() {
       </div>
 
       {/* ── Tabs ── */}
-      <div className="flex gap-1 overflow-x-auto border-b border-border">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-secondary'
-            }`}
-          >
-            <t.icon size={14} /> {t.label}
-            {t.badge ? <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[10px] font-semibold">{t.badge}</span> : null}
-          </button>
-        ))}
-      </div>
+      <ScrollTabs>
+        <div className="flex min-w-max flex-1 gap-1 border-b border-border">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+                tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-secondary'
+              }`}
+            >
+              <t.icon size={14} /> {t.label}
+              {t.badge ? <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[10px] font-semibold">{t.badge}</span> : null}
+            </button>
+          ))}
+        </div>
+      </ScrollTabs>
 
       {actionMsg && (
         <div className={`px-3 py-2 rounded-lg text-sm border ${actionMsg.type === 'ok' ? 'bg-success/10 border-success/20 text-success' : 'bg-danger/10 border-danger/20 text-danger'}`}>{actionMsg.text}</div>

@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
+import { ScrollTabs } from '@/components/ui/ScrollTabs'
 
 export type PromoTab = 'overview' | 'promo' | 'giveaways' | 'rewards'
 
@@ -31,21 +32,23 @@ export function PromotionsNav({ active, current }: { active: PromoTab; current?:
   const sub = active === 'giveaways' ? GIVEAWAY_SUBTABS : active === 'rewards' ? REWARD_SUBTABS : null
   return (
     <div className="space-y-3">
-      <nav aria-label="Promotions sections" className="flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.filter((t) => !t.superOnly || role === 'super_admin').map((t) => (
-          <Link
-            key={t.key}
-            href={t.key === 'rewards' && role !== 'super_admin' ? '/admin/gas/share-rewards' : t.href}
-            aria-current={active === t.key ? 'page' : undefined}
-            className={cn(
-              '-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
-              active === t.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary',
-            )}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <ScrollTabs>
+        <nav aria-label="Promotions sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+          {TABS.filter((t) => !t.superOnly || role === 'super_admin').map((t) => (
+            <Link
+              key={t.key}
+              href={t.key === 'rewards' && role !== 'super_admin' ? '/admin/gas/share-rewards' : t.href}
+              aria-current={active === t.key ? 'page' : undefined}
+              className={cn(
+                '-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
+                active === t.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary',
+              )}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+      </ScrollTabs>
       {sub && (
         <div role="group" aria-label="Section views" className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
           {sub

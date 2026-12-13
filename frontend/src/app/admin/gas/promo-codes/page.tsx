@@ -12,6 +12,8 @@ import { RefreshCw, Plus, Trash2 } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
 import { HBars } from '@/components/admin/charts/HBars'
 import { BudgetBar } from '@/components/admin/charts/BudgetBar'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type PromoCode = Awaited<ReturnType<typeof adminApi.getGasPromoCodes>>[number]
 type Tier = { maxRedemptions: number; discountPct: number }
@@ -214,10 +216,10 @@ export default function GasPromoCodesPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold text-text-primary">Promo Codes</h1>
-          <p className="mt-0.5 text-sm text-text-muted">Promo codes give a margin-only discount — a code can never reduce a payment below the base gas cost. Active only when the <code>gas_promo_enabled</code> flag is ON.</p>
-        </div>
+        <PageHeader className="flex-1 min-w-0"
+          title="Promo Codes"
+          hint={<Hint title="Promo Codes">Promo codes give a margin-only discount — a code can never reduce a payment below the base gas cost. Active only when the <code>gas_promo_enabled</code> flag is ON.</Hint>}
+        />
         <Button size="sm" variant="ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></Button>
         {isSuperAdmin && (
           <Button size="sm" variant="primary" onClick={() => setShowCreate((v) => !v)}>

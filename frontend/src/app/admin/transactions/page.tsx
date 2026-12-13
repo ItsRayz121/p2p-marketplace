@@ -16,6 +16,8 @@ import { Badge, type BadgeVariant } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import DepositsPanel from '@/components/admin/DepositsPanel'
 import WithdrawalsPanel from '@/components/admin/WithdrawalsPanel'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Display helpers ───────────────────────────────────────────────────────────
 
@@ -406,12 +408,10 @@ function TransactionsView() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Deposits &amp; Withdrawals</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            Every incoming deposit and outgoing withdrawal in one ledger, with the review queues for approving and crediting.
-          </p>
-        </div>
+        <PageHeader
+          title={<>Deposits &amp; Withdrawals</>}
+          hint={<Hint title="Deposits x Withdrawals">Every incoming deposit and outgoing withdrawal in one ledger, with the review queues for approving and crediting.</Hint>}
+        />
         <div className="admin-toolbar gap-1 p-1 rounded-xl border border-border" role="group" aria-label="View">
           {(['ledger', 'queue'] as const).map((v) => (
             <button

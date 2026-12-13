@@ -8,6 +8,8 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -455,12 +457,10 @@ export default function PlatformRevenuePage() {
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Platform Revenue</h1>
-        <p className="text-sm text-text-muted mt-1">
-          Platform-owned funds in the hot wallet. Withdraw your revenue to an external wallet you control.
-        </p>
-      </div>
+      <PageHeader
+        title="Platform Revenue"
+        hint={<Hint title="Platform Revenue">Platform-owned funds in the hot wallet. Withdraw your revenue to an external wallet you control.</Hint>}
+      />
 
       {/* Withdraw result banner */}
       {withdrawResult && (

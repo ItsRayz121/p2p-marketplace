@@ -9,6 +9,8 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type Row = Awaited<ReturnType<typeof adminApi.getGasReferrals>>[number]
 
@@ -60,10 +62,10 @@ export default function GasReferralsAdminPage() {
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
       <div className="flex items-center gap-3">
         <button onClick={() => router.push('/admin/gas')} className="p-2 rounded-lg hover:bg-surface-alt"><ArrowLeft className="w-4 h-4" /></button>
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-text-primary">Gas Referrals</h1>
-          <p className="text-xs text-text-muted">KOL income — paid from the platform margin only. Active only when <code>gas_referral_enabled</code> is ON.</p>
-        </div>
+        <PageHeader className="flex-1"
+          title="Gas Referrals"
+          hint={<Hint title="Gas Referrals">KOL income — paid from the platform margin only. Active only when <code>gas_referral_enabled</code> is ON.</Hint>}
+        />
         <Button size="sm" variant="ghost" onClick={() => void load()}><RefreshCw className="w-4 h-4" /></Button>
       </div>
 

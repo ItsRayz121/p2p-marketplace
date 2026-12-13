@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { useAuthStore } from '@/store/auth.store'
 import { Modal } from '@/components/ui/Modal'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type FlaggedOrder = {
   id: string
@@ -123,10 +124,10 @@ export default function GasFlaggedPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Flagged Orders</h1>
-          <p className="text-text-muted text-sm mt-0.5">Risk-scored orders awaiting manual review.</p>
-        </div>
+        <PageHeader
+          title="Flagged Orders"
+          subtitle={<>Risk-scored orders awaiting manual review.</>}
+        />
         <select
           className="border border-border rounded-lg px-3 py-2 text-sm"
           value={statusFilter}

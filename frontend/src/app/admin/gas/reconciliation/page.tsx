@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { useAuthStore } from '@/store/auth.store'
 import { Modal } from '@/components/ui/Modal'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type Run = {
   id: string
@@ -150,12 +152,10 @@ export default function GasReconciliationPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Reconciliation</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            Each run checks gas orders <strong>delivered in the last 7 days</strong> against their on-chain delivery records and flags any mismatch.
-          </p>
-        </div>
+        <PageHeader
+          title="Reconciliation"
+          hint={<Hint title="Reconciliation">Each run checks gas orders <strong>delivered in the last 7 days</strong> against their on-chain delivery records and flags any mismatch.</Hint>}
+        />
         {isSuperAdmin && (
           <div className="flex items-center gap-2">
             <select

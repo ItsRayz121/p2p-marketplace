@@ -2,6 +2,8 @@
 import { useState, useCallback, useEffect } from 'react'
 import { adminApi, type Announcement, type AnnouncementChannel } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const CHANNELS: { id: AnnouncementChannel; label: string; hint: string }[] = [
   { id: 'web',      label: 'Website banner', hint: 'Dismissible bar at the top of the app' },
@@ -87,12 +89,10 @@ export default function AdminAnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Announcements</h1>
-        <p className="text-text-muted text-sm mt-0.5">
-          Broadcast a product, feature, or gas-fee update across the website and Telegram. Use sparingly — these reach everyone.
-        </p>
-      </div>
+      <PageHeader
+        title="Announcements"
+        hint={<Hint title="Announcements">Broadcast a product, feature, or gas-fee update across the website and Telegram. Use sparingly — these reach everyone.</Hint>}
+      />
 
       {/* Composer */}
       <div className="bg-surface shadow-card rounded-xl border border-border p-5 space-y-4 max-w-2xl">

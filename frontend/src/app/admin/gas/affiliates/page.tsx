@@ -16,6 +16,9 @@ import { HBars } from '@/components/admin/charts/HBars'
 import { cn } from '@/lib/utils'
 import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { SocialIconRow, SocialVerifyList } from '@/components/admin/SocialLinks'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
+import { ScrollTabs } from '@/components/ui/ScrollTabs'
 
 type EarningRow = Awaited<ReturnType<typeof adminApi.getGasReferrals>>[number]
 
@@ -224,27 +227,29 @@ function Inner() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-bold text-text-primary">Affiliates</h1>
-          <p className="mt-0.5 text-sm text-text-muted">Applications, performance and commissions. Commission is paid from platform margin only. Active only when <code>gas_affiliate_enabled</code> is ON.</p>
-        </div>
+        <PageHeader className="flex-1 min-w-0"
+          title="Affiliates"
+          hint={<Hint title="Affiliates">Applications, performance and commissions. Commission is paid from platform margin only. Active only when <code>gas_affiliate_enabled</code> is ON.</Hint>}
+        />
         <Button size="sm" variant="ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></Button>
       </div>
 
-      <nav aria-label="Affiliate sections" className="flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.filter((x) => !('superOnly' in x) || isSuperAdmin).map((x) => (
-          <button
-            key={x.key}
-            type="button"
-            aria-current={tab === x.key ? 'page' : undefined}
-            onClick={() => setParam('tab', x.key)}
-            className={cn('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', tab === x.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary')}
-          >
-            {x.label}
-            {x.key === 'applications' && c.pending > 0 && <span className="ml-1.5 rounded-full bg-danger px-1.5 text-[11px] font-bold leading-[18px] text-white">{c.pending}</span>}
-          </button>
-        ))}
-      </nav>
+      <ScrollTabs>
+        <nav aria-label="Affiliate sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+          {TABS.filter((x) => !('superOnly' in x) || isSuperAdmin).map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              aria-current={tab === x.key ? 'page' : undefined}
+              onClick={() => setParam('tab', x.key)}
+              className={cn('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', tab === x.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-primary')}
+            >
+              {x.label}
+              {x.key === 'applications' && c.pending > 0 && <span className="ml-1.5 rounded-full bg-danger px-1.5 text-[11px] font-bold leading-[18px] text-white">{c.pending}</span>}
+            </button>
+          ))}
+        </nav>
+      </ScrollTabs>
 
       {tab !== 'overview' && tab !== 'settings' && (
         <label className="relative block max-w-md">

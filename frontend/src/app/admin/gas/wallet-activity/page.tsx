@@ -14,6 +14,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { TokenChainLogo } from '@/components/ui/TokenChainLogo'
 import { chainDisplayName } from '@/lib/chainDisplayName'
 import { GasSectionTabs } from '@/components/admin/GasSectionTabs'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -557,12 +558,10 @@ export default function GasWalletActivityPage() {
       <GasSectionTabs active="activity" />
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Gas Wallet Activity</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            Live balances + all hot-wallet financial movements.
-          </p>
-        </div>
+        <PageHeader
+          title="Gas Wallet Activity"
+          subtitle={<>Live balances + all hot-wallet financial movements.</>}
+        />
         <div className="flex items-center gap-2">
           <p className="text-sm text-text-muted">{total.toLocaleString()} records</p>
           {isSuperAdmin && (

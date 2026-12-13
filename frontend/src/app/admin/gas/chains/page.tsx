@@ -15,6 +15,8 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Modal } from '@/components/ui/Modal'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { useAuthStore } from '@/store/auth.store'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -2082,12 +2084,10 @@ export default function GasChainsAdminPage() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Crypto Gas Fee Config</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            Manage crypto gas fee chains and tokens — changes appear on the Buy Gas page immediately.
-          </p>
-        </div>
+        <PageHeader
+          title="Crypto Gas Fee Config"
+          hint={<Hint title="Crypto Gas Fee Config">Manage crypto gas fee chains and tokens — changes appear on the Buy Gas page immediately.</Hint>}
+        />
       </div>
 
       {successMsg && (

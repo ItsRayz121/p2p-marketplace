@@ -6,6 +6,8 @@ import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Search, X, ArrowRight, ShieldAlert, EraserIcon } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 interface PickedUser {
   id: string
@@ -225,13 +227,10 @@ export default function IdentityConflictsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Identity Conflicts</h1>
-        <p className="text-text-muted text-sm mt-0.5">
-          Settings → Connect Telegram/Email never merges two accounts with real history — that&apos;s deliberate. Use these tools only for a
-          verified support request where the same person genuinely owns both accounts.
-        </p>
-      </div>
+      <PageHeader
+        title="Identity Conflicts"
+        hint={<Hint title="Identity Conflicts">Settings → Connect Telegram/Email never merges two accounts with real history — that&apos;s deliberate. Use these tools only for a verified support request where the same person genuinely owns both accounts.</Hint>}
+      />
 
       {/* ── Merge ── */}
       <div className="bg-surface border border-border rounded-xl p-4 space-y-4">

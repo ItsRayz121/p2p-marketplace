@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { MessageSquareWarning } from 'lucide-react'
 import { AppealCard, type AppealItem } from '@/components/admin/AppealCard'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type StatusFilter = '' | 'pending' | 'more_info_requested' | 'approved' | 'rejected'
 
@@ -70,10 +71,10 @@ export default function AppealsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Appeals</h1>
-        <p className="text-text-muted text-sm mt-0.5">{pendingCount} awaiting review · {total} total</p>
-      </div>
+      <PageHeader
+        title="Appeals"
+        subtitle={<>{pendingCount} awaiting review · {total} total</>}
+      />
 
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap gap-3 items-center">
         <div className="flex-1 min-w-48">

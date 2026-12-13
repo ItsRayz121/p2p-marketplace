@@ -18,6 +18,7 @@ import { DisputeFilterBar } from '@/components/admin/disputes/DisputeFilterBar'
 import { DisputeCasesTable } from '@/components/admin/disputes/DisputeCasesTable'
 import { DisputeInsightsPanel } from '@/components/admin/disputes/DisputeInsightsPanel'
 import { disputeOutcomeLabel, disputeOutcomeVariant } from '@/components/admin/disputes/disputeLabels'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -262,10 +263,10 @@ export default function DisputesPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">USDT Marketplace Disputes</h1>
-          <p className="text-text-muted text-sm mt-0.5">{total} case{total === 1 ? '' : 's'} in this view. Completed cases stay in the history.</p>
-        </div>
+        <PageHeader
+          title="USDT Marketplace Disputes"
+          subtitle={<>{total} case{total === 1 ? '' : 's'} in this view. Completed cases stay in the history.</>}
+        />
         <DisputeMarketTabs active="usdt" />
       </div>
 

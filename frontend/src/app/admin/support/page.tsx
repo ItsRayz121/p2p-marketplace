@@ -24,6 +24,7 @@ import { MessageActions, MessageMenu, makeMenuAnchor, type MessageMenuAnchor, Re
 import { VoiceRecorder, type VoiceRecorderHandle } from '@/components/chat/VoiceRecorder'
 import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer'
 import { useVoiceEnabled } from '@/hooks/useVoiceEnabled'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type Reaction = { emoji: string; count: number; mine: boolean }
 
@@ -286,10 +287,10 @@ export default function AdminSupportPage() {
   return (
     <div className="space-y-4">
       <div className={`${activeId ? 'hidden md:flex' : 'flex'} items-start justify-between gap-3`}>
-        <div>
-          <h1 className="text-2xl font-black text-text-primary">Support Chat</h1>
-          <p className="text-sm text-text-muted">Reply to users live, or reach out to any user first.</p>
-        </div>
+        <PageHeader
+          title="Support Chat"
+          subtitle={<>Reply to users live, or reach out to any user first.</>}
+        />
         <div className="flex items-center gap-2 flex-shrink-0">
           <Button size="sm" variant="primary" onClick={() => setComposeOpen(true)} className="flex items-center gap-1.5">
             <UserPlus className="w-4 h-4" /> Message a user

@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { ExternalLink } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
 import { XVerificationSettings } from '@/components/admin/promotions/XVerificationSettings'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const FILTERS = ['submitted', 'changes_required', 'approved', 'used', 'rejected', 'all'] as const
 
@@ -63,13 +65,10 @@ export default function AdminShareRewardsPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
       <PromotionsNav active="rewards" current="/admin/gas/share-rewards" />
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Share &amp; Earn posts</h1>
-        <p className="text-sm text-text-muted mt-1">
-          Open each X post and check it is public and about the order. Approving draws a random fee discount (default 20–50%, high end rare) for the user&apos;s next gas order.
-          Limits and the test-account list are in Config → Share &amp; Earn.
-        </p>
-      </div>
+      <PageHeader
+        title={<>Share &amp; Earn posts</>}
+        hint={<Hint title="Share x Earn posts">Open each X post and check it is public and about the order. Approving draws a random fee discount (default 20–50%, high end rare) for the user&apos;s next gas order. Limits and the test-account list are in Config → Share &amp; Earn.</Hint>}
+      />
 
       <XVerificationSettings />
 

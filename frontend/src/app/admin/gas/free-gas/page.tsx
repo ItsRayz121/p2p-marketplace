@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button'
 import { GasAmountConverter } from '@/components/admin/GasAmountConverter'
 import { Gift, Plus, X, ChevronDown, History } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // Admin-only tool to send fully platform-funded (free) gas deliveries. The platform
 // covers base + margin; each order routes through the normal delivery worker. Runs
@@ -127,10 +129,10 @@ export default function AdminFreeGasPage() {
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           <Gift className="w-5 h-5 text-primary" />
-          <div>
-            <h1 className="text-lg font-bold text-text-primary">Free Gas Delivery</h1>
-            <p className="text-xs text-text-muted">Platform-funded free gas for one or more addresses. Requires <code>gas_free_grant_enabled</code> to be ON.</p>
-          </div>
+          <PageHeader
+            title="Free Gas Delivery"
+            hint={<Hint title="Free Gas Delivery">Platform-funded free gas for one or more addresses. Requires <code>gas_free_grant_enabled</code> to be ON.</Hint>}
+          />
         </div>
       </div>
 

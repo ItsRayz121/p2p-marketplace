@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Eye } from 'lucide-react'
 import { blogApi, type BlogPost, ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 export default function AdminBlogListPage() {
   const [posts, setPosts] = useState<BlogPost[]>([])
@@ -40,10 +41,10 @@ export default function AdminBlogListPage() {
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-5">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Blog</h1>
-          <p className="text-sm text-text-muted">Write and publish articles to drive search traffic.</p>
-        </div>
+        <PageHeader
+          title="Blog"
+          subtitle={<>Write and publish articles to drive search traffic.</>}
+        />
         <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
           + New Post
         </Link>

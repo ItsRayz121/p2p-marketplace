@@ -14,6 +14,8 @@ import { CopyButton } from '@/components/ui/CopyButton'
 import { GasAmountConverter } from '@/components/admin/GasAmountConverter'
 import { RefreshCw, Plus, ChevronDown, ChevronRight, Search, Download, XCircle } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 function giveawayLink(code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
@@ -208,10 +210,10 @@ export default function GasGiveawaysAdminPage() {
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
       <PromotionsNav active="giveaways" current="/admin/gas/giveaways" />
       <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-text-primary">Gas Giveaways</h1>
-          <p className="text-xs text-text-muted">KOL campaigns — entrants submit a receiving address; you draw winners and free gas is sent automatically. Active only when <code>gas_giveaway_enabled</code> is ON.</p>
-        </div>
+        <PageHeader className="flex-1"
+          title="Gas Giveaways"
+          hint={<Hint title="Gas Giveaways">KOL campaigns — entrants submit a receiving address; you draw winners and free gas is sent automatically. Active only when <code>gas_giveaway_enabled</code> is ON.</Hint>}
+        />
         <Button size="sm" variant="ghost" onClick={() => void load()}><RefreshCw className="w-4 h-4" /></Button>
         {isSuperAdmin && <Button size="sm" variant="primary" onClick={() => setShowCreate((v) => !v)}><Plus className="w-4 h-4 mr-1" />New</Button>}
       </div>

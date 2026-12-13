@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { useAuthStore } from '@/store/auth.store'
 import { Modal } from '@/components/ui/Modal'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type Merchant = {
   id: string
@@ -214,10 +216,10 @@ export default function GasMerchantsPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Merchant Accounts</h1>
-          <p className="text-text-muted text-sm mt-0.5">API key holders with commission and settlement configuration.</p>
-        </div>
+        <PageHeader
+          title="Merchant Accounts"
+          hint={<Hint title="Merchant Accounts">API key holders with commission and settlement configuration.</Hint>}
+        />
         {isSuperAdmin && (
           <Button size="sm" onClick={openAdd}>+ Add Merchant</Button>
         )}

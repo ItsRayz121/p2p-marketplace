@@ -11,6 +11,8 @@ import { promoGiveawayApi, type PromoGiveaway } from '@/lib/promoGiveaway'
 import { PromoEntriesManager } from '@/components/referral/PromoEntriesManager'
 import { ExternalLink } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 export default function AdminPromoGiveawaysPage() {
   const [rows, setRows] = useState<PromoGiveaway[]>([])
@@ -52,10 +54,10 @@ export default function AdminPromoGiveawaysPage() {
   return (
     <div className="space-y-4">
       <PromotionsNav active="giveaways" current="/admin/promo-giveaways" />
-      <div>
-        <h1 className="text-2xl font-black text-text-primary">Community Giveaways</h1>
-        <p className="text-sm text-text-muted">Every affiliate & admin giveaway. Review entrant collection and disable anything that looks wrong.</p>
-      </div>
+      <PageHeader
+        title="Community Giveaways"
+        hint={<Hint title="Community Giveaways">Every affiliate & admin giveaway. Review entrant collection and disable anything that looks wrong.</Hint>}
+      />
 
       {rows.length === 0 ? (
         <EmptyState title="No giveaways yet" description="Affiliate and admin giveaways will appear here." />

@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { GasAmountConverter } from '@/components/admin/GasAmountConverter'
 import { RefreshCw, Plus } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type FreeCode = Awaited<ReturnType<typeof adminApi.getGasFreeCodes>>[number]
 
@@ -182,10 +184,10 @@ export default function GasFreeCodesPage() {
     <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
       <PromotionsNav active="rewards" current="/admin/gas/free-codes" />
       <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <h1 className="text-lg font-bold text-text-primary">KOL Free-Gas Codes</h1>
-          <p className="text-xs text-text-muted">Each redeemer gets a FIXED gas amount for free (real on-chain funds), restricted to one chain/token, capped by slots + a USDT budget. Only available on a user&apos;s first-ever gas order — the code box never shows again after that. Active only when <code>gas_free_code_enabled</code> is ON.</p>
-        </div>
+        <PageHeader className="flex-1"
+          title="KOL Free-Gas Codes"
+          hint={<Hint title="KOL Free-Gas Codes">Each redeemer gets a FIXED gas amount for free (real on-chain funds), restricted to one chain/token, capped by slots + a USDT budget. Only available on a user&apos;s first-ever gas order — the code box never shows again after that. Active only when <code>gas_free_code_enabled</code> is ON.</Hint>}
+        />
         <Button size="sm" variant="ghost" onClick={() => void load()}><RefreshCw className="w-4 h-4" /></Button>
         {isSuperAdmin && (
           <Button size="sm" variant="primary" onClick={() => setShowCreate((v) => !v)}>

@@ -32,7 +32,7 @@ Rules: UI-only changes keep the same payloads and API calls. Marketing pages (ho
 | 1 | Shared components, keyboard fix, audit bugs below | done |
 | 2 | User app: dashboard, marketplace, trade, orders, wallet, my ads, settings, referral, notifications, KYC, tracker | done |
 | 3 | CTM user pages + light pass on public pages | done |
-| 4 | Admin shell, page headers, analytics | todo |
+| 4 | Admin shell, page headers, analytics | done |
 | 5 | Admin queues: KYC, disputes, appeals, trades, transactions, ad review, ratings, users, user detail | todo |
 | 6 | Admin gas and finance: gas ops, payment orders, treasury, reconciliation, chains, promotions and codes, affiliates, referrals | todo |
 | 7 | Admin settings pages: config, settings, logos, announcements, blog editor, tasks, makers, airdrop | todo |
@@ -64,3 +64,4 @@ Admin config (42 paragraphs, 24 full-width number inputs, raw flag names, inline
 - 2026-12-13: Phase 1 landed. Shared components in `frontend/src/components/ui/` (Hint, PageHeader, Section, SettingRow + FieldGrid + ButtonRow, ResponsiveTable, ScrollTabs), `humanize()` in `lib/fmt.ts`, keyboard fix (`lib/keepFocusVisible.ts` + viewport). All audit bugs above fixed; admin config sections now use `Section`. Remaining raw statuses not caught by the sweep (CTM trades, gas overview, review inbox) get fixed with their pages in phases 5 and 6.
 - 2026-12-13: Phase 2 landed. Wallet, settings, active hours, referral, affiliate, giveaways, push, KYC and tracker explanations moved behind ?, i and ! icons (tracker privacy promises stay visible on purpose; trade-room safety warnings stay visible on purpose). My Ads shows cards below 1024 px; portfolio transaction history and earlier-entries tables are cards on phones. KYC Level 2 card shows the configured daily limit instead of a fixed PKR 200,000. Full names, emails and addresses that truncate now show in full on hover/long-press. Left for later: TokenDetail entries table (inline edit history rows) and Excluded trades table (select-all header) still scroll inside their own box on phones.
 - 2026-12-13: Phase 3 landed. CTM user pages already met the rules (no hidden-text candidates, no sideways scroll at any width; verified 10 CTM pages and 7 public pages at 375/768/1440). Levels "Rank perks" table (30 px too wide on phones) is now cards on phones. Marketing copy left visible as agreed.
+- 2026-12-13: Phase 4 landed. 47 admin page headers use the shared PageHeader: 27 long intros (including raw feature-switch names) moved behind a ? icon, 20 short or live lines (counts, status) kept as the one subtitle. Admin dashboard and 2FA banner untouched as agreed. Tab bars on Promotions, Affiliates, Tasks, Settings and User detail use ScrollTabs (edge fade, active tab scrolled into view).

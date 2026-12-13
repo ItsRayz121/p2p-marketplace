@@ -12,6 +12,9 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { Spinner } from '@/components/ui/Spinner'
 import { PushToggle } from '@/components/ui/PushToggle'
 import { Mail, Send, Check } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
+import { ScrollTabs } from '@/components/ui/ScrollTabs'
 
 type Tab = 'profile' | 'security' | 'connections' | 'sessions' | 'notifications'
 
@@ -656,27 +659,29 @@ function AdminSettingsInner() {
 
   return (
     <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Admin Settings</h1>
-        <p className="text-text-muted text-sm mt-0.5">Manage your admin account profile, password, 2FA, and where you receive alerts.</p>
-      </div>
+      <PageHeader
+        title="Admin Settings"
+        hint={<Hint title="Admin Settings">Manage your admin account profile, password, 2FA, and where you receive alerts.</Hint>}
+      />
 
       {/* Tabs */}
-      <div className="flex gap-1 bg-surface rounded-xl p-1 overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setActiveTab(t.id)}
-            className={`flex-1 min-w-0 py-2 px-1.5 sm:px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
-              activeTab === t.id
-                ? 'bg-surface text-text-primary shadow-sm'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ScrollTabs>
+        <div className="flex min-w-max flex-1 gap-1 rounded-xl bg-surface p-1">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`flex-1 min-w-0 py-2 px-1.5 sm:px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
+                activeTab === t.id
+                  ? 'bg-surface text-text-primary shadow-sm'
+                  : 'text-text-muted hover:text-text-primary'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </ScrollTabs>
 
       {activeTab === 'profile' && <ProfileTab />}
       {activeTab === 'security' && <SecurityTab />}

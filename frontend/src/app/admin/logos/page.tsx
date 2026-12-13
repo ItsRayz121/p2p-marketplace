@@ -6,6 +6,8 @@ import { useAdminLogoUpload } from '@/hooks/useAdminLogoUpload'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { invalidateLogoCache } from '@/hooks/useLogoRegistry'
 import type { EntityType } from '@/lib/logoRegistry'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -342,13 +344,10 @@ export default function AdminLogosPage() {
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Logo Registry</h1>
-        <p className="text-text-muted text-sm mt-1">
-          Logos uploaded here appear everywhere that entity is shown across the site —
-          payment method pickers, trade pages, CTM, marketplace, and admin panels.
-        </p>
-      </div>
+      <PageHeader
+        title="Logo Registry"
+        hint={<Hint title="Logo Registry">Logos uploaded here appear everywhere that entity is shown across the site — payment method pickers, trade pages, CTM, marketplace, and admin panels.</Hint>}
+      />
 
       {/* ── Search logos from web ───────────────────────────────────────────── */}
       <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-5 space-y-4">

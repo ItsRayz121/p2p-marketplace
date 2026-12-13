@@ -7,6 +7,7 @@ import { adminApi, type AdminNotif, type AdminNotifGroup } from '@/lib/api'
 import { GROUP_COLOR, GROUP_LABEL, GROUP_ORDER, clusterNotifications, groupOf, resolveNotifHref, PREFS_CHANGED_EVENT } from '@/lib/adminNotifications'
 import { NotificationPreferences } from '@/components/admin/NotificationPreferences'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 export default function AdminNotificationsPage() {
   return (
@@ -104,12 +105,10 @@ function Inner() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Notifications</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            {view === 'inbox' ? `${total.toLocaleString()} shown — ${unreadCount} unread` : 'Choose what reaches you, and how.'}
-          </p>
-        </div>
+        <PageHeader
+          title="Notifications"
+          subtitle={<>{view === 'inbox' ? `${total.toLocaleString()} shown — ${unreadCount} unread` : 'Choose what reaches you, and how.'}</>}
+        />
         <div className="inline-flex rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Notifications view">
           {([['inbox', 'Inbox'], ['preferences', 'My preferences']] as const).map(([k, label]) => (
             <button

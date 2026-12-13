@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/Input'
 import { BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import type { ModerationStatus } from '@/components/admin/ModerationPanel'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface AdminTradeStats {
   badge: TraderBadge
@@ -125,10 +126,10 @@ export default function UsersPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Users</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} users · click a row to open the full profile</p>
-      </div>
+      <PageHeader
+        title="Users"
+        subtitle={<>{total.toLocaleString()} users · click a row to open the full profile</>}
+      />
 
       {/* Filters */}
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap gap-3">

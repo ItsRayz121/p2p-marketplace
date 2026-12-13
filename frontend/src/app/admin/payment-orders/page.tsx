@@ -17,6 +17,8 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { RejectProofModal } from '@/components/admin/GasOrderActionModals'
 import { GAS_STATUS_LABELS, gasStatusVariant, isPaidFailed } from '@/lib/gasOrderStatus'
 import { PAYMENT_ORDERS_ROUTE, gasOrderHref, paymentOrdersHref, parseGasOrderFilters, type GasPaymentType } from '@/lib/adminRoutes'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 interface GasOrder {
   id: string
@@ -322,12 +324,10 @@ function PaymentOrdersInner() {
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Payment Orders</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            Review payment proofs, approve or reject manual payments, and follow every gas order to delivery or refund.
-          </p>
-        </div>
+        <PageHeader
+          title="Payment Orders"
+          hint={<Hint title="Payment Orders">Review payment proofs, approve or reject manual payments, and follow every gas order to delivery or refund.</Hint>}
+        />
         <Link href="/admin/gas" className="text-sm font-medium text-primary hover:underline">Hot wallets &amp; chain health →</Link>
       </div>
 

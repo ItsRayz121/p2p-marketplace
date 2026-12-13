@@ -11,6 +11,7 @@ import { TimezoneSelect } from '@/components/ui/TimezoneSelect'
 import { fmtDateTime } from '@/lib/fmt'
 import { Badge } from '@/components/ui/Badge'
 import { Section } from '@/components/ui/Section'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type ConfigRow = { id: string; key: string; value: string; updatedAt: string }
 
@@ -820,10 +821,10 @@ export default function ConfigPage() {
 
   return (
     <div className="space-y-4 max-w-3xl">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Platform Configuration</h1>
-        <p className="text-text-muted text-sm mt-0.5">Super admin only</p>
-      </div>
+      <PageHeader
+        title="Platform Configuration"
+        subtitle={<>Super admin only</>}
+      />
 
       {toast && (
         <div className={`px-4 py-3 rounded-xl text-sm ${toast.ok ? 'bg-success/10 border border-success/20 text-success' : 'bg-danger/10 border border-danger/20 text-danger'}`}>

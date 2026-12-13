@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Input } from '@/components/ui/Input'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface AdminTrade {
   id: string
@@ -135,10 +136,10 @@ export default function TradesPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">USDT Trades</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} trades</p>
-      </div>
+      <PageHeader
+        title="USDT Trades"
+        subtitle={<>{total.toLocaleString()} trades</>}
+      />
 
       {actionSuccess && (
         <div className="px-4 py-3 bg-success/10 border border-success/20 rounded-xl text-success text-sm">

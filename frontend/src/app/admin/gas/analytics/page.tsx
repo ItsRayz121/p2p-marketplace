@@ -4,6 +4,8 @@ import { adminApi } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { GasSectionTabs } from '@/components/admin/GasSectionTabs'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type BurnRate = {
   chain: string
@@ -180,10 +182,10 @@ export default function GasAnalyticsPage() {
   return (
     <div className="space-y-8">
       <GasSectionTabs active="analytics" />
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Gas Analytics</h1>
-        <p className="text-text-muted text-sm mt-0.5">Gas treasury runway, order volume, delivery costs and profitability by chain. Revenue and cost are counted on delivered orders (all payment methods).</p>
-      </div>
+      <PageHeader
+        title="Gas Analytics"
+        hint={<Hint title="Gas Analytics">Gas treasury runway, order volume, delivery costs and profitability by chain. Revenue and cost are counted on delivered orders (all payment methods).</Hint>}
+      />
 
       {/* ── Runway Cards ─────────────────────────────────────────────────────── */}
       <section className="space-y-3">

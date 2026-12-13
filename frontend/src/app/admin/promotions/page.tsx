@@ -15,6 +15,8 @@ import { TrendBars } from '@/components/admin/charts/TrendBars'
 import { HBars } from '@/components/admin/charts/HBars'
 import { BudgetBar } from '@/components/admin/charts/BudgetBar'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const RANGES = [
   { v: '7', label: '7 days' },
@@ -121,10 +123,10 @@ function Inner() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Promotions</h1>
-          <p className="mt-0.5 text-sm text-text-muted">Every reward program in one place — what it cost, what it redeemed, and what it contributed.</p>
-        </div>
+        <PageHeader
+          title="Promotions"
+          hint={<Hint title="Promotions">Every reward program in one place — what it cost, what it redeemed, and what it contributed.</Hint>}
+        />
         <div role="group" aria-label="Date range" className="inline-flex rounded-xl border border-border bg-surface p-1">
           {RANGES.map((r) => (
             <button

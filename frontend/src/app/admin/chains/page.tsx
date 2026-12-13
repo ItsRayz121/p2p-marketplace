@@ -8,6 +8,8 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const FAMILIES = ['EVM', 'TRON', 'SOL', 'TON', 'SUI', 'BTC', 'APT'] as const
 type Family = typeof FAMILIES[number]
@@ -532,12 +534,10 @@ export default function DepositChainsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Deposit Chain Registry</h1>
-          <p className="text-sm text-text-muted mt-1">
-            DB-backed deposit chain and token configuration. Changes take effect immediately via Redis cache invalidation.
-          </p>
-        </div>
+        <PageHeader
+          title="Deposit Chain Registry"
+          hint={<Hint title="Deposit Chain Registry">DB-backed deposit chain and token configuration. Changes take effect immediately via Redis cache invalidation.</Hint>}
+        />
         {!adding && (
           <Button onClick={() => setAdding(true)}>+ Add Blockchain</Button>
         )}

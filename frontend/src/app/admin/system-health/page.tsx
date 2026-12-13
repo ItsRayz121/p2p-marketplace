@@ -4,6 +4,8 @@ import { adminApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
 import { fmtDate, humanize } from '@/lib/fmt'
 import { cn } from '@/lib/utils'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Types (mirror the api.ts payloads) ─────────────────────────────────────
 type Traffic = 'green' | 'yellow' | 'red'
@@ -186,12 +188,10 @@ export default function SystemHealthPage() {
     <div className="space-y-5 max-w-6xl">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-xl font-bold text-text-primary">System Health</h1>
-          <p className="text-sm text-text-muted">
-            Payment pollers, RPC connectivity, hot wallets, and job queues — auto-refreshes every 30s.
-          </p>
-        </div>
+        <PageHeader
+          title="System Health"
+          hint={<Hint title="System Health">Payment pollers, RPC connectivity, hot wallets, and job queues — auto-refreshes every 30s.</Hint>}
+        />
         <div className="flex items-center gap-3">
           {lastRefreshed && <span className="text-xs text-text-muted">Updated {fmtDate(lastRefreshed)}</span>}
           <button

@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { ArrowLeft, RefreshCw, Plus, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type Account = Awaited<ReturnType<typeof adminApi.listGasExchangeAccounts>>['accounts'][number]
 
@@ -105,10 +107,10 @@ export default function GasExchangeAccountsPage() {
     <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
       <div className="flex items-center gap-3 flex-wrap">
         <Link href="/admin/gas" className="text-text-muted hover:text-text-primary" aria-label="Back to gas orders"><ArrowLeft size={18} /></Link>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-xl font-bold text-text-primary">Exchange Accounts</h1>
-          <p className="text-xs text-text-muted">The exchange UIDs customers send USDT to when they pick &ldquo;Exchange transfer&rdquo; on the gas page. Only active rows are shown to customers.</p>
-        </div>
+        <PageHeader className="flex-1 min-w-0"
+          title="Exchange Accounts"
+          hint={<Hint title="Exchange Accounts">The exchange UIDs customers send USDT to when they pick &ldquo;Exchange transfer&rdquo; on the gas page. Only active rows are shown to customers.</Hint>}
+        />
         <Button variant="secondary" size="sm" onClick={() => void load()}><RefreshCw size={14} className="mr-1" />Refresh</Button>
         {isSuperAdmin && <Button size="sm" onClick={() => setShowCreate((v) => !v)}><Plus size={14} className="mr-1" />Add</Button>}
       </div>

@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Megaphone, ExternalLink } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface CtmToken {
   id: string
@@ -92,10 +93,10 @@ export default function AdminCtmAdsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">CTM Marketplace</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} {side} {total === 1 ? 'listing' : 'listings'}</p>
-      </div>
+      <PageHeader
+        title="CTM Marketplace"
+        subtitle={<>{total.toLocaleString()} {side} {total === 1 ? 'listing' : 'listings'}</>}
+      />
 
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-lg border border-border overflow-hidden">

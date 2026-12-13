@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, portfolioAdminApi, type ListingInterestReport } from '@/lib/api'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 const TREND_LABEL = { rising: 'Rising', steady: 'Steady', falling: 'Falling' } as const
 
@@ -30,12 +32,10 @@ export default function AdminPortfolioInterestPage() {
 
   return (
     <div className="max-w-4xl space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-text-primary">Listing interest</h1>
-        <p className="text-sm text-text-muted mt-1">
-          Tokens that people tracking a portfolio have asked RupChain to list. Anonymous totals only.
-        </p>
-      </div>
+      <PageHeader
+        title="Listing interest"
+        hint={<Hint title="Listing interest">Tokens that people tracking a portfolio have asked RupChain to list. Anonymous totals only.</Hint>}
+      />
 
       <div className="rounded-xl border border-border bg-surface p-4 text-xs text-text-muted space-y-1">
         <p>Only tokens suggested by at least {report?.threshold ?? 20} people are shown. Counts are rounded down to a multiple of 5 and refresh about once an hour.</p>

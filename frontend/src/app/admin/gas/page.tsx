@@ -15,6 +15,7 @@ import { useAuthStore } from '@/store/auth.store'
 import { chainDisplayName } from '@/lib/chainDisplayName'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { paymentOrdersHref, parseGasOrderFilters } from '@/lib/adminRoutes'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -587,10 +588,10 @@ function GasAdminPageInner() {
 
       {/* ── Header ───────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Gas Fee Operations</h1>
-          <p className="text-text-muted text-sm mt-0.5">Hot wallets, chain health and operational controls</p>
-        </div>
+        <PageHeader
+          title="Gas Fee Operations"
+          subtitle={<>Hot wallets, chain health and operational controls</>}
+        />
         {/* Mobile: an even 2-column grid so every action is visible and aligned
             (was a hidden horizontal-scroll strip that clipped the later buttons).
             lg+: a normal inline row. */}

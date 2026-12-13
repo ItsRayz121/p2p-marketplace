@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Star } from 'lucide-react'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface RatingRecord {
   id: string
@@ -128,10 +129,10 @@ export default function AdminRatingsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Trade Ratings</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total} ratings{search || statusFilter ? ' (filtered)' : ' total'}</p>
-      </div>
+      <PageHeader
+        title="Trade Ratings"
+        subtitle={<>{total} ratings{search || statusFilter ? ' (filtered)' : ' total'}</>}
+      />
 
       {/* Search & filters */}
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap gap-3 items-center">

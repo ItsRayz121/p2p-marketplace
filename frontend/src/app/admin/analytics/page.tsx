@@ -7,6 +7,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { RefreshCw } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface TradeSummary { allTime: number; period: number }
 
@@ -198,10 +199,10 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Analytics</h1>
-          <p className="text-text-muted text-sm mt-0.5">Platform performance metrics</p>
-        </div>
+        <PageHeader
+          title="Analytics"
+          subtitle={<>Platform performance metrics</>}
+        />
         <div className="flex gap-2 flex-wrap">
           {(['today', '7d', '30d', '12m'] as Period[]).map((p) => (
             <button

@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Input } from '@/components/ui/Input'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 // Instant Buy was retired from the product (customer-facing /instant-buy now
 // redirects to /gas, and new orders are blocked at the API — see
@@ -121,12 +122,10 @@ export default function InstantBuyPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Instant Buy — Admin Review</h1>
-        <p className="text-text-muted text-sm mt-0.5">
-          {total} orders awaiting review · feature retired, this page only clears orders already in the pipeline
-        </p>
-      </div>
+      <PageHeader
+        title="Instant Buy — Admin Review"
+        subtitle={<>{total} orders awaiting review · feature retired, this page only clears orders already in the pipeline</>}
+      />
 
       {orders.length === 0 ? (
         <EmptyState icon={Zap} title="No orders pending review" description="All instant buy orders have been processed." />

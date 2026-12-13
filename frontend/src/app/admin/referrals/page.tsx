@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { ReferralNetwork } from '@/components/admin/referrals/ReferralNetwork'
 import { Users, AlertTriangle, Download, Share2 } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface ReferredUser {
   id: string
@@ -151,10 +152,10 @@ export default function ReferralsPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Referrals</h1>
-          <p className="text-text-muted text-sm mt-0.5">Track who invited whom and referral activity</p>
-        </div>
+        <PageHeader
+          title="Referrals"
+          subtitle={<>Track who invited whom and referral activity</>}
+        />
         <Button
           size="sm"
           variant="secondary"

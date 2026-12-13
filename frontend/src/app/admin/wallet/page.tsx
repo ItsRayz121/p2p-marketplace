@@ -7,6 +7,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Eye, EyeOff } from 'lucide-react'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type WalletStatus = Awaited<ReturnType<typeof adminApi.getWalletStatus>>
 
@@ -249,10 +250,10 @@ export default function WalletPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Platform Wallet Status</h1>
-          <p className="text-text-muted text-sm mt-0.5">Deposit addresses, hot wallet health, and gas order summary</p>
-        </div>
+        <PageHeader
+          title="Platform Wallet Status"
+          subtitle={<>Deposit addresses, hot wallet health, and gas order summary</>}
+        />
         <Button variant="secondary" size="sm" onClick={fetchData}>Refresh</Button>
       </div>
 

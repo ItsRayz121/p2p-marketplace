@@ -15,6 +15,7 @@ import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Input } from '@/components/ui/Input'
 import { KycDocImage } from '@/components/admin/KycDocImage'
 import { KycItemControls } from '@/components/admin/KycItemControls'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 type KycStatus = 'pending' | 'approved' | 'rejected'
 
@@ -226,12 +227,10 @@ export default function KycQueuePage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">KYC Queue</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            {total} {statusFilter === 'all' ? '' : `${statusFilter} `}submission{total === 1 ? '' : 's'}
-          </p>
-        </div>
+        <PageHeader
+          title="KYC Queue"
+          subtitle={<>{total} {statusFilter === 'all' ? '' : `${statusFilter} `}submission{total === 1 ? '' : 's'}</>}
+        />
       </div>
 
       {/* Status filter */}

@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
 import { FileText } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
+import { PageHeader } from '@/components/ui/PageHeader'
 
 interface AuditEntry {
   id: string
@@ -79,10 +80,10 @@ export default function AuditLogPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Audit Log</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} entries &mdash; immutable record of admin actions</p>
-      </div>
+      <PageHeader
+        title="Audit Log"
+        subtitle={<>{total.toLocaleString()} entries &mdash; immutable record of admin actions</>}
+      />
 
       {entries.length === 0 ? (
         <EmptyState icon={FileText} title="No audit entries" description="No admin actions have been recorded yet." />

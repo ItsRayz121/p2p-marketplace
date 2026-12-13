@@ -13,6 +13,9 @@ import { AnalyticsTab } from '@/components/admin/tasks/AnalyticsTab'
 import { ReviewTargetControl } from '@/components/admin/tasks/ReviewTargetControl'
 import { ActivityTab } from '@/components/admin/tasks/ActivityTab'
 import { RANGES, rangeOf, useUrlState } from '@/components/admin/tasks/shared'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
+import { ScrollTabs } from '@/components/ui/ScrollTabs'
 
 const TABS = [
   { key: 'review', label: 'Review inbox' },
@@ -63,10 +66,10 @@ function Workspace() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold text-text-primary">Community Tasks</h1>
-          <p className="mt-0.5 text-sm text-text-secondary">Create tasks, review member submissions and proof, and track rewards.</p>
-        </div>
+        <PageHeader className="min-w-0 flex-1"
+          title="Community Tasks"
+          hint={<Hint title="Community Tasks">Create tasks, review member submissions and proof, and track rewards.</Hint>}
+        />
         <ReviewTargetControl hours={summary?.reviewTargetHours ?? 24} onSaved={refreshAll} />
         <label className="flex items-center gap-2 text-xs text-text-secondary">
           Period
@@ -79,15 +82,17 @@ function Workspace() {
 
       <SummaryRow s={summary} rangeLabel={rangeLabel} go={go} />
 
-      <nav aria-label="Task sections" className="flex gap-1 overflow-x-auto border-b border-border">
-        {TABS.map((t) => (
-          <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined} onClick={() => go(t.key)}
-            className={cn('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-secondary hover:text-text-primary')}>
-            {t.label}
-            {t.key === 'review' && summary && summary.pendingReview.count > 0 && <span className="ml-1.5 rounded-full bg-warning px-1.5 text-[11px] font-bold leading-[18px] text-white">{summary.pendingReview.count}</span>}
-          </button>
-        ))}
-      </nav>
+      <ScrollTabs>
+        <nav aria-label="Task sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined} onClick={() => go(t.key)}
+              className={cn('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-secondary hover:text-text-primary')}>
+              {t.label}
+              {t.key === 'review' && summary && summary.pendingReview.count > 0 && <span className="ml-1.5 rounded-full bg-warning px-1.5 text-[11px] font-bold leading-[18px] text-white">{summary.pendingReview.count}</span>}
+            </button>
+          ))}
+        </nav>
+      </ScrollTabs>
 
       {tab === 'review' && (
         <ReviewInbox
