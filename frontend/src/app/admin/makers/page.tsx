@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/Badge'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { BadgeCheck } from 'lucide-react'
 import { MakerReviewSettingsCard } from '@/components/maker/MakerReviewSettingsCard'
+import { Hint } from '@/components/ui/Hint'
 
 type Tab = 'pending' | 'approved' | 'rejected'
 
@@ -73,18 +74,15 @@ export default function MakerApplicationsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={data.gateEnabled ? 'success' : 'default'} size="sm">Maker gate {data.gateEnabled ? 'ON' : 'OFF'}</Badge>
+          {!data.gateEnabled && (
+            <Hint kind="info" title="Maker gate is off">Nobody is blocked and new ads go live immediately. Turn it on when you are ready; everyone who already posts ads was approved automatically.</Hint>
+          )}
           {isSuper && (
             <Button size="sm" variant="secondary" onClick={() => setConfirmGate(true)}>{data.gateEnabled ? 'Turn off' : 'Turn on'}</Button>
           )}
         </div>
       </div>
 
-      {!data.gateEnabled && (
-        <p className="mb-4 text-sm text-text-secondary bg-surface-alt border border-border rounded-lg p-3">
-          The gate is OFF, so nobody is blocked and new ads go live immediately. Turn it on when you are ready; everyone who already
-          posts ads was approved automatically.
-        </p>
-      )}
 
       <MakerReviewSettingsCard />
 

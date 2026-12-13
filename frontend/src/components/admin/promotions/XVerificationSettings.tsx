@@ -4,6 +4,7 @@ import { shareApi } from '@/lib/api'
 import type { XSettings } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/Button'
+import { Hint } from '@/components/ui/Hint'
 
 const FIELD = 'h-10 w-full rounded-lg border border-border bg-surface-alt px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40'
 
@@ -11,9 +12,9 @@ function Toggle({ checked, onChange, label, hint }: { checked: boolean; onChange
   return (
     <label className="flex cursor-pointer items-start gap-3">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 accent-primary" />
-      <span>
-        <span className="block text-sm font-medium text-text-primary">{label}</span>
-        {hint && <span className="block text-xs text-text-muted">{hint}</span>}
+      <span className="block text-sm font-medium text-text-primary">
+        {label}
+        {hint && <Hint className="ml-1.5" title={label}>{hint}</Hint>}
       </span>
     </label>
   )

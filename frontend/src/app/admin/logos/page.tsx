@@ -358,9 +358,7 @@ export default function AdminLogosPage() {
         >
           <div>
             <h2 className="font-semibold text-blue-900 dark:text-blue-200">Search Logos from Web</h2>
-            <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">
-              Type a brand name or domain — we try multiple sources and show what&apos;s available. Click &quot;Use this&quot; to fill the form below.
-            </p>
+            <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">Find a logo by brand name or domain.</p>
           </div>
           <span className={`text-blue-700 dark:text-blue-300 shrink-0 transition-transform ${searchOpen ? 'rotate-180' : ''}`}>▾</span>
         </button>
@@ -700,7 +698,8 @@ export default function AdminLogosPage() {
       </div>
 
       <p className="text-xs text-text-muted">
-        Logos uploaded in Gas Chains, Gas Tokens, and CTM Tokens are served by the same API but managed on those pages, not listed here.
+        Chain and token logos are managed elsewhere
+        <Hint kind="info" className="ml-1.5" title="Other logos">Logos uploaded in Gas Chains, Gas Tokens and CTM Tokens use the same API but are managed on those pages, not listed here.</Hint>
       </p>
     </div>
   )

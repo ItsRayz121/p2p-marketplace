@@ -12,6 +12,8 @@ import { fmtDateTime } from '@/lib/fmt'
 import { Badge } from '@/components/ui/Badge'
 import { Section } from '@/components/ui/Section'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
+import { FieldGrid } from '@/components/ui/SettingRow'
 
 type ConfigRow = { id: string; key: string; value: string; updatedAt: string }
 
@@ -160,12 +162,12 @@ function LogoUploadField({ logoUrl, onLogoUrlChange }: { logoUrl: string; onLogo
 }
 
 // ── Accordion wrapper ─────────────────────────────────────────────────────────
-function Accordion({ title, subtitle, open, onToggle, children, badge }: {
+function Accordion({ title, subtitle, open, onToggle, children, badge, hint }: {
   title: string; subtitle?: string; open: boolean; onToggle: () => void
-  children: React.ReactNode; badge?: React.ReactNode
+  children: React.ReactNode; badge?: React.ReactNode; hint?: React.ReactNode
 }) {
   return (
-    <Section title={title} summary={subtitle} badge={badge} open={open} onToggle={onToggle}>
+    <Section title={title} summary={subtitle} badge={badge} hint={hint} open={open} onToggle={onToggle}>
       {children}
     </Section>
   )
@@ -177,14 +179,17 @@ function SubSection({ label }: { label: string }) {
 }
 
 // ── Field row ─────────────────────────────────────────────────────────────────
+// Label (+ ? icon for the explanation) above its control, so several small inputs
+// can sit side by side in a FieldGrid.
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-4">
-      <div className="sm:w-44 flex-shrink-0 pt-1.5">
-        <p className="text-sm font-medium text-text-primary">{label}</p>
-        {hint && <p className="text-xs text-text-muted mt-0.5">{hint}</p>}
-      </div>
-      <div className="flex-1">{children}</div>
+    // flex column + mt-auto: in a grid row, inputs line up even when one label wraps.
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <p className="text-sm font-medium text-text-primary">
+        {label}
+        {hint && <Hint className="ml-1.5" title={label}>{hint}</Hint>}
+      </p>
+      <div className="mt-auto">{children}</div>
     </div>
   )
 }
@@ -844,31 +849,28 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={ncEnabled} onChange={(e) => setNcEnabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Enable non-custodial mode</p>
-              <p className="text-xs text-text-muted mt-0.5">
-                Turns on the whole non-custodial system: CNIC-name identity + privacy, KYC tiers
-                (L1 trades / L1 gets 1 ad / L2 unlimited ads), verified-receipt, release-window
-                escalation, concurrency + anti-griefing, payment-name match, and the order cap.
-                Reversible instantly — untick to return to current behavior.
+              <p className="text-sm font-medium text-text-primary">
+                Enable non-custodial mode
+                <Hint className="ml-1.5" title="Non-custodial mode">Turns on the whole non-custodial system: CNIC-name identity + privacy, KYC tiers (L1 trades / L1 gets 1 ad / L2 unlimited ads), verified-receipt, release-window escalation, concurrency + anti-griefing, payment-name match, and the order cap. Reversible instantly — untick to return to current behavior.</Hint>
               </p>
+              <p className="text-xs text-text-muted mt-0.5">Reversible instantly: untick to switch back.</p>
             </div>
           </label>
 
-          <Field label="L1 max order (USDT)" hint="Per-order cap for Level-1 users — USDT-equivalent, applies to USDT + CTM">
-            <input className={inputCls} type="number" min="1" value={ncMaxOrderL1} onChange={(e) => setNcMaxOrderL1(e.target.value)} placeholder="50" />
-          </Field>
-
-          <Field label="L2 max order (USDT)" hint="Per-order cap for Level-2 users (recommended 300–500). 0 = unlimited">
-            <input className={inputCls} type="number" min="0" value={ncMaxOrderL2} onChange={(e) => setNcMaxOrderL2(e.target.value)} placeholder="500" />
-          </Field>
-
-          <Field label="Level-1 ads — USDT" hint="Active USDT ads a Level-1 user may keep">
-            <input className={inputCls} type="number" min="0" value={ncL1AdsUsdt} onChange={(e) => setNcL1AdsUsdt(e.target.value)} placeholder="1" />
-          </Field>
-
-          <Field label="Level-1 ads — CTM" hint="Active CTM listings a Level-1 user may keep">
-            <input className={inputCls} type="number" min="0" value={ncL1AdsCtm} onChange={(e) => setNcL1AdsCtm(e.target.value)} placeholder="2" />
-          </Field>
+          <FieldGrid cols={3}>
+            <Field label="L1 max order (USDT)" hint="Per-order cap for Level-1 users — USDT-equivalent, applies to USDT + CTM">
+              <input className={inputCls} type="number" min="1" value={ncMaxOrderL1} onChange={(e) => setNcMaxOrderL1(e.target.value)} placeholder="50" />
+            </Field>
+            <Field label="L2 max order (USDT)" hint="Per-order cap for Level-2 users (recommended 300–500). 0 = unlimited">
+              <input className={inputCls} type="number" min="0" value={ncMaxOrderL2} onChange={(e) => setNcMaxOrderL2(e.target.value)} placeholder="500" />
+            </Field>
+            <Field label="Level-1 ads — USDT" hint="Active USDT ads a Level-1 user may keep">
+              <input className={inputCls} type="number" min="0" value={ncL1AdsUsdt} onChange={(e) => setNcL1AdsUsdt(e.target.value)} placeholder="1" />
+            </Field>
+            <Field label="Level-1 ads — CTM" hint="Active CTM listings a Level-1 user may keep">
+              <input className={inputCls} type="number" min="0" value={ncL1AdsCtm} onChange={(e) => setNcL1AdsCtm(e.target.value)} placeholder="2" />
+            </Field>
+          </FieldGrid>
 
           {/* ── Maker collateral bond (Phase 5) ── */}
           <div className="border-t border-border pt-3 mt-1">
@@ -876,22 +878,19 @@ export default function ConfigPage() {
               <input type="checkbox" checked={bondEnabled} onChange={(e) => setBondEnabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
               <div>
                 <span className="text-sm font-medium text-text-primary">Maker collateral bond</span>
-                <p className="text-xs text-text-muted mt-0.5">
-                  When ON, opening a trade locks a USDT bond from the maker&apos;s deposited
-                  balance. It releases on a clean close and is seized 100% to the victim if
-                  the maker loses a dispute. Requires deposits to be funded.
-                </p>
+                <Hint className="ml-1.5" title="Maker collateral bond">When ON, opening a trade locks a USDT bond from the maker&apos;s deposited balance. It releases on a clean close and is seized 100% to the victim if the maker loses a dispute. Requires deposits to be funded.</Hint>
               </div>
             </label>
           </div>
 
-          <Field label="Bond ratio (%)" hint="Bond locked per trade as % of trade size (10 = $1 bond per $10 trade)">
-            <input className={inputCls} type="number" min="0" step="0.1" value={bondRatioPct} onChange={(e) => setBondRatioPct(e.target.value)} placeholder="10" />
-          </Field>
-
-          <Field label="Bond minimum (USDT)" hint="Floor per bond regardless of ratio. 0 = no minimum">
-            <input className={inputCls} type="number" min="0" step="0.01" value={bondMinUsdt} onChange={(e) => setBondMinUsdt(e.target.value)} placeholder="0" />
-          </Field>
+          <FieldGrid cols={2}>
+            <Field label="Bond ratio (%)" hint="Bond locked per trade as % of trade size (10 = $1 bond per $10 trade)">
+              <input className={inputCls} type="number" min="0" step="0.1" value={bondRatioPct} onChange={(e) => setBondRatioPct(e.target.value)} placeholder="10" />
+            </Field>
+            <Field label="Bond minimum (USDT)" hint="Floor per bond regardless of ratio. 0 = no minimum">
+              <input className={inputCls} type="number" min="0" step="0.01" value={bondMinUsdt} onChange={(e) => setBondMinUsdt(e.target.value)} placeholder="0" />
+            </Field>
+          </FieldGrid>
 
           <div className="flex justify-end">
             <Button size="sm" loading={ncSaving} onClick={saveNonCustodial}>Save Non-Custodial Settings</Button>
@@ -915,8 +914,13 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={activeHoursOn} onChange={(e) => setActiveHoursOn(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Trader active hours <span className="font-mono text-xs text-text-muted">active_hours_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Lets each trade creator / affiliate set their own hours in Settings → Profile. Outside them their ads stay visible as &ldquo;Offline, back at …&rdquo; and new trades are blocked. Turning this OFF ignores everyone&apos;s hours.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Trader active hours
+                <Hint className="ml-1.5" title="Trader active hours">
+                  <p>Lets each trade creator / affiliate set their own hours in Settings → Profile. Outside them their ads stay visible as &ldquo;Offline, back at …&rdquo; and new trades are blocked. Turning this OFF ignores everyone&apos;s hours.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: active_hours_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -924,17 +928,24 @@ export default function ConfigPage() {
             <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
               <input type="checkbox" checked={mvOffEnabled} onChange={(e) => setMvOffEnabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
               <div>
-                <p className="text-sm font-medium text-text-primary">Manual verification offline window <span className="font-mono text-xs text-text-muted">manual_verify_offline_enabled</span></p>
-                <p className="text-xs text-text-muted mt-0.5">During these hours PKR and exchange payment screens warn users that proofs won&apos;t be checked until you are back, and recommend paying by blockchain (auto-verified). Users can still submit — nothing is blocked.</p>
+                <p className="text-sm font-medium text-text-primary">
+                  Manual verification offline window
+                  <Hint className="ml-1.5" title="Manual verification offline window">
+                    <p>During these hours PKR and exchange payment screens warn users that proofs won&apos;t be checked until you are back, and recommend paying by blockchain (auto-verified). Users can still submit — nothing is blocked.</p>
+                    <p className="font-mono text-xs text-text-muted">Setting: manual_verify_offline_enabled</p>
+                  </Hint>
+                </p>
               </div>
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Pay + upload window (minutes)" hint="PKR / exchange orders expire for good if no proof is uploaded in this time. 30 recommended (5 to 120)">
-                <input className={inputCls} type="number" min="5" max="120" value={manualPayMin} onChange={(e) => setManualPayMin(e.target.value)} />
-              </Field>
-              <Field label="Review window after upload (hours)" hint="Once proof is uploaded the order stays open this long for you to verify it, even while you are offline">
-                <input className={inputCls} type="number" min="1" max="168" value={manualReviewHrs} onChange={(e) => setManualReviewHrs(e.target.value)} />
-              </Field>
+              <FieldGrid cols={2}>
+                <Field label="Pay + upload window (minutes)" hint="PKR / exchange orders expire for good if no proof is uploaded in this time. 30 recommended (5 to 120)">
+                  <input className={inputCls} type="number" min="5" max="120" value={manualPayMin} onChange={(e) => setManualPayMin(e.target.value)} />
+                </Field>
+                <Field label="Review window after upload (hours)" hint="Once proof is uploaded the order stays open this long for you to verify it, even while you are offline">
+                  <input className={inputCls} type="number" min="1" max="168" value={manualReviewHrs} onChange={(e) => setManualReviewHrs(e.target.value)} />
+                </Field>
+              </FieldGrid>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Offline from" hint="Platform timezone">
@@ -953,8 +964,13 @@ export default function ConfigPage() {
             <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
               <input type="checkbox" checked={l2Enabled} onChange={(e) => setL2Enabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
               <div>
-                <p className="text-sm font-medium text-text-primary">Two-level affiliate commission <span className="font-mono text-xs text-text-muted">gas_referral_l2_enabled</span></p>
-                <p className="text-xs text-text-muted mt-0.5">The person who referred a referrer also earns a share of the same order&apos;s margin. Level 1 + level 2 are capped at the margin the platform actually kept, so it can never pay out more than it earned. Needs Referrals ON.</p>
+                <p className="text-sm font-medium text-text-primary">
+                  Two-level affiliate commission
+                  <Hint className="ml-1.5" title="Two-level affiliate commission">
+                    <p>The person who referred a referrer also earns a share of the same order&apos;s margin. Level 1 + level 2 are capped at the margin the platform actually kept, so it can never pay out more than it earned. Needs Referrals ON.</p>
+                    <p className="font-mono text-xs text-text-muted">Setting: gas_referral_l2_enabled</p>
+                  </Hint>
+                </p>
               </div>
             </label>
             <Field label="Level-2 commission (%)" hint="% of the order's gross margin paid to the level-2 referrer (level 1 keeps its own link percentage)">
@@ -966,20 +982,27 @@ export default function ConfigPage() {
             <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
               <input type="checkbox" checked={shareEnabled} onChange={(e) => setShareEnabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
               <div>
-                <p className="text-sm font-medium text-text-primary">Share &amp; Earn (X post) <span className="font-mono text-xs text-text-muted">share_reward_enabled</span></p>
-                <p className="text-xs text-text-muted mt-0.5">After a delivered gas order the user can post on X and submit the link. You approve it in Gas → Share &amp; Earn, which draws a random fee discount for their next gas order (margin only).</p>
+                <p className="text-sm font-medium text-text-primary">
+                  Share &amp; Earn (X post)
+                  <Hint className="ml-1.5" title="Share  Earn (X post)">
+                    <p>After a delivered gas order the user can post on X and submit the link. You approve it in Gas → Share &amp; Earn, which draws a random fee discount for their next gas order (margin only).</p>
+                    <p className="font-mono text-xs text-text-muted">Setting: share_reward_enabled</p>
+                  </Hint>
+                </p>
               </div>
             </label>
             <Field label="Visible to (emails)" hint="Comma-separated test accounts. Type * to open it to everyone.">
               <input className={inputCls} value={shareEmails} onChange={(e) => setShareEmails(e.target.value)} placeholder="fazalelahi057@gmail.com" />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Minimum discount (%)" hint="Most rewards land near this">
-                <input className={inputCls} type="number" min="1" max="100" value={shareMin} onChange={(e) => setShareMin(e.target.value)} />
-              </Field>
-              <Field label="Maximum discount (%)" hint="Rare: about 3% of draws land within 2 points of it">
-                <input className={inputCls} type="number" min="1" max="100" value={shareMax} onChange={(e) => setShareMax(e.target.value)} />
-              </Field>
+              <FieldGrid cols={2}>
+                <Field label="Minimum discount (%)" hint="Most rewards land near this">
+                  <input className={inputCls} type="number" min="1" max="100" value={shareMin} onChange={(e) => setShareMin(e.target.value)} />
+                </Field>
+                <Field label="Maximum discount (%)" hint="Rare: about 3% of draws land within 2 points of it">
+                  <input className={inputCls} type="number" min="1" max="100" value={shareMax} onChange={(e) => setShareMax(e.target.value)} />
+                </Field>
+              </FieldGrid>
             </div>
             <Field label="Offer window (hours)" hint="How long after delivery the share offer (and its countdown) stays open">
               <input className={inputCls} type="number" min="0.25" step="0.25" max="720" value={shareWindow} onChange={(e) => setShareWindow(e.target.value)} />
@@ -1002,7 +1025,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ Marketing & Growth ════════════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">Each switch is OFF by default. Turning one ON activates that feature platform-wide; turning it OFF instantly disables it. Discounts &amp; rewards only ever come from the platform margin — never the base gas cost.</Hint>}
         title="Marketing & Growth"
         subtitle="Master switches for gas promo codes, referrals, giveaways and admin free-gas"
         open={mktOpen}
@@ -1014,65 +1037,97 @@ export default function ConfigPage() {
         }
       >
         <div className="p-5 space-y-4">
-          <p className="text-xs text-text-muted">
-            Each switch is OFF by default. Turning one ON activates that feature platform-wide;
-            turning it OFF instantly disables it. Discounts &amp; rewards only ever come from the
-            platform margin — never the base gas cost.
-          </p>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={promoFlag} onChange={(e) => setPromoFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Promo codes <span className="font-mono text-xs text-text-muted">gas_promo_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Shows the &ldquo;Have a promo code?&rdquo; field on the gas payment screens and lets codes from Marketing → Promo Codes apply a margin discount.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Promo codes
+                <Hint className="ml-1.5" title="Promo codes">
+                  <p>Shows the &ldquo;Have a promo code?&rdquo; field on the gas payment screens and lets codes from Marketing → Promo Codes apply a margin discount.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_promo_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={referralFlag} onChange={(e) => setReferralFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Referrals <span className="font-mono text-xs text-text-muted">gas_referral_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Activates the user Referral page: referral codes, binding, margin-share accrual and withdrawals.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Referrals
+                <Hint className="ml-1.5" title="Referrals">
+                  <p>Activates the user Referral page: referral codes, binding, margin-share accrual and withdrawals.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_referral_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={affiliateFlag} onChange={(e) => setAffiliateFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Custom links &amp; affiliate <span className="font-mono text-xs text-text-muted">gas_affiliate_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Adds self-service custom referral links (standard 10% friend discount + 10% commission), the buyer auto-discount at gas checkout, and the &ldquo;Become an affiliate&rdquo; application. Needs Referrals ON too.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Custom links &amp; affiliate
+                <Hint className="ml-1.5" title="Custom links  affiliate">
+                  <p>Adds self-service custom referral links (standard 10% friend discount + 10% commission), the buyer auto-discount at gas checkout, and the &ldquo;Become an affiliate&rdquo; application. Needs Referrals ON too.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_affiliate_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={giveawayFlag} onChange={(e) => setGiveawayFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Giveaways <span className="font-mono text-xs text-text-muted">gas_giveaway_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Lets users enter KOL giveaway campaigns and lets admins draw winners (Marketing → Giveaways). Campaigns can be created while OFF, but entry &amp; draw are blocked until ON.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Giveaways
+                <Hint className="ml-1.5" title="Giveaways">
+                  <p>Lets users enter KOL giveaway campaigns and lets admins draw winners (Marketing → Giveaways). Campaigns can be created while OFF, but entry &amp; draw are blocked until ON.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_giveaway_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 cursor-pointer hover:bg-amber-500/10 transition-colors">
             <input type="checkbox" checked={freeCodeFlag} onChange={(e) => setFreeCodeFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">KOL free-gas codes <span className="font-mono text-xs text-text-muted">gas_free_code_enabled</span></p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">⚠️ Self-serve codes (Marketing → Free-Gas Codes) that waive the ENTIRE order cost — real on-chain funds at the platform&apos;s expense — for one restricted token/chain, capped by a slot count and a USDT budget you set per code. Applies instantly at checkout, no admin draw needed.</p>
+              <p className="text-sm font-medium text-text-primary">
+                KOL free-gas codes
+                <Hint kind="issue" className="ml-1.5" title="KOL free-gas codes">
+                  <p>Self-serve codes (Marketing → Free-Gas Codes) that waive the ENTIRE order cost — real on-chain funds at the platform&apos;s expense — for one restricted token/chain, capped by a slot count and a USDT budget you set per code. Applies instantly at checkout, no admin draw needed.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_free_code_enabled</p>
+                </Hint>
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Spends real platform funds.</p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={promoGiveawayFlag} onChange={(e) => setPromoGiveawayFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Community giveaways <span className="font-mono text-xs text-text-muted">promo_giveaway_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Lets approved affiliates (and admins) create task-gated address-collection giveaways from the Referral page. Off-platform reward only — no platform funds are used. Admin oversight at Marketing → Community Giveaways.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Community giveaways
+                <Hint className="ml-1.5" title="Community giveaways">
+                  <p>Lets approved affiliates (and admins) create task-gated address-collection giveaways from the Referral page. Off-platform reward only — no platform funds are used. Admin oversight at Marketing → Community Giveaways.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: promo_giveaway_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           <label className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 cursor-pointer hover:bg-amber-500/10 transition-colors">
             <input type="checkbox" checked={freeGrantFlag} onChange={(e) => setFreeGrantFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Admin free-gas delivery <span className="font-mono text-xs text-text-muted">gas_free_grant_enabled</span></p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">⚠️ Sends <b>real on-chain funds at the platform&apos;s expense</b>. Enables Marketing → Free Gas and giveaway draws. Only turn ON when you intend to sponsor users.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Admin free-gas delivery
+                <Hint kind="issue" className="ml-1.5" title="Admin free-gas delivery">
+                  <p>Sends <b>real on-chain funds at the platform&apos;s expense</b>. Enables Marketing → Free Gas and giveaway draws. Only turn ON when you intend to sponsor users.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: gas_free_grant_enabled</p>
+                </Hint>
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Spends real platform funds.</p>
             </div>
           </label>
 
@@ -1083,7 +1138,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ New & Beta Features ═══════════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">Each switch is OFF by default. Turning one ON activates that feature platform-wide and takes effect within ~15s; turning it OFF instantly disables it. Run staging QA before enabling anything that moves funds.</Hint>}
         title="New & Beta Features"
         subtitle="Recently shipped features — each OFF by default until you enable it here"
         open={betaOpen}
@@ -1095,18 +1150,18 @@ export default function ConfigPage() {
         }
       >
         <div className="p-5 space-y-4">
-          <p className="text-xs text-text-muted">
-            Each switch is OFF by default. Turning one ON activates that feature platform-wide and
-            takes effect within ~15s; turning it OFF instantly disables it. Run staging QA before
-            enabling anything that moves funds.
-          </p>
 
           {/* CTM USDT-as-payment */}
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={ctmUsdtFlag} onChange={(e) => setCtmUsdtFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">CTM USDT-as-payment <span className="font-mono text-xs text-text-muted">ctm_usdt_payment_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Adds USDT as an <span className="font-semibold">extra</span> payment option on Community Token Market listings — it does <span className="font-semibold">not</span> remove PKR. When creating a listing the maker picks one currency: PKR (bank/wallet) <span className="font-semibold">or</span> USDT (on-chain BEP20/Aptos, or an exchange transfer). Code path is ready — QA a full SELL + BUY USDT trade on staging before enabling in production.</p>
+              <p className="text-sm font-medium text-text-primary">
+                CTM USDT-as-payment
+                <Hint className="ml-1.5" title="CTM USDT-as-payment">
+                  <p>Adds USDT as an <span className="font-semibold">extra</span> payment option on Community Token Market listings — it does <span className="font-semibold">not</span> remove PKR. When creating a listing the maker picks one currency: PKR (bank/wallet) <span className="font-semibold">or</span> USDT (on-chain BEP20/Aptos, or an exchange transfer). Code path is ready — QA a full SELL + BUY USDT trade on staging before enabling in production.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: ctm_usdt_payment_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1114,8 +1169,13 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={messagingFlag} onChange={(e) => setMessagingFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Messaging inbox <span className="font-mono text-xs text-text-muted">messaging_inbox_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Reveals the persistent counterparty Messaging inbox (dropdown + pages) and starts writing per-pair chat threads / trade episodes. Users can also find and message each other by username with no shared trade required — either side can block/report from the thread.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Messaging inbox
+                <Hint className="ml-1.5" title="Messaging inbox">
+                  <p>Reveals the persistent counterparty Messaging inbox (dropdown + pages) and starts writing per-pair chat threads / trade episodes. Users can also find and message each other by username with no shared trade required — either side can block/report from the thread.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: messaging_inbox_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1123,8 +1183,13 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={adminEmailFlag} onChange={(e) => setAdminEmailFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Admin email notifications <span className="font-mono text-xs text-text-muted">admin_email_notifs_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">Also emails critical admin alerts (withdrawal failures, reverted txs, unattributed deposits) to <span className="font-mono">ADMIN_ALERT_EMAIL</span>, on top of the in-app bell, web push and Telegram DM. Only payloads marked email-eligible ever send.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Admin email notifications
+                <Hint className="ml-1.5" title="Admin email notifications">
+                  <p>Also emails critical admin alerts (withdrawal failures, reverted txs, unattributed deposits) to <span className="font-mono">ADMIN_ALERT_EMAIL</span>, on top of the in-app bell, web push and Telegram DM. Only payloads marked email-eligible ever send.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: admin_email_notifs_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1132,8 +1197,14 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 cursor-pointer hover:bg-amber-500/10 transition-colors">
             <input type="checkbox" checked={takerFirstFlag} onChange={(e) => setTakerFirstFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Taker-sends-first settlement <span className="font-mono text-xs text-text-muted">taker_first_settlement_enabled</span></p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">⚠️ <b>Moves real money and is LIVE.</b> On a BUY ad the taker (crypto seller) transfers their crypto FIRST, then the merchant pays fiat (SELL ads are unchanged). Both markets are code-ready (<span className="font-mono">TAKER_FIRST_MARKET_READY</span> = true for USDT &amp; CTM), so turning this ON reorders every new BUY-ad trade immediately. Run one small buy-ad trade right after enabling to confirm the flow.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Taker-sends-first settlement
+                <Hint kind="issue" className="ml-1.5" title="Taker-sends-first settlement">
+                  <p><b>Moves real money and is LIVE.</b> On a BUY ad the taker (crypto seller) transfers their crypto FIRST, then the merchant pays fiat (SELL ads are unchanged). Both markets are code-ready (<span className="font-mono">TAKER_FIRST_MARKET_READY</span> = true for USDT &amp; CTM), so turning this ON reorders every new BUY-ad trade immediately. Run one small buy-ad trade right after enabling to confirm the flow.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: taker_first_settlement_enabled</p>
+                </Hint>
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Moves real money and is live.</p>
             </div>
           </label>
 
@@ -1141,26 +1212,34 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 cursor-pointer hover:bg-amber-500/10 transition-colors">
             <input type="checkbox" checked={nokycFlag} onChange={(e) => setNokycFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">No-KYC taker access <span className="font-mono text-xs text-text-muted">nokyc_taker_enabled</span></p>
-              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">⚠️ Lets an un-verified user TAKE trades (respond to someone else&apos;s ad) without KYC, subject to the PKR limits below. Creating an ad still always requires approved KYC. Applies to both USDT &amp; CTM.</p>
+              <p className="text-sm font-medium text-text-primary">
+                No-KYC taker access
+                <Hint kind="issue" className="ml-1.5" title="No-KYC taker access">
+                  <p>Lets an un-verified user TAKE trades (respond to someone else&apos;s ad) without KYC, subject to the PKR limits below. Creating an ad still always requires approved KYC. Applies to both USDT &amp; CTM.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: nokyc_taker_enabled</p>
+                </Hint>
+              </p>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">Lets unverified users take trades.</p>
             </div>
           </label>
 
           {nokycFlag && (
             <div className="rounded-xl border border-border p-4 space-y-4">
               <SubSection label="No-KYC limits (PKR)" />
-              <Field label="Max per trade" hint="Single-trade ceiling for an un-verified taker (default 20,000).">
-                <input className={inputCls} type="number" min="0" value={nokycPerTrade} onChange={(e) => setNokycPerTrade(e.target.value)} placeholder="20000" />
-              </Field>
-              <Field label="Max per day" hint="Rolling 24h volume ceiling (default 60,000).">
-                <input className={inputCls} type="number" min="0" value={nokycDaily} onChange={(e) => setNokycDaily(e.target.value)} placeholder="60000" />
-              </Field>
-              <Field label="Lifetime ceiling" hint="Total no-KYC volume before KYC is forced (default 150,000).">
-                <input className={inputCls} type="number" min="0" value={nokycCeiling} onChange={(e) => setNokycCeiling(e.target.value)} placeholder="150000" />
-              </Field>
-              <Field label="Max open trades" hint="Simultaneous open trades an un-verified taker may hold (default 1).">
-                <input className={inputCls} type="number" min="0" value={nokycMaxOpen} onChange={(e) => setNokycMaxOpen(e.target.value)} placeholder="1" />
-              </Field>
+              <FieldGrid cols={3}>
+                <Field label="Max per trade" hint="Single-trade ceiling for an un-verified taker (default 20,000).">
+                  <input className={inputCls} type="number" min="0" value={nokycPerTrade} onChange={(e) => setNokycPerTrade(e.target.value)} placeholder="20000" />
+                </Field>
+                <Field label="Max per day" hint="Rolling 24h volume ceiling (default 60,000).">
+                  <input className={inputCls} type="number" min="0" value={nokycDaily} onChange={(e) => setNokycDaily(e.target.value)} placeholder="60000" />
+                </Field>
+                <Field label="Lifetime ceiling" hint="Total no-KYC volume before KYC is forced (default 150,000).">
+                  <input className={inputCls} type="number" min="0" value={nokycCeiling} onChange={(e) => setNokycCeiling(e.target.value)} placeholder="150000" />
+                </Field>
+                <Field label="Max open trades" hint="Simultaneous open trades an un-verified taker may hold (default 1).">
+                  <input className={inputCls} type="number" min="0" value={nokycMaxOpen} onChange={(e) => setNokycMaxOpen(e.target.value)} placeholder="1" />
+                </Field>
+              </FieldGrid>
             </div>
           )}
 
@@ -1168,8 +1247,13 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={proofRejectFlag} onChange={(e) => setProofRejectFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Seller &ldquo;Payment not received&rdquo; <span className="font-mono text-xs text-text-muted">trade_proof_reject_enabled</span> <Badge variant="success" size="sm">default ON</Badge></p>
-              <p className="text-xs text-text-muted mt-0.5">Lets a seller bounce the buyer&apos;s payment proof back to the unpaid step with a written reason (fake screenshot, wrong amount, wrong account, not received) instead of confirming or opening a full dispute. The buyer then re-uploads or disputes. Applies to USDT &amp; CTM, classic flow. Turn OFF to hide the button (sellers fall back to confirm-or-dispute).</p>
+              <p className="text-sm font-medium text-text-primary">
+                Seller &ldquo;Payment not received&rdquo; <Badge variant="success" size="sm">default ON</Badge>
+                <Hint className="ml-1.5" title="Seller Payment not received">
+                  <p>Lets a seller bounce the buyer&apos;s payment proof back to the unpaid step with a written reason (fake screenshot, wrong amount, wrong account, not received) instead of confirming or opening a full dispute. The buyer then re-uploads or disputes. Applies to USDT &amp; CTM, classic flow. Turn OFF to hide the button (sellers fall back to confirm-or-dispute).</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: trade_proof_reject_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1195,8 +1279,13 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={channelsFlag} onChange={(e) => setChannelsFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Channels tab <span className="font-mono text-xs text-text-muted">channels_enabled</span> <Badge variant="success" size="sm">default ON</Badge></p>
-              <p className="text-xs text-text-muted mt-0.5">Telegram-style broadcast Channels alongside Messages — users create text-only channels, discover public ones, or join private ones via invite link. Turn OFF to hide the tab and reject writes (existing channels/messages are kept, not deleted).</p>
+              <p className="text-sm font-medium text-text-primary">
+                Channels tab <Badge variant="success" size="sm">default ON</Badge>
+                <Hint className="ml-1.5" title="Channels tab">
+                  <p>Telegram-style broadcast Channels alongside Messages — users create text-only channels, discover public ones, or join private ones via invite link. Turn OFF to hide the tab and reject writes (existing channels/messages are kept, not deleted).</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: channels_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1204,20 +1293,27 @@ export default function ConfigPage() {
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={voiceFlag} onChange={(e) => setVoiceFlag(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Voice messages <span className="font-mono text-xs text-text-muted">voice_messages_enabled</span> <Badge variant="success" size="sm">default ON</Badge></p>
-              <p className="text-xs text-text-muted mt-0.5">Record-and-send voice notes in Messages (60s) and Channels (2 min). Turn OFF to hide the mic and reject new voice uploads and voice posts — voice notes already sent stay playable until the retention sweep removes them.</p>
+              <p className="text-sm font-medium text-text-primary">
+                Voice messages <Badge variant="success" size="sm">default ON</Badge>
+                <Hint className="ml-1.5" title="Voice messages">
+                  <p>Record-and-send voice notes in Messages (60s) and Channels (2 min). Turn OFF to hide the mic and reject new voice uploads and voice posts — voice notes already sent stay playable until the retention sweep removes them.</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: voice_messages_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
           {channelsFlag && (
             <div className="rounded-xl border border-border p-4 space-y-4">
               <SubSection label="Channel caps" />
-              <Field label="Max channels owned per user" hint="How many channels a single user may create/own at once (default 5).">
-                <input className={inputCls} type="number" min="1" value={channelsMaxPerUser} onChange={(e) => setChannelsMaxPerUser(e.target.value)} placeholder="5" />
-              </Field>
-              <Field label="Max members per channel" hint="Hard cap on subscribers a single channel can accumulate (default 10,000).">
-                <input className={inputCls} type="number" min="1" value={channelsMaxMembers} onChange={(e) => setChannelsMaxMembers(e.target.value)} placeholder="10000" />
-              </Field>
+              <FieldGrid cols={2}>
+                <Field label="Max channels owned per user" hint="How many channels a single user may create/own at once (default 5).">
+                  <input className={inputCls} type="number" min="1" value={channelsMaxPerUser} onChange={(e) => setChannelsMaxPerUser(e.target.value)} placeholder="5" />
+                </Field>
+                <Field label="Max members per channel" hint="Hard cap on subscribers a single channel can accumulate (default 10,000).">
+                  <input className={inputCls} type="number" min="1" value={channelsMaxMembers} onChange={(e) => setChannelsMaxMembers(e.target.value)} placeholder="10000" />
+                </Field>
+              </FieldGrid>
             </div>
           )}
 
@@ -1228,7 +1324,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ Media Retention & Storage ═════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">Payment proofs + trade-chat images are only useful while an order is live or could still be disputed/refunded. When ON, a daily sweep deletes that media across <strong>every payment-proof surface</strong> — USDT marketplace, CTM marketplace, gas orders (CryptoGasPies) and instant-buy — for orders in a <strong>settled state</strong> older than the window below. It <strong>never</strong> touches an order with an <strong>open dispute or pending refund</strong>, and it <strong>never</strong> touches <strong>KYC documents</strong>, <strong> admin uploads (logos)</strong> or support-chat images. Cloudinary charges nothing per delete, so this is pure storage saving.</Hint>}
         title="Media Retention & Storage"
         subtitle="Auto-delete old trade images to reclaim Cloudinary storage (KYC is never touched)"
         open={mediaOpen}
@@ -1236,21 +1332,17 @@ export default function ConfigPage() {
         badge={mediaEnabled ? <Badge variant="success" size="sm">ON · {mediaDays || '30'}d</Badge> : <Badge variant="outline" size="sm">OFF</Badge>}
       >
         <div className="p-5 space-y-5">
-          <p className="text-xs text-text-muted">
-            Payment proofs + trade-chat images are only useful while an order is live or could still be
-            disputed/refunded. When ON, a daily sweep deletes that media across <strong>every payment-proof
-            surface</strong> — USDT marketplace, CTM marketplace, gas orders (CryptoGasPies) and instant-buy — for
-            orders in a <strong>settled state</strong> older than the window below. It <strong>never</strong> touches an order
-            with an <strong>open dispute or pending refund</strong>, and it <strong>never</strong> touches <strong>KYC documents</strong>,
-            <strong> admin uploads (logos)</strong> or support-chat images. Cloudinary charges nothing per delete, so
-            this is pure storage saving.
-          </p>
 
           <label className="flex items-start gap-3 rounded-xl border border-border p-3 cursor-pointer hover:bg-surface/40 transition-colors">
             <input type="checkbox" checked={mediaEnabled} onChange={(e) => setMediaEnabled(e.target.checked)} className="mt-0.5 accent-primary w-4 h-4" />
             <div>
-              <p className="text-sm font-medium text-text-primary">Enable daily auto-purge <span className="font-mono text-xs text-text-muted">media_retention_enabled</span></p>
-              <p className="text-xs text-text-muted mt-0.5">OFF by default. Turning it on schedules a daily purge; turning it off stops future purges (already-deleted images are gone).</p>
+              <p className="text-sm font-medium text-text-primary">
+                Enable daily auto-purge
+                <Hint className="ml-1.5" title="Enable daily auto-purge">
+                  <p>OFF by default. Turning it on schedules a daily purge; turning it off stops future purges (already-deleted images are gone).</p>
+                  <p className="font-mono text-xs text-text-muted">Setting: media_retention_enabled</p>
+                </Hint>
+              </p>
             </div>
           </label>
 
@@ -1272,7 +1364,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ Pricing Guardrails ════════════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">New / edited listings must price within ±X% of <strong>our own marketplace</strong> average (USDT: average of active USDT ads · CTM: average of that token&apos;s listings). This blocks deceptive off-market prices. Set to <strong>0</strong> to disable a guardrail. When a coin/token has no listings yet, the first listings set the market and are not restricted.</Hint>}
         title="Pricing Guardrails"
         subtitle="Max % a listing's price may deviate from the marketplace average (anti-scam)"
         open={pricingOpen}
@@ -1280,28 +1372,26 @@ export default function ConfigPage() {
         badge={<Badge variant="success" size="sm">±{usdtMargin || '5'}% / ±{ctmMargin || '5'}%</Badge>}
       >
         <div className="p-5 space-y-5">
-          <p className="text-xs text-text-muted">
-            New / edited listings must price within ±X% of <strong>our own marketplace</strong> average
-            (USDT: average of active USDT ads · CTM: average of that token&apos;s listings). This blocks
-            deceptive off-market prices. Set to <strong>0</strong> to disable a guardrail. When a coin/token
-            has no listings yet, the first listings set the market and are not restricted.
-          </p>
-          <Field label="USDT margin (%)" hint="e.g. 5 = a USDT ad must be within ±5% of the marketplace average. 0 = off.">
-            <input className={inputCls} type="number" min="0" step="0.5" value={usdtMargin} onChange={(e) => setUsdtMargin(e.target.value)} placeholder="5" />
-          </Field>
-          <Field label="CTM token margin (%)" hint="e.g. 5 = a token listing must be within ±5% of that token's average. 0 = off.">
-            <input className={inputCls} type="number" min="0" step="0.5" value={ctmMargin} onChange={(e) => setCtmMargin(e.target.value)} placeholder="5" />
-          </Field>
+          <FieldGrid cols={2}>
+            <Field label="USDT margin (%)" hint="e.g. 5 = a USDT ad must be within ±5% of the marketplace average. 0 = off.">
+              <input className={inputCls} type="number" min="0" step="0.5" value={usdtMargin} onChange={(e) => setUsdtMargin(e.target.value)} placeholder="5" />
+            </Field>
+            <Field label="CTM token margin (%)" hint="e.g. 5 = a token listing must be within ±5% of that token's average. 0 = off.">
+              <input className={inputCls} type="number" min="0" step="0.5" value={ctmMargin} onChange={(e) => setCtmMargin(e.target.value)} placeholder="5" />
+            </Field>
+          </FieldGrid>
           <p className="text-xs text-text-muted pt-1">
-            <strong>Bid bands (anti-scam):</strong> a bid must price within ±X% of the <strong>listed price</strong> of the
-            ad/listing it targets, so a wildly off bid can&apos;t be used to bait a maker. Set to <strong>0</strong> to disable.
+            Bid bands (anti-scam)
+            <Hint className="ml-1.5" title="Bid bands">A bid must price within ±X% of the <strong>listed price</strong> of the ad/listing it targets, so a wildly off bid can&apos;t be used to bait a maker. Set to <strong>0</strong> to disable.</Hint>
           </p>
-          <Field label="USDT bid margin (%)" hint="e.g. 10 = a USDT bid must be within ±10% of the ad's listed price. 0 = off.">
-            <input className={inputCls} type="number" min="0" step="0.5" value={usdtBidMargin} onChange={(e) => setUsdtBidMargin(e.target.value)} placeholder="10" />
-          </Field>
-          <Field label="CTM bid margin (%)" hint="e.g. 10 = a token bid must be within ±10% of the listing's price. 0 = off.">
-            <input className={inputCls} type="number" min="0" step="0.5" value={ctmBidMargin} onChange={(e) => setCtmBidMargin(e.target.value)} placeholder="10" />
-          </Field>
+          <FieldGrid cols={2}>
+            <Field label="USDT bid margin (%)" hint="e.g. 10 = a USDT bid must be within ±10% of the ad's listed price. 0 = off.">
+              <input className={inputCls} type="number" min="0" step="0.5" value={usdtBidMargin} onChange={(e) => setUsdtBidMargin(e.target.value)} placeholder="10" />
+            </Field>
+            <Field label="CTM bid margin (%)" hint="e.g. 10 = a token bid must be within ±10% of the listing's price. 0 = off.">
+              <input className={inputCls} type="number" min="0" step="0.5" value={ctmBidMargin} onChange={(e) => setCtmBidMargin(e.target.value)} placeholder="10" />
+            </Field>
+          </FieldGrid>
           <div className="flex justify-end">
             <Button size="sm" loading={marginSaving} onClick={savePricing}>Save Pricing Guardrails</Button>
           </div>
@@ -1309,7 +1399,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ Trade Limits ══════════════════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">Caps how many in-progress trades a user can be part of at once (buyer OR seller, USDT + CTM combined). This stops one person collecting payment from several counterparties without delivering. Checked for <strong>both</strong> parties when a trade opens. Set to <strong>0</strong> for unlimited.</Hint>}
         title="Trade Limits"
         subtitle="Max simultaneous active trades per user (anti-scam concurrency cap)"
         open={limitsOpen}
@@ -1317,18 +1407,14 @@ export default function ConfigPage() {
         badge={<Badge variant="success" size="sm">{maxConcurrent || '3'} / {maxConcurrentDispute || '1'}</Badge>}
       >
         <div className="p-5 space-y-5">
-          <p className="text-xs text-text-muted">
-            Caps how many in-progress trades a user can be part of at once (buyer OR seller,
-            USDT + CTM combined). This stops one person collecting payment from several
-            counterparties without delivering. Checked for <strong>both</strong> parties when a
-            trade opens. Set to <strong>0</strong> for unlimited.
-          </p>
-          <Field label="Max active trades" hint="Normal cap per user (recommended 3). 0 = unlimited.">
-            <input className={inputCls} type="number" min="0" value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} placeholder="3" />
-          </Field>
-          <Field label="Max with open dispute" hint="Reduced cap while a user has an unresolved dispute (recommended 1). 0 = unlimited.">
-            <input className={inputCls} type="number" min="0" value={maxConcurrentDispute} onChange={(e) => setMaxConcurrentDispute(e.target.value)} placeholder="1" />
-          </Field>
+          <FieldGrid cols={2}>
+            <Field label="Max active trades" hint="Normal cap per user (recommended 3). 0 = unlimited.">
+              <input className={inputCls} type="number" min="0" value={maxConcurrent} onChange={(e) => setMaxConcurrent(e.target.value)} placeholder="3" />
+            </Field>
+            <Field label="Max with open dispute" hint="Reduced cap while a user has an unresolved dispute (recommended 1). 0 = unlimited.">
+              <input className={inputCls} type="number" min="0" value={maxConcurrentDispute} onChange={(e) => setMaxConcurrentDispute(e.target.value)} placeholder="1" />
+            </Field>
+          </FieldGrid>
           <div className="border-t border-border pt-4">
             <Field label="Cap-exempt accounts" hint="Test / staff accounts that bypass the cap entirely. Comma-separated usernames or user IDs. Leave blank for none. Real users stay capped.">
               <input className={inputCls} value={bypassUserIds} onChange={(e) => setBypassUserIds(e.target.value)} placeholder="awazedil223, test_seller, …" />
@@ -1342,7 +1428,7 @@ export default function ConfigPage() {
       </Accordion>
 
       {/* ══ Gas Order Limits ══════════════════════════════════════════════════ */}
-      <Accordion
+      <Accordion hint={<Hint title="About this section">Counts orders that are unpaid, paid and awaiting delivery, or being sent. Delivered, expired, cancelled and refunded orders free up a slot. Higher trader ranks can hold more at once. Guests are not affected (they have per-IP and daily-spend limits). Allowed range is 1–50.</Hint>}
         title="Gas Order Limits"
         subtitle="How many gas orders a signed-in user can have in progress at once, by rank"
         open={gasLimitsOpen}
@@ -1350,11 +1436,6 @@ export default function ConfigPage() {
         badge={<Badge variant="success" size="sm">{GAS_LIMIT_RANKS.map((r) => gasLimits[r.badge] || r.fallback).join(' / ')}</Badge>}
       >
         <div className="p-5 space-y-5">
-          <p className="text-xs text-text-muted">
-            Counts orders that are unpaid, paid and awaiting delivery, or being sent. Delivered, expired,
-            cancelled and refunded orders free up a slot. Higher trader ranks can hold more at once.
-            Guests are not affected (they have per-IP and daily-spend limits). Allowed range is 1–50.
-          </p>
           {GAS_LIMIT_RANKS.map((r) => (
             <Field key={r.badge} label={`${r.label} (max open orders)`} hint={`Default ${r.fallback}.`}>
               <input
