@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { apiRequest } from '@/lib/api'
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 
 interface RankPerk {
   badge: string
@@ -29,30 +30,19 @@ export function RankPerksTable() {
   return (
     <div className="space-y-3">
       <h3 className="text-base font-bold text-text-primary">Rank perks</h3>
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full">
-          <thead className="bg-surface-alt border-b border-border">
-            <tr>
-              <th className="text-left text-xs font-semibold text-text-muted px-3 py-2">Rank</th>
-              <th className="text-left text-xs font-semibold text-text-muted px-3 py-2">Gas fee discount</th>
-              <th className="text-left text-xs font-semibold text-text-muted px-3 py-2">Open gas orders</th>
-              <th className="text-left text-xs font-semibold text-text-muted px-3 py-2">Points earning</th>
-              <th className="text-left text-xs font-semibold text-text-muted px-3 py-2">Ad listing</th>
-            </tr>
-          </thead>
-          <tbody className="bg-surface divide-y divide-border">
-            {rows.map((p) => (
-              <tr key={p.badge}>
-                <td className="px-3 py-2 text-sm font-semibold text-text-primary">{p.rankLabel}</td>
-                <td className="px-3 py-2 text-sm text-text-secondary">{p.gasDiscountPct > 0 ? `${p.gasDiscountPct}% off our margin` : '—'}</td>
-                <td className="px-3 py-2 text-sm text-text-secondary">{p.gasOpenOrderLimit ? `Up to ${p.gasOpenOrderLimit} at a time` : '—'}</td>
-                <td className="px-3 py-2 text-sm text-text-secondary">{p.pointsBonusPct > 0 ? `+${p.pointsBonusPct}% on trades & gas orders` : '—'}</td>
-                <td className="px-3 py-2 text-sm text-text-secondary">{p.listingPriority ? 'Priority placement' : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ResponsiveTable
+        className="rounded-xl border border-border bg-surface max-md:border-0 max-md:bg-transparent"
+        caption="Rank perks"
+        rows={rows}
+        rowKey={(p) => p.badge}
+        columns={[
+          { key: 'rank', header: 'Rank', primary: true, cell: (p) => <span className="font-semibold text-text-primary">{p.rankLabel}</span> },
+          { key: 'gas', header: 'Gas fee discount', className: 'text-text-secondary', cell: (p) => (p.gasDiscountPct > 0 ? `${p.gasDiscountPct}% off our margin` : '—') },
+          { key: 'open', header: 'Open gas orders', className: 'text-text-secondary', cell: (p) => (p.gasOpenOrderLimit ? `Up to ${p.gasOpenOrderLimit} at a time` : '—') },
+          { key: 'points', header: 'Points earning', className: 'text-text-secondary', cell: (p) => (p.pointsBonusPct > 0 ? `+${p.pointsBonusPct}% on trades & gas orders` : '—') },
+          { key: 'listing', header: 'Ad listing', className: 'text-text-secondary', cell: (p) => (p.listingPriority ? 'Priority placement' : '—') },
+        ]}
+      />
       <p className="text-xs text-text-muted">
         The gas discount does not stack with other loyalty offers: the single best one applies. Daily points caps still apply.
       </p>
