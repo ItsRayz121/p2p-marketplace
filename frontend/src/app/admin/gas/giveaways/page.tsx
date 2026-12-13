@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 import { useState, useEffect, useCallback } from 'react'
 import { adminApi, type AdminGasChain, type AdminGasToken } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
@@ -343,7 +344,7 @@ export default function GasGiveawaysAdminPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-bold text-text-primary">{c.code}</span>
-                    <Badge variant={c.status === 'open' ? 'success' : c.status === 'drawn' ? 'warning' : c.status === 'sent' ? 'info' : 'default'}>{c.status}</Badge>
+                    <Badge variant={c.status === 'open' ? 'success' : c.status === 'drawn' ? 'warning' : c.status === 'sent' ? 'info' : 'default'}>{humanize(c.status)}</Badge>
                     {collapsed && <span className="text-[11px] text-text-muted">{c.sentCount}/{c.winnerCount} delivered · {c.entryCount} entries</span>}
                   </div>
                   {!collapsed && <p className="text-xs text-text-muted mt-0.5">{c.kolLabel}</p>}

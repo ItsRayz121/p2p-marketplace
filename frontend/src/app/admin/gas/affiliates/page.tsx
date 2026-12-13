@@ -14,7 +14,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Spinner'
 import { HBars } from '@/components/admin/charts/HBars'
 import { cn } from '@/lib/utils'
-import { fmtDate, fmtDateTime } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { SocialIconRow, SocialVerifyList } from '@/components/admin/SocialLinks'
 
 type EarningRow = Awaited<ReturnType<typeof adminApi.getGasReferrals>>[number]
@@ -441,7 +441,7 @@ function Inner() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="truncate font-semibold text-text-primary">{nameOf(a)}</span>
-                          <Badge variant={statusVariant(a.status)}>{a.status}</Badge>
+                          <Badge variant={statusVariant(a.status)}>{humanize(a.status)}</Badge>
                         </div>
                         <p className="truncate text-xs text-text-muted">Applied {fmtDate(a.appliedAt)} · {n} social{n === 1 ? '' : 's'} · {verifiedOf(a)}/{n} verified</p>
                       </div>
@@ -683,7 +683,7 @@ function Inner() {
         {detailFor && (
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={statusVariant(detailFor.status)}>{detailFor.status}</Badge>
+              <Badge variant={statusVariant(detailFor.status)}>{humanize(detailFor.status)}</Badge>
               {detailFor.tier && <span className="text-sm text-text-secondary">{detailFor.tier} · {detailFor.tierPct}%</span>}
               {detailFor.isNew && <span className="rounded bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">New — limited data</span>}
               <Link href={`/admin/users/${detailFor.userId}`} className="ml-auto text-xs font-medium text-primary hover:underline">Open user →</Link>
@@ -719,7 +719,7 @@ function Inner() {
                       <thead className="text-left text-text-muted"><tr><th className="py-1">When</th><th>Order</th><th>L</th><th className="text-right">Margin</th><th className="text-right">Commission</th><th className="pl-3">Status</th></tr></thead>
                       <tbody className="divide-y divide-border">
                         {detail.recentAccruals.map((r) => (
-                          <tr key={r.id}><td className="py-1.5">{fmtDate(r.createdAt)}</td><td className="font-mono">{r.order?.orderRef ?? '—'}</td><td>{r.level}</td><td className="text-right tabular-nums">{usd(r.marginUsdt)}</td><td className="text-right tabular-nums">{usd(r.amountUsdt)}</td><td className="pl-3">{r.status}</td></tr>
+                          <tr key={r.id}><td className="py-1.5">{fmtDate(r.createdAt)}</td><td className="font-mono">{r.order?.orderRef ?? '—'}</td><td>{r.level}</td><td className="text-right tabular-nums">{usd(r.marginUsdt)}</td><td className="text-right tabular-nums">{usd(r.amountUsdt)}</td><td className="pl-3">{humanize(r.status)}</td></tr>
                         ))}
                       </tbody>
                     </table>

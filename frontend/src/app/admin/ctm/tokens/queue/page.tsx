@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 import { useState, useCallback, useEffect } from 'react'
 import { ctmApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -138,7 +139,7 @@ export default function AdminTokenQueuePage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <h3 className="font-bold text-text-primary">{r.tokenName} ({r.tokenSymbol})</h3>
-                    <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusBadgeClass(r.status)}`}>{r.status}</span>
+                    <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusBadgeClass(r.status)}`}>{humanize(r.status)}</span>
                   </div>
                   <p className="text-sm text-text-muted mb-2">{r.description}</p>
                   <div className="flex flex-wrap gap-3 text-xs text-text-muted">

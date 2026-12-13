@@ -2,7 +2,7 @@
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { ctmApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -94,7 +94,7 @@ export default function AdminCtmAdsPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold text-text-primary">CTM Marketplace</h1>
-        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} {side} listings</p>
+        <p className="text-text-muted text-sm mt-0.5">{total.toLocaleString()} {side} {total === 1 ? 'listing' : 'listings'}</p>
       </div>
 
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap items-center gap-3">
@@ -168,7 +168,7 @@ export default function AdminCtmAdsPage() {
                     <td className="px-4 py-3 text-text-secondary" data-label="Order Limits">{(Number(l.minOrderTokens) * Number(l.pricePerUnit)).toLocaleString()} – {(Number(l.maxOrderTokens) * Number(l.pricePerUnit)).toLocaleString()}</td>
                     <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods">{l.resolvedPaymentMethods?.map((m) => m.label).join(', ') || '—'}</td>
                     <td className="px-4 py-3" data-label="Status">
-                      <Badge variant={statusVariant(l.status)} size="sm">{l.status}</Badge>
+                      <Badge variant={statusVariant(l.status)} size="sm">{humanize(l.status)}</Badge>
                     </td>
                     <td className="px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(l.createdAt)}</td>
                   </tr>

@@ -115,10 +115,10 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         <span className="absolute right-3 top-0 -translate-y-1/2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">★ Featured</span>
       )}
       {/* ── Desktop / tablet layout (unchanged) ── */}
-      <div className="hidden sm:flex sm:flex-row sm:items-center gap-4">
+      <div className="hidden sm:flex sm:flex-row sm:items-center gap-3 lg:gap-4">
 
         {/* ── 1. TRADER IDENTITY (first & most prominent) ── */}
-        <div className="sm:w-52 flex-shrink-0">
+        <div className="sm:w-44 lg:w-52 flex-shrink-0">
           {/* Avatar + name row */}
           <div className="flex items-center gap-2 mb-1.5">
             <Link href={profileHref} onClick={(e) => e.stopPropagation()} className="flex-shrink-0">
@@ -127,6 +127,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             <div className="min-w-0">
               <Link
                 href={profileHref}
+                title={sellerName}
                 className="text-sm font-bold text-text-primary hover:text-primary hover:underline block truncate leading-tight"
                 onClick={(e) => e.stopPropagation()}
               >
@@ -202,7 +203,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         </div>
 
         {/* ── 2. COIN + PRICE ── */}
-        <div className="sm:flex-1">
+        <div className="sm:flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <EntityLogo type="token" slug="USDT" size="md" />
             <div>
@@ -222,7 +223,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         </div>
 
         {/* ── 3. LIMITS + WINDOW ── */}
-        <div className="sm:w-40 flex-shrink-0">
+        <div className="sm:w-32 lg:w-40 flex-shrink-0">
           <p className="text-xs text-text-secondary">Order Limit</p>
           <p className="text-sm font-medium text-text-primary">
             {Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()} {ad.coin}
@@ -237,7 +238,7 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
             Column is ALWAYS rendered (fixed width) so that an ad with no payment
             methods leaves this slot blank instead of collapsing the flex row and
             shifting Order Limit / CTA out of alignment with the other rows. */}
-        <div className="sm:w-32 flex-shrink-0">
+        <div className="sm:w-28 lg:w-32 flex-shrink-0">
           <p className="text-xs text-text-secondary mb-1">Payment</p>
           {methods.length > 0 ? (
             <div className="flex flex-wrap gap-1">
@@ -262,12 +263,12 @@ function AdRow({ ad, flash = false }: { ad: MarketplaceAd; flash?: boolean }) {
         </div>
 
         {/* ── 5. CTA ──
-            Fixed-width slot (sm:w-36) so the Order-Limit / Payment columns stay
+            Fixed-width slot (sm:w-[7.5rem], lg:w-36) so the Order-Limit / Payment columns stay
             vertically aligned across cards no matter which CTA variant renders
             ("Buy USDT", "Sold Out" and "Maker unavailable" have different
             intrinsic widths; without a fixed slot they'd shift the flex-1 price
             column and knock the right-hand columns out of line). */}
-        <div className="sm:w-36 flex-shrink-0 flex sm:justify-end">
+        <div className="sm:w-[7.5rem] lg:w-36 flex-shrink-0 flex sm:justify-end">
           {ad.seller?.availability && !ad.seller.availability.online ? (
             <span
               className="px-3 py-1.5 text-xs font-semibold rounded-full bg-surface-alt text-text-secondary border border-border text-center leading-tight"

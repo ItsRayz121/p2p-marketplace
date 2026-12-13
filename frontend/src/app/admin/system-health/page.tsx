@@ -2,7 +2,7 @@
 import { useCallback, useState } from 'react'
 import { adminApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { cn } from '@/lib/utils'
 
 // ─── Types (mirror the api.ts payloads) ─────────────────────────────────────
@@ -378,7 +378,7 @@ export default function SystemHealthPage() {
                     <Dot status={status} />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-text-primary">{w.chain}</p>
-                      <p className="text-[11px] text-text-muted capitalize">{w.status}</p>
+                      <p className="text-[11px] text-text-muted capitalize">{humanize(w.status)}</p>
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">

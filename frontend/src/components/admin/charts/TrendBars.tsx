@@ -88,11 +88,14 @@ export function TrendBars({
           </li>
         ))}
       </ul>
+      {/* sr-only alone leaves the wide table in the layout on some engines: clip its box too. */}
+      <div className="relative h-0 overflow-hidden">
       <table className="sr-only">
         <caption>Daily {unit}</caption>
         <thead><tr><th>Date</th>{series.map((s) => <th key={s.key}>{s.label}</th>)}</tr></thead>
         <tbody>{data.map((d) => <tr key={String(d.date)}><td>{String(d.date)}</td>{series.map((s) => <td key={s.key}>{Number(d[s.key] ?? 0)}</td>)}</tr>)}</tbody>
       </table>
+      </div>
     </div>
   )
 }

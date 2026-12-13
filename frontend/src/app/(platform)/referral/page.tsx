@@ -75,8 +75,8 @@ function ReferralPageInner() {
       {/* Referral Code Card */}
       <div className="bg-brand-navy rounded-2xl p-6 text-white">
         <p className="text-sm font-medium opacity-80 mb-1">Your Referral Code</p>
-        <div className="flex items-center gap-3">
-          <span className="text-3xl font-black tracking-widest">{stats.referralCode}</span>
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="min-w-0 break-all text-2xl font-black tracking-wider sm:text-3xl sm:tracking-widest">{stats.referralCode}</span>
           <CopyButton text={stats.referralCode} className="text-white/80 hover:text-white hover:bg-white/10" />
         </div>
         <div className="flex gap-2 mt-4">

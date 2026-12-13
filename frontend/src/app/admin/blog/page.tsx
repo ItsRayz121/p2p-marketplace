@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 
 import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
@@ -87,7 +88,7 @@ export default function AdminBlogListPage() {
                 <p className="text-xs text-text-muted truncate">/{p.slug}</p>
               </div>
               <span className={cn('text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0', p.status === 'published' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning')}>
-                {p.status}
+                {humanize(p.status)}
               </span>
               <span className="hidden sm:block text-xs text-text-muted w-20 text-right shrink-0">{p.viewCount} views</span>
               <div className="flex items-center gap-2 shrink-0">

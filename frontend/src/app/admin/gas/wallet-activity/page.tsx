@@ -576,10 +576,11 @@ export default function GasWalletActivityPage() {
 
       {/* Filters */}
       <div className="bg-surface shadow-card rounded-xl border border-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="lg:col-span-2 flex gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div className="sm:col-span-2 lg:col-span-2 flex min-w-0 gap-2">
             <input
-              className="flex-1 border border-border rounded-lg px-3 py-2 text-sm"
+              className="min-w-0 flex-1 border border-border rounded-lg px-3 py-2 text-sm"
+              aria-label="Search"
               placeholder="Search tx hash, order ID, user, address, notes…"
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
@@ -588,7 +589,8 @@ export default function GasWalletActivityPage() {
             <Button size="sm" onClick={applySearch}>Search</Button>
           </div>
           <select
-            className="border border-border rounded-lg px-3 py-2 text-sm"
+            aria-label="Chain"
+            className="min-w-0 border border-border rounded-lg px-3 py-2 text-sm"
             value={chain}
             onChange={(e) => setChain(e.target.value)}
           >
@@ -596,7 +598,8 @@ export default function GasWalletActivityPage() {
             {gasChainIds.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <select
-            className="border border-border rounded-lg px-3 py-2 text-sm"
+            aria-label="Type"
+            className="min-w-0 border border-border rounded-lg px-3 py-2 text-sm"
             value={entryType}
             onChange={(e) => setEntryType(e.target.value)}
           >
@@ -605,17 +608,20 @@ export default function GasWalletActivityPage() {
               <option key={t} value={t}>{ENTRY_TYPE_LABELS[t]}</option>
             ))}
           </select>
-          <div className="flex gap-2">
+          {/* Two date pickers need two columns: a date input will not shrink below ~130px. */}
+          <div className="sm:col-span-2 grid min-w-0 grid-cols-2 gap-2">
             <input
               type="date"
-              className="flex-1 border border-border rounded-lg px-3 py-2 text-sm"
+              className="min-w-0 w-full border border-border rounded-lg px-3 py-2 text-sm"
+              aria-label="From date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
               title="From date"
             />
             <input
               type="date"
-              className="flex-1 border border-border rounded-lg px-3 py-2 text-sm"
+              className="min-w-0 w-full border border-border rounded-lg px-3 py-2 text-sm"
+              aria-label="To date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
               title="To date"

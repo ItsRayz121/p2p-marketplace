@@ -7,7 +7,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { TokenChainLogo } from '@/components/ui/TokenChainLogo'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { ErrorState } from '@/components/ui/ErrorState'
+import { ErrorState, isNotFoundError } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
@@ -33,6 +33,7 @@ export default function HotWalletDetailPage() {
   const [data, setData] = useState<WalletTokens | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
   const load = useCallback(async (isRefresh = false) => {
@@ -41,6 +42,7 @@ export default function HotWalletDetailPage() {
     try {
       setData(await adminApi.getHotWalletTokens(chain))
     } catch (e: unknown) {
+      setMissing(isNotFoundError(e))
       setError(e instanceof Error ? e.message : 'Failed to load wallet balances')
     } finally {
       setLoading(false); setRefreshing(false)
@@ -50,7 +52,7 @@ export default function HotWalletDetailPage() {
   useEffect(() => { void load() }, [load])
 
   if (loading) return <LoadingState message="Loading wallet balances…" />
-  if (error)   return <ErrorState description={error} onRetry={() => void load()} />
+  if (error)   return <ErrorState notFound={missing} description={missing ? 'This chain is not set up.' : error} onRetry={() => void load()} />
   if (!data)   return null
 
   const tokenUsdTotal = data.tokens.reduce((sum, t) => sum + (t.usd ?? 0), 0)

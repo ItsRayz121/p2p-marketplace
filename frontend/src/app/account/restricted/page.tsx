@@ -50,7 +50,8 @@ function RestrictedInner() {
       sessionStorage.setItem('appealToken', urlToken)
       setToken(urlToken)
     } else {
-      setToken(sessionStorage.getItem('appealToken'))
+      // '' (not null) when nothing is stored, so the page shows the "no session" state instead of spinning.
+      setToken(sessionStorage.getItem('appealToken') ?? '')
     }
   }, [searchParams])
 

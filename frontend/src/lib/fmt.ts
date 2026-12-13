@@ -124,3 +124,10 @@ export function fmtWhole(value: string | number | null | undefined): string {
 export function fmtPkrWhole(value: string | number | null | undefined): string {
   return `PKR ${fmtWhole(value)}`
 }
+
+/** API enum to plain words: 'payment_verified' → 'Payment verified', 'KYC_PENDING' → 'Kyc pending'. */
+export function humanize(value: string | null | undefined): string {
+  if (!value) return ''
+  const s = String(value).replace(/[_-]+/g, ' ').trim().toLowerCase()
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}

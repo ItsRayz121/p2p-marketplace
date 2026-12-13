@@ -4,7 +4,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, fmtNumber, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Badge } from '@/components/ui/Badge'
@@ -539,7 +539,7 @@ export default function AdminUserProfilePage() {
                         <p className="text-text-primary capitalize">{k.tier} tier</p>
                         <p className="text-xs text-text-muted">{fmtDate(k.createdAt)}{k.reviewedAt ? ` · reviewed ${fmtDate(k.reviewedAt)}` : ''}</p>
                       </div>
-                      <Badge variant={kycVariant(k.status) as any} size="sm">{k.status}</Badge>
+                      <Badge variant={kycVariant(k.status) as any} size="sm">{humanize(k.status)}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -589,7 +589,7 @@ export default function AdminUserProfilePage() {
                 {data.fraudFlags.map((f: any) => (
                   <li key={f.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
                     <span className="text-text-secondary">{f.type ?? f.reason ?? 'Flag'}</span>
-                    <Badge variant={statusTone(f.status ?? '') as any} size="sm">{f.status}</Badge>
+                    <Badge variant={statusTone(f.status ?? '') as any} size="sm">{humanize(f.status)}</Badge>
                   </li>
                 ))}
               </ul>
@@ -725,7 +725,7 @@ export default function AdminUserProfilePage() {
                         <td className="px-4 py-2 text-text-secondary">{d.chain}</td>
                         <td className="px-4 py-2 text-text-secondary">{d.symbol}</td>
                         <td className="px-4 py-2 text-text-primary">{fmtNumber(d.amount)}</td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(d.status) as any} size="sm">{d.status}</Badge></td>
+                        <td className="px-4 py-2"><Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge></td>
                         <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(d.detectedAt)}</td>
                       </tr>
                     ))}
@@ -751,7 +751,7 @@ export default function AdminUserProfilePage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {d.winner && <span className="text-xs text-text-muted">winner: {d.winner}</span>}
-                      <Badge variant={statusTone(d.status) as any} size="sm">{d.status}</Badge>
+                      <Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge>
                     </div>
                   </li>
                 ))}
@@ -763,7 +763,7 @@ export default function AdminUserProfilePage() {
                     </div>
                     <div className="flex items-center gap-2">
                       {d.winner && <span className="text-xs text-text-muted">winner: {d.winner}</span>}
-                      <Badge variant={statusTone(d.status) as any} size="sm">{d.status}</Badge>
+                      <Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge>
                     </div>
                   </li>
                 ))}
@@ -804,7 +804,7 @@ export default function AdminUserProfilePage() {
                     <span className="font-mono font-semibold text-text-primary">{rp.referralCode ?? '—'}</span>
                     {rp.referralPct != null && <Badge variant="info" size="sm">{rp.referralPct}% commission</Badge>}
                     {aff ? (
-                      <Badge variant={aff.status === 'approved' ? 'success' : aff.status === 'pending' ? 'warning' : aff.status === 'rejected' ? 'danger' : 'default'} size="sm">Affiliate: {aff.status}</Badge>
+                      <Badge variant={aff.status === 'approved' ? 'success' : aff.status === 'pending' ? 'warning' : aff.status === 'rejected' ? 'danger' : 'default'} size="sm">Affiliate: {humanize(aff.status)}</Badge>
                     ) : <Badge variant="default" size="sm">Not an affiliate</Badge>}
                   </div>
 
@@ -936,7 +936,7 @@ export default function AdminUserProfilePage() {
                   <li key={k.id} className="px-5 py-4 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Badge variant={k.status === 'approved' ? 'success' : k.status === 'rejected' ? 'danger' : 'gold'} size="sm">{k.status}</Badge>
+                        <Badge variant={k.status === 'approved' ? 'success' : k.status === 'rejected' ? 'danger' : 'gold'} size="sm">{humanize(k.status)}</Badge>
                         <span className="text-xs text-text-muted uppercase">{k.tier}</span>
                         {k.legalName && <span className="text-sm text-text-primary font-medium">{k.legalName}</span>}
                       </div>
@@ -1121,7 +1121,7 @@ export default function AdminUserProfilePage() {
                   </div>
                   <div className="flex items-center gap-2">
                     {f.severity && <Badge variant={f.severity === 'high' ? 'danger' : f.severity === 'medium' ? 'warning' : 'default'} size="sm">{f.severity}</Badge>}
-                    <Badge variant={statusTone(f.status ?? '') as any} size="sm">{f.status}</Badge>
+                    <Badge variant={statusTone(f.status ?? '') as any} size="sm">{humanize(f.status)}</Badge>
                     <span className="text-xs text-text-muted">{fmtDate(f.createdAt)}</span>
                   </div>
                 </li>

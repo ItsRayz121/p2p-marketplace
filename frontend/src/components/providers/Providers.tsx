@@ -9,6 +9,7 @@ import { initPostHog, identifyUser } from '@/lib/analytics'
 import { isTelegramMiniApp, isStaffRole } from '@/lib/telegram'
 import { initConnectionWarmup } from '@/lib/connectionWarmup'
 import { ensureServiceWorker } from '@/lib/installApp'
+import { installKeepFocusVisible } from '@/lib/keepFocusVisible'
 import { TotpPrompt } from '@/components/providers/TotpPrompt'
 import { ConnectionBanner } from '@/components/ui/ConnectionBanner'
 
@@ -90,6 +91,9 @@ export default function Providers({ children }: ProvidersProps) {
   // connection-error screen with our static recovery page (see public/sw.js —
   // it never caches application documents).
   useEffect(() => { void ensureServiceWorker() }, [])
+
+  // Keep the focused field above the on-screen keyboard (iOS and WebViews).
+  useEffect(() => installKeepFocusVisible(), [])
 
   useEffect(() => {
     initPostHog()

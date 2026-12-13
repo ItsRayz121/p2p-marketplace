@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -312,7 +313,7 @@ function Inner() {
                     className="cursor-pointer hover:bg-surface-alt/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
                     <td className="px-4 py-2.5"><p className="font-mono text-xs font-semibold text-text-primary">{c.name}</p>{c.label && <p className="text-[11px] text-text-muted">{c.label}</p>}</td>
                     <td className="px-4 py-2.5 text-xs text-text-secondary">{PROGRAM_LABEL[c.program]}</td>
-                    <td className="px-4 py-2.5"><Badge variant={statusVariant(c.status)} size="sm">{c.status}</Badge></td>
+                    <td className="px-4 py-2.5"><Badge variant={statusVariant(c.status)} size="sm">{humanize(c.status)}</Badge></td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{c.redemptions}{c.insufficientData && <span className="ml-1 text-[10px] text-text-muted" title={`Fewer than ${data.minSample} redemptions`}>low data</span>}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{usd(c.rewardCostUsdt)}</td>
                     <td className={cn('px-4 py-2.5 text-right tabular-nums', (c.netContributionUsdt ?? 0) < 0 && 'text-danger')}>{usd(c.netContributionUsdt)}</td>

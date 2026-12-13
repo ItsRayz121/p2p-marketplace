@@ -10,7 +10,7 @@ import {
   type ThreadView, type ThreadMessage, type TradeEpisode, type MessageReaction, type SharedAdPreview,
 } from '@/lib/messaging'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { ErrorState } from '@/components/ui/ErrorState'
+import { ErrorState, isNotFoundError } from '@/components/ui/ErrorState'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { EntityLogo } from '@/components/ui/EntityLogo'
@@ -92,6 +92,7 @@ export default function MessageThreadPage() {
   const { threadId } = useParams<{ threadId: string }>()
   const [data, setData] = useState<ThreadView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
   const [draft, setDraft] = useState('')
   const draftRef = useRef<HTMLInputElement>(null)
   const [replyTo, setReplyTo] = useState<(ReplyRef & { name: string }) | null>(null)
@@ -265,7 +266,10 @@ export default function MessageThreadPage() {
       const result = await messagingApi.getThread(threadId, { markRead })
       if (seq === loadSeq.current) setData(result)
     } catch (e) {
-      if (seq === loadSeq.current) setError(e instanceof Error ? e.message : 'Failed to load conversation')
+      if (seq === loadSeq.current) {
+        setMissing(isNotFoundError(e))
+        setError(e instanceof Error ? e.message : 'Failed to load conversation')
+      }
     }
   }, [threadId])
 
@@ -458,7 +462,7 @@ export default function MessageThreadPage() {
     }
   }
 
-  if (error) return <ErrorState description={error} onRetry={load} />
+  if (error) return <ErrorState notFound={missing} description={missing ? 'This conversation does not exist, or you are not part of it.' : error} onRetry={load} />
   if (!data) return <LoadingState />
 
   // The self-notes thread ("My Notes" — see getOrCreateSelfThread on the backend)

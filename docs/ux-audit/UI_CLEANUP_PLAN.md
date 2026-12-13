@@ -1,0 +1,64 @@
+# UI cleanup plan: less visible text, phone-first layout
+
+Started 2026-12-13. Covers the public site, the logged-in app and the admin panel.
+Audit: 154 routes at 375, 768 and 1440 px, logged in (super admin) and logged out.
+
+## Goals
+1. Less visible text, nothing lost. Explanations move behind icons:
+   - `?` what a setting or section does
+   - `i` facts (counts, limits, notes, formats, raw config key names)
+   - amber `!` a problem next to the setting it affects: what is wrong, how to fix it, and a **Noted** button that hides it until the condition changes (remembered per browser)
+   - Each setting keeps a clear label and at most one short line.
+2. Organised, phone-first layout: no sideways scroll at 375 px, tables become cards on narrow screens, related settings grouped, long pages in collapsible sections, small number inputs side by side, equal-size buttons, keyboard never covers the focused input.
+
+Rules: UI-only changes keep the same payloads and API calls. Marketing pages (home, about, fees, levels, help) keep their copy visible. Admin dashboard and the 2FA banner stay as they are.
+
+## Shared components (built first, used everywhere)
+| Component | Purpose |
+|---|---|
+| `Hint` (`ui/Hint.tsx`) | `?`, `i`, `!` icon buttons with a tap-to-open popover; `!` has fix text and a Noted button |
+| `SettingRow` | label + optional one line + hint + control |
+| `FieldGrid` | small inputs side by side (2 per row on phones, 3 to 4 on desktop) |
+| `Section` | one accessible collapsible section (`aria-expanded`) replacing per-page copies |
+| `ResponsiveTable` | one column list: cards below the breakpoint, a real table above it (admin: cards below 1024 px) |
+| `PageHeader` | title + hint + actions; actions drop under the title on phones |
+| `ScrollTabs` | tab bars that show a fade when there is more to scroll |
+| `ButtonRow` | equal-width buttons |
+| Keyboard fix | viewport `interactiveWidget: resizes-content` + scroll the focused field into view |
+
+## Phases (each: build, tests, Playwright at 375/768/1440, then commit and push to main)
+| # | Area | Status |
+|---|---|---|
+| 1 | Shared components, keyboard fix, audit bugs below | done |
+| 2 | User app: dashboard, marketplace, trade, orders, wallet, my ads, settings, referral, notifications, KYC, tracker | todo |
+| 3 | CTM user pages + light pass on public pages | todo |
+| 4 | Admin shell, page headers, analytics | todo |
+| 5 | Admin queues: KYC, disputes, appeals, trades, transactions, ad review, ratings, users, user detail | todo |
+| 6 | Admin gas and finance: gas ops, payment orders, treasury, reconciliation, chains, promotions and codes, affiliates, referrals | todo |
+| 7 | Admin settings pages: config, settings, logos, announcements, blog editor, tasks, makers, airdrop | todo |
+
+## Bugs found in the audit (Phase 1)
+- Promotions page renders 675 px wide on a 375 px phone (`sr-only` table in `components/admin/charts/TrendBars.tsx`)
+- Referral code overflows its card and hides the Copy button (`app/(platform)/referral/page.tsx`)
+- Gas Wallet Activity filters overflow even at 1440 px
+- Marketplace "Buy USDT" button cut off at 768 px
+- Raw status values shown (`payment_verified`, `created`) in admin
+- "1 buy listings" plural (admin CTM / USDT ads)
+- `/points` logged out shows "Something went wrong"
+- `/account/restricted` logged out spins forever
+- Not-found shown as "Something went wrong" (message thread, channel, admin gas wallet)
+- Admin config sections not announced to screen readers
+
+## Text to move behind icons (worst first)
+Admin config (42 paragraphs, 24 full-width number inputs, raw flag names, inline warning emoji), Promotions, Gas Chains, Platform Revenue, Promo Giveaways, Logos, Announcements and Share & Earn (help under every field), Treasury warnings, Deposits "detection health" box, Free Gas warning box, Makers (box repeats the OFF chip), Notifications, intros with raw flag names on Affiliates / Promo Codes / Free-Gas Codes / Referrals, user Tracker, Referral, KYC, Wallet, Settings.
+
+## Layout problems (worst first)
+- Tables scrolling sideways on phones: Disputes, CTM Disputes, Audit Log, Payment Orders, Instant Buy, Flagged, Gas Chains, Chains, Logos, CTM Tokens/Trades, Analytics Top Traders; 19 admin tables still scroll at 768 px
+- Squeezed headers (intro one word per line): Exchange Accounts, Promo Codes, Free-Gas Codes, Gas Referrals, Reconciliation, Support, Tasks, CTM Featured Tokens, My Listings
+- Tab/filter bars scrolling without a cue: user detail (1071 px), notifications filters, marketing sub-nav (7 pages), affiliates, tasks, referrals, KYC, appeals, gas requests
+- Cut off: appeals cards, blog Edit/Delete, support "Merge duplicates", transactions user filter, gas chain inputs, logos input, platform revenue wallet field
+- Truncated text with no way to read it: dashboard notifications, ratings, announcements, giveaway links, marketplace trader names
+
+## Progress log
+- 2026-12-13: audit done, plan approved.
+- 2026-12-13: Phase 1 landed. Shared components in `frontend/src/components/ui/` (Hint, PageHeader, Section, SettingRow + FieldGrid + ButtonRow, ResponsiveTable, ScrollTabs), `humanize()` in `lib/fmt.ts`, keyboard fix (`lib/keepFocusVisible.ts` + viewport). All audit bugs above fixed; admin config sections now use `Section`. Remaining raw statuses not caught by the sweep (CTM trades, gas overview, review inbox) get fixed with their pages in phases 5 and 6.

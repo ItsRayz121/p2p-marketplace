@@ -108,6 +108,8 @@ export const viewport: Viewport = {
   // viewport-fit=cover lets content extend under the notch/home indicator so
   // safe-area-inset-* env() values are non-zero in the Telegram WebView.
   viewportFit: 'cover',
+  // Android Chrome shrinks the page for the keyboard instead of covering inputs.
+  interactiveWidget: 'resizes-content',
   themeColor: '#0D1B2A',
 }
 

@@ -2,7 +2,7 @@
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -147,7 +147,7 @@ export default function AdminUsdtAdsPage() {
                     <td className="px-4 py-3 text-text-secondary" data-label="Order Limits">{Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()}</td>
                     <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods">{ad.paymentMethods.join(', ') || '—'}</td>
                     <td className="px-4 py-3" data-label="Status">
-                      <Badge variant={statusVariant(ad.status)} size="sm">{ad.status}</Badge>
+                      <Badge variant={statusVariant(ad.status)} size="sm">{humanize(ad.status)}</Badge>
                     </td>
                     <td className="px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(ad.createdAt)}</td>
                   </tr>

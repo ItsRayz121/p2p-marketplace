@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { TimezoneSelect } from '@/components/ui/TimezoneSelect'
 import { fmtDateTime } from '@/lib/fmt'
 import { Badge } from '@/components/ui/Badge'
+import { Section } from '@/components/ui/Section'
 
 type ConfigRow = { id: string; key: string; value: string; updatedAt: string }
 
@@ -163,21 +164,9 @@ function Accordion({ title, subtitle, open, onToggle, children, badge }: {
   children: React.ReactNode; badge?: React.ReactNode
 }) {
   return (
-    <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
-      <button onClick={onToggle} className="w-full flex items-center justify-between px-5 py-4 hover:bg-surface/40 transition-colors text-left">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-text-primary">{title}</span>
-            {badge}
-          </div>
-          {subtitle && <p className="text-xs text-text-muted mt-0.5">{subtitle}</p>}
-        </div>
-        <svg className={`w-5 h-5 text-text-muted transition-transform flex-shrink-0 ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-      {open && <div className="border-t border-border">{children}</div>}
-    </div>
+    <Section title={title} summary={subtitle} badge={badge} open={open} onToggle={onToggle}>
+      {children}
+    </Section>
   )
 }
 

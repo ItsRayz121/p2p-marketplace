@@ -1,18 +1,31 @@
 import { useEffect, useRef } from 'react'
 import { Button } from './Button'
 import { RECONNECTED_EVENT } from '@/lib/connectionStatus'
+import { ApiError } from '@/lib/api'
+
+/** True when a request failed because the thing asked for doesn't exist (or isn't yours). */
+export function isNotFoundError(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 404 || e.status === 403)
+}
 
 interface ErrorStateProps {
   title?: string
   description?: string
   onRetry?: () => void
+  /** The item doesn't exist: neutral copy, no retry loop. */
+  notFound?: boolean
 }
 
 export function ErrorState({
   title = 'Something went wrong',
   description,
-  onRetry,
+  onRetry: onRetryProp,
+  notFound = false,
 }: ErrorStateProps) {
+  // Retrying can't make a missing item appear, so a not-found state never polls.
+  const onRetry = notFound ? undefined : onRetryProp
+  if (notFound && title === 'Something went wrong') title = 'Not found'
+  if (notFound && !description) description = 'This item does not exist, or you no longer have access to it.'
   // Most of the time this screen is showing because a request failed while the
   // device was briefly offline/asleep (mobile radio sleep, backgrounded tab),
   // not because anything is actually broken. Rather than making the user

@@ -2,7 +2,7 @@
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi, type KycPartState, type KycReviewItem } from '@/lib/api'
-import { fmtDate, fmtDateTime } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -325,7 +325,7 @@ export default function KycQueuePage() {
                         </div>
                       ) : (
                         <Badge variant={STATUS_BADGE[sub.status]} size="sm">
-                          {sub.status}
+                          {humanize(sub.status)}
                         </Badge>
                       )}
                     </td>
@@ -439,7 +439,7 @@ export default function KycQueuePage() {
                         <Link href={`/admin/users/${d.userId}`} className="text-primary hover:underline font-medium">
                           {d.username || d.email || d.userId}
                         </Link>
-                        <Badge variant={STATUS_BADGE[d.status]} size="sm">{d.status}</Badge>
+                        <Badge variant={STATUS_BADGE[d.status]} size="sm">{humanize(d.status)}</Badge>
                       </li>
                     ))}
                   </ul>
@@ -500,7 +500,7 @@ export default function KycQueuePage() {
                       )}
                     </div>
                   ) : (
-                    <Badge variant={STATUS_BADGE[selected.status]}>{selected.status}</Badge>
+                    <Badge variant={STATUS_BADGE[selected.status]}>{humanize(selected.status)}</Badge>
                   )}
                 </div>
                 <div>
@@ -606,7 +606,7 @@ export default function KycQueuePage() {
               {selected.status !== 'pending' && (
                 <div className="px-3 py-2 bg-surface border border-border rounded-lg text-sm space-y-1">
                   <p className="text-text-secondary">
-                    This submission was <span className="font-medium text-text-primary">{selected.status}</span>
+                    This submission was <span className="font-medium text-text-primary">{humanize(selected.status)}</span>
                     {selected.reviewedAt ? ` on ${fmtDateTime(selected.reviewedAt)}` : ''}.
                   </p>
                   {selected.status === 'rejected' && selected.rejectionReason && (

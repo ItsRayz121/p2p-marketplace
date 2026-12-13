@@ -12,7 +12,7 @@ import { VoiceRecorder, type VoiceRecorderHandle } from '@/components/chat/Voice
 import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer'
 import { useVoiceEnabled } from '@/hooks/useVoiceEnabled'
 import { LoadingState } from '@/components/ui/LoadingState'
-import { ErrorState } from '@/components/ui/ErrorState'
+import { ErrorState, isNotFoundError } from '@/components/ui/ErrorState'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
@@ -72,6 +72,7 @@ export default function ChannelPage() {
   const [channel, setChannel] = useState<ChannelDetail | null>(null)
   const [messages, setMessages] = useState<ChannelMessage[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [missing, setMissing] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [joining, setJoining] = useState(false)
@@ -108,6 +109,7 @@ export default function ChannelPage() {
       setChannel(c)
       if (c.isMember) setMessages(await channelsApi.messages(c.id))
     } catch (e) {
+      setMissing(isNotFoundError(e))
       setError(e instanceof Error ? e.message : 'Failed to load channel')
     }
   }, [idOrSlug])
@@ -312,7 +314,7 @@ export default function ChannelPage() {
     }
   }
 
-  if (error) return <ErrorState description={error} onRetry={load} />
+  if (error) return <ErrorState notFound={missing} description={missing ? 'This channel does not exist, or you are not a member.' : error} onRetry={load} />
   if (!channel) return <LoadingState />
 
   const isOwner = channel.myRole === 'owner'

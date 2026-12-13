@@ -15,6 +15,7 @@ const AUTH_REQUIRED = [
   '/create-ad',
   '/notifications',
   '/referral',
+  '/points',
   '/ctm',
   '/maker',
   '/gas/orders',

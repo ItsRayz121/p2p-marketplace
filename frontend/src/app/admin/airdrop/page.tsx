@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 import { useState, useEffect, useCallback } from 'react'
 import {
   adminAirdropApi,
@@ -144,7 +145,7 @@ export default function AdminAirdropPage() {
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-text-primary">{s.name}</span>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${s.status === 'active' ? 'text-emerald-500 bg-emerald-500/10' : 'text-text-muted bg-surface-alt'}`}>
-                    {s.status}
+                    {humanize(s.status)}
                   </span>
                 </div>
                 <p className="text-xs text-text-muted mt-0.5">
