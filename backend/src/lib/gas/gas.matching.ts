@@ -17,6 +17,7 @@ import { queues } from '../../queues/definitions'
 import { createAdminNotif } from '../../services/adminNotification.service'
 import { appendLedgerEntry } from './gas.ledger'
 import { fromDbChain, paymentNetworkSettlementChain } from './gas.chains'
+import { amountWithinTolerance, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
 import type { GasChainId } from './gas.chains'
 
 // Orders carry a UNIQUE paymentAmount (assigned on a 0.001 grid). An incoming
@@ -122,13 +123,42 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
     return { matched: true, orderId: alreadyUsed.id, orderRef: alreadyUsed.orderRef, reason: 'duplicate' }
   }
 
+  // Money from the platform's own wallets (or an owner-listed address) is a top-up,
+  // never a customer payment. Without this, a top-up of the hot wallet is credited to
+  // whatever open order happens to have the same amount.
+  if (isInternalSender(senderAddress, await getInternalSenders())) {
+    await recordGasAudit({ txHash }, {
+      source, event: 'internal_transfer_skipped', paymentNetwork, txHash, detectedAmount: incoming,
+      ...(senderAddress ? { fromAddress: senderAddress } : {}), toAddress: depositAddress,
+      reason: 'sender is a platform or owner wallet',
+    })
+    logger.info({ txHash, incoming, paymentNetwork, senderAddress }, 'gas.matching: transfer from internal wallet — not a customer payment')
+    return { matched: false, reason: 'internal_sender' }
+  }
+
+  // A payment can't be older than the order it pays for. Orders created after this
+  // transfer are excluded from every pass below.
+  const blockTimestampMs = await p.getBlockTimestampMs().catch(() => null)
+  const createdBefore = latestPayableCreatedAt(blockTimestampMs)
+  const createdFilter = createdBefore ? { createdAt: { lte: createdBefore } } : {}
+
   const lo = (incoming * 0.99).toFixed(4)
   const hi = (incoming * 1.01).toFixed(4)
 
   // ── Pass 1: payment_uploaded order where the user submitted this exact tx hash ──
   const txHashUploadedOrder = await db.gasFeeOrder.findFirst({
-    where: { status: 'payment_uploaded', paymentNetwork, paymentTxHash: txHash },
+    where: { status: 'payment_uploaded', paymentNetwork, paymentTxHash: txHash, ...createdFilter },
   })
+  // The submitted hash must also carry the order's amount: a matching hash alone used
+  // to release any order size.
+  if (txHashUploadedOrder && !amountWithinTolerance(incoming, Number(txHashUploadedOrder.paymentAmount))) {
+    await recordGasAudit({ orderId: txHashUploadedOrder.id, txHash }, {
+      source, event: 'rejected', matchPass: 'tx_hash', paymentNetwork, txHash, detectedAmount: incoming,
+      expectedAmount: Number(txHashUploadedOrder.paymentAmount), reason: 'amount_mismatch',
+    })
+    await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, 'tx_hash_amount_mismatch')
+    return { matched: false, reason: 'tx_hash_amount_mismatch' }
+  }
   if (txHashUploadedOrder) {
     const claimed = await db.gasFeeOrder.updateMany({
       where: { id: txHashUploadedOrder.id, status: 'payment_uploaded' },
@@ -166,6 +196,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
       paymentAmount: { gte: exLo, lte: exHi },
       paymentTxHash: null,
       expiresAt: { gt: new Date() },
+      ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
     take: 2,
@@ -210,6 +241,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
       paymentAmount: { gte: lo, lte: hi },
       paymentTxHash: null,
       expiresAt: { gt: new Date() },
+      ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
     take: 2,
@@ -263,12 +295,12 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
       paymentAmount: { gte: lo, lte: hi },
       expiresAt: { gte: graceCutoff },
       paymentTxHash: null,
+      ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
   })
 
   if (expiredOrder) {
-    const blockTimestampMs = await p.getBlockTimestampMs()
     const paidBeforeExpiry =
       blockTimestampMs === null || blockTimestampMs < expiredOrder.expiresAt.getTime()
 

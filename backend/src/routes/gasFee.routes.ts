@@ -20,6 +20,7 @@ import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { isRefundEligible, refundWaitRemainingMs } from '../lib/gas/gas.refundWindow'
 import { buildGasExplorerTxUrl } from '../lib/gas/gasExplorer'
 import { onPaymentDetected } from '../lib/gas/gas.matching'
+import { getInternalSenders, isInternalSender, paidAfterOrderCreated } from '../lib/gas/gas.paymentGuards'
 import { createAdminNotif } from '../services/adminNotification.service'
 import {
   gasCancelIdentity,
@@ -3271,17 +3272,29 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       throw new AppError('VERIFICATION_ERROR', `This transaction does not send USDT to our deposit address. Please check you used the correct address.`, 400)
     }
 
-    // ── Block timestamp vs order expiry (grace window) ───────────────────────
-    if (order.status === 'expired') {
-      let blockTimestampMs: number | null = null
-      try {
-        const block = await client.getBlock({ blockNumber: receipt.blockNumber })
-        blockTimestampMs = Number(block.timestamp) * 1000
-      } catch { /* best effort */ }
+    // ── Who paid: the platform's own wallets never pay for customer orders ──────
+    if (isInternalSender(senderAddress, await getInternalSenders())) {
+      logger.warn({ orderRef, txHash, senderAddress }, 'verify-payment: rejected — transfer came from a platform/owner wallet')
+      throw new AppError('VERIFICATION_ERROR', 'This transaction was not sent by you. Please submit the hash of your own payment.', 400)
+    }
 
-      if (blockTimestampMs !== null && blockTimestampMs >= order.expiresAt.getTime()) {
-        throw new AppError('VERIFICATION_ERROR', 'Your transaction was confirmed after the order expired. Please create a new order.', 409)
-      }
+    // ── Block timestamp: after the order was created, and before it expired ───
+    // Required (not best effort): without it an old transfer to our address could be
+    // claimed for a brand-new order.
+    let blockTimestampMs: number
+    try {
+      const block = await client.getBlock({ blockNumber: receipt.blockNumber })
+      blockTimestampMs = Number(block.timestamp) * 1000
+    } catch (err) {
+      logger.warn({ err, txHash, orderRef }, 'verify-payment: could not read block time')
+      throw new AppError('VERIFICATION_ERROR', 'Could not check the transaction time right now. Please try again in a minute.', 503)
+    }
+    if (!paidAfterOrderCreated(blockTimestampMs, order.createdAt)) {
+      logger.warn({ orderRef, txHash, blockTimestampMs, orderCreatedAt: order.createdAt }, 'verify-payment: rejected — transfer is older than the order')
+      throw new AppError('VERIFICATION_ERROR', 'This transaction was made before this order was created, so it cannot pay for it.', 400)
+    }
+    if (order.status === 'expired' && blockTimestampMs >= order.expiresAt.getTime()) {
+      throw new AppError('VERIFICATION_ERROR', 'Your transaction was confirmed after the order expired. Please create a new order.', 409)
     }
 
     // ── Attribute order — set payment_detected and auto-deliver ─────────────────

@@ -1,4 +1,5 @@
 import { csvCell } from '../lib/csv'
+import { clearInternalSendersCache } from '../lib/gas/gas.paymentGuards'
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { findSharedContacts } from '../lib/sharedContacts'
 import { randomUUID } from 'node:crypto'
@@ -3847,6 +3848,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
     clearFlagCache()
     resetPortfolioFlagCache() // so switching Portfolio on/off takes effect immediately on this server
+    clearInternalSendersCache() // internal-wallet list / deposit overrides take effect immediately
     return reply.send({ success: true, data: updated })
   })
 
