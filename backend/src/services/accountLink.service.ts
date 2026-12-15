@@ -34,6 +34,7 @@ import {
   SYNTHETIC_EMAIL_DOMAIN,
   type SafeUser,
 } from './auth.service'
+import { verifyTotpCode } from '../middleware/auth.middleware'
 
 const OTP_TTL_MS = 10 * 60 * 1000 // email OTP — 10 min, matches the rest of auth
 const LINK_TOKEN_TTL_MS = 15 * 60 * 1000 // telegram deep-link token — 15 min
@@ -696,4 +697,126 @@ export async function adminEraseIdentity(input: {
   })
 
   logger.info({ userId, adminId }, 'Admin erased account login identity at user request')
+}
+
+// ─── Self-service account deletion (user-initiated) ───────────────────────────
+//
+// The user closes their own account from Settings → Danger Zone, no admin step.
+// Same guards as the admin erase (no open trade, dispute or live ad) plus a zero
+// wallet balance, so nothing is left hanging for a counterparty and no funds are
+// stranded. The account is anonymised and its login identity freed; trade, KYC
+// and wallet rows stay for disputes and audits.
+export async function selfDeleteAccount(input: {
+  userId: string
+  password?: string | undefined
+  twoFaCode?: string | undefined
+  confirmText: string
+}): Promise<void> {
+  const { userId } = input
+  if (input.confirmText.trim().toUpperCase() !== 'DELETE') {
+    throw new AppError('VALIDATION_ERROR', 'Type DELETE to confirm', 400)
+  }
+
+  const user = await loadMergeCandidate(db, userId)
+  if (!user) throw new AppError('NOT_FOUND', 'Account not found', 404)
+  const secrets = await db.user.findUnique({
+    where: { id: userId },
+    select: { passwordHash: true, twoFaEnabled: true, twoFaSecret: true },
+  })
+  if (!secrets) throw new AppError('NOT_FOUND', 'Account not found', 404)
+
+  // Email accounts confirm with their password. Telegram-only accounts never chose
+  // one, so for them the signed-in session plus the typed DELETE is the proof.
+  if (!isSyntheticEmail(user.email)) {
+    if (!input.password) throw new AppError('VALIDATION_ERROR', 'Enter your password to confirm', 400)
+    if (!(await verifyPassword(input.password, secrets.passwordHash))) {
+      throw new AppError('UNAUTHORIZED', 'Password is incorrect', 401)
+    }
+  }
+  if (secrets.twoFaEnabled && secrets.twoFaSecret) {
+    if (!input.twoFaCode) throw new AppError('VALIDATION_ERROR', 'Enter your 2FA code to confirm', 400)
+    // Same replay-protected check as every other 2FA-gated action: a code works once.
+    await verifyTotpCode(userId, input.twoFaCode, secrets.twoFaSecret)
+  }
+
+  await assertEligibleForSelfDelete(db, user)
+
+  const unusablePasswordHash = await hashPassword(randomBytes(32).toString('hex'))
+
+  await db.$transaction(async (tx) => {
+    const userNow = await loadMergeCandidate(tx, userId)
+    if (!userNow) throw new AppError('NOT_FOUND', 'Account not found', 404)
+    await assertEligibleForSelfDelete(tx, userNow)
+
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        identityErasedAt: new Date(),
+        fullName: 'Deleted user',
+        username: `deleted_${userId}`, // the full id is unique, so this can never collide
+        avatarUrl: null,
+        socialLinks: {},
+        socialLinksPublic: false,
+        whatsappNumber: null,
+        telegramId: null,
+        telegramUsername: null,
+        telegramPhotoUrl: null,
+        telegramAuthAt: null,
+        googleId: null,
+        discordId: null,
+        email: `deleted_${userId}@${SYNTHETIC_EMAIL_DOMAIN}`,
+        isEmailVerified: false,
+        passwordHash: unusablePasswordHash,
+        twoFaEnabled: false,
+        twoFaSecret: null,
+        marketingEmailsEnabled: false,
+        announcementsEnabled: false,
+      },
+    })
+    await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
+    // Nothing should keep reaching the old devices: drop push subscriptions, remembered devices and alerts.
+    await tx.pushSubscription.deleteMany({ where: { userId } })
+    await tx.trustedDevice.deleteMany({ where: { userId } })
+    await tx.rateAlert.deleteMany({ where: { userId } })
+  })
+
+  await recordModerationAction({
+    targetUserId: userId,
+    moderatorId: null,
+    action: 'self_deleted',
+    reason: 'User deleted their own account from Settings',
+    previousStatus: computeModerationStatus(user),
+    newStatus: computeModerationStatus(user),
+  })
+  logger.info({ userId }, 'User deleted their own account')
+}
+
+/** Self-delete guards, worded for the account owner rather than an admin. */
+async function assertEligibleForSelfDelete(client: DbClient, user: MergeCandidate): Promise<void> {
+  if (user.isBanned || user.isSuspended) {
+    throw new AppError('CONFLICT', 'Your account is restricted. Contact support to close it.', 409)
+  }
+  if (user.mergedIntoId || user.historyMaskedAt || user.identityErasedAt) {
+    throw new AppError('CONFLICT', 'This account is already closed.', 409)
+  }
+  if (await hasUnresolvedDispute(client, user.id)) {
+    throw new AppError('CONFLICT', 'You have an open dispute. Wait until it is resolved.', 409)
+  }
+  if (await hasActiveTrade(client, user.id)) {
+    throw new AppError('CONFLICT', 'You have a trade in progress. Finish or cancel it first.', 409)
+  }
+  if (await hasActiveListing(client, user.id)) {
+    throw new AppError('CONFLICT', 'You have a live ad. Pause or delete it first.', 409)
+  }
+  if (await hasWalletBalance(client, user.id)) {
+    throw new AppError('CONFLICT', 'Your RupChain wallet still has a balance. Withdraw it first.', 409)
+  }
+  // A withdrawal has already taken its amount out of the balance, but a rejection or failure refunds
+  // it to this wallet; deleting now would strand that money in an account nobody can sign in to.
+  const openWithdrawals = await client.withdrawal.count({
+    where: { userId: user.id, status: { in: ['email_pending', 'pending', 'first_approved', 'approved', 'auto_approved', 'on_hold', 'sent'] } },
+  })
+  if (openWithdrawals > 0) {
+    throw new AppError('CONFLICT', 'You have a withdrawal in progress. Wait until it completes.', 409)
+  }
 }

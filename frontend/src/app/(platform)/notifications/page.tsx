@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { Bell } from 'lucide-react'
 import { PushToggle } from '@/components/ui/PushToggle'
+import { Hint } from '@/components/ui/Hint'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -260,9 +261,12 @@ export default function NotificationsPage() {
       </div>
 
       {/* Push notification opt-in banner */}
-      <div className="mb-6 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3">
-        <p className="text-sm text-text-muted">Get alerts even when you leave this page</p>
-        <PushToggle />
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-1.5">
+        <p className="flex items-center gap-1 text-xs font-medium text-text-muted">
+          Device alerts
+          <Hint title="Push notifications">Get trade and security alerts on this device even when RupChain is closed.</Hint>
+        </p>
+        <PushToggle compact />
       </div>
 
       {notifications.length === 0 ? (

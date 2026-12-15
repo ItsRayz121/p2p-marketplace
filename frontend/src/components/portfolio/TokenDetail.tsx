@@ -428,11 +428,15 @@ export function TokenDetail(p: TokenDetailProps) {
   )
 
   return (
-    <div ref={rootRef} className="space-y-4">
-      <button ref={p.backRef} type="button" onClick={p.onBack} className="text-sm font-medium text-primary hover:underline">← Back to portfolio</button>
-
-      <div className="flex items-center gap-3">
-        <TokenMonogram name={asset.name} size="lg" logoUrl={asset.logoUrl} />
+    <div ref={rootRef} className="min-w-0 space-y-3">
+      <div className="flex items-center gap-2.5">
+        <button
+          ref={p.backRef} type="button" onClick={p.onBack} aria-label="Back to portfolio" title="Back to portfolio"
+          className="-ml-1.5 inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-text-secondary hover:bg-surface-hover hover:text-primary"
+        >
+          <svg aria-hidden viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+        </button>
+        <TokenMonogram name={asset.name} size="md" logoUrl={asset.logoUrl} />
         <div className="min-w-0 flex-1">
           <h2 id="tracked-portfolio-heading" className="text-lg font-bold text-text-primary break-words leading-tight">{asset.name}</h2>
           <p className="text-xs text-text-muted break-words">{[asset.symbol, asset.network].filter(Boolean).join(' · ') || 'Tracked manually'}{archived ? ' · Archived' : ''}</p>
@@ -500,8 +504,8 @@ export function TokenDetail(p: TokenDetailProps) {
               tone={position.unrealized === null ? undefined : /^-/.test(position.unrealized) && /[1-9]/.test(position.unrealized) ? 'bad' : 'good'}
             />
           </dl>
+          {issues.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            {issues.length > 0 && (
               <button
                 type="button" aria-expanded={reviewOpen} onClick={() => setReviewOpen((v) => !v)}
                 className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-400"
@@ -509,8 +513,8 @@ export function TokenDetail(p: TokenDetailProps) {
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                 Needs review{issues.length > 1 ? ` · ${issues.length}` : ''}
               </button>
-            )}
           </div>
+          )}
           {reviewOpen && issues.length > 0 && (
             <ul className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
               {issues.map((i) => (
@@ -559,9 +563,9 @@ export function TokenDetail(p: TokenDetailProps) {
           {p.onUnarchive && <button type="button" className="font-semibold text-primary hover:underline" onClick={() => void unarchive()}>Restore</button>}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" data-trigger="record" onClick={() => setMode({ name: 'record', type: 'BUY' })} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90">Record Transaction</button>
-          <button type="button" data-trigger="price" onClick={() => setMode({ name: 'price' })} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold text-text-primary hover:bg-surface-hover">Update price</button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <button type="button" data-trigger="record" onClick={() => setMode({ name: 'record', type: 'BUY' })} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">Record Transaction</button>
+          <button type="button" data-trigger="price" onClick={() => setMode({ name: 'price' })} className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-surface-hover">Update price</button>
         </div>
       )}
 

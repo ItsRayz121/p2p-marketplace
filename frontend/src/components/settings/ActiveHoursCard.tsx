@@ -52,14 +52,13 @@ export function ActiveHoursCard() {
   const effectiveTz = tz || cfg.platformTimezone
 
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-      <div className="flex items-start justify-between gap-4">
+    <div className="bg-surface shadow-card border border-border rounded-xl p-4 sm:p-5 space-y-4">
+      <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <h3 className="text-base font-semibold text-text-primary">
             Active hours
-            <Hint className="ml-1.5" title="Active hours">Outside these hours your ads stay visible but show you as offline, and nobody can start a trade with you. The same hours apply to your affiliate activity.</Hint>
+            <Hint className="ml-1.5" title="Active hours">When people can start trades with you. Outside these hours your ads stay visible but show you as offline. Off means your ads are open 24/7. The same hours apply to your affiliate activity.</Hint>
           </h3>
-          <p className="text-sm text-text-muted mt-1">When people can start trades with you.</p>
         </div>
         <label className="relative inline-flex flex-shrink-0 cursor-pointer items-center">
           <input type="checkbox" className="peer sr-only" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} aria-label="Enable active hours" />
@@ -85,11 +84,11 @@ export function ActiveHoursCard() {
         </div>
       )}
 
-      <p className="text-xs text-text-muted">
-        {enabled
-          ? `Available ${start} – ${end} (${effectiveTz}). ${start > end ? 'This window runs overnight. ' : ''}You are currently ${cfg.online ? 'online' : 'offline'}.`
-          : 'Off: your ads are available 24/7.'}
-      </p>
+      {enabled && (
+        <p className="text-xs text-text-muted">
+          {`Available ${start} – ${end} (${effectiveTz}). ${start > end ? 'Runs overnight. ' : ''}You are ${cfg.online ? 'online' : 'offline'} now.`}
+        </p>
+      )}
 
       <div className="flex justify-end">
         <Button size="sm" loading={saving} onClick={save}>Save active hours</Button>

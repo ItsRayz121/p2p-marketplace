@@ -37,6 +37,7 @@ import {
   revokeAllTrustedDevices,
 } from '../services/trusted-device.service'
 import { env } from '../lib/env'
+import { selfDeleteAccount } from '../services/accountLink.service'
 import { logger } from '../lib/logger'
 import { assertTurnstileValid } from '../lib/turnstile'
 import { safeNextPath } from '../lib/safeRedirect'
@@ -422,6 +423,29 @@ export async function authRoutes(app: FastifyInstance) {
     void revokeAllTrustedDevices(req.user!.id).catch(() => {})
     return reply.send({ success: true, data: { message: 'Password changed successfully.' } })
   })
+
+  // POST /delete-account — the signed-in user closes their own account.
+  // Guards (no open trade/dispute/ad, zero balance) live in selfDeleteAccount.
+  const deleteAccountSchema = z.object({
+    password: z.string().max(128).optional(),
+    twoFaCode: z.string().regex(/^\d{6}$/, '2FA code must be 6 digits').optional(),
+    confirmText: z.string().min(1).max(20),
+  })
+  app.post(
+    '/delete-account',
+    { preHandler: [authenticate], config: { rateLimit: { max: 5, timeWindow: '15 minutes' } } },
+    async (req, reply) => {
+      const body = deleteAccountSchema.parse(req.body)
+      await selfDeleteAccount({ userId: req.user!.id, ...body })
+      reply.clearCookie('refresh_token', {
+        path: '/',
+        sameSite: COOKIE_OPTIONS.sameSite,
+        secure: COOKIE_OPTIONS.secure,
+        ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
+      })
+      return reply.send({ success: true, data: { message: 'Your account has been deleted.' } })
+    },
+  )
 
   // GET /sessions — list active refresh sessions
   app.get('/sessions', { preHandler: [authenticate] }, async (req, reply) => {

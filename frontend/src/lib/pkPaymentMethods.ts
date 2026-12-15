@@ -101,3 +101,13 @@ export function getPaymentMethodColor(method: string): string {
   if (m === 'NayaPay') return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300'
   return 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' // banks
 }
+
+/**
+ * Short label for a payment method chip: "UBL — United Bank Limited" → "UBL".
+ * Names without a "CODE — Full name" form are returned unchanged. Show the full
+ * name in a title/tooltip next to it.
+ */
+export function shortMethodLabel(label: string): string {
+  const i = label.indexOf(' — ')
+  return i > 0 ? label.slice(0, i) : label
+}

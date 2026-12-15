@@ -25,9 +25,11 @@ export async function authenticate(req: FastifyRequest, _reply: FastifyReply): P
   // Verify user still exists and isn't banned
   const user = await db.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true },
+    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true, identityErasedAt: true },
   })
   if (!user) throw new AppError('UNAUTHORIZED', 'User not found', 401)
+  // A self-deleted (or erased) account: access tokens issued before the deletion stop working at once.
+  if (user.identityErasedAt) throw new AppError('UNAUTHORIZED', 'This account has been closed', 401)
   if (user.isBanned) throw new AppError('ACCOUNT_BANNED', 'Your account has been banned', 403)
   if (user.isSuspended) throw new AppError('ACCOUNT_SUSPENDED', 'Your account has been temporarily suspended', 403)
   req.user = { id: user.id, email: user.email, role: user.role }
@@ -95,7 +97,7 @@ export async function requireTotpIfEnabled(req: FastifyRequest, _reply: FastifyR
 }
 
 // Shared TOTP verification with replay guard. Throws on invalid/replayed codes.
-async function verifyTotpCode(userId: string, code: string, secret: string): Promise<void> {
+export async function verifyTotpCode(userId: string, code: string, secret: string): Promise<void> {
   // Replay guard — each 6-digit code is valid for one use within its 90-second window
   const replayKey = `totp:used:${userId}:${code}`
   const replayed = () => new AppError('TOTP_REPLAY', '2FA code has already been used — wait for the next code', 403)

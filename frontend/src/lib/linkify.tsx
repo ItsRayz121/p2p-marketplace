@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import Link from 'next/link'
+import { ExternalChatLink } from '@/components/chat/ExternalChatLink'
 
 /**
  * Safe auto-linking for chat text. Everything is built as React elements from the
@@ -8,7 +9,8 @@ import Link from 'next/link'
  *
  *  - Platform links (rupchain.com, www.rupchain.com — with or without a scheme) are
  *    routed client-side through next/link as a same-origin path.
- *  - Any other http(s) URL opens in a new tab with noopener/noreferrer.
+ *  - Any other http(s) URL shows as a short "<host> link" chip that warns before
+ *    opening in a new tab (outside invite links are a common chat scam).
  *  - Trailing sentence punctuation / closing brackets are kept OUT of the link.
  */
 
@@ -70,16 +72,7 @@ export function linkifyText(text: string, keyPrefix: string, linkClassName = 'un
           {url}
         </Link>
       ) : (
-        <a
-          key={key}
-          href={parsed.href}
-          target="_blank"
-          rel="noopener noreferrer nofollow ugc"
-          className={linkClassName}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {url}
-        </a>
+        <ExternalChatLink key={key} href={parsed.href} />
       ),
     )
     if (rest) out.push(rest)

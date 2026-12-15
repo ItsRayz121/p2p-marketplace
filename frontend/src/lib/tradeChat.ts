@@ -14,6 +14,7 @@ export type TradeMessagePresentation =
   | { kind: 'message'; mine: boolean }
   | { kind: 'event'; mine: boolean; senderName: string; text: string }
   | { kind: 'notice'; tone: TradeNoticeTone; text: string }
+  | { kind: 'hidden' }
 
 export type TradeNoticeTone = 'success' | 'milestone' | 'review' | 'warning' | 'danger' | 'info'
 
@@ -71,7 +72,7 @@ function rewriteTradeEvent(body: string, mine: boolean): string {
 const EMOJI_EDGES = /^[\p{Extended_Pictographic}\p{Variation_Selector}\p{Join_Control}\s]+|[\p{Extended_Pictographic}\p{Variation_Selector}\p{Join_Control}\s]+$/gu
 
 function noticeTone(body: string): TradeNoticeTone {
-  if (/^Trade complete|^Dispute closed/i.test(body)) return 'success'
+  if (/^Trade (complete|auto-completed)|^Dispute (closed|resolved)/i.test(body)) return 'success'
   if (/completed trade (between you two|together)|Milestone/i.test(body)) return 'milestone'
   if (/Enjoyed trading here/i.test(body)) return 'review'
   if (/^A dispute was opened|^Dispute\b/i.test(body)) return 'danger'
@@ -83,6 +84,25 @@ function noticeTone(body: string): TradeNoticeTone {
 /** Drops decorative leading/trailing emoji — the notice renders its own icon. */
 function cleanNoticeText(body: string): string {
   return body.replace(EMOJI_EDGES, '')
+}
+
+/**
+ * Lines no longer shown in a chat. Confirm reminders/final warnings now go to the
+ * bell, push and Telegram only; streak milestones and the review ask were dropped;
+ * "Trade <REF> opened./completed." duplicates the trade card in the Messages thread.
+ * Older rows with this wording are still in the database, so they're filtered here.
+ */
+const HIDDEN_NOTICE_PATTERNS: readonly RegExp[] = [
+  /^(\p{Extended_Pictographic}\uFE0F?\s*)?Reminder: please confirm receipt/u,
+  /Final warning: this trade will auto-complete/i,
+  /completed trade (between you two|together)/i,
+  /Enjoyed trading (here|with us)\?/i,
+  /^Trade [A-Z]{2,5}-[\w-]+ (opened|completed)\.$/,
+]
+
+export function isHiddenTradeNotice(body: string): boolean {
+  const text = body.trim()
+  return HIDDEN_NOTICE_PATTERNS.some((re) => re.test(text))
 }
 
 interface ClassifiableMessage {
@@ -119,6 +139,7 @@ export function presentTradeMessage(
 ): TradeMessagePresentation {
   const mine = !!viewerId && msg.senderId === viewerId
   if (!msg.isSystem) return { kind: 'message', mine }
+  if (isHiddenTradeNotice(msg.body)) return { kind: 'hidden' }
   const notice = (): TradeMessagePresentation => ({ kind: 'notice', tone: noticeTone(msg.body.trim()), text: cleanNoticeText(msg.body) })
   if (!msg.senderId || !(msg.senderId in participants)) return notice()
   if (isNeutralTradeNotice(msg.body)) return notice()

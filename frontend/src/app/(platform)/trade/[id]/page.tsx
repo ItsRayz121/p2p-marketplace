@@ -35,7 +35,7 @@ import { explorerTxUrl, explorerName } from '@/lib/explorers'
 import { supportMailto } from '@/lib/contact'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
-import { Linkified } from '@/lib/linkify'
+import { RichText } from '@/components/chat/richText'
 import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubble'
 import { presentTradeMessage } from '@/lib/tradeChat'
 import {
@@ -1587,6 +1587,7 @@ export default function TradePage() {
                 minute: '2-digit',
               })
               const view = presentTradeMessage({ senderId: msg.senderId, isSystem: msg.isSystem, body: msg.message }, user?.id, tradeParticipants)
+              if (view.kind === 'hidden') return null
               if (view.kind === 'event') {
                 return <TradeEventBubble key={msg.id} mine={view.mine} senderName={view.senderName} time={msgTime}>{view.text}</TradeEventBubble>
               }
@@ -1614,7 +1615,7 @@ export default function TradePage() {
                           ? 'bg-primary text-white rounded-br-sm shadow-sm'
                           : 'bg-surface border border-border text-text-primary rounded-bl-sm shadow-sm'
                       } ${msg.sendStatus === 'failed' ? 'opacity-60' : ''}`}>
-                        <Linkified text={msg.message} />
+                        <RichText text={msg.message} />
                       </div>
                     )}
                     <div className="flex items-center gap-1 px-1">

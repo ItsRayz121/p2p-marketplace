@@ -29,7 +29,7 @@ import { VoiceRecorder, type VoiceRecorderHandle } from '@/components/chat/Voice
 import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer'
 import { useVoiceEnabled } from '@/hooks/useVoiceEnabled'
 import { MessageMenu, makeMenuAnchor, type MessageMenuAnchor, ReactionChips, ReplyQuote, ReplyBanner, type ReplyRef } from '@/components/chat/MessageActions'
-import { Linkified } from '@/lib/linkify'
+import { RichText } from '@/components/chat/richText'
 import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubble'
 import { presentTradeMessage } from '@/lib/tradeChat'
 import { ShareAdPicker } from '@/components/chat/ShareAdPicker'
@@ -94,7 +94,7 @@ export default function MessageThreadPage() {
   const [error, setError] = useState<string | null>(null)
   const [missing, setMissing] = useState(false)
   const [draft, setDraft] = useState('')
-  const draftRef = useRef<HTMLInputElement>(null)
+  const draftRef = useRef<HTMLTextAreaElement>(null)
   const [replyTo, setReplyTo] = useState<(ReplyRef & { name: string }) | null>(null)
   // Messages sent locally but not yet confirmed by the server — shown immediately
   // (optimistic) with a "sending…" clock, retried automatically on failure, and
@@ -400,6 +400,7 @@ export default function MessageThreadPage() {
     }])
     if (!voiceUrl) {
       setDraft('')
+      if (draftRef.current) draftRef.current.style.height = ''
       setPendingImage(null)
     }
     setReplyTo(null)
@@ -652,6 +653,7 @@ export default function MessageThreadPage() {
           // Trade lifecycle lines: a participant's step sits on THEIR side (viewer-relative),
           // everything else (created / complete / dispute / milestone / review prompt)
           // is its own compact centered notice.
+          if (view.kind === 'hidden') return null
           if (view.kind === 'event') {
             return (
               <TradeEventBubble key={m.id} mine={view.mine} senderName={view.senderName} time={fmtTime(m.createdAt)}>{view.text}</TradeEventBubble>
@@ -700,7 +702,7 @@ export default function MessageThreadPage() {
                 )}
                 {m.sharedAd && <div className="mb-1"><SharedAdCard ad={m.sharedAd} mine={mine} /></div>}
                 {m.sharedGas && <div className="mb-1"><SharedGasCard gas={m.sharedGas} mine={mine} /></div>}
-                {m.body && <p className="whitespace-pre-wrap break-words"><Linkified text={m.body} /></p>}
+                {m.body && <p className="whitespace-pre-wrap break-words"><RichText text={m.body} /></p>}
                 <div className={`flex items-center gap-1 mt-0.5 ${mine ? 'justify-end' : ''}`}>
                   {m.failed && <span className="text-[10px] text-red-200">Tap to retry ·</span>}
                   <p className={`text-[10px] ${mine ? 'text-white/70' : 'text-text-muted'}`}>{fmtTime(m.createdAt)}</p>
@@ -815,15 +817,25 @@ export default function MessageThreadPage() {
               </button>}
             </div>
           </AnchoredMenu>
-          <input
+          <textarea
             ref={draftRef}
+            rows={1}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              // Grow with the text up to ~5 lines, then scroll inside.
+              const el = e.currentTarget
+              el.style.height = 'auto'
+              el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+            }}
+            onKeyDown={(e) => {
+              // Desktop: Enter sends, Shift+Enter adds a line. Phones: the return key adds a line; tap Send.
+              if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); void send() }
+            }}
             placeholder={blocked ? "You can't message here" : isSelf ? 'Write a note to yourself…' : 'Type a message…'}
             maxLength={2000}
             disabled={blocked}
-            className="flex-1 rounded-full border border-border bg-background px-4 py-2 text-sm focus:outline-none focus:border-primary disabled:opacity-50"
+            className="flex-1 min-w-0 resize-none rounded-2xl border border-border bg-background px-4 py-2 text-sm leading-5 focus:outline-none focus:border-primary disabled:opacity-50"
           />
           <VoiceRecorder
             ref={voiceRef}

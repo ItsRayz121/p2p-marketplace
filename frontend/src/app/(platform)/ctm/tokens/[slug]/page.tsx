@@ -112,25 +112,22 @@ export default function CtmTokenDetailPage() {
       {/* Market insight — live price movement (1h + 12h change, avgs, sparkline) */}
       <MarketInsightWidget tokenId={token.id} tokenSymbol={token.symbol} side="sell" />
 
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: 'Total Trades', value: token.totalTrades.toLocaleString(), href: undefined },
-          { label: 'Volume (PKR)', value: `PKR ${Number(token.totalVolumePkr).toLocaleString()}`, href: undefined },
-          { label: 'Active Listings', value: (token._count?.listings ?? 0).toString(), href: `/ctm/listings?tokenId=${token.id}` },
-        ].map((stat) =>
-          stat.href ? (
-            <Link key={stat.label} href={stat.href} className="bg-surface shadow-card border border-border rounded-xl p-4 text-center block hover:border-primary hover:bg-primary/5 transition-colors cursor-pointer group">
-              <p className="text-xl font-bold text-text-primary group-hover:text-primary">{stat.value}</p>
-              <p className="text-xs text-text-muted group-hover:text-primary/80">{stat.label} →</p>
-            </Link>
-          ) : (
-            <div key={stat.label} className="bg-surface shadow-card border border-border rounded-xl p-4 text-center">
-              <p className="text-xl font-bold text-text-primary">{stat.value}</p>
-              <p className="text-xs text-text-muted">{stat.label}</p>
-            </div>
-          )
-        )}
+      {/* Stats: one compact strip instead of three tall tiles */}
+      <div className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface">
+        <div className="min-w-0 px-3 py-2.5 text-center">
+          <p className="truncate text-base font-bold tabular-nums text-text-primary">{token.totalTrades.toLocaleString()}</p>
+          <p className="text-[11px] text-text-muted">Trades</p>
+        </div>
+        <div className="min-w-0 px-3 py-2.5 text-center">
+          <p className="truncate text-base font-bold tabular-nums text-text-primary" title={`PKR ${Number(token.totalVolumePkr).toLocaleString()}`}>
+            {Number(token.totalVolumePkr).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 })}
+          </p>
+          <p className="text-[11px] text-text-muted">Volume (PKR)</p>
+        </div>
+        <Link href={`/ctm/listings?tokenId=${token.id}`} className="group min-w-0 rounded-r-xl px-3 py-2.5 text-center transition-colors hover:bg-primary/5">
+          <p className="truncate text-base font-bold tabular-nums text-text-primary group-hover:text-primary">{token._count?.listings ?? 0}</p>
+          <p className="text-[11px] text-text-muted group-hover:text-primary">Listings →</p>
+        </Link>
       </div>
 
       {/* Actions */}

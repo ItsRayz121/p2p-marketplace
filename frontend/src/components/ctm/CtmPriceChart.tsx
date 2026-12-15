@@ -34,7 +34,7 @@ const RANGE_PHRASE: Record<CtmPriceRange, string> = {
   '30d': 'the last 30 days',
   '90d': 'the last 90 days',
   '1y': 'the last year',
-  'all': 'this range',
+  'all': 'all time',
 }
 
 function fmtUsdt(n: number): string {
@@ -54,7 +54,7 @@ interface Props {
 }
 
 export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
-  const [range, setRange] = useState<CtmPriceRange>('30d')
+  const [range, setRange] = useState<CtmPriceRange>('all')
   const [view, setView] = useState<ChartView>('dots')
   const [currency, setCurrency] = useState<Currency>('USDT')
   const [data, setData] = useState<CtmPriceHistory | null>(null)

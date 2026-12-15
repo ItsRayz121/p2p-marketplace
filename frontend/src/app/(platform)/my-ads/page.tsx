@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Spinner } from '@/components/ui/Spinner'
 import { EntityLogo } from '@/components/ui/EntityLogo'
-import { PK_MOBILE_METHODS } from '@/lib/pkPaymentMethods'
+import { PK_MOBILE_METHODS, shortMethodLabel } from '@/lib/pkPaymentMethods'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -270,9 +270,9 @@ function UsdtAdsTab() {
                         <p className="text-text-muted text-xs mb-1">Payment Methods</p>
                         <div className="flex flex-wrap gap-1">
                           {methods.map((pm) => (
-                            <span key={pm.id} className="inline-flex items-center gap-1 text-xs bg-surface border border-border px-2 py-0.5 rounded-full text-text-muted">
+                            <span key={pm.id} title={pm.label} className="inline-flex items-center gap-1 whitespace-nowrap text-xs bg-surface border border-border px-2 py-0.5 rounded-full text-text-muted">
                               <EntityLogo type={PK_MOBILE_METHODS.includes(pm.label) ? 'payment_method' : 'bank'} slug={pm.label} size="xs" className="flex-shrink-0" />
-                              {pm.label}
+                              {shortMethodLabel(pm.label)}
                             </span>
                           ))}
                         </div>

@@ -5,7 +5,7 @@ import { notify as centralNotify } from '../lib/notify'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { alertOnDisputeOpened } from '../services/riskAlerts.service'
 import { releaseMakerBond } from '../services/makerBond.service'
-import { incrementTradeStreak, ordinal } from '../services/tradeStreak.service'
+import { incrementTradeStreak } from '../services/tradeStreak.service'
 import { awardTradePointsTx } from '../services/airdrop.service'
 import { postCtmSystemMessage } from './ctm.trade.service'
 import { closeEpisode } from '../services/chatThread.service'
@@ -217,7 +217,6 @@ export async function runCtmProofDeadline() {
     const delivererTier = (step.actor === 'buyer' ? trade.seller : trade.buyer).ctmMerchantProfile?.tier
     const delivererTrusted = delivererTier === 'verified' || delivererTier === 'elite'
 
-    let streakResult: { count: number; isMilestone: boolean } = { count: 0, isMilestone: false }
     let didComplete = false
     await db.$transaction(async (tx) => {
       // CAS guard: only complete a trade still in this (terminal-from) status. If the
@@ -238,7 +237,7 @@ export async function runCtmProofDeadline() {
         data: { totalCtmTrades: { increment: 1 }, completedCtmTrades: { increment: 1 } },
       })
       // Bump the combined buyer↔seller streak, atomic with the auto-completion.
-      streakResult = await incrementTradeStreak(tx, trade.buyerId, trade.sellerId)
+      await incrementTradeStreak(tx, trade.buyerId, trade.sellerId)
       // Award airdrop points to both sides (idempotent; no-op when the flag is off).
       await awardTradePointsTx(tx, { tradeType: 'ctm', tradeId: trade.id, buyerId: trade.buyerId, sellerId: trade.sellerId, fiatAmountPKR: trade.fiatAmount })
     })
@@ -251,13 +250,6 @@ export async function runCtmProofDeadline() {
       logger.error({ err, tradeId: trade.id }, 'Failed to release maker bond on CTM auto-complete'),
     )
     void closeEpisode({ market: 'ctm', tradeId: trade.id, outcome: 'completed' })
-
-    if (streakResult.count > 0) {
-      const streakMsg = streakResult.isMilestone
-        ? `🔥 Milestone! This is your ${ordinal(streakResult.count)} completed trade together. Thanks for building trust on the platform.`
-        : `🤝 ${ordinal(streakResult.count)} completed trade between you two.`
-      await postCtmSystemMessage(trade.id, trade.buyerId, streakMsg)
-    }
 
     // The party who missed the final confirmation (the pending confirmer).
     const confirmerId = step.actor === 'buyer' ? trade.buyerId : trade.sellerId
@@ -279,7 +271,7 @@ export async function runCtmProofDeadline() {
 
 /**
  * Halfway nudge for the CTM terminal confirm step (always 30 minutes — see
- * RESUME_DEADLINE_WINDOW.confirm_crypto): notify + chat-message the pending
+ * RESUME_DEADLINE_WINDOW.confirm_crypto): notify (bell/push/Telegram) the pending
  * confirmer partway through the window, mirroring USDT's runUsdtConfirmReminder.
  */
 export async function runCtmConfirmReminder(): Promise<void> {
@@ -307,7 +299,6 @@ export async function runCtmConfirmReminder(): Promise<void> {
     })
     if (claimed.count === 0) continue
 
-    await postCtmSystemMessage(trade.id, pendingId, 'Reminder: please confirm receipt soon — if this isn\'t confirmed or disputed in time, the trade will auto-complete.')
     notify(pendingId, 'CTM_CONFIRM_REMINDER', 'Action needed on your trade', `Trade ${lbl(trade)} is waiting on your confirmation. Please review it soon — if it's not confirmed or disputed in time, it will auto-complete.`, { tradeRef: trade.tradeRef, displayRef: trade.displayRef })
   }
 
@@ -344,7 +335,6 @@ export async function runCtmConfirmFinalWarning(): Promise<void> {
     })
     if (claimed.count === 0) continue
 
-    await postCtmSystemMessage(trade.id, pendingId, '⏰ Final warning: this trade will auto-complete in a few minutes if you don\'t confirm or dispute it now.')
     notify(pendingId, 'CTM_CONFIRM_FINAL_WARNING', 'Last chance to act', `Trade ${lbl(trade)} auto-completes in a few minutes. Confirm receipt now, or open a dispute if something's wrong.`, { tradeRef: trade.tradeRef, displayRef: trade.displayRef })
   }
 

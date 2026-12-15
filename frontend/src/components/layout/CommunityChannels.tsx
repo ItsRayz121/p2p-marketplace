@@ -1,4 +1,5 @@
 import { COMMUNITY_CHANNELS, type CommunityBrand } from '@/lib/contact'
+import { Hint } from '@/components/ui/Hint'
 
 // Brand marks (official simple-icons paths). Kept inline so the component stays
 // self-contained and works in both light and dark themes via currentColor.
@@ -24,33 +25,31 @@ const brandTint: Record<CommunityBrand, string> = {
 }
 
 /**
- * Labeled community-channel cards. Each card explains what the channel is for
- * so users know community vs announcements vs broadcast. Reads from
- * COMMUNITY_CHANNELS (single source of truth in lib/contact).
+ * Compact community-channel rows: name, a hint saying what the channel is for, and a
+ * small join button. Reads from COMMUNITY_CHANNELS (single source of truth in lib/contact).
  */
 export function CommunityChannels({ className }: { className?: string }) {
   return (
     <div className={className}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {COMMUNITY_CHANNELS.map((c) => (
-          <a
-            key={c.id}
-            href={c.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 hover:border-primary/40 hover:shadow-card transition"
-          >
-            <div className="flex items-center gap-3">
-              <span className={`flex items-center justify-center w-9 h-9 rounded-lg flex-shrink-0 ${brandTint[c.brand]}`}>
-                <BrandIcon brand={c.brand} className="w-5 h-5" />
-              </span>
-              <span className="text-sm font-semibold text-text-primary">{c.label}</span>
-            </div>
-            <p className="text-xs text-text-muted leading-relaxed flex-1">{c.purpose}</p>
-            <span className="text-xs font-semibold text-primary group-hover:underline">
-              {c.cta} →
+          <div key={c.id} className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2.5">
+            <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg ${brandTint[c.brand]}`}>
+              <BrandIcon brand={c.brand} className="h-4 w-4" />
             </span>
-          </a>
+            <span className="flex min-w-0 flex-1 items-center gap-1 text-sm font-semibold text-text-primary">
+              <span className="truncate">{c.label}</span>
+              <Hint title={c.label}>{c.purpose}</Hint>
+            </span>
+            <a
+              href={c.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-shrink-0 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary hover:bg-primary/20"
+            >
+              {c.cta}
+            </a>
+          </div>
         ))}
       </div>
     </div>

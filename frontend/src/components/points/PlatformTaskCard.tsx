@@ -1,11 +1,12 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink, Send, Clock, Paperclip, X, ChevronDown } from 'lucide-react'
+import { ExternalLink, Send, Clock, Paperclip, X, ChevronDown, Check } from 'lucide-react'
 import { platformTaskApi, PAYOUT_NETWORKS, type UserPlatformTask, type ClaimStatus, type ProofAttachment } from '@/lib/platformTasks'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { toast } from '@/lib/toast'
 import { isTrustedImageUrl } from '@/lib/utils'
+import { Hint } from '@/components/ui/Hint'
 
 const CLAIM_BADGE: Record<ClaimStatus, { text: string; cls: string }> = {
   pending_review: { text: 'In review', cls: 'text-warning bg-warning/10' },
@@ -24,6 +25,17 @@ const METHOD: Record<UserPlatformTask['verifyMode'], { label: string; hint: stri
 
 function rewardLabel(t: UserPlatformTask): string {
   return t.rewardType === 'points' ? `${t.rewardPoints} points` : `$${(t.rewardUsdt ?? 0).toFixed(2)} USDT`
+}
+
+/** Seconds between opening the task link and being able to verify, so the join/follow can land first. */
+const VERIFY_WAIT_SECONDS = 20
+
+/** The action button reads like the task itself ("Join RupChain Telegram channel"), not a bare "Open link". */
+function actionLabel(t: UserPlatformTask): string {
+  if (t.title && t.title.length <= 48) return t.title
+  if (t.url && /(^|\/\/)(t\.me|telegram\.me)\//i.test(t.url)) return 'Join on Telegram'
+  if (t.url && /(^|\/\/)(x\.com|twitter\.com)\//i.test(t.url)) return 'Follow on X'
+  return 'Open task'
 }
 
 const MAX_FILES = 4
@@ -101,6 +113,13 @@ export function PlatformTaskCard({
   const [busy, setBusy] = useState(false)
   // Collapsed by default so many tasks fit on screen; open straight away when the user must act on feedback.
   const [open, setOpen] = useState(!!task.claim?.canResubmit)
+  // Step flow: open the link → short wait → verify / send proof. -1 = link not opened yet.
+  const [waitLeft, setWaitLeft] = useState(-1)
+  useEffect(() => {
+    if (waitLeft <= 0) return
+    const id = setTimeout(() => setWaitLeft((n) => n - 1), 1000)
+    return () => clearTimeout(id)
+  }, [waitLeft])
 
   const needsAddress = task.rewardType === 'usdt' && task.payoutMode === 'manual'
   const needsProof = task.verifyMode === 'manual_proof'
@@ -110,6 +129,9 @@ export function PlatformTaskCard({
   const hasEvidence = proof.trim().length > 0 || splitLinks(links).length > 0 || files.length > 0
   const evidenceOk = !needsProof || (hasEvidence && (!task.proofFileRequired || files.length > 0))
   const resubmitting = !!task.claim?.canResubmit
+  const gated = !!task.url && !resubmitting && !task.claim
+  const linkOpened = waitLeft >= 0
+  const readyToVerify = !gated || waitLeft === 0
 
   async function submit() {
     setBusy(true)
@@ -158,14 +180,14 @@ export function PlatformTaskCard({
       </button>
       {open && (
     <div className="space-y-2 border-t border-border p-3.5 sm:p-4">
-      {task.description && <p className="text-xs text-text-muted">{task.description}</p>}
-      {task.instructions && !task.claim?.completedAt && <p className="whitespace-pre-wrap rounded-lg bg-surface-alt px-3 py-2 text-xs text-text-secondary">{task.instructions}</p>}
-
-      <p className="text-[11px] text-text-muted">
-        <span className="mr-1.5 rounded-full bg-surface-alt px-2 py-0.5 font-semibold text-text-secondary">{METHOD[task.verifyMode].label}</span>
-        <span className="mr-1.5 rounded-full bg-surface-alt px-2 py-0.5 font-semibold text-text-secondary">One-time</span>
-        {METHOD[task.verifyMode].hint}
+      <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+        <span className="rounded-full bg-surface-alt px-2 py-0.5 font-semibold text-text-secondary">{METHOD[task.verifyMode].label}</span>
+        <span className="rounded-full bg-surface-alt px-2 py-0.5 font-semibold text-text-secondary">One-time</span>
+        <Hint title="How this task works">
+          {task.description ? `${task.description} ` : ''}{METHOD[task.verifyMode].hint}
+        </Hint>
       </p>
+      {task.instructions && !task.claim?.completedAt && <p className="whitespace-pre-wrap rounded-lg bg-surface-alt px-3 py-2 text-xs text-text-secondary">{task.instructions}</p>}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-muted">
         {task.endsAt && !task.claim && (
@@ -174,15 +196,31 @@ export function PlatformTaskCard({
         {task.spotsLeft != null && !task.claim && <span>{task.spotsLeft} spot{task.spotsLeft === 1 ? '' : 's'} left</span>}
       </div>
       {task.url && (
-        <a href={task.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-sm font-bold text-primary hover:bg-primary/20">
-          <ExternalLink className="w-4 h-4" aria-hidden />Open link
-        </a>
+        <div className="space-y-1">
+          <a
+            href={task.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => { if (gated && !linkOpened) setWaitLeft(VERIFY_WAIT_SECONDS) }}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-sm font-bold text-primary hover:bg-primary/20"
+          >
+            {gated && linkOpened ? <Check className="h-4 w-4 flex-shrink-0" aria-hidden /> : <ExternalLink className="h-4 w-4 flex-shrink-0" aria-hidden />}
+            <span className="truncate">{actionLabel(task)}</span>
+          </a>
+          {gated && (
+            <p className="text-[11px] text-text-muted" aria-live="polite">
+              {!linkOpened ? 'Step 1 of 2: open the link and complete the task.'
+                : waitLeft > 0 ? `Step 2 of 2: you can ${needsProof ? 'send proof' : 'verify'} in ${waitLeft}s.`
+                : `Step 2 of 2: ${needsProof ? 'send your proof below' : 'tap Verify'}.`}
+            </p>
+          )}
+        </div>
       )}
 
       {task.claim?.status === 'needs_changes' && task.claim.feedback && (
         <p className="rounded-lg bg-info/10 px-3 py-2 text-xs text-text-primary"><span className="font-semibold text-info">Changes needed: </span>{task.claim.feedback}</p>
       )}
-      {task.claim?.status === 'pending_review' && <p className="text-xs text-text-muted">Your submission is waiting for review. You will be notified when it is decided.</p>}
+      {task.claim?.status === 'pending_review' && <p className="text-xs text-text-muted">Submitted for review. We will notify you once it is checked.</p>}
       {task.claim?.status === 'rejected' && (task.claim.rejectionReason ?? task.claim.feedback) && (
         <p className="text-xs text-danger">Reason: {task.claim.rejectionReason ?? task.claim.feedback}</p>
       )}
@@ -197,7 +235,7 @@ export function PlatformTaskCard({
         </p>
       )}
 
-      {(!task.claim || resubmitting) && (
+      {(!task.claim || resubmitting) && readyToVerify && (
         <div className="space-y-2 pt-1">
           {blockedKyc && <p className="text-xs text-warning">Identity verification (KYC) is required for this task.</p>}
           {blockedTelegram && (

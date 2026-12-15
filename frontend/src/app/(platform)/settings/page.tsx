@@ -20,9 +20,10 @@ import { useFileUpload } from '@/hooks/useFileUpload'
 import { UploadProgress } from '@/components/ui/UploadProgress'
 import { toast } from '@/lib/toast'
 import { Lock, Camera, Mail, Send, Check, Download, Heart, HelpCircle, Users } from 'lucide-react'
-import { SUPPORT_EMAIL, openSupportEmail } from '@/lib/contact'
 import { openInstallPrompt, isRunningStandalone } from '@/lib/installApp'
 import { Hint } from '@/components/ui/Hint'
+import { Section } from '@/components/ui/Section'
+import { DeleteAccountCard } from '@/components/settings/DeleteAccountCard'
 
 // ─── Tab types ────────────────────────────────────────────────────────────────
 
@@ -299,36 +300,38 @@ function SecurityTab() {
       )}
 
       {/* Change Password */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <h3 className="text-sm font-bold text-text-primary">Change Password</h3>
-        <div>
-          <label className="text-sm font-medium text-text-primary block mb-1.5">Current Password</label>
-          <Input type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} placeholder="Current password" />
+      <Section
+        title="Change password"
+        hint={<Hint title="Change password">You’ll be signed out on other devices, and withdrawals pause for 24 hours as a safety step.</Hint>}
+      >
+        <div className="space-y-4 p-4 sm:p-5">
+          <div>
+            <label className="text-sm font-medium text-text-primary block mb-1.5">Current password</label>
+            <Input type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} placeholder="Current password" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-text-primary block mb-1.5">New password</label>
+            <Input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="At least 8 characters" />
+          </div>
+          <div>
+            <label className="text-sm font-medium text-text-primary block mb-1.5">Confirm new password</label>
+            <Input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} placeholder="Repeat new password" />
+          </div>
+          {pwError && <p className="text-sm text-danger">{pwError}</p>}
+          {pwSaved && <p className="text-sm text-success">Password changed.</p>}
+          <Button onClick={handleChangePassword} disabled={pwSaving || !currentPw || !newPw || !confirmPw}>
+            {pwSaving ? <Spinner size="sm" /> : 'Change password'}
+          </Button>
         </div>
-        <div>
-          <label className="text-sm font-medium text-text-primary block mb-1.5">New Password</label>
-          <Input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} placeholder="At least 8 characters" />
-        </div>
-        <div>
-          <label className="text-sm font-medium text-text-primary block mb-1.5">Confirm New Password</label>
-          <Input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} placeholder="Repeat new password" />
-        </div>
-        {pwError && <p className="text-sm text-danger">{pwError}</p>}
-        {pwSaved && <p className="text-sm text-success">Password changed successfully!</p>}
-        <Button onClick={handleChangePassword} disabled={pwSaving || !currentPw || !newPw || !confirmPw}>
-          {pwSaving ? <Spinner size="sm" /> : 'Change Password'}
-        </Button>
-      </div>
+      </Section>
 
       {/* 2FA */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-text-primary">Two-Factor Authentication</h3>
-          <Badge variant={twoFaEnabled ? 'success' : 'default'} size="sm">
-            {twoFaEnabled ? 'Enabled' : 'Disabled'}
-          </Badge>
-        </div>
-        <p className="text-sm text-text-muted">Use an authenticator app like Google Authenticator to add an extra layer of security.</p>
+      <Section
+        title="Two-factor authentication"
+        badge={<Badge variant={twoFaEnabled ? 'success' : 'default'} size="sm">{twoFaEnabled ? 'On' : 'Off'}</Badge>}
+        hint={<Hint title="Two-factor authentication">Adds a 6-digit code from an authenticator app (such as Google Authenticator) when you sign in or move money.</Hint>}
+      >
+      <div className="space-y-4 p-4 sm:p-5">
 
         {!twoFaEnabled && !twoFaSetup && (
           <Button variant="secondary" onClick={handleSetup2fa} disabled={twoFaLoading}>
@@ -392,6 +395,7 @@ function SecurityTab() {
           </div>
         )}
       </div>
+      </Section>
 
     </div>
   )
@@ -402,7 +406,7 @@ function SecurityTab() {
 function NotificationsTab() {
   const installed = typeof window !== 'undefined' && isRunningStandalone()
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Install app (PWA / Add to Home Screen) */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-5">
         <div className="flex items-center justify-between gap-4">
@@ -428,23 +432,21 @@ function NotificationsTab() {
       </div>
 
       {/* Push Notifications */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-3">
-        <h3 className="text-base font-semibold text-text-primary">Push Notifications</h3>
-        <p className="text-sm text-text-muted">Get instant alerts for trade updates and payment events.</p>
+      <div className="bg-surface shadow-card border border-border rounded-xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">
+          Push notifications
+          <Hint title="Push notifications">Instant alerts on this device for trade updates and payments, even when RupChain is closed.</Hint>
+        </h3>
         <PushToggle />
       </div>
 
       {/* Announcements & updates */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-semibold text-text-primary">Announcements &amp; updates</h3>
-            <p className="text-sm text-text-muted">
-              Product news, new features and gas-fee updates. Turning this off never affects your trade, payment or security alerts.
-            </p>
-          </div>
-          <AnnouncementsToggle />
-        </div>
+      <div className="bg-surface shadow-card border border-border rounded-xl px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">
+          Announcements &amp; updates
+          <Hint title="Announcements">Product news, new features and gas-fee updates. Turning this off never affects trade, payment or security alerts.</Hint>
+        </h3>
+        <AnnouncementsToggle />
       </div>
 
       {/* USDT/PKR price alerts (moved here from the marketplace bell) */}
@@ -611,6 +613,7 @@ function ConnectionsTab() {
   const [emailBusy, setEmailBusy] = useState(false)
   const [emailErr, setEmailErr] = useState('')
   const [emailDone, setEmailDone] = useState(false)
+  const [emailFormOpen, setEmailFormOpen] = useState(false)
 
   // Telegram linking state
   const [tgBusy, setTgBusy] = useState(false)
@@ -665,7 +668,7 @@ function ConnectionsTab() {
       })
       setUser(updated)
       setEmailDone(true)
-      setEmailStep('idle'); setCode(''); setPassword('')
+      setEmailStep('idle'); setCode(''); setPassword(''); setEmailFormOpen(false)
     } catch (e) {
       setEmailErr(e instanceof Error ? e.message : 'Invalid code')
     } finally { setEmailBusy(false) }
@@ -701,37 +704,27 @@ function ConnectionsTab() {
   }
 
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-text-muted">
-        Connect one email and one Telegram account so you can reach the <strong>same</strong> RupChain
-        account from both the website and Telegram. For your security, an account already in use
-        can’t be merged.
-      </p>
+    <div className="space-y-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">
+        Connected accounts
+        <Hint title="Connected accounts">Link one email and one Telegram to reach the same RupChain account from the website and from Telegram. An account already in use can’t be merged.</Hint>
+      </h3>
 
       {/* ── Email ── */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Mail size={16} className="text-text-muted" />
-            <h3 className="text-sm font-bold text-text-primary">Email</h3>
+      <div className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-3">
+          <Mail size={18} className="text-text-muted flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-text-primary">Email</p>
+            <p className="text-xs text-text-muted truncate">{hasRealEmail ? user?.email : 'Not set'}</p>
           </div>
-          <Badge variant={hasRealEmail ? 'success' : 'default'} size="sm">
-            {hasRealEmail ? 'Connected' : 'Not set'}
-          </Badge>
+          {hasRealEmail && <Badge variant="success" size="sm">Connected</Badge>}
+          {emailStep === 'idle' && !emailFormOpen && (
+            <Button size="sm" variant="secondary" onClick={() => { setEmailFormOpen(true); setEmailDone(false) }}>
+              {hasRealEmail ? 'Change' : 'Add'}
+            </Button>
+          )}
         </div>
-
-        {hasRealEmail ? (
-          <p className="text-sm text-text-primary">
-            {user?.email}
-            <span className="block text-xs text-text-muted mt-0.5">
-              You can sign in on the website with this email and your password.
-            </span>
-          </p>
-        ) : (
-          <p className="text-sm text-text-muted">
-            Add an email and password to also sign in on the website with this same account.
-          </p>
-        )}
 
         {emailDone && (
           <p className="text-sm text-success flex items-center gap-1.5">
@@ -739,8 +732,9 @@ function ConnectionsTab() {
           </p>
         )}
 
-        {emailStep === 'idle' && (
+        {emailStep === 'idle' && emailFormOpen && (
           <div className="space-y-3">
+            {!hasRealEmail && <p className="text-xs text-text-muted">Add an email and password to also sign in on the website.</p>}
             <Input
               type="email"
               value={email}
@@ -748,9 +742,14 @@ function ConnectionsTab() {
               placeholder={hasRealEmail ? 'New email address' : 'you@example.com'}
             />
             {emailErr && <p className="text-sm text-danger">{emailErr}</p>}
-            <Button onClick={sendCode} disabled={emailBusy || !email.includes('@')}>
-              {emailBusy ? <Spinner size="sm" /> : hasRealEmail ? 'Change Email' : 'Add Email'}
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" onClick={sendCode} disabled={emailBusy || !email.includes('@')}>
+                {emailBusy ? <Spinner size="sm" /> : 'Send code'}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => { setEmailFormOpen(false); setEmail(''); setEmailErr('') }} disabled={emailBusy}>
+                Cancel
+              </Button>
+            </div>
           </div>
         )}
 
@@ -793,40 +792,27 @@ function ConnectionsTab() {
       </div>
 
       {/* ── Telegram ── */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Send size={16} className="text-text-muted" />
-            <h3 className="text-sm font-bold text-text-primary">Telegram</h3>
+      <div className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center gap-3">
+          <Send size={18} className="text-text-muted flex-shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-text-primary">Telegram</p>
+            <p className="text-xs text-text-muted truncate">
+              {telegramLinked ? (user?.telegramUsername ? `@${user.telegramUsername}` : 'Linked') : 'Not linked'}
+            </p>
           </div>
-          <Badge variant={telegramLinked ? 'success' : 'default'} size="sm">
-            {telegramLinked ? 'Connected' : 'Not linked'}
-          </Badge>
+          {telegramLinked && <Badge variant="success" size="sm">Connected</Badge>}
+          {telegramLinked && !tgUnlinkOpen && (
+            <Button size="sm" variant="secondary" onClick={() => { setTgUnlinkOpen(true); setTgUnlinkErr('') }}>
+              Disconnect
+            </Button>
+          )}
         </div>
 
         {telegramLinked ? (
+          tgUnlinkOpen && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-border bg-canvas p-3 space-y-1.5">
-              {user?.telegramUsername && (
-                <div className="flex items-center gap-1.5 text-sm">
-                  <Check size={14} className="text-success flex-shrink-0" />
-                  <span className="text-text-muted">Linked as</span>
-                  <strong className="text-text-primary break-all">@{user.telegramUsername}</strong>
-                </div>
-              )}
-              <p className="text-xs text-text-muted leading-relaxed">
-                Open the app in Telegram and you’ll be signed into this same account.
-              </p>
-            </div>
-
-            {!tgUnlinkOpen ? (
-              <button
-                onClick={() => { setTgUnlinkOpen(true); setTgUnlinkErr('') }}
-                className="text-sm text-danger hover:underline"
-              >
-                Connected the wrong Telegram? Disconnect
-              </button>
-            ) : (
+            {(
               <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">
                 <p className="text-xs text-text-muted">
                   Enter your password to disconnect. You can then link the correct Telegram account.
@@ -856,16 +842,14 @@ function ConnectionsTab() {
               </div>
             )}
           </div>
+          )
         ) : (
           <>
-            <p className="text-sm text-text-muted">
-              Link your Telegram account to sign in from the Telegram Mini App with this same account.
-            </p>
 
             {!tgLink && (
               <>
                 {tgErr && <p className="text-sm text-danger">{tgErr}</p>}
-                <Button onClick={startTelegramLink} disabled={tgBusy}>
+                <Button size="sm" onClick={startTelegramLink} disabled={tgBusy}>
                   {tgBusy ? <Spinner size="sm" /> : 'Link Telegram'}
                 </Button>
               </>
@@ -973,23 +957,7 @@ export default function SettingsPage() {
       {activeTab === 'connections' && <ConnectionsTab />}
       {activeTab === 'sessions' && <SessionsTab />}
       {activeTab === 'danger' && (
-        <div className="bg-danger/5 border border-danger/30 rounded-xl p-5 space-y-4">
-          <h3 className="text-base font-bold text-danger whitespace-nowrap">Danger Zone</h3>
-          <p className="text-sm text-text-muted">
-            Deleting your account is permanent and cannot be undone. All your data, trades, and balances will be permanently deleted.
-          </p>
-          <div className="bg-surface shadow-card border border-border rounded-lg p-4">
-            <p className="text-sm font-semibold text-text-primary mb-1">Delete Account</p>
-            <p className="text-sm text-text-muted mb-3">
-              To request account deletion, please contact our support team at{' '}
-              <button type="button" onClick={() => openSupportEmail('Account Deletion Request')} className="text-primary underline">{SUPPORT_EMAIL}</button>{' '}
-              from your registered email address.
-            </p>
-            <Button variant="secondary" disabled className="opacity-50">
-              Contact Support to Delete Account
-            </Button>
-          </div>
-        </div>
+        <DeleteAccountCard />
       )}
     </div>
   )

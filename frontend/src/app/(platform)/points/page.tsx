@@ -10,6 +10,8 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { toast } from '@/lib/toast'
 import { BUBBLE_STYLES, FRAME_STYLES, THEME_STYLES } from '@/lib/shopBadges'
+import { Hint } from '@/components/ui/Hint'
+import { useAuthStore } from '@/store/auth.store'
 import {
   Sparkles,
   ArrowLeftRight,
@@ -496,11 +498,11 @@ function TasksTab({ status, onChange, initialBucket = 'available' }: { status: A
 
   return (
     <div className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-      <div className="flex items-center gap-2 mb-1">
+      <div className="flex items-center gap-2 mb-3">
         <ListChecks className="w-4 h-4 text-primary" aria-hidden />
         <h2 className="text-sm font-semibold text-text-primary">Tasks</h2>
+        <Hint title="Tasks">Finish simple tasks from RupChain and our community partners to earn rewards.</Hint>
       </div>
-      <p className="text-xs text-text-muted mb-3">Finish simple tasks from RupChain and our community partners.</p>
 
       <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-surface-alt p-1 mb-4" role="tablist">
         {(['available', 'pending', 'completed'] as const).map((b) => (
@@ -567,6 +569,7 @@ function TasksTab({ status, onChange, initialBucket = 'available' }: { status: A
 function ShopTab({ onChange }: { onChange: () => void }) {
   const [shop, setShop] = useState<PointsShopView | null>(null)
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const avatarUrl = useAuthStore((st) => st.user?.avatarUrl ?? null)
 
   const load = useCallback(async () => {
     try { setShop(await pointsShopApi.get()) } catch { setShop(null) }
@@ -622,8 +625,10 @@ function ShopTab({ onChange }: { onChange: () => void }) {
         <div className="flex items-start gap-3">
           <span className="text-2xl leading-none" aria-hidden>{item.emoji ?? '🎁'}</span>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-text-primary">{item.label}</p>
-            <p className="text-xs text-text-muted mt-0.5">{item.description}</p>
+            <p className="flex items-center gap-1 text-sm font-bold text-text-primary">
+              {item.label}
+              {item.description && <Hint title={item.label}>{item.description}</Hint>}
+            </p>
           </div>
         </div>
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
@@ -659,10 +664,7 @@ function ShopTab({ onChange }: { onChange: () => void }) {
     return (
       <div key={item.key} className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface p-4 text-center">
         {medallion(item.key, item.emoji, 'h-20 w-20', !item.owned)}
-        <div>
-          <p className="text-sm font-bold text-text-primary">{item.label}</p>
-          <p className="text-xs text-text-muted mt-0.5">{item.description}</p>
-        </div>
+        <p className="text-sm font-bold text-text-primary">{item.label}</p>
         <span className="text-sm font-black tabular-nums text-primary">{fmtPoints(item.cost)} pts</span>
         {item.owned ? (
           <div className="flex flex-col items-center gap-1.5">
@@ -704,7 +706,8 @@ function ShopTab({ onChange }: { onChange: () => void }) {
       const f = FRAME_STYLES[item.key]
       return (
         <span className={`inline-flex rounded-full p-[3px] ${f?.bg ?? 'bg-primary'}`}>
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface text-sm font-bold text-text-muted">FE</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={avatarUrl || '/brand/icon-192.png'} alt="" className="h-12 w-12 rounded-full bg-surface object-cover" />
         </span>
       )
     }
@@ -719,10 +722,10 @@ function ShopTab({ onChange }: { onChange: () => void }) {
     return (
       <div key={item.key} className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
         <div className="flex h-16 items-center justify-center">{preview(item)}</div>
-        <div>
-          <p className="text-sm font-bold text-text-primary">{item.label}</p>
-          <p className="mt-0.5 text-xs text-text-muted">{item.description}</p>
-        </div>
+        <p className="flex items-center gap-1 text-sm font-bold text-text-primary">
+          {item.label}
+          {item.description && <Hint title={item.label}>{item.description}</Hint>}
+        </p>
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           <span className="text-sm font-black tabular-nums text-primary">{fmtPoints(item.cost)} pts</span>
           {item.owned ? (
@@ -754,14 +757,18 @@ function ShopTab({ onChange }: { onChange: () => void }) {
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold text-text-primary mb-2">Gas-fee discounts</h2>
+        <h2 className="mb-2 flex items-center gap-1 text-sm font-semibold text-text-primary">
+          Gas-fee discounts
+          <Hint title="Gas-fee discounts">Discounts come off our service fee, never the network gas itself, and apply automatically at checkout.</Hint>
+        </h2>
         <div className="grid gap-3 sm:grid-cols-2">{discounts.map(renderCard)}</div>
-        <p className="mt-2 text-xs text-text-muted">Discounts come off our service fee, never the network gas itself, and apply automatically at checkout.</p>
       </div>
 
       <div>
-        <h2 className="text-sm font-semibold text-text-primary mb-1">Badges</h2>
-        <p className="mb-2 text-xs text-text-muted">Cosmetic only. Equip one and it shows on your avatar, profile, listings and chats. It does not change your trader rank, which is earned from real trading.</p>
+        <h2 className="mb-2 flex items-center gap-1 text-sm font-semibold text-text-primary">
+          Badges
+          <Hint title="Badges">Cosmetic only. Equip one and it shows on your avatar, profile, listings and chats. It does not change your trader rank, which is earned from real trading.</Hint>
+        </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{badges.map(renderBadge)}</div>
       </div>
 
@@ -769,12 +776,14 @@ function ShopTab({ onChange }: { onChange: () => void }) {
         const list = cosmetics.filter((c) => c.slot === slot)
         return list.length === 0 ? null : (
           <div key={slot}>
-            <h2 className="mb-2 text-sm font-semibold text-text-primary">{SLOT_TITLES[slot]}</h2>
+            <h2 className="mb-2 flex items-center gap-1 text-sm font-semibold text-text-primary">
+              {SLOT_TITLES[slot]}
+              <Hint title={SLOT_TITLES[slot] ?? 'Cosmetics'}>Decorative only. Cosmetics never change your trader rank or trust.</Hint>
+            </h2>
             <div className="grid gap-3 sm:grid-cols-3">{list.map(renderCosmetic)}</div>
           </div>
         )
       })}
-      {cosmetics.length > 0 && <p className="-mt-3 text-xs text-text-muted">Cosmetics are decorative only. They never change your trader rank or trust.</p>}
 
       {shop.perks.some((p) => p.kind === 'badge') && (
         <div>
@@ -948,9 +957,6 @@ export default function PointsPage() {
         </>
       )}
 
-      <p className="text-xs text-text-muted text-center px-4">
-        RupChain Points are non-transferable loyalty rewards. They raise your level and unlock benefits on RupChain.
-      </p>
     </div>
   )
 }

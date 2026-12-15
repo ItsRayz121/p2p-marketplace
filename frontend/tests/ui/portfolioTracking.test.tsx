@@ -96,9 +96,9 @@ describe('the chart after tracking started', () => {
     expect(screen.getByText(/Tracking started today/)).toBeInTheDocument()
     expect(screen.queryByText('View the data as a table')).toBeNull()
     expect(screen.getByRole('radio', { name: 'Since start' })).toBeInTheDocument()
-    expect(screen.getByText(/Tracking began/)).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /Tracking began/ }).length).toBeGreaterThan(0)
     expect(screen.getByText('Change Since Start')).toBeInTheDocument()
-    expect(screen.getByText(/tracking since/)).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /tracking since/i }).length).toBeGreaterThan(0)
   })
   it('an unknown gain says why instead of showing a number', async () => {
     api.performance.mockResolvedValue(perf({ period: { realized: '0', realizedComplete: true, moneyIn: '0', moneyOut: '0', openingsAdded: 0, valueStart: null, valueEnd: '1', gain: null, gainUnavailableReason: 'A valid price was missing for at least one token on the day tracking started, so the starting value is not known.', returnPct: null, returnMethod: 'MODIFIED_DIETZ' } }))

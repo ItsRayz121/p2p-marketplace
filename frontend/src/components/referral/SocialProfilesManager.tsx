@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { Hint } from '@/components/ui/Hint'
 import { Eye, EyeOff, Trash2, Plus, ShieldCheck, ChevronDown, Share2 } from 'lucide-react'
 import { socialLinksApi, type SocialLinkItem } from '@/lib/api'
 import { EntityLogo } from '@/components/ui/EntityLogo'
@@ -98,6 +99,7 @@ export function SocialProfilesManager() {
           </span>
         </button>
         <div className="flex items-center gap-2.5 flex-shrink-0">
+          <Hint title="Social profiles">Shown on your public trader profile when the switch is on. Verified links stay for trust; you can hide dead ones and add more.</Hint>
           {/* Public toggle */}
           <button
             type="button"
@@ -123,9 +125,6 @@ export function SocialProfilesManager() {
 
       {expanded && (
       <div className="px-5 pb-5 pt-1 space-y-4 border-t border-border">
-      <p className="text-xs text-text-muted">
-        Show your socials on your public trader profile. Verified links stay for trust; you can hide dead ones and add more.
-      </p>
 
       {links.length > 0 && (
         <div className="divide-y divide-border rounded-lg border border-border overflow-hidden">

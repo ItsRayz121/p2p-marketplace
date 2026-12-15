@@ -113,9 +113,9 @@ export function PerformanceSection({ currency, load, refreshKey, onAddPrice, onF
       ) : data && p ? (
         <div className="space-y-3" aria-busy={loading}>
           <p className="text-xs text-text-muted">
-            {data.tracking ? <>Tracking began {day(data.tracking.startedAt)} · {day(data.from)} to {day(data.to)}</> : <>{day(data.from)} to {day(data.to)}</>}
+            {day(data.from)} to {day(data.to)}
             <InfoTip text={data.tracking
-              ? "Shown in your device's time zone. The chart starts on the day tracking began; nothing earlier is drawn or estimated. Entries on the start day count in the starting position."
+              ? `Tracking began ${day(data.tracking.startedAt)}. Shown in your device's time zone. The chart starts on the day tracking began; nothing earlier is drawn or estimated. Entries on the start day count in the starting position.`
               : "Shown in your device's time zone. Entries on the start day count in the starting position; entries after it count in this period."} />
           </p>
 
@@ -123,15 +123,15 @@ export function PerformanceSection({ currency, load, refreshKey, onAddPrice, onF
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Card
                 label="Change Since Start"
-                tip="How much the value of what you hold changed, after taking out money you put in and took out. It starts from the market value on the day tracking began, which is not what you paid. Needs a price for everything you hold at both ends."
+                tip={`How much the value of what you hold changed, after taking out money you put in and took out. It starts from the market value on the day tracking began, which is not what you paid. Needs a price for everything you hold at both ends.${p.gain === null ? '' : ` Value went from ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}.`}`}
                 value={p.gain === null ? 'Unavailable' : `${cur} ${formatSigned(p.gain)}`}
-                note={p.gain === null ? (p.gainUnavailableReason ?? undefined) : `Value ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}`}
+                note={p.gain === null ? (p.gainUnavailableReason ?? undefined) : undefined}
               />
               <Card
                 label="Return Since Start"
                 tip="An approximate return that weights money added or removed by how long it was invested (Modified Dietz). Not a time-weighted return and not tax advice."
                 value={p.returnPct === null ? 'Unavailable' : `${p.returnPct}%`}
-                note={p.returnPct === null ? 'Needs a starting value and money invested.' : 'Approximate (Modified Dietz)'}
+                note={p.returnPct === null ? 'Needs a starting value and money invested.' : undefined}
               />
             </div>
           )}
@@ -155,7 +155,7 @@ export function PerformanceSection({ currency, load, refreshKey, onAddPrice, onF
               label="Known Realized Profit / Loss"
               tip="Profit or loss on units you sold during this period, using FIFO. Sales whose cost is not recorded are left out."
               value={!p.realizedComplete && isZero(p.realized) ? 'Not known yet' : `${cur} ${formatSigned(p.realized)}`}
-              note={p.realizedComplete ? 'From sales you recorded in this period (FIFO)' : 'Leaves out sales of units whose cost is not recorded'}
+              note={p.realizedComplete ? undefined : 'Leaves out sales of units whose cost is not recorded'}
             />
             <Card
               label="Buy Costs + Fees"
@@ -169,9 +169,9 @@ export function PerformanceSection({ currency, load, refreshKey, onAddPrice, onF
             />
             {!data.tracking && <Card
               label="Portfolio Value Change After Cash Flows"
-              tip="How much the value of what you hold changed, after taking out the money you put in and took out. Needs a price at the start and the end of the period."
+              tip={`How much the value of what you hold changed, after taking out the money you put in and took out. Needs a price at the start and the end of the period.${p.gain === null ? '' : ` Value went from ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}.`}`}
               value={p.gain === null ? 'Unavailable' : `${cur} ${formatSigned(p.gain)}`}
-              note={p.gain === null ? (p.gainUnavailableReason ?? undefined) : `Value ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}`}
+              note={p.gain === null ? (p.gainUnavailableReason ?? undefined) : undefined}
             />}
             {!data.tracking && <Card
               label="Percentage Return"
@@ -179,7 +179,7 @@ export function PerformanceSection({ currency, load, refreshKey, onAddPrice, onF
               value={p.returnPct === null ? 'Return unavailable' : `${p.returnPct}%`}
               note={p.returnPct === null
                 ? 'Needs a price at the start and end of the period and money invested during it. A simple growth figure is never shown as a return.'
-                : 'Approximate (Modified Dietz)'}
+                : undefined}
             />}
           </div>
 

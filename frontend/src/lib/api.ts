@@ -1167,6 +1167,8 @@ export const authApi = {
     apiRequest<{ accessToken: string; user: AuthUser }>('/auth/2fa/verify', { method: 'POST', body: JSON.stringify(data) }),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     apiRequest<void>('/auth/change-password', { method: 'POST', body: JSON.stringify(data) }),
+  deleteAccount: (data: { confirmText: string; password?: string; twoFaCode?: string }) =>
+    apiRequest<{ message: string }>('/auth/delete-account', { method: 'POST', body: JSON.stringify(data) }),
   getSessions: () =>
     apiRequest<Session[]>('/auth/sessions'),
   revokeSession: (id: string) =>

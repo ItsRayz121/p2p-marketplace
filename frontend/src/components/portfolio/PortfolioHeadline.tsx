@@ -98,8 +98,7 @@ export function PortfolioHeadline({ data, trackedHeld }: {
           </dl>
         </details>
         <span>
-          {cur} · as of {asOf}{data.tracking ? <> · tracking since {new Date(data.tracking.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</> : null}
-          <InfoTip text={`Based on your transactions and prices (RupChain trades use the latest platform trade price). Missing values are never counted as zero.${data.fx.usdtPkr !== null ? ` Current prices use today's RupChain rate of ${formatDecimal(data.fx.usdtPkr)} PKR per USDT; each entry keeps the rate recorded with it.` : ''} Method: FIFO. Not verified ownership, an exit price, or tax advice. Separate from your RupChain wallet balance.`} />
+          <InfoTip text={`In ${cur}, as of ${asOf}.${data.tracking ? ` Tracking since ${new Date(data.tracking.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.` : ''} Based on your transactions and prices (RupChain trades use the latest platform trade price). Missing values are never counted as zero.${data.fx.usdtPkr !== null ? ` Current prices use today's RupChain rate of ${formatDecimal(data.fx.usdtPkr)} PKR per USDT; each entry keeps the rate recorded with it.` : ''} Method: FIFO. Not verified ownership, an exit price, or tax advice. Separate from your RupChain wallet balance.`} />
         </span>
       </div>
 

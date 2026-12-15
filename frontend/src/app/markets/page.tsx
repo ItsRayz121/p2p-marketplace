@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { buildMeta } from '@/lib/metadata'
+import { Hint } from '@/components/ui/Hint'
 import { fetchMarketsOverview } from '@/lib/marketsFetch'
 import { MarketsTable } from '@/components/markets/MarketsTable'
 
@@ -48,11 +49,13 @@ export default async function MarketsPage() {
         <span className="text-text-primary">Markets</span>
       </nav>
 
-      <h1 className="text-2xl sm:text-3xl font-bold text-text-primary">Token Markets</h1>
-      <p className="mt-1.5 max-w-2xl text-sm text-text-muted">
-        Live PKR prices for USDT and every Community Token traded on RupChain — sourced from real completed trades on
-        this platform, updated continuously. Tap any token for its full price chart and trade history.
-      </p>
+      <h1 className="flex items-center gap-1.5 text-2xl sm:text-3xl font-bold text-text-primary">
+        Token Markets
+        <Hint title="Where these prices come from">
+          Prices come from real completed trades on RupChain, not an outside feed, and update continuously. Tap any token for its full chart and trade history.
+        </Hint>
+      </h1>
+      <p className="mt-1 text-sm text-text-muted">Live PKR prices for USDT and Community Tokens.</p>
 
       <div className="mt-6">
         {overview && overview.rows.length > 0 ? (

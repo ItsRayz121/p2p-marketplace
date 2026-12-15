@@ -18,7 +18,7 @@ import { supportMailto } from '@/lib/contact'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
-import { Linkified } from '@/lib/linkify'
+import { RichText } from '@/components/chat/richText'
 import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubble'
 import { presentTradeMessage } from '@/lib/tradeChat'
 
@@ -1653,6 +1653,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                     : 'RupChain'
               const msgTime = new Date(m.createdAt).toLocaleTimeString('en-PK', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit' })
               const view = presentTradeMessage({ senderId: m.senderId, isSystem: m.isSystem, body: m.message }, user?.id, tradeParticipants)
+              if (view.kind === 'hidden') return null
               if (view.kind === 'event') {
                 return <TradeEventBubble key={m.id} mine={view.mine} senderName={view.senderName} time={msgTime}>{view.text}</TradeEventBubble>
               }
@@ -1665,7 +1666,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   <div className={`order-2 max-w-[75%] flex flex-col gap-0.5 ${isMe ? 'items-end' : 'items-start'}`}>
                     <span className="text-[11px] font-semibold text-text-secondary px-1">{senderName}</span>
                     <div className={`px-3 py-2 rounded-2xl text-sm leading-relaxed break-words whitespace-pre-wrap shadow-sm ${isMe ? 'bg-primary text-white rounded-br-sm' : 'bg-surface border border-border text-text-primary rounded-bl-sm'}`}>
-                      <Linkified text={m.message} />
+                      <RichText text={m.message} />
                     </div>
                     <div className="flex items-center gap-1 px-1">
                       <span className="text-[10px] text-text-muted">{msgTime}</span>

@@ -425,6 +425,26 @@ function fmtGasAmount(amount: string): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 6 })
 }
 
+const GAS_PURCHASES_SHOWN = 5
+
+type GasPurchaseItem = NonNullable<MarketActivity['gasPurchases']>['items'][number]
+
+function GasPurchaseList({ items, className = '' }: { items: GasPurchaseItem[]; className?: string }) {
+  return (
+    <ul className={`divide-y divide-border/60 text-sm ${className}`}>
+      {items.map((it, i) => (
+        <li key={`${it.at}-${i}`} className="flex items-center justify-between gap-3 py-2">
+          <span className="min-w-0 text-text-primary">
+            <span className="font-semibold">{it.buyer ?? 'A buyer'}</span> bought{it.amount != null ? ` ${fmtGasAmount(it.amount)}` : ''} {it.symbol}
+            <span className="text-text-muted">{Number.isFinite(it.amountUsd) ? ` (≈ $${it.amountUsd.toFixed(2)})` : ''} · {it.network}</span>
+          </span>
+          <span className="text-xs text-text-muted tabular-nums shrink-0">{relativeAgo(it.at) ?? 'Recently bought'}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function GasPurchasesCard({ activity, symbol }: { activity: MarketActivity | null; symbol: string }) {
   const gp = activity?.gasPurchases
   return (
@@ -438,17 +458,18 @@ function GasPurchasesCard({ activity, symbol }: { activity: MarketActivity | nul
       ) : gp.items.length === 0 ? (
         <p className="text-xs text-text-muted">No gas purchases yet for {symbol}.</p>
       ) : (
-        <ul className="divide-y divide-border/60 text-sm">
-          {gp.items.map((it, i) => (
-            <li key={`${it.at}-${i}`} className="flex items-center justify-between gap-3 py-2">
-              <span className="text-text-primary">
-                <span className="font-semibold">{it.buyer ?? 'A buyer'}</span> bought{it.amount != null ? ` ${fmtGasAmount(it.amount)}` : ''} {it.symbol}
-                <span className="text-text-muted">{Number.isFinite(it.amountUsd) ? ` (≈ $${it.amountUsd.toFixed(2)})` : ''} · {it.network}</span>
-              </span>
-              <span className="text-xs text-text-muted tabular-nums shrink-0">{relativeAgo(it.at) ?? 'Recently bought'}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <GasPurchaseList items={gp.items.slice(0, GAS_PURCHASES_SHOWN)} />
+          {gp.items.length > GAS_PURCHASES_SHOWN && (
+            <details className="group">
+              <GasPurchaseList items={gp.items.slice(GAS_PURCHASES_SHOWN)} className="border-t border-border/60" />
+              <summary className="mt-2 cursor-pointer list-none text-xs font-semibold text-primary hover:underline [&::-webkit-details-marker]:hidden">
+                <span className="group-open:hidden">See more ({gp.items.length - GAS_PURCHASES_SHOWN})</span>
+                <span className="hidden group-open:inline">Show less</span>
+              </summary>
+            </details>
+          )}
+        </>
       )}
     </div>
   )
@@ -464,7 +485,7 @@ function GasPurchasesCard({ activity, symbol }: { activity: MarketActivity | nul
 function GasDetail({ row, activity, otherRows, reference }: { row: MarketRow | null; activity: MarketActivity | null; otherRows: MarketRow[]; reference: ReferenceItem | null }) {
   const symbol = row?.symbol ?? ''
   const name = row?.name ?? symbol
-  const updatedLabel = row?.lastTradedAt ? ` · updated ${fmtGasPurchaseTime(row.lastTradedAt)}` : ''
+  const updatedLabel = row?.lastTradedAt ? `Updated ${fmtGasPurchaseTime(row.lastTradedAt)}` : ''
   const url = `${BASE_URL}/markets/${row?.slug ?? symbol.toLowerCase()}`
   const jsonLd = buildJsonLd({
     name, symbol, url, pricePkr: row?.lastPricePkr ?? null,
@@ -478,27 +499,23 @@ function GasDetail({ row, activity, otherRows, reference }: { row: MarketRow | n
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-6">
         <div className="min-w-0 space-y-6">
-          <div className="bg-surface shadow-card border border-border rounded-xl p-6">
-            <div className="flex items-center gap-4">
-              <EntityLogo type="token" slug={symbol} logoUrl={row?.logoUrl ?? null} size="2xl" />
-              <div>
-                <h1 className="text-2xl font-bold text-text-primary">{name} <span className="text-text-muted font-medium">({symbol})</span></h1>
-                <p className="text-sm text-text-muted">Reference price — used to price Gas Fee top-ups on RupChain.</p>
+          <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
+            <div className="flex items-center gap-3">
+              <EntityLogo type="token" slug={symbol} logoUrl={row?.logoUrl ?? null} size="xl" />
+              <h1 className="min-w-0 text-xl sm:text-2xl font-bold text-text-primary">{name} <span className="text-text-muted font-medium">({symbol})</span></h1>
+            </div>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                  <span className="text-3xl font-bold text-text-primary">${fmtUsdt(row?.lastPriceUsdt ?? null)}</span>
+                  <span className="text-sm text-text-muted">≈ PKR {fmtPkr(row?.lastPricePkr ?? null)}</span>
+                </p>
+                {updatedLabel && <p className="mt-0.5 text-xs text-text-muted">{updatedLabel}</p>}
               </div>
+              <Link href="/gas" className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary/90">
+                Buy {symbol}
+              </Link>
             </div>
-          </div>
-
-          <div>
-            <div className="flex items-baseline gap-3 flex-wrap">
-              <span className="text-3xl font-bold text-text-primary tabular-nums">${fmtUsdt(row?.lastPriceUsdt ?? null)}</span>
-            </div>
-            <p className="text-sm text-text-muted tabular-nums mt-0.5">≈ PKR {fmtPkr(row?.lastPricePkr ?? null)} · per {symbol} · reference price{updatedLabel}</p>
-          </div>
-
-          <div className="flex gap-3 flex-wrap">
-            <Link href="/gas">
-              <button className="bg-primary text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors">Buy {symbol} (Gas Fee)</button>
-            </Link>
           </div>
 
           <ReferencePriceCard item={reference} symbol={symbol} />

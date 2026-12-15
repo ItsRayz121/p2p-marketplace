@@ -16,7 +16,6 @@ import { getBondConfig, lockMakerBondTx, releaseMakerBond, resolveBondOnDispute 
 import { recordAuditLog } from '../lib/audit'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { alertOnCancellation, alertOnDisputeOpened } from '../services/riskAlerts.service'
-import { TRUSTPILOT_CHAT_NUDGE, TRUSTPILOT_CHAT_NUDGE_ENABLED } from '../lib/tradeMessages'
 import { maybeSendTrustpilotReviewNudge } from '../services/trustpilotReview.service'
 import { assertCanOpenTrade, isTradeLimitBypassed } from '../services/tradeConcurrency.service'
 import { isTakerFirstForMarket } from '../services/settlementMode.service'
@@ -26,7 +25,7 @@ import {
   assertPartySettleable, settleDisputeOnCompletion,
 } from '../services/disputeResume'
 import { openEpisode, closeEpisode, reopenEpisode, bumpThreadForTradeMessage, bumpThreadForTradeStep } from '../services/chatThread.service'
-import { incrementTradeStreak, getTradeStreak, ordinal } from '../services/tradeStreak.service'
+import { incrementTradeStreak, getTradeStreak } from '../services/tradeStreak.service'
 import { awardTradePointsTx, clawbackTradePoints } from '../services/airdrop.service'
 import { getUserAvailability } from '../lib/activeHours'
 
@@ -552,7 +551,6 @@ async function finalizeCtmTrade(tradeRef: string) {
   // Set inside the tx if the seller's merchant tier is auto-promoted on completion;
   // used after commit to notify them.
   let promotedTo: string | null = null
-  let streakResult: { count: number; isMilestone: boolean } = { count: 0, isMilestone: false }
 
   await db.$transaction(async (tx: Tx) => {
     // CAS guard: only the transition OUT OF proof_submitted may complete the trade.
@@ -655,7 +653,7 @@ async function finalizeCtmTrade(tradeRef: string) {
     }
 
     // Bump the combined buyer↔seller streak (shared with USDT P2P), atomic with completion.
-    streakResult = await incrementTradeStreak(tx, buyerId, trade.sellerId)
+    await incrementTradeStreak(tx, buyerId, trade.sellerId)
 
     // Award airdrop points to both sides (idempotent; no-op when the flag is off).
     await awardTradePointsTx(tx, { tradeType: 'ctm', tradeId: trade.id, buyerId, sellerId: trade.sellerId, fiatAmountPKR: trade.fiatAmount })
@@ -669,7 +667,7 @@ async function finalizeCtmTrade(tradeRef: string) {
   queues.badgeRecalculate.add('recalc', { userId: buyerId }).catch(() => {})
   queues.badgeRecalculate.add('recalc', { userId: trade.sellerId }).catch(() => {})
 
-  await postCtmSystemMessage(trade.id, buyerId, 'Trade complete — the buyer confirmed receipt of the tokens. 🎉')
+  await postCtmSystemMessage(trade.id, buyerId, 'Trade completed.')
 
   // The parties settled the dispute themselves — tell both sides and the admin so
   // nobody keeps working a closed case. The dispute stays on record as escalated.
@@ -681,15 +679,7 @@ async function finalizeCtmTrade(tradeRef: string) {
     void createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade ${refLabel(trade.displayRef)} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
   }
 
-  // Mutual streak — confirm the running count, celebrate at milestones.
-  if (streakResult.count > 0) {
-    const streakMsg = streakResult.isMilestone
-      ? `🔥 Milestone! This is your ${ordinal(streakResult.count)} completed trade together. Thanks for building trust on the platform.`
-      : `🤝 ${ordinal(streakResult.count)} completed trade between you two.`
-    await postCtmSystemMessage(trade.id, buyerId, streakMsg)
-  }
 
-  if (TRUSTPILOT_CHAT_NUDGE_ENABLED) await postCtmSystemMessage(trade.id, buyerId, TRUSTPILOT_CHAT_NUDGE)
 
   notify(trade.sellerId, 'CTM_TRADE_COMPLETED', 'Trade completed', `Buyer confirmed receipt. Trade ${refLabel(trade.displayRef)} is complete.`, { tradeRef, displayRef: trade.displayRef })
   notify(buyerId, 'CTM_TRADE_COMPLETED', 'Trade completed', `You confirmed receipt. Trade ${refLabel(trade.displayRef)} is complete.`, { tradeRef, displayRef: trade.displayRef })

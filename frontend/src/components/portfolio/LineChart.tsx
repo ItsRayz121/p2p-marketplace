@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatDecimal } from '@/lib/portfolio/format'
+import { InfoTip } from './InfoTip'
 
 export interface ChartSeries {
   name: string
@@ -177,7 +178,10 @@ export function LineChart({ title, description, series, currency, emptyMessage, 
   return (
     <figure ref={figRef} className="rounded-2xl border border-border bg-surface p-4 shadow-card space-y-2">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="text-sm font-semibold text-text-primary">{title}</span>
+        <span className="text-sm font-semibold text-text-primary">
+          {title}
+          <InfoTip text={`${description} Gaps mean the value is unknown at that time. Amounts are in ${currency}.`} />
+        </span>
         {latest?.v && <span className="text-xs text-text-muted tabular-nums">Latest <span className="font-semibold text-text-primary">{money(latest.v)}</span></span>}
       </figcaption>
 
@@ -289,7 +293,7 @@ export function LineChart({ title, description, series, currency, emptyMessage, 
         </ul>
       )}
       {single && singleNote && <p role="status" className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-text-secondary">{singleNote}</p>}
-      <p className="text-xs text-text-muted">Gaps mean the value is unknown at that time. Amounts are in {currency}.</p>
+
     </figure>
   )
 }

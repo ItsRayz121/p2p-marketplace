@@ -1,4 +1,5 @@
 'use client'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { walletApi, marketplaceApi, userPaymentMethodsApi, ctmApi, portfolioApi, isNetworkError } from '@/lib/api'
 import { withdrawalIdempotencyKey } from '@/lib/withdrawalKey'
@@ -29,7 +30,7 @@ const PortfolioPanel = dynamic(() => import('@/components/portfolio/PortfolioPan
 })
 import { COIN_NETWORKS, networksFor } from '@/lib/wallet/coinNetworks'
 import { fmtPakDateTime } from '@/lib/fmt'
-import { PK_BANKS, getPaymentMethodColor } from '@/lib/pkPaymentMethods'
+import { PK_BANKS, getPaymentMethodColor, shortMethodLabel } from '@/lib/pkPaymentMethods'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { BankSelect } from '@/components/ui/BankSelect'
 import { validateAddressForNetwork } from '@/lib/addressValidation'
@@ -967,7 +968,10 @@ function PaymentMethodsSection() {
     <section>
       <div className="mb-3">
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-base font-semibold text-text-primary">PKR Payment Methods</h2>
+          <h2 className="flex items-center gap-1.5 text-base font-semibold text-text-primary">
+            PKR Payment Methods
+            <Hint title="PKR payment methods">Saved accounts that buyers pay into when you sell in a trade.</Hint>
+          </h2>
           {!showForm && (
             <div className="flex flex-shrink-0 items-center gap-2">
               {methods.length > 0 && (
@@ -981,7 +985,6 @@ function PaymentMethodsSection() {
             </div>
           )}
         </div>
-        <p className="text-xs text-text-muted mt-1">Saved accounts used when receiving PKR in trades</p>
       </div>
 
       {showForm && (
@@ -1156,12 +1159,12 @@ function PaymentMethodsSection() {
                     className="flex-shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-medium text-text-primary">{m.accountName}</span>
-                      <span className={`px-1.5 py-0.5 text-xs rounded-full ${getPaymentMethodColor(pmTypeLabel(m.type))}`}>
-                        {pmTypeLabel(m.type, m.bankName)}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-sm font-medium text-text-primary truncate">{m.accountName}</span>
+                      <span title={pmTypeLabel(m.type, m.bankName)} className={`shrink-0 whitespace-nowrap px-1.5 py-0.5 text-xs rounded-full ${getPaymentMethodColor(pmTypeLabel(m.type))}`}>
+                        {shortMethodLabel(pmTypeLabel(m.type, m.bankName))}
                       </span>
-                      {m.hidden && <span className="px-1.5 py-0.5 text-xs rounded-full bg-surface-alt text-text-muted border border-border">Hidden</span>}
+                      {m.hidden && <span className="shrink-0 px-1.5 py-0.5 text-xs rounded-full bg-surface-alt text-text-muted border border-border">Hidden</span>}
                     </div>
                     {(() => {
                       const fullNumber = m.mobileNumber ?? m.ibanNumber ?? m.accountNumber ?? ''
@@ -1419,12 +1422,12 @@ function SavedDeliveryAddressesSection() {
                 <EntityLogo type="exchange" slug={a.network} size="sm" className="flex-shrink-0" />
               )}
               <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium text-text-primary">{a.label}</span>
-                  <span className="px-1.5 py-0.5 bg-primary/10 text-primary text-xs rounded-full font-medium">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-sm font-medium text-text-primary truncate" title={a.label}>{a.label}</span>
+                  <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 bg-primary/10 text-primary text-xs rounded-full font-medium">
                     {a.network === CTM_NETWORK ? a.coin : a.network}
                   </span>
-                  {a.hidden && <span className="px-1.5 py-0.5 text-xs rounded-full bg-surface-alt text-text-muted border border-border">Hidden</span>}
+                  {a.hidden && <span className="shrink-0 px-1.5 py-0.5 text-xs rounded-full bg-surface-alt text-text-muted border border-border">Hidden</span>}
                 </div>
                 <p className="font-mono text-xs text-text-muted truncate mt-0.5">{a.address}</p>
               </div>
@@ -1814,8 +1817,10 @@ export default function WalletPage() {
           bring it back for everyone. Separate from tracked-portfolio data. */}
       {showBalanceTab && (
       <section>
-        <h2 className="text-base font-semibold text-text-primary mb-1">RupChain wallet</h2>
-        <p className="text-xs text-text-muted mb-3">Held in your RupChain account. Used for withdrawals, listings, and merchant collateral. Small withdrawals send instantly, larger ones require admin review.</p>
+        <h2 className="mb-3 flex items-center gap-1.5 text-base font-semibold text-text-primary">
+          RupChain wallet
+          <Hint title="RupChain wallet">Held in your RupChain account and used for withdrawals, listings and merchant collateral. Small withdrawals send instantly; larger ones need an admin review.</Hint>
+        </h2>
         {(() => {
           const displayBalances = balances.filter((b) => SUPPORTED_PLATFORM_NETWORKS.has(b.network ?? ''))
           // Always show at least the primary USDT wallet, even at zero balance, so
@@ -1974,11 +1979,15 @@ export default function WalletPage() {
   )
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-text-primary">Wallet &amp; Payment Methods</h1>
-        <p className="text-sm text-text-muted mt-1">Where you receive PKR and crypto{portfolioOn ? ', plus your portfolio' : ''}{showBalanceTab ? (portfolioOn ? ', balance and deposits.' : ', plus your balance and deposits.') : '.'}</p>
-      </div>
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+      <PageHeader
+        title="Wallet & Payment Methods"
+        hint={
+          <Hint title="Wallet & Payment Methods">
+            The accounts and addresses you use in trades, to receive and to send PKR and crypto{portfolioOn ? ', plus your portfolio' : ''}{showBalanceTab ? ', balance and deposits' : ''}.
+          </Hint>
+        }
+      />
 
       {tabs.length > 1 && <WalletTabs tab={tab} onChange={setTab} tabs={tabs} />}
 
@@ -1996,7 +2005,7 @@ export default function WalletPage() {
       )}
 
       {tab === 'methods' && (
-        <div role="tabpanel" id={panelId('methods')} aria-labelledby={tabId('methods')} className="space-y-8">
+        <div role="tabpanel" id={panelId('methods')} aria-labelledby={tabId('methods')} className="space-y-6">
           {/* ── PKR Payment Methods ── */}
           <div id="payment-methods">
             <PaymentMethodsSection />

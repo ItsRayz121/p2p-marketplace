@@ -27,27 +27,33 @@ export function TradeEventBubble({ mine, senderName, time, children }: {
   )
 }
 
-const NOTICE_STYLE: Record<TradeNoticeTone, { icon: LucideIcon; box: string }> = {
-  success:   { icon: CheckCircle2,  box: 'bg-success/10 border-success/25 text-success' },
-  milestone: { icon: Trophy,        box: 'bg-warning/10 border-warning/25 text-warning' },
-  review:    { icon: Star,          box: 'bg-surface-alt border-border text-text-secondary' },
-  warning:   { icon: Clock,         box: 'bg-warning/10 border-warning/25 text-warning' },
-  danger:    { icon: AlertTriangle, box: 'bg-danger/10 border-danger/25 text-danger' },
-  info:      { icon: Info,          box: 'bg-surface-alt border-border text-text-secondary' },
+const NOTICE_STYLE: Record<TradeNoticeTone, { icon: LucideIcon; iconCls: string }> = {
+  success:   { icon: CheckCircle2,  iconCls: 'text-success' },
+  milestone: { icon: Trophy,        iconCls: 'text-warning' },
+  review:    { icon: Star,          iconCls: 'text-text-muted' },
+  warning:   { icon: Clock,         iconCls: 'text-warning' },
+  danger:    { icon: AlertTriangle, iconCls: 'text-danger' },
+  info:      { icon: Info,          iconCls: 'text-text-muted' },
 }
 
-/** A neutral trade/system notice (created, complete, dispute, milestone, review prompt): a compact centered card with a tone icon. */
+/**
+ * A neutral trade/system line (created, completed, dispute): one slim centered row,
+ * signed "RupChain", with a small tone icon. Deliberately quiet so it reads as a
+ * platform note, not a chat bubble or a banner.
+ */
 export function TradeNotice({ time, tone = 'info', children }: { time?: string; tone?: TradeNoticeTone; children: ReactNode }) {
-  const { icon: Icon, box } = NOTICE_STYLE[tone]
+  const { icon: Icon, iconCls } = NOTICE_STYLE[tone]
   return (
-    <div className="flex justify-center py-1.5">
-      <div className={`max-w-[92%] flex items-start gap-2 rounded-xl border px-3 py-2 text-xs leading-snug ${box}`}>
-        <Icon size={14} className="mt-px flex-shrink-0" aria-hidden />
-        <p className="font-medium whitespace-pre-wrap break-words">
+    <div className="flex justify-center py-1">
+      <p className="flex max-w-[92%] items-start gap-1.5 rounded-full bg-surface-alt/70 px-3 py-1 text-[11px] leading-snug text-text-secondary">
+        <Icon size={12} className={`mt-[2px] flex-shrink-0 ${iconCls}`} aria-hidden />
+        <span className="break-words">
+          <span className="font-semibold text-text-primary">RupChain</span>
+          <span aria-hidden> · </span>
           {children}
-          {time && <span className="ml-2 font-normal opacity-60">{time}</span>}
-        </p>
-      </div>
+          {time && <span className="ml-1.5 text-text-muted">{time}</span>}
+        </span>
+      </p>
     </div>
   )
 }

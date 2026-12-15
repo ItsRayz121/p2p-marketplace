@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useMemo, useState } from 'react'
-import Link from 'next/link'
 import { ChevronDown, ExternalLink, MousePointerClick, UserPlus, ShoppingCart, Wallet, Trophy, Send, Globe, Share2, Search, Radio } from 'lucide-react'
 import { affiliateDashboardApi, type AffiliateDashboardData } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -42,11 +41,14 @@ function TierCard({ d }: { d: AffiliateDashboardData }) {
     <div className="rounded-2xl border border-border bg-surface p-5 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-text-muted">Your commission</p>
-          <p className="text-4xl font-black text-text-primary tabular-nums">{pct}%</p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {standard ? 'of the platform fee on every gas order your referrals make' : `${tier.name} tier · of the platform fee on every gas order your referrals make`}
+          <p className="flex items-center gap-1 text-xs font-medium text-text-muted">
+            Your commission{standard ? '' : ` · ${tier.name} tier`}
+            <Hint title="Your commission">
+              Your share of the platform fee on every gas order your referrals make.
+              {standard ? '' : ' Every delivered gas order from someone you referred counts toward your tier. Orders are lifetime, so you never drop a tier. Commission is paid from our margin only.'}
+            </Hint>
           </p>
+          <p className="text-4xl font-black text-text-primary tabular-nums">{pct}%</p>
         </div>
         <Trophy className="h-8 w-8 text-amber-500 flex-shrink-0" aria-hidden />
       </div>
@@ -90,9 +92,6 @@ function TierCard({ d }: { d: AffiliateDashboardData }) {
               )
             })}
           </div>
-          <p className="text-[11px] text-text-muted">
-            Every delivered gas order from someone you referred counts toward your tier. Orders are lifetime, so you never drop a tier. Commission is paid from our margin only.
-          </p>
         </>
       )}
     </div>
@@ -302,9 +301,6 @@ export function AffiliateDashboard() {
         )}
       </CollapsibleCard>
 
-      <p className="text-[11px] text-text-muted">
-        Need help or want to be reviewed for a higher tier? <Link href="/messages/support" className="font-semibold text-primary underline">Contact support</Link>.
-      </p>
     </div>
   )
 }

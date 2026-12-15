@@ -16,7 +16,6 @@ import { assertCanOpenTrade, isTradeLimitBypassed } from './tradeConcurrency.ser
 import { assertNoKycTakerAllowed } from './nokycTaker.service'
 import { isTakerFirstForMarket } from './settlementMode.service'
 import { openEpisode, closeEpisode, bumpThreadForTradeMessage, bumpThreadForTradeStep } from './chatThread.service'
-import { TRUSTPILOT_CHAT_NUDGE, TRUSTPILOT_CHAT_NUDGE_ENABLED } from '../lib/tradeMessages'
 import { maybeSendTrustpilotReviewNudge } from './trustpilotReview.service'
 import { stepForAction, flowSteps, stepFromStatus } from './settlementFlow'
 import {
@@ -34,7 +33,7 @@ import {
 import { logger } from '../lib/logger'
 import { validateAddressForNetwork } from '../lib/addressValidation'
 import { getUserAvailability } from '../lib/activeHours'
-import { incrementTradeStreak, getTradeStreak, ordinal } from './tradeStreak.service'
+import { incrementTradeStreak, getTradeStreak } from './tradeStreak.service'
 import { awardTradePointsTx } from './airdrop.service'
 
 // Final-confirmation window: how long the pending confirmer has, once a trade
@@ -1214,7 +1213,6 @@ export async function finalizeUsdtTrade(tradeId: string) {
 
   // The acting party was already authorized by the calling endpoint.
   const buyerId = tradeDetails.buyerId
-  let streakResult: { count: number; isMilestone: boolean } = { count: 0, isMilestone: false }
 
   await db.$transaction(async (tx: Tx) => {
     // SELECT FOR UPDATE prevents concurrent release from double-completing
@@ -1259,7 +1257,7 @@ export async function finalizeUsdtTrade(tradeId: string) {
 
     // Bump the buyer↔seller combined trade streak (USDT + CTM). Atomic with the
     // release so the count can never drift from the trades that produced it.
-    streakResult = await incrementTradeStreak(tx, rows.buyerId, rows.sellerId)
+    await incrementTradeStreak(tx, rows.buyerId, rows.sellerId)
 
     // Award airdrop points to both sides (atomic + idempotent; no-op when the flag
     // is off). Runs inside this CAS-guarded release tx so it can never double-count.
@@ -1281,7 +1279,7 @@ export async function finalizeUsdtTrade(tradeId: string) {
     await queues.referralPayout.add('first-trade', { userId: buyerId, tradeId })
   }
 
-  await postTradeSystemMessage(tradeId, buyerId, 'Trade complete — both legs have settled. 🎉')
+  await postTradeSystemMessage(tradeId, buyerId, 'Trade completed.')
 
   // The parties settled the dispute themselves — tell both sides and the admin so
   // nobody keeps working a closed case. The dispute stays on record as escalated.
@@ -1292,15 +1290,7 @@ export async function finalizeUsdtTrade(tradeId: string) {
     void createAdminNotif({ category: 'DISPUTE', title: 'Dispute settled by the parties', body: `Trade #${tradeDetails.orderRef} completed after the dispute was opened — closed with no ruling. No action needed.`, href: '/admin/disputes' })
   }
 
-  // Mutual streak — always confirm the running count; celebrate at milestones.
-  if (streakResult.count > 0) {
-    const streakMsg = streakResult.isMilestone
-      ? `🔥 Milestone! This is your ${ordinal(streakResult.count)} completed trade together. Thanks for building trust on the platform.`
-      : `🤝 ${ordinal(streakResult.count)} completed trade between you two.`
-    await postTradeSystemMessage(tradeId, buyerId, streakMsg)
-  }
 
-  if (TRUSTPILOT_CHAT_NUDGE_ENABLED) await postTradeSystemMessage(tradeId, buyerId, TRUSTPILOT_CHAT_NUDGE)
 
   // Notify both parties (flow-neutral — either side may be the one that completed it).
   notify(tradeDetails.sellerId, 'trade', 'Trade Completed', 'The trade is complete. 🎉', { tradeId }, tradeId)

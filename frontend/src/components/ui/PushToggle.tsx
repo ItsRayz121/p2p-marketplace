@@ -8,7 +8,7 @@ import { Hint } from '@/components/ui/Hint'
 
 type PushState = 'loading' | 'unsupported' | 'denied' | 'subscribed' | 'unsubscribed'
 
-export function PushToggle() {
+export function PushToggle({ compact = false }: { compact?: boolean } = {}) {
   const [state, setState] = useState<PushState>('loading')
   const [busy, setBusy] = useState(false)
 
@@ -71,8 +71,8 @@ export function PushToggle() {
     </p>
   )
   if (state === 'denied') return (
-    <p className="text-sm text-text-muted">
-      Push notifications are blocked
+    <p className={compact ? 'text-xs text-text-muted' : 'text-sm text-text-muted'}>
+      {compact ? 'Blocked' : 'Push notifications are blocked'}
       <Hint className="ml-1.5" kind="issue" title="Push is blocked" issueKey="push:denied" fix="Allow notifications for this site in your browser settings, then reload the page.">
         Your browser is blocking notifications from RupChain, so trade alerts can&apos;t reach this device.
       </Hint>
@@ -80,13 +80,13 @@ export function PushToggle() {
   )
   if (state === 'subscribed') return (
     <div className="flex items-center gap-3">
-      <span className="text-sm text-success font-medium">Push notifications enabled</span>
+      <span className={compact ? 'text-xs text-success font-medium' : 'text-sm text-success font-medium'}>{compact ? 'Push on' : 'Push notifications enabled'}</span>
       <Button variant="secondary" size="sm" loading={busy} onClick={handleDisable}>Disable</Button>
     </div>
   )
   return (
     <Button size="sm" loading={busy} onClick={handleEnable}>
-      Enable push notifications
+      {compact ? 'Enable push' : 'Enable push notifications'}
     </Button>
   )
 }

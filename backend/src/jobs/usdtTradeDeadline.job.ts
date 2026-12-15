@@ -31,7 +31,7 @@ import { logger } from '../lib/logger'
 import { notify } from '../lib/notify'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { stepFromStatus } from '../services/settlementFlow'
-import { finalizeUsdtTrade, CONFIRM_WINDOW_HOURS, postTradeSystemMessage } from '../services/trade.service'
+import { finalizeUsdtTrade, CONFIRM_WINDOW_HOURS } from '../services/trade.service'
 
 /** How long before the deadline the pending confirmer gets a final, user-facing warning (chat + notify). */
 const FINAL_WARN_LEAD_HOURS = 1
@@ -72,7 +72,7 @@ export async function runUsdtConfirmReminder(): Promise<void> {
     })
     if (claimed.count === 0) continue
 
-    await postTradeSystemMessage(trade.id, pendingId, 'Reminder: please confirm receipt soon — if this isn\'t confirmed or disputed in time, the trade will auto-complete.')
+    // Bell/push/Telegram only — the trade chat stays free of automated nags.
     notify(
       pendingId,
       'trade',
@@ -90,7 +90,7 @@ export async function runUsdtConfirmReminder(): Promise<void> {
  * Final, user-facing warning shortly before the confirmation deadline passes —
  * aimed at the pending confirmer (unlike runUsdtConfirmAdminWarning, which is
  * admin-only). Gives the party about to lose the window one last unmissable nudge
- * in the trade chat itself, not just a bell/push notification.
+ * through the bell, push and Telegram (not the trade chat).
  */
 export async function runUsdtConfirmFinalWarning(): Promise<void> {
   const now = new Date()
@@ -114,7 +114,7 @@ export async function runUsdtConfirmFinalWarning(): Promise<void> {
     })
     if (claimed.count === 0) continue
 
-    await postTradeSystemMessage(trade.id, pendingId, `⏰ Final warning: this trade will auto-complete in about ${FINAL_WARN_LEAD_HOURS}h if you don't confirm or dispute it now.`)
+    // Bell/push/Telegram only — the trade chat stays free of automated nags.
     notify(
       pendingId,
       'trade',

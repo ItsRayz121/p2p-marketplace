@@ -75,6 +75,7 @@ describe('LineChart', () => {
       series={[s([['2026-01-01T00:00:00Z', '1000'], ['2026-01-02T00:00:00Z', '1500'], ['2026-01-03T00:00:00Z', null]])]} />)
     const svg = container.querySelector('svg[role="img"]') as SVGSVGElement
     expect(svg.textContent).toContain('USDT') // axis unit label
+    await user.tab() // the title's info tip
     await user.tab()
     expect(svg).toHaveFocus()
     // focus reads the latest point (a gap), then Left moves to the previous known one
@@ -97,7 +98,7 @@ describe('LineChart', () => {
     const { container } = render(<LineChart title="V" description="d" currency="PKR" emptyMessage="x"
       series={[s([['2026-01-01T00:00:00Z', '1'], ['2026-01-02T00:00:00Z', '2'], ['2026-01-03T00:00:00Z', null], ['2026-01-04T00:00:00Z', '3'], ['2026-01-05T00:00:00Z', '4']])]} />)
     expect(container.querySelectorAll('svg[role="img"] polyline')).toHaveLength(2)
-    expect(screen.getByText(/Gaps mean the value is unknown/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /Gaps mean the value is unknown/ })).toBeInTheDocument()
     expect(container.querySelector('svg[role="img"] desc')!.textContent).toMatch(/1 date with an unknown value/)
   })
   it('a single known point is drawn as a marker, not as a line', () => {
@@ -171,13 +172,13 @@ describe('PerformanceSection inside the Portfolio tab', () => {
     render(<PortfolioPanel />)
     expect(await screen.findByText(/A price is missing at the start or the end/)).toBeInTheDocument()
     expect(screen.getByText('Return unavailable')).toBeInTheDocument()
-    expect(screen.queryByText('Approximate (Modified Dietz)')).toBeNull()
+    expect(screen.queryByText(/\d%$/)).toBeNull()
   })
   it('shows the Modified Dietz percentage only when the server provides one, labelled as an approximation', async () => {
     api.performance.mockResolvedValue(perf({ gain: '400', gainUnavailableReason: null, returnPct: '26.67', valueStart: '1000', valueEnd: '2400' }))
     render(<PortfolioPanel />)
     expect(await screen.findByText('26.67%')).toBeInTheDocument()
-    expect(screen.getByText('Approximate (Modified Dietz)')).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /Modified Dietz/ }).length).toBeGreaterThan(0)
     expect(screen.getByText('PKR +400.00')).toBeInTheDocument()
   })
   it('choosing a period reloads with a start date; "All time" has none', async () => {

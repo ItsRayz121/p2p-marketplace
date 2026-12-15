@@ -1,5 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
+import { Section } from '@/components/ui/Section'
+import { Hint } from '@/components/ui/Hint'
 import { Bell, BellOff, Trash2, Plus, ChevronDown } from 'lucide-react'
 import { marketplaceApi, ctmApi } from '@/lib/api'
 import {
@@ -28,38 +30,27 @@ function CollapsibleCard({
   children,
 }: {
   title: string
+  /** Shown in the (?) hint next to the title, not as visible text. */
   subtitle: string
   defaultOpen?: boolean
   badge?: number
   children: React.ReactNode
 }) {
-  const [open, setOpen] = useState(defaultOpen)
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 p-5 text-left hover:bg-surface-alt/50 transition-colors"
-      >
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold text-text-primary flex items-center gap-2">
-            {title}
-            {badge != null && badge > 0 && (
-              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
-                {badge}
-              </span>
-            )}
-          </h3>
-          <p className="text-sm text-text-muted">{subtitle}</p>
-        </div>
-        <ChevronDown
-          className={`w-5 h-5 text-text-muted flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
-          aria-hidden
-        />
-      </button>
-      {open && <div className="px-5 pb-5 space-y-4">{children}</div>}
-    </div>
+    <Section
+      title={title}
+      defaultOpen={defaultOpen}
+      hint={<Hint title={title}>{subtitle}</Hint>}
+      badge={
+        badge != null && badge > 0 ? (
+          <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+            {badge}
+          </span>
+        ) : undefined
+      }
+    >
+      <div className="space-y-4 p-4 sm:p-5">{children}</div>
+    </Section>
   )
 }
 
@@ -164,7 +155,7 @@ function AlertLists({
 
       {active.length === 0 && triggered.length === 0 && (
         <p className="text-xs text-text-muted text-center py-2">
-          No alerts set. Add one above to get notified when the rate moves.
+          No alerts yet.
         </p>
       )}
     </>
@@ -269,7 +260,6 @@ export function PriceAlertsManager() {
     <CollapsibleCard
       title="USDT / PKR Price Alerts"
       subtitle="Get notified when the USDT rate crosses a price you set."
-      defaultOpen
       badge={activeCount}
     >
       {currentRate && (
