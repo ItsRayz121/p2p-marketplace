@@ -30,6 +30,9 @@ const dbMock = {
     return fn(tx)
   }),
   trustedWithdrawalAddress: { findFirst: vi.fn(async () => null) },
+  // The $100+ (email-confirmed) path checks the balance before filing the request.
+  wallet: { findUnique: vi.fn(async (): Promise<{ balance: string; lockedBalance: string } | null> => ({ balance: '1000', lockedBalance: '0' })) },
+  withdrawal: { create: withdrawalCreate },
   // requestWithdrawal checks admin-set feature limits (tradingHold.assertFeatureAllowed).
   user: { findUnique: vi.fn(async () => ({ restrictedFeatures: [], restrictionReason: null })) },
   platformConfig: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => {
@@ -48,18 +51,20 @@ vi.mock('../../lib/withdrawal.sender', () => ({ sendWithdrawalOnChain: vi.fn(asy
 vi.mock('../chainRegistry.service', () => ({ getChainByNetworkLabel: vi.fn(), isEvmNetwork: vi.fn() }))
 vi.mock('../depositAddress.service', () => ({ getOrCreateEvmDepositAddress: vi.fn(), getOrCreateAptosDepositAddress: vi.fn() }))
 vi.mock('../email.service', () => ({ sendWithdrawalEmail: vi.fn(async () => {}), sendWithdrawalConfirmationEmail: vi.fn(async () => {}) }))
+const tierCfg = {
+  tier1MaxUsd: 100,
+  coinPricesUsd: { USDT: 1 },
+  emailConfirmationEnabled: false,
+  emailConfirmationTtlMins: 30,
+  addressActivationHours: 24,
+}
 vi.mock('../withdrawal-risk.service', () => ({
   assessWithdrawalRisk: vi.fn(),
-  getWithdrawalTierConfig: vi.fn(async () => ({
-    tier1MaxUsd: 100,
-    coinPricesUsd: { USDT: 1 },
-    emailConfirmationEnabled: false,
-    addressActivationHours: 24,
-  })),
+  getWithdrawalTierConfig: vi.fn(async () => tierCfg),
 }))
 vi.mock('../withdrawal-security.service', () => ({
   assertWithdrawalNotLocked: vi.fn(async () => {}),
-  storeConfirmationTokens: vi.fn(),
+  storeConfirmationTokens: vi.fn(async () => ({ confirmToken: 'c', cancelToken: 'x' })),
   consumeConfirmToken: vi.fn(),
   consumeCancelToken: vi.fn(),
   incrementResendCount: vi.fn(),
@@ -137,5 +142,36 @@ describe('requestWithdrawal idempotency and validation', () => {
     await expect(requestWithdrawal('u1', { ...base, idempotencyKey: 'key-5' })).rejects.toMatchObject({ statusCode: 400 })
     txWallet.balance = '1000'
     await expect(requestWithdrawal('u1', { ...base, idempotencyKey: 'key-5' })).resolves.toBeTruthy()
+  })
+})
+
+describe('$100+ withdrawals (email confirmation) check the balance up front', () => {
+  beforeEach(() => { tierCfg.emailConfirmationEnabled = true })
+
+  it('an empty wallet gets "Insufficient balance" and no request is filed', async () => {
+    dbMock.wallet.findUnique.mockResolvedValueOnce({ balance: '0', lockedBalance: '0' })
+    await expect(requestWithdrawal('u1', { ...base, amount: 1000, idempotencyKey: 'big-1' }))
+      .rejects.toMatchObject({ statusCode: 400, code: 'INSUFFICIENT_BALANCE' })
+    expect(withdrawalCreate).not.toHaveBeenCalled()
+  })
+
+  it('no wallet at all is also refused', async () => {
+    dbMock.wallet.findUnique.mockResolvedValueOnce(null)
+    await expect(requestWithdrawal('u1', { ...base, amount: 200, idempotencyKey: 'big-2' }))
+      .rejects.toMatchObject({ code: 'INSUFFICIENT_BALANCE' })
+    expect(withdrawalCreate).not.toHaveBeenCalled()
+  })
+
+  it('locked funds and the fee count: 100 available with 0.3 fee cannot cover a 100 withdrawal', async () => {
+    dbMock.wallet.findUnique.mockResolvedValueOnce({ balance: '150', lockedBalance: '50' })
+    await expect(requestWithdrawal('u1', { ...base, amount: 100, idempotencyKey: 'big-3' }))
+      .rejects.toMatchObject({ code: 'INSUFFICIENT_BALANCE' })
+  })
+
+  it('a covered request is filed as awaiting email confirmation, without debiting yet', async () => {
+    const wd = await requestWithdrawal('u1', { ...base, amount: 500, idempotencyKey: 'big-4' })
+    expect((wd as { status: string }).status).toBe('email_pending')
+    expect(walletUpdate).not.toHaveBeenCalled()
+    tierCfg.emailConfirmationEnabled = false
   })
 })

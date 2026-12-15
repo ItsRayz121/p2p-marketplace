@@ -348,6 +348,19 @@ async function requestWithdrawalLocked(
 
   // $100+: email confirmation required before admin review
   if (cfg.emailConfirmationEnabled) {
+    // The balance is only deducted once the email link is clicked, but a request the wallet
+    // cannot cover must be refused now: otherwise anyone can file a $1,000 request from an
+    // empty wallet and it sits in the queue as if it were real. confirmWithdrawal re-checks
+    // under a row lock, so this early check never replaces the authoritative one.
+    const wallet = await db.wallet.findUnique({
+      where: { userId_coin_network: { userId, coin: data.coin, network: data.network } },
+      select: { balance: true, lockedBalance: true },
+    })
+    const needed = new Prisma.Decimal(data.amount).add(fee)
+    if (!wallet || new Prisma.Decimal(wallet.balance).sub(wallet.lockedBalance).lt(needed)) {
+      throw new AppError('INSUFFICIENT_BALANCE', 'Insufficient balance', 400)
+    }
+
     const orderRef = generateOrderRef('WDR')
     const withdrawal = await db.withdrawal.create({
       data: {
