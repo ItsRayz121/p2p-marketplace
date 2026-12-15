@@ -5,7 +5,7 @@ import { findSharedContacts } from '../lib/sharedContacts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { cloudinary, CLOUDINARY_FOLDERS, signCloudinaryDeliveryUrl, fetchCloudinaryAsset } from '../lib/cloudinary'
-import { authenticate, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
+import { authenticate, requireRole, requireAdminStepUp, requireFreshTotp } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
 import { buildGasOrderWhere } from '../lib/gas/gas.orderQuery'
 import { redis } from '../lib/redis'
@@ -87,6 +87,8 @@ async function resolveGasHotWalletOwner(dbChain: string): Promise<string | null>
 // TOTP_REQUIRED). Strongly recommended: enable 2FA on all admin accounts.
 const adminStepUp = [authenticate, adminOrSuper, requireAdminStepUp]
 const superStepUp = [authenticate, superAdminOnly, requireAdminStepUp]
+// Hot-wallet payouts: a new 2FA code on every request (no grace window).
+const superFreshTotp = [authenticate, superAdminOnly, requireFreshTotp]
 
 // Rejects known non-direct-image URLs (Google Drive share links etc.)
 function validateLogoUrl(url: string): boolean {
@@ -3839,6 +3841,11 @@ export async function adminRoutes(app: FastifyInstance) {
     const parsed = bodySchema.safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
+    // The payout address has its own endpoint: address check plus a new 2FA code every time.
+    if (parsed.data.key.startsWith('gas_withdraw_dest_')) {
+      throw new AppError('VALIDATION_ERROR', 'Change the withdrawal destination on the Platform Revenue page.', 400)
+    }
+
     const updated = await db.platformConfig.upsert({
       where: { key: parsed.data.key },
       create: { key: parsed.data.key, value: parsed.data.value },
@@ -4066,7 +4073,8 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: addresses })
   })
 
-  app.post('/admin/wallet/addresses', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  // Users are shown this address to deposit to, so changing it needs a super-admin and 2FA.
+  app.post('/admin/wallet/addresses', { preHandler: superStepUp }, async (req, reply) => {
     const bodySchema = z.object({
       coin: z.string().min(1).max(20),
       network: z.string().min(1).max(50),
@@ -9419,7 +9427,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // GET /admin/platform-revenue/withdraw-config — destinations + safe-withdrawable
   // balances per token×chain (the real platform-owned funds that can be paid out).
   app.get('/admin/platform-revenue/withdraw-config', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
-    const { getAllWithdrawDestinations, getWithdrawable, chainFamily } = await import('../lib/gas/gas.revenue')
+    const { getAllWithdrawDestinations, getWithdrawable, getNativeWithdrawable, NATIVE_WITHDRAW_CHAINS, chainFamily } = await import('../lib/gas/gas.revenue')
 
     // Candidate (token, chain) pairs: anything that has ever produced revenue.
     const pairs = await db.gasLedgerEntry.groupBy({
@@ -9427,23 +9435,24 @@ export async function adminRoutes(app: FastifyInstance) {
       where: { entryType: { in: ['order_payment', 'platform_fee'] }, tokenSymbol: { not: null } },
     })
 
-    const [destinations, withdrawable] = await Promise.all([
+    const [destinations, withdrawable, native] = await Promise.all([
       getAllWithdrawDestinations(),
       Promise.all(
         pairs
           .filter(p => p.tokenSymbol && chainFamily(p.chain as string))
           .map(p => getWithdrawable(p.chain as string, p.tokenSymbol as string)),
       ),
+      Promise.all(NATIVE_WITHDRAW_CHAINS.map(getNativeWithdrawable)),
     ])
 
     return reply.send({
       success: true,
-      data: { destinations, withdrawable: withdrawable.sort((a, b) => b.available - a.available) },
+      data: { destinations, withdrawable: withdrawable.sort((a, b) => b.available - a.available), native },
     })
   })
 
   // PUT /admin/platform-revenue/withdraw-destination — set external payout address
-  app.put('/admin/platform-revenue/withdraw-destination', { preHandler: superStepUp }, async (req, reply) => {
+  app.put('/admin/platform-revenue/withdraw-destination', { preHandler: superFreshTotp }, async (req, reply) => {
     const { setWithdrawDestination, validateDestination } = await import('../lib/gas/gas.revenue')
     const schema = z.object({
       family:  z.enum(['evm', 'tron', 'aptos']),
@@ -9467,85 +9476,111 @@ export async function adminRoutes(app: FastifyInstance) {
   // conservative safe-withdrawable headroom (never touches user-custodied funds).
   // Kept under /sweep too for backward-compatible API clients.
   const withdrawHandler = async (req: FastifyRequest, reply: FastifyReply) => {
-    const { getWithdrawable, getWithdrawDestination, chainFamily } = await import('../lib/gas/gas.revenue')
-    const { withdrawHotWalletToken } = await import('../lib/treasury.sweep')
+    const { getWithdrawable, getNativeWithdrawable, getWithdrawDestination, chainFamily } = await import('../lib/gas/gas.revenue')
+    const { withdrawFromHotWallet } = await import('../lib/treasury.sweep')
+    const { fromDbChain } = await import('../lib/gas/gas.chains')
 
-    const body = req.body as { tokenSymbol?: string; chain?: string; amount?: number }
-    if (!body.tokenSymbol || !body.chain) {
-      return reply.status(400).send({ success: false, error: 'tokenSymbol and chain are required' })
-    }
-    const tokenSymbol = body.tokenSymbol.toUpperCase()
-    const chain       = body.chain.toUpperCase()
+    const parsed = z.object({
+      chain:       z.string().trim().min(1),
+      tokenSymbol: z.string().trim().min(1),
+      native:      z.boolean().default(false), // true = the chain's gas coin (BNB, ETH, POL, AVAX)
+      amount:      z.number().positive().finite().optional(),
+    }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
+    const { native } = parsed.data
+    const tokenSymbol = parsed.data.tokenSymbol.toUpperCase()
+    const chain       = parsed.data.chain.toUpperCase()
 
     const family = chainFamily(chain)
-    if (!family) return reply.status(400).send({ success: false, error: `Withdrawal not supported for chain ${chain}.` })
-    if (family === 'tron') return reply.status(400).send({ success: false, error: 'TRON withdrawal is manual — sweep TRC20 from your wallet app.' })
+    if (!family) throw new AppError('UNSUPPORTED_CHAIN', `Withdrawal is not supported on ${chain}.`, 400)
+    if (family === 'tron') throw new AppError('UNSUPPORTED_CHAIN', 'TRON withdrawals are manual. Send them from your wallet app.', 400)
 
     const destination = await getWithdrawDestination(family)
     if (!destination) {
-      return reply.status(400).send({ success: false, error: `No ${family.toUpperCase()} withdrawal destination configured. Set it under Withdrawal Destination first.` })
+      throw new AppError('NO_DESTINATION', `No ${family.toUpperCase()} withdrawal destination is set. Add it under Withdrawal Destination first.`, 400)
     }
 
-    // Safety gate: recompute the conservative platform-owned headroom right now.
-    const w = await getWithdrawable(chain, tokenSymbol)
-    if (!w.supported) return reply.status(400).send({ success: false, error: `Withdrawal not supported for ${tokenSymbol} on ${chain}.` })
+    // Safety gate: work out what belongs to the platform right now.
+    const w = native ? await getNativeWithdrawable(chain) : await getWithdrawable(chain, tokenSymbol)
+    if (!w.supported || w.token !== tokenSymbol) throw new AppError('UNSUPPORTED_CHAIN', `Withdrawal is not supported for ${tokenSymbol} on ${chain}.`, 400)
+    if (w.readFailed) throw new AppError('BALANCE_UNAVAILABLE', `Could not read the ${chain} balance. Nothing was sent. Try again shortly.`, 503)
     if (w.available <= 0) {
-      return reply.status(400).send({
-        success: false,
-        error: `No platform-owned ${tokenSymbol} available to withdraw on ${chain}. On-chain ${w.onChain.toFixed(4)}, owed to users ${w.userLiability.toFixed(4)}, pending ${w.pendingOut.toFixed(4)}.`,
-      })
+      throw new AppError('NOTHING_AVAILABLE', `No platform-owned ${tokenSymbol} is available on ${chain}. On-chain ${w.onChain}, owed to users ${w.userLiability}, pending ${w.pendingOut}, open orders ${w.openOrders}.`, 400)
     }
 
-    const amount = body.amount != null ? Math.min(Number(body.amount), w.available) : w.available
-    if (!(amount > 0)) return reply.status(400).send({ success: false, error: 'Withdrawal amount must be greater than zero.' })
+    // One withdrawal per form: after a dropped connection the same form cannot send again.
+    const requestId = (req.headers['x-idempotency-key'] as string | undefined)?.trim()
+    if (!requestId || !/^[\w-]{16,100}$/.test(requestId)) throw new AppError('VALIDATION_ERROR', 'Missing request id. Reload the page and try again.', 400)
+    if ((await redis.set(`idem:hotwallet-withdraw:${requestId}`, '1', 'EX', 24 * 3600, 'NX')) === null) {
+      throw new AppError('ALREADY_SUBMITTED', 'This withdrawal was already submitted. Check your wallet and the Audit Log before starting a new one.', 409)
+    }
 
-    // Execute on-chain transfer — throws on failure / revert; nothing recorded if it throws.
-    const result = await withdrawHotWalletToken(tokenSymbol, chain, amount, destination)
+    const adminId = req.user!.id
+    const ip = clientIp(req)
+    const userAgent = req.headers['user-agent'] as string | undefined
+    const result = await withdrawFromHotWallet(
+      w, Math.min(parsed.data.amount ?? w.available, w.available), destination,
+      // Written before an EVM broadcast, so anything that was sent always has a record.
+      (txHash, amount) => createAuditLog(adminId, 'HOT_WALLET_WITHDRAWAL_SIGNED', 'GasLedgerEntry', txHash, { tokenSymbol, chain, native, amount, destination, txHash }, ip, userAgent),
+    ).catch(async (err: unknown) => {
+      // Signed but refused by the network: record that it never went out.
+      if (err instanceof AppError && err.code === 'BROADCAST_FAILED') {
+        await createAuditLog(adminId, 'HOT_WALLET_WITHDRAWAL_NOT_SENT', 'GasLedgerEntry', chain, { tokenSymbol, chain, native, destination, reason: err.message }, ip, userAgent).catch(() => {})
+      }
+      throw err
+    })
+    const { txHash, amount } = result
 
-    const sourceKey = `platform_revenue_withdrawal:${result.txHash}`
-    try {
+    // Runs on after the response: a slow chain can take longer than the browser waits.
+    const { createAdminNotif: notify } = await import('../services/adminNotification.service')
+    const settled = result.confirmation.then(async (ok) => {
+      const metadata = { txHash, tokenSymbol, chain, amount: String(amount) }
+      const audit = (action: string) => createAuditLog(adminId, action, 'GasLedgerEntry', txHash, { tokenSymbol, chain, native, amount, destination, txHash }, ip, userAgent)
+      if (!ok) {
+        await audit('HOT_WALLET_WITHDRAWAL_REVERTED')
+        void notify({ category: 'SYSTEM', title: `Withdrawal failed on-chain: ${amount} ${tokenSymbol}`, body: `The ${chain} transaction ${txHash} was reverted. The funds are still in the hot wallet.`, href: '/admin/platform-revenue', metadata })
+        return false
+      }
       await appendLedgerEntry({
         entryType:    'platform_revenue_withdrawal',
-        chain:        chain as import('../lib/gas/gas.chains').GasChainId,
-        nativeAmount: 0,
-        tokenSymbol,
-        tokenAmount:  amount,
-        usdAmount:    amount,
-        txHash:       result.txHash,
+        // The ledger's price lookup knows Ethereum as ETHEREUM.
+        chain:        fromDbChain(chain),
+        nativeAmount: native ? -amount : 0,
+        // Native amounts are priced by the ledger at the live rate.
+        ...(native ? {} : { tokenSymbol, tokenAmount: amount, usdAmount: amount }),
+        txHash,
         fromAddress:  result.hotWalletAddress,
-        toAddress:    result.destination,
-        sourceKey,
-        notes: `Revenue withdrawal by admin ${req.user!.id} — ${amount} ${tokenSymbol} on ${chain} → ${result.destination}`,
+        toAddress:    destination,
+        sourceKey:    `platform_revenue_withdrawal:${txHash}`,
+        notes: `Withdrawal by admin ${adminId} — ${amount} ${tokenSymbol} on ${chain} → ${destination}`,
       })
-      await createAuditLog(req.user!.id, 'PLATFORM_REVENUE_WITHDRAWAL', 'GasLedgerEntry', result.txHash, { tokenSymbol, chain, amount, destination: result.destination, txHash: result.txHash })
-    } catch (dbErr) {
-      log.error({ dbErr, txHash: result.txHash, tokenSymbol, chain, amount }, 'platform-revenue/withdraw: DB write failed after successful on-chain withdrawal')
-    }
-
-    const { createAdminNotif: notifWithdraw } = await import('../services/adminNotification.service')
-    void notifWithdraw({
-      category: 'SYSTEM',
-      title:    `Revenue Withdrawn: ${amount} ${tokenSymbol}`,
-      body:     `Admin withdrew ${amount} ${tokenSymbol} (${chain}) from hot wallet to external wallet ${result.destination.slice(0, 10)}… TX: ${result.txHash.slice(0, 18)}…`,
-      href:     '/admin/platform-revenue',
-      metadata: { txHash: result.txHash, tokenSymbol, chain, amount: String(amount) },
+      await audit('PLATFORM_REVENUE_WITHDRAWAL')
+      void notify({ category: 'SYSTEM', title: `Hot wallet withdrawal: ${amount} ${tokenSymbol}`, body: `An admin sent ${amount} ${tokenSymbol} (${chain}) from the hot wallet to ${destination}. TX: ${txHash}`, href: '/admin/platform-revenue', metadata })
+      return true
+    }).catch((err: unknown) => {
+      log.error({ err, txHash, tokenSymbol, chain, amount }, 'platform-revenue/withdraw: sent, but confirmation or ledger write failed')
+      void notify({ category: 'SYSTEM', title: `Check withdrawal: ${amount} ${tokenSymbol}`, body: `${amount} ${tokenSymbol} (${chain}) was sent to ${destination}, but it could not be confirmed or recorded. Check it on the block explorer before sending again. TX: ${txHash}`, href: '/admin/platform-revenue', metadata: { txHash, tokenSymbol, chain, amount: String(amount) } })
+      return null
     })
+
+    // true = confirmed, false = reverted, null = not known yet
+    const confirmed = await Promise.race([settled, new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000))])
+    if (confirmed === false) throw new AppError('TX_REVERTED', `The transaction was reverted on-chain, so no ${tokenSymbol} left the hot wallet. TX: ${txHash}`, 502)
 
     return reply.send({
       success: true,
       data: {
-        txHash:           result.txHash,
-        destination:      result.destination,
-        hotWalletAddress: result.hotWalletAddress,
-        tokenSymbol, chain, amount,
+        txHash, destination, tokenSymbol, chain, amount,
+        confirmed:              confirmed === true,
+        hotWalletAddress:       result.hotWalletAddress,
         hotWalletBalanceBefore: result.hotWalletBalanceBefore,
-        remainingAvailable: Math.max(0, w.available - amount),
+        remainingAvailable:     Math.max(0, w.available - amount),
       },
     })
   }
 
-  app.post('/admin/platform-revenue/withdraw', { preHandler: superStepUp }, withdrawHandler)
-  app.post('/admin/platform-revenue/sweep',    { preHandler: superStepUp }, withdrawHandler)
+  app.post('/admin/platform-revenue/withdraw', { preHandler: superFreshTotp }, withdrawHandler)
+  app.post('/admin/platform-revenue/sweep',    { preHandler: superFreshTotp }, withdrawHandler)
 
   // GET /admin/platform-revenue/history — paginated fee entries (platform_fee only)
   app.get('/admin/platform-revenue/history', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
@@ -9600,6 +9635,7 @@ export async function adminRoutes(app: FastifyInstance) {
         skip, take: limit,
         select: {
           id: true, chain: true,
+          nativeAmount: true, nativeSymbol: true,
           tokenSymbol: true, tokenAmount: true, usdAmount: true,
           txHash: true, fromAddress: true, toAddress: true,
           notes: true, createdAt: true,

@@ -98,10 +98,8 @@ export async function requireTotpIfEnabled(req: FastifyRequest, _reply: FastifyR
 async function verifyTotpCode(userId: string, code: string, secret: string): Promise<void> {
   // Replay guard — each 6-digit code is valid for one use within its 90-second window
   const replayKey = `totp:used:${userId}:${code}`
-  const alreadyUsed = await redis.get(replayKey)
-  if (alreadyUsed) {
-    throw new AppError('TOTP_REPLAY', '2FA code has already been used — wait for the next code', 403)
-  }
+  const replayed = () => new AppError('TOTP_REPLAY', '2FA code has already been used — wait for the next code', 403)
+  if (await redis.get(replayKey)) throw replayed()
 
   const result = await otpVerify({ token: code, secret })
   const valid = (result as { valid: boolean }).valid
@@ -109,8 +107,9 @@ async function verifyTotpCode(userId: string, code: string, secret: string): Pro
     throw new AppError('TOTP_INVALID', 'Invalid 2FA code', 403)
   }
 
-  // Mark code as used; TTL covers the full TOTP window (30s step × 3 = 90s)
-  await redis.set(replayKey, '1', 'EX', 90)
+  // Claim the code; TTL covers the full TOTP window (30s step × 3 = 90s). NX makes the claim
+  // atomic: of two requests racing with the same code (a double click), only one gets through.
+  if ((await redis.set(replayKey, '1', 'EX', 90, 'NX')) === null) throw replayed()
 }
 
 // "Sudo mode" grace window: how long a single successful step-up is honoured for
@@ -153,6 +152,24 @@ export async function requireAdminStepUp(req: FastifyRequest, _reply: FastifyRep
   await verifyTotpCode(req.user.id, code, record.twoFaSecret)
   // Open/refresh the grace window so the next few minutes of admin actions are smooth.
   await redis.set(graceKey, '1', 'EX', STEP_UP_GRACE_SECONDS)
+}
+
+// Strictest variant, for sending hot-wallet funds out and changing where they go: 2FA must be on
+// and every request needs its own unused code. No grace window, and ADMIN_2FA_OPTIONAL is ignored.
+export async function requireFreshTotp(req: FastifyRequest, _reply: FastifyReply): Promise<void> {
+  if (!req.user) throw new AppError('UNAUTHORIZED', 'Authentication required', 401)
+
+  const record = await db.user.findUnique({
+    where: { id: req.user.id },
+    select: { twoFaEnabled: true, twoFaSecret: true },
+  })
+  if (!record?.twoFaEnabled || !record.twoFaSecret) {
+    throw new AppError('TWO_FA_SETUP_REQUIRED', 'Turn on 2FA in Admin Settings → Security before withdrawing from the hot wallet.', 403)
+  }
+
+  const code = (req.headers['x-totp-code'] as string | undefined)?.trim()
+  if (!code) throw new AppError('TOTP_REQUIRED', 'Enter a new 2FA code. Hot wallet withdrawals need one every time.', 403)
+  await verifyTotpCode(req.user.id, code, record.twoFaSecret)
 }
 
 export async function optionalAuth(req: FastifyRequest, _reply: FastifyReply): Promise<void> {

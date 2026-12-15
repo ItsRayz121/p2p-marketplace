@@ -19,6 +19,7 @@
  * from the platform mnemonic, so funds actually leave platform custody.
  */
 
+import { formatEther } from 'viem'
 import { db } from '../prisma'
 import { getHotWalletTokenBalance } from './gas.tokenBalance'
 import {
@@ -26,6 +27,9 @@ import {
   getTronHotWalletAddress,
 } from './gasWalletService'
 import { getAptosHotWalletAddress } from './aptosWalletService'
+import { EVM_PAYOUT, readNativeBalance } from './evmPayout'
+import { logger } from '../logger'
+import { PAID_FAILED_WHERE } from './gas.orderStates'
 
 export type WithdrawFamily = 'evm' | 'tron' | 'aptos'
 
@@ -49,7 +53,7 @@ export function chainFamily(chain: string): WithdrawFamily | null {
   const c = chain.toUpperCase()
   if (c === 'TRON') return 'tron'
   if (c === 'APT' || c === 'APTOS') return 'aptos'
-  if (['BSC', 'ETH', 'ETHEREUM', 'BASE', 'ARB', 'OP', 'MATIC', 'AVAX'].includes(c)) return 'evm'
+  if (['BSC', 'OPBNB', 'ETH', 'ETHEREUM', 'BASE', 'ARB', 'OP', 'MATIC', 'AVAX'].includes(c)) return 'evm'
   return null
 }
 
@@ -57,6 +61,8 @@ export function chainFamily(chain: string): WithdrawFamily | null {
 // Used to sum the custodial liability for the matching on-chain token pool.
 const CHAIN_TO_WALLET_NETWORK: Record<string, string> = {
   BSC: 'BEP20', ETH: 'ERC20', ETHEREUM: 'ERC20', TRON: 'TRC20', APT: 'APTOS',
+  // Labels from lib/chains.ts. Without them user deposits on these chains count as platform money.
+  MATIC: 'POLYGON', ARB: 'ARBITRUM', OP: 'OPTIMISM', BASE: 'BASE',
 }
 
 // ── Destination address validation ──────────────────────────────────────────
@@ -151,6 +157,22 @@ function hotWalletFor(chain: string): string | null {
   return null
 }
 
+/** What users hold, and what they have asked to withdraw, for a coin on one network. */
+async function getUserClaims(coins: string[], network: string | null): Promise<{ userLiability: number; pendingOut: number }> {
+  if (!network) return { userLiability: 0, pendingOut: 0 }
+  const [held, pending] = await Promise.all([
+    db.wallet.aggregate({ _sum: { balance: true, lockedBalance: true }, where: { coin: { in: coins }, network } }),
+    db.withdrawal.aggregate({
+      _sum: { amount: true, fee: true },
+      where: { coin: { in: coins }, network, status: { in: ['pending', 'first_approved', 'approved', 'auto_approved', 'on_hold'] } },
+    }),
+  ])
+  return {
+    userLiability: Number(held._sum.balance ?? 0) + Number(held._sum.lockedBalance ?? 0),
+    pendingOut:    Number(pending._sum.amount ?? 0) + Number(pending._sum.fee ?? 0),
+  }
+}
+
 // ── Safe withdrawable calculation ───────────────────────────────────────────
 
 export interface WithdrawableResult {
@@ -165,6 +187,10 @@ export interface WithdrawableResult {
   available: number        // safe-to-withdraw (>= 0)
   destinationSet: boolean
   supported: boolean       // payout implemented for this chain family
+  isNative: boolean        // the chain's gas coin (BNB, ETH, POL, AVAX) rather than a token
+  openOrders: number       // native only: paid gas orders not delivered yet
+  feeReserve: number       // native only: kept back for this withdrawal's own network fee
+  readFailed: boolean      // balance could not be read; the zeros are unknown, not empty
 }
 
 /**
@@ -182,6 +208,7 @@ export async function getWithdrawable(chain: string, tokenSymbol: string): Promi
     token: tokenSymbol.toUpperCase(), chain: chain.toUpperCase(), family, network,
     onChain: 0, userLiability: 0, pendingOut: 0, buffer: 0, available: 0,
     destinationSet: false, supported,
+    isNative: false, openOrders: 0, feeReserve: 0, readFailed: false,
   }
   if (!family) return base
 
@@ -190,23 +217,12 @@ export async function getWithdrawable(chain: string, tokenSymbol: string): Promi
     const contract = await resolveTokenContract(chain, tokenSymbol)
     if (!owner || !contract) return base
 
-    const [{ balance: onChain }, liabilityAgg, pendingAgg, dest, buffer] = await Promise.all([
+    const [{ balance: onChain }, { userLiability, pendingOut }, dest, buffer] = await Promise.all([
       getHotWalletTokenBalance(chain.toUpperCase(), contract, owner),
-      network
-        ? db.wallet.aggregate({ _sum: { balance: true, lockedBalance: true }, where: { coin: base.token, network } })
-        : Promise.resolve({ _sum: { balance: null, lockedBalance: null } }),
-      network
-        ? db.withdrawal.aggregate({
-            _sum: { amount: true, fee: true },
-            where: { coin: base.token, network, status: { in: ['pending', 'first_approved', 'approved', 'auto_approved', 'on_hold'] } },
-          })
-        : Promise.resolve({ _sum: { amount: null, fee: null } }),
+      getUserClaims([base.token], network),
       getWithdrawDestination(family),
       getBuffer(family),
     ])
-
-    const userLiability = Number(liabilityAgg._sum.balance ?? 0) + Number(liabilityAgg._sum.lockedBalance ?? 0)
-    const pendingOut    = Number(pendingAgg._sum.amount ?? 0) + Number(pendingAgg._sum.fee ?? 0)
     const available     = Math.max(0, onChain - userLiability - pendingOut - buffer)
 
     return {
@@ -214,7 +230,73 @@ export async function getWithdrawable(chain: string, tokenSymbol: string): Promi
       onChain, userLiability, pendingOut, buffer, available,
       destinationSet: !!dest,
     }
-  } catch {
-    return base
+  } catch (err) {
+    logger.warn({ err, chain, tokenSymbol }, 'gas.revenue: token balance read failed')
+    return { ...base, readFailed: true }
+  }
+}
+
+// ── Native coins (BNB, ETH, POL, AVAX) ──────────────────────────────────────
+
+// Gas coin always left behind so user USDT withdrawals and token deliveries can still pay their
+// network fee (a few dollars each). Override per chain with PlatformConfig gas_withdraw_native_reserve_<CHAIN>.
+const NATIVE_RESERVE_DEFAULT: Record<string, number> = {
+  BSC: 0.005, OPBNB: 0.0005, ETH: 0.002, BASE: 0.0005, ARB: 0.0005, OP: 0.0005, MATIC: 5, AVAX: 0.05,
+}
+
+async function getNativeReserve(chain: string): Promise<number> {
+  const row = await db.platformConfig.findUnique({ where: { key: `gas_withdraw_native_reserve_${chain}` } })
+  const v = row ? Number(row.value) : NaN
+  return Number.isFinite(v) && v >= 0 ? v : (NATIVE_RESERVE_DEFAULT[chain] ?? 0)
+}
+
+/** EVM chains whose gas coin can be withdrawn. */
+export const NATIVE_WITHDRAW_CHAINS = Object.keys(EVM_PAYOUT)
+
+// Paid (or under payment review) and not delivered yet: these coins are promised to a customer.
+const OPEN_ORDER_STATUSES = ['payment_uploaded', 'payment_verified', 'payment_detected', 'sending', 'awaiting_refund'] as const
+
+/** Withdrawable gas coin on one EVM chain. Never throws; see `readFailed`. */
+export async function getNativeWithdrawable(chain: string): Promise<WithdrawableResult> {
+  const key = chain.toUpperCase()
+  const symbol = EVM_PAYOUT[key]?.symbol
+  const network = CHAIN_TO_WALLET_NETWORK[key] ?? null
+  const base: WithdrawableResult = {
+    token: symbol ?? key, chain: key, family: 'evm', network,
+    onChain: 0, userLiability: 0, pendingOut: 0, buffer: 0, available: 0,
+    destinationSet: false, supported: !!symbol,
+    isNative: true, openOrders: 0, feeReserve: 0, readFailed: false,
+  }
+  const owner = getEvmHotWalletAddress()
+  if (!symbol) return base
+  if (!owner) return { ...base, readFailed: true }
+
+  try {
+    const dest = await getWithdrawDestination('evm')
+    const [{ balance, feeReserve: feeWei }, { userLiability, pendingOut }, orders, buffer] = await Promise.all([
+      readNativeBalance(key, owner, dest),
+      getUserClaims(symbol === 'POL' ? ['POL', 'MATIC'] : [symbol], network),
+      db.gasFeeOrder.aggregate({
+        _sum: { gasAmountNative: true },
+        where: {
+          chain: key,
+          AND: [
+            // A paid order that failed can still be retried, so its gas stays reserved too.
+            { OR: [{ status: { in: [...OPEN_ORDER_STATUSES] } }, PAID_FAILED_WHERE] },
+            // Token orders (USDT/USDC) are not paid out of the gas coin.
+            { OR: [{ gasTokenConfigId: null }, { gasTokenConfig: { tokenType: 'native' } }] },
+          ],
+        },
+      }),
+      getNativeReserve(key),
+    ])
+    const onChain    = Number(formatEther(balance))
+    const feeReserve = Number(formatEther(feeWei))
+    const openOrders = Number(orders._sum.gasAmountNative ?? 0)
+    const available  = Math.max(0, onChain - userLiability - pendingOut - openOrders - buffer - feeReserve)
+    return { ...base, onChain, userLiability, pendingOut, openOrders, buffer, feeReserve, available, destinationSet: !!dest }
+  } catch (err) {
+    logger.warn({ err, chain: key }, 'gas.revenue: native balance read failed')
+    return { ...base, readFailed: true }
   }
 }

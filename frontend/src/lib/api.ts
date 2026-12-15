@@ -804,6 +804,19 @@ export interface TrustedDevice {
   current: boolean
 }
 
+/** One coin in the hot wallet and how much of it belongs to the platform. */
+export interface HotWalletAsset {
+  token: string; chain: string; family: string | null; network: string | null
+  onChain: number; userLiability: number; pendingOut: number; buffer: number
+  available: number; destinationSet: boolean; supported: boolean
+  /** The chain's gas coin (BNB, ETH, POL, AVAX) rather than a token. */
+  isNative: boolean
+  /** Gas coins only: paid orders still to deliver, and this withdrawal's own network fee. */
+  openOrders: number; feeReserve: number
+  /** The balance could not be read, so the zeros mean unknown. */
+  readFailed: boolean
+}
+
 export type AdminNotifCategory = 'KYC' | 'TRADE' | 'GAS' | 'DISPUTE' | 'CTM' | 'SYSTEM' | 'DEPOSIT' | 'WITHDRAWAL'
 
 export interface AdminNotif {
@@ -3029,6 +3042,7 @@ export const adminApi = {
     apiRequest<{
       entries: Array<{
         id: string; chain: string
+        nativeAmount: string; nativeSymbol: string
         tokenSymbol: string | null; tokenAmount: string | null; usdAmount: string
         txHash: string | null; fromAddress: string | null; toAddress: string | null
         notes: string | null; createdAt: string
@@ -3039,23 +3053,24 @@ export const adminApi = {
   getWithdrawConfig: () =>
     apiRequest<{
       destinations: { evm: string | null; tron: string | null; aptos: string | null }
-      withdrawable: Array<{
-        token: string; chain: string; family: string | null; network: string | null
-        onChain: number; userLiability: number; pendingOut: number; buffer: number
-        available: number; destinationSet: boolean; supported: boolean
-      }>
+      withdrawable: HotWalletAsset[]
+      native: HotWalletAsset[]
     }>('/admin/platform-revenue/withdraw-config'),
   setWithdrawDestination: (data: { family: 'evm' | 'tron' | 'aptos'; address: string }) =>
     apiRequest<{ family: string; address: string }>(
       '/admin/platform-revenue/withdraw-destination',
       { method: 'PUT', body: JSON.stringify(data) },
     ),
-  withdrawRevenue: (data: { tokenSymbol: string; chain: string; amount?: number }) =>
+  // The server wants a new 2FA code on every call, so the form collects it up front.
+  withdrawRevenue: ({ totpCode, requestId, ...data }: { tokenSymbol: string; chain: string; native: boolean; amount?: number; totpCode: string; requestId: string }) =>
     apiRequest<{
       txHash: string; destination: string; hotWalletAddress: string
       tokenSymbol: string; chain: string; amount: number
       hotWalletBalanceBefore: number; remainingAvailable: number
-    }>('/admin/platform-revenue/withdraw', { method: 'POST', body: JSON.stringify(data) }),
+      /** false = sent, but the network has not confirmed it yet */
+      confirmed: boolean
+    }>('/admin/platform-revenue/withdraw', { method: 'POST', // The request id stops a second send from the same form after a dropped connection.
+      headers: { 'X-TOTP-Code': totpCode, 'X-Idempotency-Key': requestId }, body: JSON.stringify(data) }),
 
   // Ratings
   getAdminRatings: (params?: Record<string, string | number | undefined>) =>

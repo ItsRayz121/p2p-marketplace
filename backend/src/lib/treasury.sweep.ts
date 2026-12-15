@@ -7,43 +7,20 @@
  *     BEFORE calling this function.
  *   - Sends are serialized through the per-chain hot-wallet lock so a payout can
  *     never collide on a nonce with an in-flight gas delivery from the same wallet.
- *   - EVM payouts wait for the receipt and assert success before returning.
+ *   - EVM payouts return once broadcast; `confirmation` resolves when the receipt arrives.
  *   - Private key bytes are zeroed immediately after signing.
  *   - TRON payout is not automated — throws a clear error (sweep TRC20 manually).
  */
 
-import { createWalletClient, createPublicClient, http, parseUnits, type Chain } from 'viem'
-import { privateKeyToAccount } from 'viem/accounts'
-import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from 'viem/chains'
 import { env } from './env'
-import {
-  decryptGasSeed,
-  deriveEvmPrivateKeyHex,
-  getEvmHotWalletAddress,
-  HOT_WALLET_INDEX,
-} from './gas/gasWalletService'
+import { decryptGasSeed, getEvmHotWalletAddress } from './gas/gasWalletService'
 import { getAptosHotWalletAddress } from './gas/aptosWalletService'
 import { getHotWalletTokenBalance } from './gas/gas.tokenBalance'
-import { resolveTokenContract, chainFamily } from './gas/gas.revenue'
+import { resolveTokenContract, chainFamily, type WithdrawableResult } from './gas/gas.revenue'
+import { EVM_PAYOUT, sendEvmPayout, toBaseUnits } from './gas/evmPayout'
+import { formatUnits } from 'viem'
 import { withHotWalletLock } from './hotWalletLock'
-import { getTransactionCount } from './evmRpc'
 import { logger as log } from './logger'
-
-// GasChain enum value → viem chain + RPC (mirrors the proven delivery config).
-const EVM_PAYOUT: Record<string, { chain: Chain; rpc: string }> = {
-  BSC:  { chain: bsc,       rpc: env.BSC_RPC_URL },
-  ETH:  { chain: mainnet,   rpc: env.ETHEREUM_RPC_URL },
-  BASE: { chain: base,      rpc: env.BASE_RPC_URL },
-  ARB:  { chain: arbitrum,  rpc: env.ARBITRUM_RPC_URL },
-  OP:   { chain: optimism,  rpc: env.OPTIMISM_RPC_URL },
-  MATIC:{ chain: polygon,   rpc: env.POLYGON_RPC_URL },
-  AVAX: { chain: avalanche, rpc: env.AVALANCHE_RPC_URL },
-}
-
-const ERC20_ABI = [
-  { name: 'balanceOf', type: 'function' as const, inputs: [{ name: 'account', type: 'address' }], outputs: [{ name: '', type: 'uint256' }], stateMutability: 'view' },
-  { name: 'transfer',  type: 'function' as const, inputs: [{ name: 'to', type: 'address' }, { name: 'amount', type: 'uint256' }], outputs: [{ name: '', type: 'bool' }], stateMutability: 'nonpayable' },
-] as const
 
 export interface PayoutResult {
   txHash: string
@@ -53,53 +30,36 @@ export interface PayoutResult {
   chain: string
   amount: number
   hotWalletBalanceBefore: number
+  /** Resolves true once mined successfully, false on revert. Rejects if the chain never answers. */
+  confirmation: Promise<boolean>
 }
+
+/** Called with the tx hash before an EVM broadcast (Aptos: right after submit). */
+export type OnPayoutSigned = (txHash: string, amount: number) => Promise<void>
 
 async function withdrawEvm(
   chain: string,
-  tokenSymbol: string,
+  symbol: string,
   amount: number,
-  destination: `0x${string}`,
-  contract: `0x${string}`,
-  decimals: number,
+  keep: number,
+  destination: string,
+  token: { contract: `0x${string}`; decimals: number } | null,
+  onSigned: OnPayoutSigned,
 ): Promise<PayoutResult> {
-  const m = EVM_PAYOUT[chain.toUpperCase()]
-  if (!m) throw new Error(`Withdrawal not supported for EVM chain "${chain}".`)
-  if (!m.rpc) throw new Error(`No RPC URL configured for ${chain}. Set the corresponding *_RPC_URL env var.`)
-
-  const seed = decryptGasSeed()
-  try {
-    const privateKey = deriveEvmPrivateKeyHex(seed, HOT_WALLET_INDEX)
-    const account    = privateKeyToAccount(privateKey)
-    const hotWalletAddress = account.address
-
-    const publicClient = createPublicClient({ chain: m.chain, transport: http(m.rpc) })
-    const rawBalance = await publicClient.readContract({
-      address: contract, abi: ERC20_ABI, functionName: 'balanceOf', args: [account.address],
-    })
-    const hotWalletBalanceBefore = Number(rawBalance) / Math.pow(10, decimals)
-    if (hotWalletBalanceBefore < amount) {
-      throw new Error(`Hot wallet on-chain ${tokenSymbol} balance (${hotWalletBalanceBefore.toFixed(6)}) is below the withdrawal amount (${amount.toFixed(6)}).`)
-    }
-
-    const walletClient = createWalletClient({ chain: m.chain, transport: http(m.rpc), account })
-
-    // Serialize against deliveries from the same hot wallet (nonce safety).
-    const txHash = await withHotWalletLock(chain.toUpperCase(), async () => {
-      const nonce = await getTransactionCount(m.rpc, chain.toUpperCase(), account.address, 'pending')
-      const hash = await walletClient.writeContract({
-        address: contract, abi: ERC20_ABI, functionName: 'transfer',
-        args: [destination, parseUnits(String(amount), decimals)], nonce,
-      })
-      const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 180_000 })
-      if (receipt.status !== 'success') throw new Error(`Withdrawal transaction reverted on-chain (tx ${hash}).`)
-      return hash
-    })
-
-    log.info({ txHash, tokenSymbol, chain, amount, destination, hotWalletAddress }, 'treasury.sweep: external withdrawal confirmed')
-    return { txHash, destination, hotWalletAddress, tokenSymbol, chain: chain.toUpperCase(), amount, hotWalletBalanceBefore }
-  } finally {
-    seed.fill(0)
+  const decimals = token?.decimals ?? 18
+  const sent = await sendEvmPayout({
+    chain,
+    destination: destination as `0x${string}`,
+    ...(token ? { token } : {}),
+    amount: toBaseUnits(amount, decimals),
+    keep: toBaseUnits(keep, decimals),
+    onSigned: (hash, units) => onSigned(hash, Number(formatUnits(units, decimals))),
+  })
+  return {
+    txHash: sent.txHash, destination, hotWalletAddress: sent.hotWalletAddress, tokenSymbol: symbol,
+    chain: chain.toUpperCase(), amount: Number(formatUnits(sent.amount, decimals)),
+    hotWalletBalanceBefore: Number(formatUnits(sent.balanceBefore, decimals)),
+    confirmation: sent.confirmation,
   }
 }
 
@@ -109,6 +69,8 @@ async function withdrawAptos(
   destination: string,
   contract: string,
   decimals: number,
+  keep: number,
+  onSigned: OnPayoutSigned,
 ): Promise<PayoutResult> {
   const { Aptos, AptosConfig, Account, Ed25519PrivateKey } = await import('@aptos-labs/ts-sdk')
   const { deriveAptosPrivateKeyForDelivery } = await import('./gas/aptosWalletService')
@@ -116,20 +78,20 @@ async function withdrawAptos(
   const owner = getAptosHotWalletAddress()
   if (!owner) throw new Error('Aptos hot wallet not configured.')
 
-  const { balance: hotWalletBalanceBefore } = await getHotWalletTokenBalance('APT', contract, owner, decimals)
-  if (hotWalletBalanceBefore < amount) {
-    throw new Error(`Aptos hot wallet ${tokenSymbol} balance (${hotWalletBalanceBefore.toFixed(6)}) is below the withdrawal amount (${amount.toFixed(6)}).`)
-  }
-
-  const scaled = BigInt(Math.round(Number(amount.toFixed(decimals)) * 10 ** decimals))
-  if (scaled <= 0n) throw new Error('Aptos withdrawal amount resolves to zero base units.')
-
   const config = new AptosConfig({
     fullnode: env.APTOS_FULLNODE_URL,
     indexer:  env.APTOS_INDEXER_URL,
     ...(env.APTOS_API_KEY ? { clientConfig: { API_KEY: env.APTOS_API_KEY } } : {}),
   })
   const aptos = new Aptos(config)
+
+  // Same lock as Aptos deliveries, user withdrawals and sweeps (sequence numbers). The balance is
+  // re-read inside it, so two admins cannot both spend the same headroom.
+  return withHotWalletLock('aptos', async () => {
+  const { balance: hotWalletBalanceBefore } = await getHotWalletTokenBalance('APT', contract, owner, decimals)
+  const sendAmount = Math.min(amount, hotWalletBalanceBefore - keep)
+  const scaled = BigInt(Math.floor(Number(Math.max(0, sendAmount).toFixed(decimals)) * 10 ** decimals))
+  if (scaled <= 0n) throw new Error('Nothing is left to withdraw on Aptos after user funds.')
 
   const seed = decryptGasSeed()
   let privKey: Buffer | null = null
@@ -145,45 +107,54 @@ async function withdrawAptos(
       },
     })
     const pending = await aptos.signAndSubmitTransaction({ signer: account, transaction: txn })
+    // Already submitted: a failed audit write must not make a sent withdrawal look failed.
+    await onSigned(pending.hash, sendAmount).catch((err) => log.error({ err, txHash: pending.hash }, 'treasury.sweep: Aptos withdrawal sent, audit write failed'))
     await aptos.waitForTransaction({ transactionHash: pending.hash })
-    log.info({ txHash: pending.hash, tokenSymbol, amount, destination }, 'treasury.sweep: Aptos external withdrawal confirmed')
-    return { txHash: pending.hash, destination, hotWalletAddress: owner, tokenSymbol, chain: 'APT', amount, hotWalletBalanceBefore }
+    log.info({ txHash: pending.hash, tokenSymbol, amount: sendAmount, destination }, 'treasury.sweep: Aptos external withdrawal confirmed')
+    return { txHash: pending.hash, destination, hotWalletAddress: owner, tokenSymbol, chain: 'APT', amount: sendAmount, hotWalletBalanceBefore, confirmation: Promise.resolve(true) }
   } finally {
     seed.fill(0)
     if (privKey) privKey.fill(0)
   }
+  })
+}
+
+/** Amount that must stay in the wallet. The network fee is worked out again at send time. */
+function keepBack(w: WithdrawableResult): number {
+  return w.userLiability + w.pendingOut + w.buffer + w.openOrders
 }
 
 /**
- * Withdraw `amount` of `tokenSymbol` from the hot wallet to `destination`
- * (external wallet) on `chain` (GasChain enum value). Caller must have already
- * verified `amount` is within the safe-withdrawable headroom.
+ * Send `amount` of `w.token` from the hot wallet to `destination` (external wallet). `w` comes
+ * from getWithdrawable / getNativeWithdrawable and the caller has capped `amount` at `w.available`.
  */
-export async function withdrawHotWalletToken(
-  tokenSymbol: string,
-  chain: string,
+export async function withdrawFromHotWallet(
+  w: WithdrawableResult,
   amount: number,
   destination: string,
+  onSigned: OnPayoutSigned,
 ): Promise<PayoutResult> {
+  const { chain, token } = w
+  if (w.isNative) {
+    if (!EVM_PAYOUT[chain]) throw new Error(`Withdrawal not supported for chain "${chain}".`)
+    return withdrawEvm(chain, token, amount, keepBack(w), destination, null, onSigned)
+  }
+
   const family = chainFamily(chain)
   if (family === 'tron') {
     throw new Error('TRON withdrawal is not automated. Sweep TRC20 manually from the hot wallet using your wallet app.')
   }
-  if (!family) {
-    throw new Error(`Withdrawal not supported for chain "${chain}".`)
-  }
+  if (!family) throw new Error(`Withdrawal not supported for chain "${chain}".`)
 
-  const contract = await resolveTokenContract(chain, tokenSymbol)
-  if (!contract) throw new Error(`No on-chain contract found for ${tokenSymbol} on ${chain}.`)
+  const contract = await resolveTokenContract(chain, token)
+  if (!contract) throw new Error(`No on-chain contract found for ${token} on ${chain}.`)
 
   const owner = family === 'aptos' ? getAptosHotWalletAddress() : getEvmHotWalletAddress()
   if (!owner) throw new Error(`Hot wallet address unavailable for ${chain}.`)
 
   // Authoritative decimals from the live token read (same source delivery uses).
-  const { decimals } = await getHotWalletTokenBalance(chain.toUpperCase(), contract, owner)
+  const { decimals } = await getHotWalletTokenBalance(chain, contract, owner)
 
-  if (family === 'aptos') {
-    return withdrawAptos(tokenSymbol.toUpperCase(), amount, destination, contract, decimals)
-  }
-  return withdrawEvm(chain, tokenSymbol.toUpperCase(), amount, destination as `0x${string}`, contract as `0x${string}`, decimals)
+  if (family === 'aptos') return withdrawAptos(token, amount, destination, contract, decimals, keepBack(w), onSigned)
+  return withdrawEvm(chain, token, amount, keepBack(w), destination, { contract: contract as `0x${string}`, decimals }, onSigned)
 }

@@ -9,7 +9,7 @@ vi.mock('../../lib/redis', () => ({ redis: { get: (...a: unknown[]) => redisGet(
 vi.mock('../../lib/jwt', () => ({ verifyAccessToken: vi.fn(), verifyAppealToken: vi.fn() }))
 vi.mock('otplib', () => ({ verify: vi.fn(async () => ({ valid: true })) }))
 
-import { requireAdminStepUp } from '../auth.middleware'
+import { requireAdminStepUp, requireFreshTotp } from '../auth.middleware'
 
 const req = (headers: Record<string, string> = {}) =>
   ({ user: { id: 'a1', email: 'a@x', role: 'super_admin' }, headers }) as unknown as FastifyRequest
@@ -41,5 +41,31 @@ describe('requireAdminStepUp', () => {
     redisGet.mockResolvedValue(null)
     await expect(requireAdminStepUp(req({ 'x-totp-code': '123456' }), reply)).resolves.toBeUndefined()
     expect(redisSet).toHaveBeenCalledWith('totp:stepup:a1', '1', 'EX', 300)
+  })
+})
+
+describe('requireFreshTotp (hot wallet withdrawals)', () => {
+  beforeEach(() => { findUnique.mockReset(); redisGet.mockReset(); redisSet.mockReset(); delete process.env.ADMIN_2FA_OPTIONAL })
+  afterEach(() => { delete process.env.ADMIN_2FA_OPTIONAL })
+
+  it('refuses an admin without 2FA even when ADMIN_2FA_OPTIONAL=true', async () => {
+    process.env.ADMIN_2FA_OPTIONAL = 'true'
+    findUnique.mockResolvedValue({ twoFaEnabled: false, twoFaSecret: null })
+    await expect(requireFreshTotp(req({ 'x-totp-code': '123456' }), reply)).rejects.toMatchObject({ code: 'TWO_FA_SETUP_REQUIRED' })
+  })
+
+  it('asks for a code even inside the grace window', async () => {
+    findUnique.mockResolvedValue({ twoFaEnabled: true, twoFaSecret: 'S' })
+    redisGet.mockResolvedValue('1')
+    await expect(requireFreshTotp(req(), reply)).rejects.toMatchObject({ code: 'TOTP_REQUIRED' })
+  })
+
+  it('lets only one of two racing requests use a code, and opens no grace window', async () => {
+    findUnique.mockResolvedValue({ twoFaEnabled: true, twoFaSecret: 'S' })
+    redisGet.mockResolvedValue(null)
+    redisSet.mockResolvedValueOnce('OK').mockResolvedValueOnce(null)
+    const results = await Promise.allSettled([1, 2].map(() => requireFreshTotp(req({ 'x-totp-code': '123456' }), reply)))
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    expect(redisSet).not.toHaveBeenCalledWith('totp:stepup:a1', '1', 'EX', 300)
   })
 })

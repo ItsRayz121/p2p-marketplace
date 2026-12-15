@@ -1,6 +1,6 @@
 'use client'
-import { useState, useCallback } from 'react'
-import { adminApi } from '@/lib/api'
+import { useState, useCallback, type FormEvent } from 'react'
+import { adminApi, ApiError, type HotWalletAsset } from '@/lib/api'
 import { fmtDate } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { useAuthStore } from '@/store/auth.store'
@@ -10,6 +10,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
+import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,23 +27,10 @@ interface RevenueSummary {
 
 type WithdrawFamily = 'evm' | 'tron' | 'aptos'
 
-interface WithdrawableRow {
-  token: string
-  chain: string
-  family: string | null
-  network: string | null
-  onChain: number
-  userLiability: number
-  pendingOut: number
-  buffer: number
-  available: number
-  destinationSet: boolean
-  supported: boolean
-}
-
 interface WithdrawConfig {
   destinations: { evm: string | null; tron: string | null; aptos: string | null }
-  withdrawable: WithdrawableRow[]
+  withdrawable: HotWalletAsset[]
+  native: HotWalletAsset[]
 }
 
 interface FeeEntry {
@@ -60,6 +48,8 @@ interface FeeEntry {
 interface SweepEntry {
   id: string
   chain: string
+  nativeAmount: string
+  nativeSymbol: string
   tokenSymbol: string | null
   tokenAmount: string | null
   usdAmount: string
@@ -79,6 +69,7 @@ interface WithdrawResult {
   amount: number
   hotWalletBalanceBefore: number
   remainingAvailable: number
+  confirmed: boolean
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -90,6 +81,8 @@ const CHAIN_EXPLORER_TX: Record<string, string> = {
   ARB:  'https://arbiscan.io/tx/',
   OP:   'https://optimistic.etherscan.io/tx/',
   MATIC:'https://polygonscan.com/tx/',
+  AVAX: 'https://snowtrace.io/tx/',
+  OPBNB:'https://opbnbscan.com/tx/',
   TRON: 'https://tronscan.org/#/transaction/',
   APT:  'https://explorer.aptoslabs.com/txn/',
 }
@@ -97,11 +90,11 @@ const CHAIN_EXPLORER_TX: Record<string, string> = {
 const CHAIN_LABEL: Record<string, string> = {
   BSC: 'BNB Chain (BEP20)', ETH: 'Ethereum (ERC20)', BASE: 'Base',
   ARB: 'Arbitrum', OP: 'Optimism', MATIC: 'Polygon', TRON: 'TRON (TRC20)',
-  APT: 'Aptos',
+  APT: 'Aptos', AVAX: 'Avalanche', OPBNB: 'opBNB',
 }
 
 const FAMILY_LABEL: Record<WithdrawFamily, string> = {
-  evm: 'EVM (BNB Chain, Ethereum, Base, Arbitrum, Optimism, Polygon)',
+  evm: 'EVM (BNB Chain, opBNB, Ethereum, Base, Arbitrum, Optimism, Polygon, Avalanche)',
   tron: 'TRON (TRC20)',
   aptos: 'Aptos',
 }
@@ -122,6 +115,17 @@ function fmtUsd(n: string | number | null): string {
   if (n === null || n === undefined) return '—'
   const v = Number(n)
   return isNaN(v) ? '—' : `$${v.toFixed(2)}`
+}
+
+/** Rounds down, so "withdraw all" never shows more than is there. */
+function fmtDown(n: number): string {
+  return fmtAmount(Math.floor(n * 1e6) / 1e6)
+}
+
+function networkName(a: Pick<HotWalletAsset, 'chain' | 'isNative'>): string {
+  const label = CHAIN_LABEL[a.chain] ?? a.chain
+  // "(BEP20)" describes a token standard; it means nothing for the gas coin.
+  return a.isNative ? label.replace(/ \(.*\)$/, '') : label
 }
 
 function extractWithdrawalId(key: string | null): string | null {
@@ -286,70 +290,130 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
 
 // ─── Withdraw Confirm Modal ────────────────────────────────────────────────────
 
-interface WithdrawModalProps {
-  row: WithdrawableRow
-  destination: string | null
-  onConfirm: (amount: number) => void
-  onClose: () => void
-  busy: boolean
+function AmountRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-border pt-2 font-semibold text-text-primary' : 'text-text-secondary'}`}>
+      <dt className={strong ? '' : 'text-text-muted'}>{label}</dt>
+      <dd className="font-mono text-right">{value}</dd>
+    </div>
+  )
 }
 
-function WithdrawModal({ row, destination, onConfirm, onClose, busy }: WithdrawModalProps) {
-  const [customAmount, setCustomAmount] = useState<string>('')
-  const [mode, setMode] = useState<'all' | 'custom'>('all')
+// 5xx answers that come from the withdrawal itself, so the outcome is known.
+const ANSWERED = new Set(['BALANCE_UNAVAILABLE', 'BROADCAST_FAILED', 'TX_REVERTED'])
 
-  const amount = mode === 'all' ? row.available : (parseFloat(customAmount) || 0)
-  const valid  = amount > 0 && amount <= row.available && !!destination
+function WithdrawModal({ row, destination, onSent, onClose }: {
+  row: HotWalletAsset
+  destination: string
+  onSent: (result: WithdrawResult) => void
+  onClose: () => void
+}) {
+  const [mode, setMode]     = useState<'all' | 'custom'>('all')
+  const [custom, setCustom] = useState('')
+  const [code, setCode]     = useState('')
+  const [busy, setBusy]     = useState(false)
+  const [error, setError]   = useState<string | null>(null)
+  // One id per opened form. After an unknown outcome the form stays locked: reopen it to start over.
+  const [requestId] = useState(() => crypto.randomUUID())
+  const [locked, setLocked] = useState(false)
+
+  const customAmount = Number(custom)
+  const tooMuch = mode === 'custom' && customAmount > row.available
+  const amountOk = mode === 'all' || (customAmount > 0 && !tooMuch)
+  const label = mode === 'all' ? `${fmtDown(row.available)} ${row.token}` : customAmount > 0 ? `${custom} ${row.token}` : row.token
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (busy || locked || !amountOk || code.length !== 6) return
+    setBusy(true)
+    setError(null)
+    try {
+      onSent(await adminApi.withdrawRevenue({
+        tokenSymbol: row.token, chain: row.chain, native: row.isNative, totpCode: code, requestId,
+        // Leaving the amount out means "everything available", worked out again by the server.
+        ...(mode === 'custom' ? { amount: customAmount } : {}),
+      }))
+    } catch (err) {
+      // No answer, or one from a gateway in between: the money may have gone out.
+      const unknown = !(err instanceof ApiError) || !err.status || (err.status >= 500 && !ANSWERED.has(err.code))
+      if (unknown || (err instanceof ApiError && err.code === 'ALREADY_SUBMITTED')) setLocked(true)
+      setError(unknown
+        ? 'The connection dropped, so this may have been sent. Check your wallet and the Audit Log before starting a new withdrawal.'
+        : err.message)
+      setCode('') // each code works once
+      setBusy(false)
+    }
+  }
 
   return (
-    <Modal isOpen onClose={onClose} title="Withdraw Platform Revenue to External Wallet">
-      <div className="space-y-4 text-sm">
-        <div className="bg-amber-500/10 border border-amber-500/30 rounded p-3 text-amber-700 dark:text-amber-300 text-xs space-y-1">
-          <p className="font-semibold">Safety notice</p>
-          <p>This sends funds <strong>on-chain</strong> from the hot wallet to your external wallet. The transaction cannot be reversed.</p>
-          <p>The amount is capped at <strong>platform-owned funds only</strong> — on-chain balance minus what is owed to users and minus pending user withdrawals. User funds can never be withdrawn here.</p>
+    <Modal isOpen onClose={busy ? () => {} : onClose} title={`Withdraw ${row.token} from ${networkName(row)}`}>
+      <form onSubmit={submit} className="space-y-4 text-sm">
+        <dl className="space-y-1.5 text-xs">
+          <AmountRow label="In the hot wallet" value={fmtAmount(row.onChain)} />
+          {row.userLiability > 0 && <AmountRow label="Owed to users" value={`−${fmtAmount(row.userLiability)}`} />}
+          {row.pendingOut > 0 && <AmountRow label="Pending user withdrawals" value={`−${fmtAmount(row.pendingOut)}`} />}
+          {row.openOrders > 0 && <AmountRow label="Open gas orders" value={`−${fmtAmount(row.openOrders)}`} />}
+          {row.buffer > 0 && <AmountRow label={row.isNative ? 'Kept for user withdrawal fees' : 'Safety reserve'} value={`−${fmtAmount(row.buffer)}`} />}
+          {row.feeReserve > 0 && <AmountRow label="Network fee (maximum)" value={`−${fmtAmount(row.feeReserve)}`} />}
+          <AmountRow strong label="Available" value={`${fmtDown(row.available)} ${row.token}`} />
+        </dl>
+
+        <div>
+          <p className="text-xs text-text-muted mb-1">Sends to</p>
+          <p className="font-mono text-xs break-all text-text-primary">{destination}</p>
+          <p className="text-xs text-text-muted mt-1">Compare the whole address with your wallet. This can&apos;t be reversed.</p>
         </div>
 
-        <div className="bg-surface border border-border rounded p-3 space-y-2 text-xs font-mono">
-          <div className="flex justify-between"><span className="text-text-muted">Token</span><span className="text-emerald-600 dark:text-emerald-400">{row.token}</span></div>
-          <div className="flex justify-between"><span className="text-text-muted">Network</span><span className="text-primary">{CHAIN_LABEL[row.chain] ?? row.chain}</span></div>
-          <div className="flex justify-between"><span className="text-text-muted">On-chain balance</span><span className="text-text-secondary">{fmtAmount(row.onChain)}</span></div>
-          <div className="flex justify-between"><span className="text-text-muted">Owed to users</span><span className="text-text-secondary">−{fmtAmount(row.userLiability)}</span></div>
-          <div className="flex justify-between"><span className="text-text-muted">Pending withdrawals</span><span className="text-text-secondary">−{fmtAmount(row.pendingOut)}</span></div>
-          {row.buffer > 0 && <div className="flex justify-between"><span className="text-text-muted">Safety reserve</span><span className="text-text-secondary">−{fmtAmount(row.buffer)}</span></div>}
-          <div className="flex justify-between border-t border-border pt-1"><span className="text-text-muted">Available to withdraw</span><span className="text-text-primary font-semibold">{fmtAmount(row.available)} {row.token}</span></div>
-          <div className="flex justify-between"><span className="text-text-muted">Destination</span><span className="text-text-secondary break-all">{destination ?? '— not set —'}</span></div>
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={mode === 'all'} onChange={() => setMode('all')} className="accent-emerald-600" />
-            <span>Withdraw all available — <strong>{fmtAmount(row.available)} {row.token}</strong></span>
+        <fieldset disabled={busy} className="space-y-1">
+          <legend className="text-xs text-text-muted mb-1">Amount</legend>
+          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+            <input type="radio" name="withdraw-mode" checked={mode === 'all'} onChange={() => setMode('all')} className="accent-emerald-600" />
+            <span>All available</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input type="radio" checked={mode === 'custom'} onChange={() => setMode('custom')} className="accent-emerald-600" />
-            <span>Custom amount</span>
+          <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+            <input type="radio" name="withdraw-mode" checked={mode === 'custom'} onChange={() => setMode('custom')} className="accent-emerald-600" />
+            <span>Other amount</span>
           </label>
           {mode === 'custom' && (
-            <div className="ml-6 flex items-center gap-2">
+            <div className="ml-6">
               <input
-                type="number" min="0" max={row.available} step="0.000001"
-                value={customAmount} onChange={e => setCustomAmount(e.target.value)}
-                placeholder="0.000000"
-                className="bg-surface border border-border rounded px-2 py-1 text-text-primary w-36 text-sm"
+                type="text" inputMode="decimal" autoComplete="off" aria-label={`Amount in ${row.token}`}
+                aria-invalid={tooMuch} aria-describedby="withdraw-amount-help"
+                value={custom} onChange={e => { if (/^\d*\.?\d*$/.test(e.target.value)) setCustom(e.target.value) }}
+                placeholder="0.00"
+                className="bg-surface border border-border rounded px-3 min-h-[44px] w-full text-text-primary text-base font-mono"
               />
-              <span className="text-text-muted text-xs">{row.token} (max {fmtAmount(row.available)})</span>
+              <p id="withdraw-amount-help" className={`text-xs mt-1 ${tooMuch ? 'text-red-600 dark:text-red-400' : 'text-text-muted'}`}>
+                {tooMuch ? `Only ${fmtDown(row.available)} ${row.token} is available.` : `Up to ${fmtDown(row.available)} ${row.token}`}
+              </p>
             </div>
           )}
+        </fieldset>
+
+        {row.isNative && (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            Customers&apos; {networkName(row)} gas orders are paid from this balance. If it runs out, new orders there can&apos;t be delivered.
+          </p>
+        )}
+
+        <div>
+          <label htmlFor="withdraw-totp" className="block text-xs text-text-muted mb-1">2FA code from your authenticator app</label>
+          <input
+            id="withdraw-totp" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} disabled={busy}
+            value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))}
+            className="bg-surface border border-border rounded px-3 min-h-[44px] w-full text-text-primary text-base font-mono tracking-widest"
+          />
         </div>
 
-        <div className="flex gap-3 pt-2">
-          <Button variant="primary" onClick={() => valid && onConfirm(amount)} disabled={!valid || busy} className="flex-1">
-            {busy ? 'Sending on-chain…' : `Confirm Withdraw ${fmtAmount(amount)} ${row.token}`}
+        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+
+        <div className="flex gap-3">
+          <Button type="submit" variant="primary" disabled={busy || locked || !amountOk || code.length !== 6} className="flex-1">
+            {busy ? 'Sending…' : `Withdraw ${label}`}
           </Button>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancel</Button>
         </div>
-      </div>
+      </form>
     </Modal>
   )
 }
@@ -378,10 +442,8 @@ export default function PlatformRevenuePage() {
   const [sweepPagination, setSweepPagination] = useState({ total: 0, pages: 1, page: 1 })
   const [sweepPage, setSweepPage]         = useState(1)
 
-  const [withdrawModal, setWithdrawModal] = useState<WithdrawableRow | null>(null)
-  const [withdrawing, setWithdrawing]     = useState(false)
+  const [withdrawModal, setWithdrawModal] = useState<HotWalletAsset | null>(null)
   const [withdrawResult, setWithdrawResult] = useState<WithdrawResult | null>(null)
-  const [withdrawError, setWithdrawError] = useState<string | null>(null)
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -421,29 +483,18 @@ export default function PlatformRevenuePage() {
   }, [sweepPage])
 
   usePolling(fetchSummary,        30_000, true)
-  usePolling(fetchWithdrawConfig, 30_000, true)
+  usePolling(fetchWithdrawConfig, 60_000, true)
   usePolling(fetchFees,           30_000, true)
   usePolling(fetchSweepHistory,   30_000, true)
 
-  async function doWithdraw(row: WithdrawableRow, amount: number) {
-    setWithdrawing(true)
-    setWithdrawError(null)
-    setWithdrawResult(null)
-    try {
-      const res = await adminApi.withdrawRevenue({ tokenSymbol: row.token, chain: row.chain, amount })
-      setWithdrawResult(res)
-      setWithdrawModal(null)
-      void fetchWithdrawConfig()
-      void fetchSweepHistory()
-    } catch (e) {
-      setWithdrawError(e instanceof Error ? e.message : 'Withdrawal failed')
-      setWithdrawModal(null)
-    } finally {
-      setWithdrawing(false)
-    }
+  function onWithdrawSent(result: WithdrawResult) {
+    setWithdrawResult(result)
+    setWithdrawModal(null)
+    void fetchWithdrawConfig()
+    void fetchSweepHistory()
   }
 
-  function destinationFor(row: WithdrawableRow): string | null {
+  function destinationFor(row: HotWalletAsset): string | null {
     if (!wConfig) return null
     const fam = row.family
     if (fam === 'evm' || fam === 'tron' || fam === 'aptos') return wConfig.destinations[fam] ?? null
@@ -454,7 +505,7 @@ export default function PlatformRevenuePage() {
   if (summaryError && !summary)  return <ErrorState title={summaryError} onRetry={fetchSummary} />
 
   const s = summary!
-  const withdrawable = wConfig?.withdrawable ?? []
+  const assets = [...(wConfig?.native ?? []), ...(wConfig?.withdrawable ?? [])]
 
   return (
     <div className="p-6 max-w-7xl mx-auto space-y-8">
@@ -467,7 +518,7 @@ export default function PlatformRevenuePage() {
       {/* Withdraw result banner */}
       {withdrawResult && (
         <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-4 text-sm">
-          <p className="font-semibold text-emerald-700 dark:text-emerald-300 mb-2">Withdrawal confirmed on-chain ✓</p>
+          <p className="font-semibold text-emerald-700 dark:text-emerald-300 mb-2">{withdrawResult.confirmed ? 'Withdrawal confirmed' : 'Withdrawal sent, waiting for the network to confirm it'}</p>
           <div className="grid grid-cols-2 gap-x-8 gap-y-1 text-xs font-mono text-text-secondary">
             <span className="text-text-muted">Amount</span>
             <span>{fmtAmount(withdrawResult.amount)} {withdrawResult.tokenSymbol} on {CHAIN_LABEL[withdrawResult.chain] ?? withdrawResult.chain}</span>
@@ -488,15 +539,6 @@ export default function PlatformRevenuePage() {
         </div>
       )}
 
-      {/* Withdraw error banner */}
-      {withdrawError && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-sm text-red-700 dark:text-red-300">
-          <p className="font-semibold mb-1">Withdrawal failed</p>
-          <p className="text-xs">{withdrawError}</p>
-          <button onClick={() => setWithdrawError(null)} className="mt-2 text-xs text-text-muted hover:text-text-primary">Dismiss</button>
-        </div>
-      )}
-
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard label="Withdrawal Fees (All Time)" primary={`${fmtAmount(s.allTime.totalTokenFees)} USDT`} sub={`${fmtUsd(s.allTime.totalUsdFees)} · ${s.allTime.count} fee${s.allTime.count !== 1 ? 's' : ''}`} />
@@ -513,62 +555,39 @@ export default function PlatformRevenuePage() {
       {/* Withdraw to external wallet */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
         <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">
-          Withdraw Platform Revenue to External Wallet
+          Withdraw from Hot Wallet
           <Hint kind="info" className="ml-1.5" title="How withdrawing works">
-            <p>The hot wallet holds both user balances and platform revenue. <strong>Available</strong> = on-chain balance − funds owed to users − pending user withdrawals, so only platform-owned funds can be withdrawn.</p>
-            <p><strong>Withdraw →</strong> sends that amount on-chain to the destination above and records it only after on-chain confirmation.</p>
-            <p>TRON (TRC20) and other non-EVM/Aptos networks are withdrawn manually for now.</p>
+            <p>The hot wallet holds user balances as well as platform money. <strong>Available</strong> is what is left after user funds, pending user withdrawals, open gas orders and the network fee.</p>
+            <p>Only a super-admin can withdraw, with a new 2FA code every time. Money only goes to the saved destination above.</p>
+            <p>TRON, Solana, TON and Sui are withdrawn manually for now.</p>
           </Hint>
         </h2>
         {!wConfig ? (
           <p className="text-sm text-text-muted">Loading balances…</p>
-        ) : withdrawable.length === 0 ? (
-          <p className="text-sm text-text-muted">No revenue recorded yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs text-text-muted border-b border-border">
-                  <th className="text-left py-2">Token</th>
-                  <th className="text-left py-2">Network</th>
-                  <th className="text-right py-2">On-chain</th>
-                  <th className="text-right py-2">Owed to users</th>
-                  <th className="text-right py-2 text-emerald-600 dark:text-emerald-400">Available</th>
-                  <th className="text-right py-2">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {withdrawable.map(row => {
-                  const dest = destinationFor(row)
-                  const canWithdraw = isSuperAdmin && row.supported && row.available > 0 && !!dest
-                  return (
-                    <tr key={`${row.token}:${row.chain}`} className="border-b border-border hover:bg-surface">
-                      <td className="py-2 font-mono text-emerald-600 dark:text-emerald-400">{row.token}</td>
-                      <td className="py-2 text-primary">{CHAIN_LABEL[row.chain] ?? row.chain}</td>
-                      <td className="py-2 text-right text-text-secondary font-mono">{fmtAmount(row.onChain)}</td>
-                      <td className="py-2 text-right text-text-muted font-mono">{fmtAmount(row.userLiability)}</td>
-                      <td className="py-2 text-right font-mono font-semibold text-text-primary">{fmtAmount(row.available)}</td>
-                      <td className="py-2 text-right">
-                        {canWithdraw ? (
-                          <button onClick={() => setWithdrawModal(row)} className="px-3 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white rounded transition-colors">
-                            Withdraw →
-                          </button>
-                        ) : !row.supported ? (
-                          <span className="text-xs text-amber-600 dark:text-amber-400">Manual</span>
-                        ) : !dest ? (
-                          <span className="text-xs text-amber-600 dark:text-amber-400">Set destination</span>
-                        ) : row.available <= 0 ? (
-                          <span className="text-xs text-text-muted">None</span>
-                        ) : (
-                          <span className="text-xs text-text-muted">Super-admin</span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ResponsiveTable
+            caption="Hot wallet balances"
+            breakpoint="lg"
+            rows={assets}
+            rowKey={row => `${row.isNative ? 'native' : 'token'}:${row.token}:${row.chain}`}
+            columns={[
+              { key: 'asset', header: 'Coin', primary: true, cell: row => <><span className="font-mono">{row.token}</span> <span className="text-text-muted">on {networkName(row)}</span></> },
+              { key: 'onChain', header: 'In wallet', align: 'right', cell: row => <span className="font-mono text-text-secondary">{row.readFailed ? '—' : fmtAmount(row.onChain)}</span> },
+              { key: 'held', header: 'Held back', align: 'right', cell: row => <span className="font-mono text-text-muted">{row.readFailed ? '—' : fmtAmount(Math.max(0, row.onChain - row.available))}</span> },
+              { key: 'available', header: 'Available', align: 'right', cell: row => <span className="font-mono font-semibold text-text-primary">{row.readFailed ? '—' : fmtDown(row.available)}</span> },
+              { key: 'action', header: <span className="sr-only">Action</span>, align: 'right', actions: true, cell: row => {
+                const note = !row.supported ? 'Manual'
+                  : row.readFailed ? "Couldn't read balance"
+                  : row.available <= 0 ? 'Nothing available'
+                  : !destinationFor(row) ? 'Set destination first'
+                  : !isSuperAdmin ? 'Super-admin only'
+                  : null
+                return note
+                  ? <span className="text-xs text-text-muted">{note}</span>
+                  : <Button variant="primary" size="sm" onClick={() => setWithdrawModal(row)} aria-label={`Withdraw ${row.token} from ${networkName(row)}`}>Withdraw</Button>
+              } },
+            ]}
+          />
         )}
       </div>
 
@@ -597,7 +616,7 @@ export default function PlatformRevenuePage() {
                       <tr key={e.id} className="border-b border-border hover:bg-surface">
                         <td className="py-2 text-text-muted whitespace-nowrap">{fmtDate(e.createdAt)}</td>
                         <td className="py-2 text-primary">{CHAIN_LABEL[e.chain] ?? e.chain}</td>
-                        <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{fmtAmount(e.tokenAmount)} {e.tokenSymbol}</td>
+                        <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{e.tokenSymbol ? `${fmtAmount(e.tokenAmount)} ${e.tokenSymbol}` : `${fmtAmount(Math.abs(Number(e.nativeAmount)))} ${e.nativeSymbol}`}</td>
                         <td className="py-2 pl-4">
                           {url ? (
                             <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-primary hover:underline">{e.txHash?.slice(0, 12)}…</a>
@@ -743,13 +762,12 @@ export default function PlatformRevenuePage() {
 
 
       {/* Withdraw confirmation modal */}
-      {withdrawModal && (
+      {withdrawModal && destinationFor(withdrawModal) && (
         <WithdrawModal
           row={withdrawModal}
-          destination={destinationFor(withdrawModal)}
-          onConfirm={amount => doWithdraw(withdrawModal, amount)}
+          destination={destinationFor(withdrawModal)!}
+          onSent={onWithdrawSent}
           onClose={() => setWithdrawModal(null)}
-          busy={withdrawing}
         />
       )}
     </div>

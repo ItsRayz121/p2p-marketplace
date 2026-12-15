@@ -23,7 +23,7 @@ import { getNativeUsdPrice } from './gas.balance'
 const NATIVE_SYMBOL: Record<string, string> = {
   TRON: 'TRX', BSC: 'BNB', ETH: 'ETH', ETHEREUM: 'ETH',
   BASE: 'ETH', ARB: 'ETH', OP: 'ETH', MATIC: 'POL',
-  AVAX: 'AVAX', SOL: 'SOL', TON: 'TON', SUI: 'SUI', APT: 'APT',
+  AVAX: 'AVAX', SOL: 'SOL', TON: 'TON', SUI: 'SUI', APT: 'APT', OPBNB: 'BNB',
 }
 
 export function nativeSymbol(chain: GasChainId | (string & {})): string {
