@@ -30,6 +30,8 @@ const dbMock = {
     return fn(tx)
   }),
   trustedWithdrawalAddress: { findFirst: vi.fn(async () => null) },
+  // requestWithdrawal checks admin-set feature limits (tradingHold.assertFeatureAllowed).
+  user: { findUnique: vi.fn(async () => ({ restrictedFeatures: [], restrictionReason: null })) },
   platformConfig: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => {
     if (where.key.startsWith('withdrawal_gas_fee_')) return { value: '0.1' }
     if (where.key.startsWith('withdrawal_platform_fee_')) return { value: '0.2' }
