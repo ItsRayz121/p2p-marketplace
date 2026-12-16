@@ -21,12 +21,17 @@ export const revalidate = 60
 import Link from 'next/link'
 import { SERVER_API_ORIGIN } from '@/lib/serverApiOrigin'
 import type { LucideIcon } from 'lucide-react'
-import { ArrowLeftRight, Fuel, FileText, Coins, ShieldCheck, Lock, Headphones, BadgeCheck, Check, X, ChevronRight } from 'lucide-react'
+import { ArrowLeftRight, Fuel, FileText, Coins, ShieldCheck, Lock, Headphones, BadgeCheck, ArrowRight, ArrowUpRight } from 'lucide-react'
 import { TRUST_CLAIMS, SITE_DESCRIPTION } from '@/lib/claims'
 import { RateCalculator } from './_components/home/RateCalculator'
 import { TopAdsSection } from './_components/home/TopAdsSection'
 import { HomeActivityFeed } from './_components/home/HomeActivityFeed'
 import { FaqAccordion } from './_components/home/FaqAccordion'
+import { TradeSatellite } from './_components/home/TradeSatellite'
+import { TradeTabs } from './_components/home/TradeTabs'
+import { Reveal } from './_components/home/Reveal'
+import { RiseTitle } from './_components/home/RiseTitle'
+import './_components/home/home.css'
 import { MarketingHeader } from '@/components/layout/MarketingHeader'
 import Footer from '@/components/layout/Footer'
 import type { MarketplaceAd } from '@/lib/api'
@@ -139,7 +144,6 @@ async function getHomeData(): Promise<HomeData> {
 // ─── Static UI sub-components ─────────────────────────────────────────────────
 
 const SECTION = 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8'
-const H2 = 'text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-text-primary sm:text-4xl'
 
 /** Lets a server component set the hero's stagger index without a cast at every use. */
 function rise(i: number) {
@@ -175,18 +179,53 @@ const PROTECTIONS: { Icon: LucideIcon; title: string; text: string }[] = [
   { Icon: Headphones, ...TRUST_CLAIMS.disputes },
 ]
 
-const PRODUCTS: { href: string; Icon: LucideIcon; title: string; text: string }[] = [
-  { href: '/marketplace', Icon: ArrowLeftRight, title: 'USDT marketplace', text: 'Buy and sell USDT offers from verified traders' },
-  { href: '/ctm', Icon: Coins, title: 'Community tokens', text: 'Trade community tokens like BKR, SIDRA and more' },
-  { href: '/gas', Icon: Fuel, title: 'Gas top-ups', text: 'Top up gas on any chain when your wallet runs dry' },
-  { href: '/fees', Icon: FileText, title: 'Fee schedule', text: 'The fees for every kind of transaction, in one place' },
+const PRODUCTS: { href: string; Icon: LucideIcon; name: string; title: string; text: string; action: string }[] = [
+  { href: '/marketplace', Icon: ArrowLeftRight, name: 'USDT marketplace', title: 'Buy and sell USDT with local payment methods', text: 'Offers from verified traders, paid with JazzCash, Easypaisa or bank transfer.', action: 'Browse offers' },
+  { href: '/ctm', Icon: Coins, name: 'Community tokens', title: 'Trade community tokens with other holders', text: 'Trade community tokens like BKR, SIDRA and more.', action: 'See tokens' },
+  { href: '/gas', Icon: Fuel, name: 'Gas top-ups', title: 'Gas on any chain, when your wallet runs dry', text: 'Top up the gas you need to move your tokens, on the chain you use.', action: 'Top up gas' },
+  { href: '/fees', Icon: FileText, name: 'Fee schedule', title: 'No platform fee on P2P trades', text: 'The fees for every kind of transaction, in one place.', action: 'See all fees' },
 ]
 
-const STEPS = [
-  { title: 'Create your account', text: 'Sign up free with email, Google or Telegram. There is nothing to deposit: RupChain never holds your money.' },
-  { title: 'Verify to post ads', text: 'Optional. To post your own ads, verify your identity with a national ID or passport. An enhanced second check lets you post more.' },
-  { title: 'Trade', text: 'Pay the seller with JazzCash, Easypaisa or bank transfer and get the crypto straight to your wallet. The transfer is checked on the blockchain, and the dispute team is there if you need it.' },
+const CHAT_RISKS = [
+  'You send first to a stranger and hope',
+  'Nobody has checked who they are',
+  'Nothing shows what was sent, or when',
+  'If it goes wrong, you are on your own',
 ]
+
+const ROOM_CHECKS = [
+  TRUST_CLAIMS.verifiedPosters.short,
+  TRUST_CLAIMS.noCustody.short,
+  TRUST_CLAIMS.onChain.short,
+  TRUST_CLAIMS.disputes.short,
+  TRUST_CLAIMS.noFee.short,
+]
+
+/** ref-566 #6's circled marks, in the page's colours. */
+function Cross() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6.4" fill="none" stroke="rgba(255,255,255,.4)" strokeWidth="1.3" /><path d="M5.9 5.9l4.2 4.2M10.1 5.9l-4.2 4.2" stroke="rgba(255,255,255,.4)" strokeWidth="1.3" strokeLinecap="round" /></svg>
+  )
+}
+function Tick() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6.4" fill="none" stroke="#22c1c3" strokeWidth="1.3" /><path d="M5.4 8.2l1.8 1.8 3.5-3.7" fill="none" stroke="#22c1c3" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  )
+}
+
+/** The kit's drawn iPhone (island), cut at the bottom so the top of the screen reads large. */
+function Phone({ dark, label, children }: { dark?: boolean; label: string; children: React.ReactNode }) {
+  return (
+    <div className="device-cut" style={{ ['--show' as string]: 0.6 }} role="img" aria-label={label}>
+      <div className="device-phone device-phone--island">
+        <div className={`device-phone__screen${dark ? ' device-screen--dark' : ''}`}>
+          <div className="device-status" aria-hidden><time>2:52</time><span className="device-status__icons"><i className="i-signal" /><i className="i-wifi" /><i className="i-battery" /></span></div>
+          <div className="device-app" aria-hidden>{children}</div>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
@@ -225,57 +264,63 @@ export default async function HomePage() {
   ]
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="rc-home min-h-screen bg-canvas">
       <script
         type="application/ld+json"
         // Escape '<' so admin-edited FAQ text can never close this script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
       />
+      <Reveal />
       <MarketingHeader />
 
       <main>
-      {/* ── 1. HERO — headline beside the live rate calculator, on the brand navy ── */}
-      <section className="bg-brand-navy text-white dark:border-b dark:border-white/10">
-        <div className={`${SECTION} pb-12 pt-12 sm:pt-16 lg:pb-16 lg:pt-20`}>
-          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,29rem)] lg:gap-16">
-            <div className="max-w-xl">
-              <h1 {...rise(0)} className="text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.02em] sm:text-5xl lg:text-[3.375rem]">
+      {/* ── 1. HERO — the title, the live rate calculator lit from its top edge, one example trade confirming ── */}
+      <section className="scope-hero bg-brand-navy text-white dark:border-b dark:border-white/10">
+        <div className="grille" aria-hidden />
+        <div className={`${SECTION} relative pb-12 pt-12 sm:pt-16 lg:pb-16 lg:pt-20`}>
+          <div className="hero-grid">
+            <div className="hero-text max-w-xl">
+              <h1 {...rise(0)}>
                 Buy and sell USDT with JazzCash, Easypaisa or bank&nbsp;transfer
               </h1>
               <p {...rise(1)} className="mt-5 text-lg leading-relaxed text-white/75 [text-wrap:pretty]">
-                Trade directly with other people at the rates they post. Only identity-verified traders can
-                post ads, RupChain never holds your money, and a real dispute team steps in if a trade goes wrong.
+                Trade directly with identity-verified people at the rates they post.
+                RupChain never holds your money, and real people handle&nbsp;disputes.
               </p>
               <div {...rise(2)} className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href="/register"
-                  className="inline-flex min-h-12 items-center justify-center rounded-lg bg-brand-teal px-6 text-base font-semibold text-brand-navy transition-[background-color,transform] duration-150 hover:bg-[#4fd0d1] focus-visible:outline-white active:scale-[0.98]"
+                  data-main-action
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-teal px-6 text-base font-semibold text-brand-navy transition-[background-color,transform] duration-150 hover:bg-[#4fd0d1] focus-visible:outline-white active:scale-[0.98]"
                 >
                   Create free account
                 </Link>
                 <Link
                   href="/marketplace"
-                  className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/20 px-6 text-base font-medium text-white transition-colors duration-150 hover:border-white/40 hover:bg-white/5 focus-visible:outline-white"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/20 px-6 text-base font-medium text-white transition-colors duration-150 hover:border-white/40 hover:bg-white/5 focus-visible:outline-white"
                 >
                   Browse offers
                 </Link>
               </div>
-              <p {...rise(3)} className="mt-6 text-sm leading-relaxed text-white/65">
-                Also on RupChain:{' '}
-                <Link href="/ctm" className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">community tokens</Link>
-                {' '}and{' '}
-                <Link href="/gas" className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">gas top-ups on any chain</Link>
-              </p>
             </div>
 
-            {/* Market calculator — client island, the one rich object on the page */}
-            <div {...rise(2)}>
-              <RateCalculator />
+            {/* Market calculator — client island, lit from its top edge (ref-566 #2) */}
+            <div className="hero-calc haut-ecran" {...rise(2)}>
+              <span className="haut-lueur" aria-hidden />
+              <span className="haut-ligne" aria-hidden />
+              <div className="haut-produit">
+                <RateCalculator />
+              </div>
+            </div>
+
+            {/* One example trade, confirming link by link (ref-456 #1 + ref-403 #1) */}
+            <div className="hero-sat scope-sat" {...rise(4)}>
+              <TradeSatellite />
             </div>
           </div>
 
           {hasStats && (
-            <div className="mt-14 lg:mt-20">
+            <div className="relative mt-14 lg:mt-20">
               <HeroStats stats={stats!} />
             </div>
           )}
@@ -288,126 +333,148 @@ export default async function HomePage() {
       {/* ── 3. LIVE ACTIVITY — real recent trades; renders nothing until data loads ── */}
       <HomeActivityFeed />
 
-      {/* ── 4. WHAT IS RUPCHAIN — plain-language purpose (helps users + Google OAuth review) ── */}
-      <section className="border-t border-border bg-surface py-16 lg:py-24">
-        <div className={`${SECTION} grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16`}>
-          <div>
-            <h2 className={H2}>What is RupChain?</h2>
-            <p className="mt-5 text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
-              RupChain is a peer-to-peer crypto marketplace. Buy and sell USDT and community tokens with
-              local payment methods or crypto, and top up blockchain gas fees on any chain. Sign up free with
-              email, Google or Telegram and trade directly with other users.
-            </p>
-            <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
-              Most crypto deals still happen in group chats, where you send money to a stranger first and
-              hope. RupChain is built so you know who you are dealing with and can prove what happened.
-            </p>
-          </div>
-          <ul className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2">
-            {PROTECTIONS.map(({ Icon, title, text }) => (
-              <li key={title} className="bg-surface p-6">
-                <Icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden />
-                <p className="mt-4 text-base font-semibold text-text-primary">{title}</p>
-                <p className="mt-2 text-sm leading-relaxed text-text-secondary">{text}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* ── 5. COMPARISON — a group-chat deal vs a RupChain trade ── */}
-      <section className="border-t border-border bg-canvas py-16 lg:py-24">
+      {/* ── 4. HOW A TRADE WORKS — tabs beside a stage that plays the trade room (ref-572 #4) ── */}
+      <section className="scope-tabs border-t border-border bg-canvas pb-16 lg:pb-24">
         <div className={SECTION}>
-          <h2 className={`${H2} max-w-2xl`}>A group-chat deal and a RupChain trade, side by side</h2>
-          <div className="mt-10 grid overflow-hidden rounded-2xl border border-border bg-surface md:grid-cols-2">
-            <div className="border-b border-border p-6 sm:p-8 md:border-b-0 md:border-r">
-              <p className="text-base font-semibold text-text-secondary">In a group chat</p>
-              <ul className="mt-5 space-y-4">
-                {[
-                  'You trust a stranger and hope for the best',
-                  'You send first and wait to see if the crypto arrives',
-                  'Anonymous accounts with no accountability',
-                  'Hidden middleman markups on every deal',
-                  'If you get scammed, you are on your own',
-                ].map((t) => (
-                  <li key={t} className="flex items-start gap-3 text-[0.9375rem] text-text-secondary">
-                    <X className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden />
-                    <span>{t}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="bg-primary-light/70 p-6 dark:bg-primary/10 sm:p-8">
-              <p className="text-base font-semibold text-text-primary">On RupChain</p>
-              <ul className="mt-5 space-y-4">
-                {[
-                  TRUST_CLAIMS.verifiedPosters.short,
-                  'You pay each other directly; RupChain never holds the money',
-                  TRUST_CLAIMS.onChain.short,
-                  TRUST_CLAIMS.noFee.short,
-                  TRUST_CLAIMS.disputes.short,
-                ].map((t) => (
-                  <li key={t} className="flex items-start gap-3 text-[0.9375rem] text-text-primary">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={2} aria-hidden />
-                    <span>{t}</span>
-                  </li>
-                ))}
-              </ul>
+          <div className="head">
+            <div className="head__box">
+              <RiseTitle text="How a trade works" />
+              <p className="lead">
+                You pay the seller directly and the USDT goes straight to your wallet. Every step happens in one trade room.
+              </p>
             </div>
           </div>
+          <TradeTabs />
+          <p className="mt-6 text-sm text-text-muted">
+            Posting your own ads needs identity verification with a national ID or passport. Buying from ads does not.
+          </p>
         </div>
       </section>
 
-      {/* ── 6. PRODUCTS ── */}
-      <section className="border-t border-border bg-surface py-16 lg:py-24">
+      {/* ── 5. COMPARISON — the same deal in a group chat and in a RupChain trade room (ref-566 #6) ── */}
+      <section className="scope-compare bg-brand-navy text-white">
         <div className={SECTION}>
-          <h2 className={H2}>What you can do on RupChain</h2>
-          <ul className="mt-10 grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
-            {PRODUCTS.map(({ href, Icon, title, text }) => (
-              <li key={href} className="bg-surface">
-                <Link href={href} className="group flex h-full flex-col p-6 transition-colors duration-150 hover:bg-surface-alt focus-visible:-outline-offset-2">
-                  <Icon className="h-5 w-5 text-text-secondary transition-colors duration-150 group-hover:text-primary" strokeWidth={1.75} aria-hidden />
-                  <span className="mt-6 flex items-center justify-between gap-2 text-base font-semibold text-text-primary">
-                    {title}
-                    <ChevronRight className="h-4 w-4 text-text-muted transition-transform duration-150 ease-out group-hover:translate-x-0.5" aria-hidden />
-                  </span>
-                  <span className="mt-1.5 text-sm leading-relaxed text-text-secondary">{text}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="comparer-boite">
+            <div className="tete-centre apparait depuis-bas">
+              <RiseTitle text="The same deal, in a group chat and on RupChain" />
+              <p>Many USDT deals in Pakistan still start in a group chat. Here is what changes when the deal happens in a trade room.</p>
+            </div>
+            <div className="comparer-tableau">
+              <div className="colonne colonne-autres">
+                <Phone label="A group chat: a stranger offers 100 USDT, the buyer sends the money, asks again and again, and the seller leaves the group.">
+                  <div className="chat">
+                    <div className="chat__bar"><span className="g">U</span><div><p>USDT Buy Sell PK</p><p>1,248 members</p></div></div>
+                    <div className="chat__body">
+                      <span className="m"><small>+92 3•• •••• 118</small>Selling 100 USDT @ 287. DM fast</span>
+                      <span className="m m--me">Ok, sending Rs 28,700 on JazzCash<em>2:14</em></span>
+                      <span className="m m--me">Sent. Please send the USDT<em>2:16</em></span>
+                      <span className="m m--me">Bhai?<em>2:31</em></span>
+                      <span className="m m--me">???<em>2:52</em></span>
+                      <span className="sys">+92 3•• •••• 118 left</span>
+                    </div>
+                  </div>
+                </Phone>
+                <h3>In a group chat</h3>
+                <ul>
+                  {CHAT_RISKS.map((t) => <li key={t}><Cross />{t}</li>)}
+                </ul>
+              </div>
+              <div className="colonne colonne-nous apparait depuis-droite" data-delai="240">
+                <Phone dark label="A RupChain trade room: the seller is KYC verified, the payment proof is in the chat, the seller confirms the payment, the USDT transfer is verified on chain, and the trade is completed.">
+                  <div className="troom">
+                    <div className="troom__bar"><span className="g">B</span><div><p>Bilal.trades</p><p>KYC Verified</p></div></div>
+                    <div className="troom__steps"><span /><span /><span /><span /></div>
+                    <div className="troom__labels"><span>Paid</span><span>Confirmed</span><span>On chain</span><span>Completed</span></div>
+                    <div className="troom__body">
+                      <span className="me">Paid Rs 28,450 · proof uploaded</span>
+                      <span className="card2"><b>Payment proof</b><small>JazzCash · TID 11638294017</small></span>
+                      <span className="sys"><BadgeCheck strokeWidth={2} />Seller confirmed payment received</span>
+                      <span className="card2"><b>Tx 0x7a3f…c91e</b><small><span className="v"><ShieldCheck strokeWidth={2} />On-chain verified</span></small></span>
+                      <span className="sys"><BadgeCheck strokeWidth={2} />Completed</span>
+                    </div>
+                  </div>
+                </Phone>
+                <h3>On RupChain</h3>
+                <ul>
+                  {ROOM_CHECKS.map((t) => <li key={t}><Tick />{t}</li>)}
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ── 7. HOW IT WORKS — a real sequence, so it is numbered ── */}
-      <section className="border-t border-border bg-canvas py-16 lg:py-24">
+      {/* ── 6. WHAT IS RUPCHAIN — plain-language purpose (helps users + Google OAuth review), four protections (ref-564 #7) ── */}
+      <section className="scope-atouts border-t border-border">
+        <div className="atouts">
         <div className={SECTION}>
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+            <RiseTitle text="What is RupChain?" />
             <div>
-              <h2 className={H2}>How RupChain works</h2>
-              <p className="mt-3 text-base text-text-secondary">From sign-up to your first trade in three steps</p>
+              <p className="text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
+                RupChain is a peer-to-peer crypto marketplace. Buy and sell USDT and community tokens with
+                local payment methods or crypto, and top up blockchain gas fees on any chain. Sign up free with
+                email, Google or Telegram and trade directly with other&nbsp;users.
+              </p>
+              <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
+                Most crypto deals still happen in group chats, where you send money to a stranger first and
+                hope. RupChain is built so you know who you are dealing with and can prove what&nbsp;happened.
+              </p>
             </div>
-            <Link
-              href="/register"
-              className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-lg bg-primary px-6 text-base font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-primary-hover active:scale-[0.98]"
-            >
-              Create free account
-            </Link>
           </div>
-          <ol className="mt-10 grid gap-8 sm:grid-cols-3 sm:gap-6">
-            {STEPS.map(({ title, text }, i) => (
-              <li key={title} className={`border-t-2 pt-6 ${i === 0 ? 'border-primary' : 'border-border'}`}>
-                <span className="text-sm font-medium tabular-nums text-text-muted">Step {i + 1}</span>
-                <p className="mt-2 text-lg font-semibold text-text-primary">{title}</p>
-                <p className="mt-2 text-[0.9375rem] leading-relaxed text-text-secondary">{text}</p>
-              </li>
+          <div className="contenu mt-16 lg:mt-24">
+            {PROTECTIONS.map(({ Icon, title, text }, i) => (
+              <div key={title} className="atout monte" style={{ transitionDelay: `${[0, 0.1, 0.2, 0.32][i]}s` }}>
+                <span className="ic"><Icon strokeWidth={1.75} aria-hidden /></span>
+                <div className="tx">
+                  <h3>{title}</h3>
+                  <p className="p18">{text.replace(/ (\S+)$/, "\u00a0$1")}</p>
+                </div>
+              </div>
             ))}
-          </ol>
+          </div>
+        </div>
         </div>
       </section>
 
-      {/* ── 8. FAQ — client island (accordion state) ── */}
+      {/* ── 7. PRODUCTS — whole-card links, the benefit as the title, a pill pinned to the bottom (ref-263 #6) ── */}
+      <section className="scope-programs border-t border-border bg-canvas py-16 lg:py-24">
+        <div className={SECTION}>
+          <div className="programs-head">
+            <RiseTitle text="What you can do on RupChain" />
+          </div>
+          <div className="programs-grid">
+            {PRODUCTS.map(({ href, Icon, name, title, text, action }) => (
+              <div key={href} className="program-slot">
+                <Link href={href} className="program">
+                  <div className="program-eyebrow"><Icon strokeWidth={1.8} aria-hidden />{name}</div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
+                  <div className="program-actions"><span className="btn btn-dark">{action}<ArrowRight strokeWidth={2} aria-hidden /></span></div>
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 8. FAQ — sticky title beside native <details> (ref-572 #11) ── */}
       <FaqAccordion items={faqs} />
+
+      {/* ── 9. CLOSING CALL — a big title arriving word by word over a faint grid, two buttons (ref-345 #16) ── */}
+      <section className="scope-cta bg-brand-navy text-white">
+        <div className="gridbg" aria-hidden><div className="gridbg__glow" /><div className="gridbg__lines" /></div>
+        <div className={SECTION}>
+          <div className="cta">
+            <RiseTitle text="Your first trade starts with a free account" className="cta__title" />
+            <p className="lead">Sign up with email, Google or Telegram. There is nothing to deposit.</p>
+            <div className="cta__act">
+              <Link href="/register" className="btn btn--primary">Create free account<ArrowUpRight strokeWidth={2} aria-hidden /></Link>
+              <Link href="/marketplace" className="btn btn--secondary">Browse offers</Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       </main>
       <Footer />

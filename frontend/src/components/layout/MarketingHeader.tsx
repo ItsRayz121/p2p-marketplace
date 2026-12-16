@@ -81,13 +81,13 @@ export function MarketingHeader() {
           <span className="text-lg font-semibold tracking-[-0.01em] text-white max-[359px]:hidden">RupChain</span>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-7" aria-label="Main">
+        <nav className="hidden lg:flex items-center gap-7" aria-label="Main">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
               aria-current={isActive(pathname, l.href) ? 'page' : undefined}
-              className={`inline-flex min-h-6 items-center text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-white/70 hover:text-white'}`}
+              className={`inline-flex min-h-6 items-center whitespace-nowrap text-sm font-medium transition-colors ${isActive(pathname, l.href) ? 'text-white' : 'text-white/70 hover:text-white'}`}
             >
               {l.label}
             </Link>
@@ -102,7 +102,7 @@ export function MarketingHeader() {
           ) : user ? (
             <Link
               href="/dashboard"
-              className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
+              className="px-3 sm:px-4 py-2 min-h-11 inline-flex items-center whitespace-nowrap bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
             >
               Go to dashboard
             </Link>
@@ -111,13 +111,13 @@ export function MarketingHeader() {
               {/* On narrow phones (under 420px) Log in moves into the menu so the bar never overflows. */}
               <Link
                 href="/login"
-                className="px-2 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center text-sm font-medium text-white/80 hover:text-white transition-colors max-[419px]:hidden"
+                className="px-2 sm:px-4 py-2 min-h-11 inline-flex items-center whitespace-nowrap text-sm font-medium text-white/80 hover:text-white transition-colors max-[419px]:hidden"
               >
                 Log in
               </Link>
               <Link
                 href="/register"
-                className="px-3 sm:px-4 py-2 min-h-11 sm:min-h-0 inline-flex items-center bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
+                className="px-3 sm:px-4 py-2 min-h-11 inline-flex items-center whitespace-nowrap bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
               >
                 Sign up
               </Link>
@@ -130,7 +130,7 @@ export function MarketingHeader() {
             aria-expanded={open}
             aria-controls="marketing-menu"
             aria-label={open ? 'Close menu' : 'Open menu'}
-            className="md:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            className="lg:hidden min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-white/70 hover:text-white hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           >
             {open ? <X className="w-5 h-5" aria-hidden /> : <Menu className="w-5 h-5" aria-hidden />}
           </button>
@@ -140,7 +140,7 @@ export function MarketingHeader() {
         <nav
           id="marketing-menu"
           aria-label="Site menu"
-          className={`md:hidden absolute top-full inset-x-0 bg-brand-navy border-b border-white/10 shadow-card-lg px-4 py-2 ease-out [transition-property:opacity,transform,visibility] [transition-duration:200ms,200ms,0s] motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none [transition-delay:0s,0s,200ms]'}`}
+          className={`lg:hidden absolute top-full inset-x-0 bg-brand-navy border-b border-white/10 shadow-card-lg px-4 py-2 ease-out [transition-property:opacity,transform,visibility] [transition-duration:200ms,200ms,0s] motion-reduce:transition-none ${open ? 'visible opacity-100 translate-y-0' : 'invisible opacity-0 -translate-y-2 pointer-events-none [transition-delay:0s,0s,200ms]'}`}
         >
           <ul>
             {NAV_LINKS.map((l, i) => (

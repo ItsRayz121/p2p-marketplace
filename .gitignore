@@ -59,3 +59,7 @@ RupChain.pdf
 
 # Personal Claude Code settings
 .claude/settings.local.json
+
+# Stir design working notes (contain licensed reference code; never publish)
+.stir/
+.stir-shots/

@@ -1,7 +1,8 @@
-'use client'
-import { useId, useState } from 'react'
+/* Questions. Part: ref-572 #11 (a sticky title column beside plain questions;
+   the plus turns 45° into a teal cross when a question is open). Native
+   <details>, so it works without script and the browser handles the keys. */
 import Link from 'next/link'
-import { ChevronDown } from 'lucide-react'
+import { RiseTitle } from './RiseTitle'
 
 interface FaqItem {
   question: string
@@ -9,52 +10,33 @@ interface FaqItem {
 }
 
 export function FaqAccordion({ items }: { items: FaqItem[] }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(null)
-  const baseId = useId()
   const safeItems = items ?? []
-
   if (!safeItems.length) return null
 
   return (
-    <section className="border-t border-border bg-surface py-16 lg:py-24">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16 lg:px-8">
-        <div>
-          <h2 className="text-[1.75rem] font-semibold leading-tight tracking-[-0.01em] text-text-primary sm:text-4xl">
-            Frequently asked questions
-          </h2>
-          <p className="mt-4 text-base leading-relaxed text-text-secondary">
-            Something not covered here? The <Link href="/help" className="text-primary underline underline-offset-4">help center</Link> has more.
-          </p>
+    <section className="scope-faq border-t border-border bg-surface" aria-labelledby="faq-title">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="faq__grid">
+          <div className="faq__side">
+            <div className="faq__stick">
+              <RiseTitle id="faq-title" text="Questions before your first trade" />
+              <p>Something not covered here? The <Link href="/help">help center</Link> has more.</p>
+            </div>
+          </div>
+          <div className="faq__list">
+            {safeItems.map((item, i) => (
+              <details key={i} className="qa">
+                <summary>
+                  {item.question}
+                  <span aria-hidden>
+                    <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M6 1.5v9M1.5 6h9" strokeLinecap="round" /></svg>
+                  </span>
+                </summary>
+                <p>{item.answer}</p>
+              </details>
+            ))}
+          </div>
         </div>
-        <ul className="divide-y divide-border border-y border-border">
-          {safeItems.map((item, i) => {
-            const open = openIndex === i
-            const panelId = `${baseId}-faq-${i}`
-            return (
-              <li key={i}>
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-6 py-5 text-left text-base font-medium text-text-primary transition-colors duration-150 hover:text-primary"
-                  onClick={() => setOpenIndex(open ? null : i)}
-                  aria-expanded={open}
-                  aria-controls={panelId}
-                >
-                  <span>{item.question}</span>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-text-muted transition-transform duration-200 ease-out ${open ? 'rotate-180' : ''}`}
-                    strokeWidth={1.75}
-                    aria-hidden
-                  />
-                </button>
-                {open && (
-                  <div id={panelId} className="animate-fade-in pb-6 pr-10 text-[0.9375rem] leading-relaxed text-text-secondary">
-                    {item.answer}
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ul>
       </div>
     </section>
   )
