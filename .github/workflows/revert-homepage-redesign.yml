@@ -1,0 +1,62 @@
+name: Revert homepage redesign
+
+# A one-click undo for the December 2026 homepage redesign.
+#
+# How to use: GitHub → Actions → "Revert homepage redesign" → "Run workflow",
+# type REVERT in the box, and run it. The workflow adds a revert commit for the
+# commit tagged `homepage-redesign` on main and pushes it. Vercel (frontend)
+# and Railway (backend) then deploy main as they do for any push.
+#
+# Safety:
+#  - Manual only (workflow_dispatch): it never runs on its own and uses no
+#    Actions minutes until someone presses it.
+#  - It refuses to run unless the confirmation box says REVERT.
+#  - It never rewrites history: it adds a normal revert commit, which can itself
+#    be reverted to bring the redesign back.
+#  - If later commits changed the same lines, `git revert` stops with a
+#    conflict and nothing is pushed; revert by hand in that case.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type REVERT to undo the homepage redesign on main'
+        required: true
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: revert-homepage-redesign
+  cancel-in-progress: false
+
+jobs:
+  revert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the confirmation
+        if: ${{ github.event.inputs.confirm != 'REVERT' }}
+        run: |
+          echo "Not confirmed: type REVERT in the box to run this."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Revert the tagged redesign commit
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          target=$(git rev-list -n 1 homepage-redesign)
+          echo "Reverting $target"
+          if git log --format=%B main | grep -q "This reverts commit $target"; then
+            echo "Already reverted on main; nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git revert --no-edit "$target"
+          git push origin HEAD:main
