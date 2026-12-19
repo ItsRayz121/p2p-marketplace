@@ -1,0 +1,59 @@
+name: Daily database backup
+
+# Supabase Free has no downloadable backups, so this keeps our own copy.
+# Runs once a day, outside the web host (GitHub Actions), and exits fast.
+# Cost: ~1-2 Actions minutes/day. Supabase egress: one data dump (~15-25 MB) per
+# day, ~0.5-0.8 GB/month of the org's 5 GB free egress.
+#
+# Required repo secrets:
+#   SUPABASE_DB_URL     Session pooler URL (port 5432, ?sslmode=require)
+#   BACKUP_PASSPHRASE   Long random passphrase; the dump is encrypted with it
+# Restore: gpg -d rupchain-*.dump.gpg > db.dump && pg_restore --no-owner -d "$URL" db.dump
+
+on:
+  schedule:
+    - cron: '30 20 * * *'   # 20:30 UTC = 01:30 PKT, low traffic
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install pg_dump 17 (matches Supabase Postgres 17)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump and encrypt
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" && test -n "$BACKUP_PASSPHRASE"
+          f="rupchain-$(date -u +%Y%m%d-%H%M).dump"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --schema=public --format=custom --no-owner --no-privileges --file "$f"
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "$f.gpg" "$f"
+          : > "$f"
+          ls -l "$f.gpg"
+          echo "FILE=$f.gpg" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 7
+          if-no-files-found: error
