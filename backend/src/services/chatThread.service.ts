@@ -206,6 +206,11 @@ async function isBlockedEitherWay(aId: string, bId: string): Promise<boolean> {
   return !!hit
 }
 
+type LastMessageRow = {
+  threadId: string; senderId: string; body: string; isSystem: boolean; deliveredAt: Date | null; readAt: Date | null
+  createdAt: Date; sharedAdMarket: string | null; sharedGasChainSlug: string | null; deletedAt: Date | null; attachmentUrl: string | null
+}
+
 /** Inbox: the user's threads, newest activity first, with unread + active-trade counts. */
 export async function getInbox(userId: string) {
   const threads = await db.chatThread.findMany({
@@ -221,14 +226,28 @@ export async function getInbox(userId: string) {
       userA: { select: { id: true, username: true, fullName: true, avatarUrl: true, lastSeenAt: true, tradeStats: { select: { badge: true, equippedBadge: true, equippedCosmetics: true } } } },
       userB: { select: { id: true, username: true, fullName: true, avatarUrl: true, lastSeenAt: true, tradeStats: { select: { badge: true, equippedBadge: true, equippedCosmetics: true } } } },
       episodes: { select: { outcome: true } },
-      messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { senderId: true, body: true, isSystem: true, deliveredAt: true, readAt: true, createdAt: true, sharedAdMarket: true, sharedGasChainSlug: true, deletedAt: true, attachmentUrl: true } },
     },
   })
+
+  // Newest message per thread. Deliberately NOT a nested `messages: { take: 1 }`:
+  // Prisma 5 runs that as one `WHERE threadId IN (...)` query with no LIMIT and
+  // trims in memory, so every inbox load pulled every message of all 100 threads
+  // (~2,000 rows) across the network — real egress on the Supabase pooler.
+  // DISTINCT ON uses the (threadId, createdAt) index and returns ≤ 1 row/thread.
+  const threadIds = threads.map((t) => t.id)
+  const lastRows = threadIds.length
+    ? await db.$queryRaw<LastMessageRow[]>`
+        SELECT DISTINCT ON ("threadId") "threadId", "senderId", "body", "isSystem", "deliveredAt", "readAt",
+               "createdAt", "sharedAdMarket", "sharedGasChainSlug", "deletedAt", "attachmentUrl"
+        FROM "ChatThreadMessage"
+        WHERE "threadId" IN (${Prisma.join(threadIds)})
+        ORDER BY "threadId", "createdAt" DESC`
+    : []
+  const lastByThread = new Map(lastRows.map((r) => [r.threadId, r]))
 
   // Loading the inbox is the recipient's device "seeing" the thread list — mark
   // every not-yet-delivered message the OTHER side sent as delivered now. Read
   // still requires actually opening the thread (getThread).
-  const threadIds = threads.map((t) => t.id)
   if (threadIds.length) {
     await db.chatThreadMessage.updateMany({
       where: { threadId: { in: threadIds }, senderId: { not: userId }, isSystem: false, deliveredAt: null },
@@ -245,7 +264,7 @@ export async function getInbox(userId: string) {
     const activeTrades = t.episodes.filter((e) => e.outcome === 'active').length
     // Trades between these two people that are in dispute right now (cleared when it resolves).
     const disputedTrades = t.episodes.filter((e) => e.outcome === 'disputed').length
-    const last = t.messages[0]
+    const last = lastByThread.get(t.id)
     return {
       threadId: t.id,
       other: disputed ? { ...other, disputed: true } : other,
@@ -264,18 +283,17 @@ export async function getInbox(userId: string) {
 
 /** Total active-trade episodes across all the user's threads (dropdown badge). */
 export async function getInboxSummary(userId: string): Promise<{ unreadThreads: number; activeTrades: number }> {
-  const threads = await db.chatThread.findMany({
-    // Excludes the self-notes thread — see getInbox above.
-    where: { OR: [{ userAId: userId }, { userBId: userId }], ...excludeSelfThread(userId) },
-    select: { userAId: true, unreadByA: true, unreadByB: true, episodes: { select: { outcome: true } } },
-  })
-  let unreadThreads = 0
-  let activeTrades = 0
-  for (const t of threads) {
-    const unread = t.userAId === userId ? t.unreadByA : t.unreadByB
-    if (unread) unreadThreads++
-    activeTrades += t.episodes.filter((e) => e.outcome === 'active').length
-  }
+  // Two COUNTs instead of loading every thread + every trade episode: this badge is
+  // fetched often, and the old shape shipped hundreds of rows per call over the pool.
+  // Both exclude the self-notes thread — see getInbox above.
+  const [unreadThreads, activeTrades] = await Promise.all([
+    db.chatThread.count({
+      where: { ...excludeSelfThread(userId), OR: [{ userAId: userId, unreadByA: true }, { userBId: userId, unreadByB: true }] },
+    }),
+    db.tradeEpisode.count({
+      where: { outcome: 'active', thread: { OR: [{ userAId: userId }, { userBId: userId }], ...excludeSelfThread(userId) } },
+    }),
+  ])
   return { unreadThreads, activeTrades }
 }
 
