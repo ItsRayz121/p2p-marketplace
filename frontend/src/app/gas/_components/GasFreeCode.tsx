@@ -68,7 +68,7 @@ export function GasFreeCodeField() {
               🎉 Code {freeCodeApplied.code} applied — you&apos;ll receive {freeCodeApplied.amountNative} {selectedToken?.symbol ?? ''} FREE
             </p>
             <p className="text-xs text-text-muted mt-0.5">
-              Courtesy of {freeCodeApplied.kolLabel} · this is fixed by the code — the amount you entered above doesn&apos;t apply
+              Courtesy of {freeCodeApplied.kolLabel} · amount set by the code
               {freeCodeApplied.slotsLeft > 0 ? ` · ${freeCodeApplied.slotsLeft} ${freeCodeApplied.slotsLeft === 1 ? 'slot' : 'slots'} left` : ''}
             </p>
           </div>
@@ -92,7 +92,7 @@ export function GasFreeCodeApplied() {
         🎉 {order.freeCode ? `Code ${order.freeCode} applied — ` : ''}you received {order.gasAmountNative} {order.nativeSymbol ?? ''} FREE
       </p>
       <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
-        The platform covered the full gas cost — no payment was needed.
+        No payment was needed.
       </p>
     </div>
   )

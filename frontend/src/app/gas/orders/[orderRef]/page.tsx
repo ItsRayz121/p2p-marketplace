@@ -252,7 +252,7 @@ function GasOrderTrackingPageInner() {
 
           {order.status === 'expired' && (
             <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-700 dark:text-red-300">
-              This order expired before payment was received. Please create a new order.
+              Expired before payment arrived. Start a new order.
             </div>
           )}
           {order.status === 'failed' && (
@@ -268,7 +268,7 @@ function GasOrderTrackingPageInner() {
 
           {order.status === 'payment_uploaded' && (
             <div className="mb-4 p-3 rounded-lg bg-warning/10 border border-warning/20 text-sm text-warning">
-              Your payment is under review. An admin will verify your payment and then release your gas.
+              Payment under review. Gas is sent once it&apos;s checked.
             </div>
           )}
 

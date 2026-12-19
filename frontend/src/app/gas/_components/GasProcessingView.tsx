@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
+import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
 import { ProcessingTimeline, RefundTimeline } from './GasPrimitives'
 import { GasFreeCodeApplied } from './GasFreeCode'
@@ -37,19 +38,17 @@ function AwaitingRefundView() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2.5 flex items-start gap-2.5">
+      <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2.5 flex items-center gap-2.5">
         <Spinner size="sm" />
-        <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-          Delivery is taking a little longer than usual — the network may be briefly congested.
-          We&apos;re still trying to deliver your gas automatically, so no action is needed yet.
+        <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 font-medium">
+          Delivery is slow. Still trying.
+          <Hint kind="info" label="Why is it slow?">The network may be briefly congested. We keep trying to deliver your gas automatically, so no action is needed yet.</Hint>
         </p>
       </div>
 
       {eligible ? (
         <div className="space-y-2">
-          <p className="text-xs text-text-muted text-center">
-            Still not delivered? You can have your USDT sent back to the wallet you paid from.
-          </p>
+          <p className="text-xs text-text-muted text-center">Still not delivered? Get your USDT back.</p>
           <Button className="w-full" variant="secondary" onClick={handleRequestRefund} disabled={requestingRefund}>
             {requestingRefund ? 'Requesting Refund…' : 'Request Refund'}
           </Button>
@@ -57,7 +56,7 @@ function AwaitingRefundView() {
         </div>
       ) : (
         <div className="rounded-lg bg-surface-alt px-3 py-3 text-center">
-          <p className="text-xs text-text-muted">If it still hasn&apos;t arrived, you can request a refund in</p>
+          <p className="text-xs text-text-muted">Refund available in</p>
           <p className="text-2xl font-bold text-text-primary tabular-nums mt-1">{fmt(remaining)}</p>
         </div>
       )}
@@ -89,8 +88,8 @@ export function GasProcessingView() {
           <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2">
             <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">
               {order.status === 'refund_pending'
-                ? "We couldn't deliver your gas, so your USDT is being sent back to the wallet you paid from. No action needed."
-                : 'Your USDT has been sent back to the wallet you paid from.'}
+                ? "Couldn't deliver. Your USDT is on its way back to the wallet you paid from."
+                : 'Your USDT was sent back to the wallet you paid from.'}
             </p>
           </div>
           <RefundTimeline status={order.status} />

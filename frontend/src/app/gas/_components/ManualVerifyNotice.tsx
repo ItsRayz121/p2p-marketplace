@@ -21,11 +21,12 @@ export function ManualVerifyNotice() {
   if (!st?.offline) return null
 
   return (
-    <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3">
+    <div role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2">
       <Moon className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+      {/* The message is admin-set and can be urgent, so it stays visible. */}
       <div className="min-w-0 text-xs text-text-secondary">
-        <p className="font-semibold text-text-primary">Manual verification is offline{st.resumesAt ? ` until ${st.resumesAt}` : ''}</p>
-        <p className="mt-0.5">{st.message}</p>
+        <p className="font-semibold text-text-primary">Manual checks are paused{st.resumesAt ? ` until ${st.resumesAt}` : ''}</p>
+        {st.message && <p className="mt-0.5">{st.message}</p>}
       </div>
     </div>
   )

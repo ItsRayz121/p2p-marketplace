@@ -4,6 +4,7 @@ import { UploadProgress } from '@/components/ui/UploadProgress'
 import { Button } from '@/components/ui/Button'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
 import { CardHeader } from './GasPrimitives'
 import { GasPromoField, GasPromoApplied, GasAffiliateApplied } from './GasPromo'
@@ -44,7 +45,7 @@ export function GasExchangeStep() {
 
         {exchangeAccounts && exchangeAccounts.length === 0 && (
           <p className="text-sm text-text-muted bg-surface-alt rounded-xl px-3 py-3">
-            Exchange transfer is not available right now. Please pay with a blockchain transfer instead.
+            Exchange transfer is unavailable. Use a blockchain transfer.
           </p>
         )}
 
@@ -127,14 +128,15 @@ export function GasExchangeStep() {
 
       <div className="space-y-3">
         <div>
-          <label htmlFor="ex-uid" className="text-xs font-semibold text-text-secondary">Your exchange UID</label>
+          <span className="flex items-center gap-1.5">
+            <label htmlFor="ex-uid" className="text-xs font-semibold text-text-secondary">Your exchange UID</label>
+            <Hint kind="info" label="Which UID?">The UID of the exchange account you sent the payment from.</Hint>
+          </span>
           <input
             id="ex-uid" value={exchangeUserUid} onChange={(e) => setExchangeUserUid(e.target.value)}
             inputMode="numeric" autoComplete="off" placeholder="Your exchange UID"
-            aria-describedby="ex-uid-help"
             className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary"
           />
-          <p id="ex-uid-help" className="text-xs text-text-muted mt-1">Enter the UID of the exchange account you sent the payment from.</p>
         </div>
         <div>
           <p className="text-xs font-semibold text-text-secondary mb-1.5">Payment screenshot <span className="font-normal text-text-muted">(optional)</span></p>

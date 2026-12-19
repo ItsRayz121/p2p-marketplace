@@ -21,8 +21,8 @@ export function GasPkrReviewStep() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <p className="text-base font-bold text-text-primary mb-1">Proof Submitted!</p>
-        <p className="text-sm text-text-muted">Our team is reviewing your payment. Gas will be released after verification.</p>
+        <p className="text-base font-bold text-text-primary mb-1">Proof submitted</p>
+        <p className="text-sm text-text-muted">We&apos;ll send your gas once it&apos;s checked.</p>
       </div>
 
       <div className="bg-surface-alt rounded-xl p-4">

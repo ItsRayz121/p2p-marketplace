@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { CountdownTimer } from '@/components/ui/CountdownTimer'
 import { Badge } from '@/components/ui/Badge'
+import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
 import { ProcessingTimeline, RefundTimeline, STATUS_LABELS, statusVariant } from './GasPrimitives'
 import { GasPromoApplied, GasAffiliateApplied } from './GasPromo'
@@ -156,18 +157,22 @@ export function GasCryptoQRStep() {
               <span className="text-lg font-bold text-text-primary">{order.paymentAmount} USDT</span>
               <CopyButton text={order.paymentAmount} />
             </div>
-            <p className="text-xs text-text-muted mt-1.5">
-              Send exactly this amount. Your wallet will also deduct a separate {order.paymentNetwork} transfer fee ({
-                (() => {
-                  const m = order.paymentNetwork === 'TRC20' ? cryptoMethods?.trc20
-                    : order.paymentNetwork === 'BEP20' ? cryptoMethods?.bep20
-                    : order.paymentNetwork === 'ERC20' ? cryptoMethods?.erc20
-                    : cryptoMethods?.aptos
-                  const fallback = order.paymentNetwork === 'TRC20' ? '~$1' : order.paymentNetwork === 'BEP20' ? '~$0.29' : order.paymentNetwork === 'ERC20' ? '~$2' : '~$0.01'
-                  return (m as { feeNativeDisplay?: string; fee?: string } | undefined)?.feeNativeDisplay ?? (m as { fee?: string } | undefined)?.fee ?? fallback
-                })()
-              }) when sending.
-            </p>
+            {(() => {
+              const m = order.paymentNetwork === 'TRC20' ? cryptoMethods?.trc20
+                : order.paymentNetwork === 'BEP20' ? cryptoMethods?.bep20
+                : order.paymentNetwork === 'ERC20' ? cryptoMethods?.erc20
+                : cryptoMethods?.aptos
+              const fallback = order.paymentNetwork === 'TRC20' ? '~$1' : order.paymentNetwork === 'BEP20' ? '~$0.29' : order.paymentNetwork === 'ERC20' ? '~$2' : '~$0.01'
+              const fee = (m as { feeNativeDisplay?: string; fee?: string } | undefined)?.feeNativeDisplay ?? (m as { fee?: string } | undefined)?.fee ?? fallback
+              // The fee note stays visible: exchanges that take the fee out of the
+              // amount would otherwise deliver too little and miss auto-detection.
+              return (
+                <p className="flex items-center gap-1.5 text-xs text-text-muted mt-1.5">
+                  Send exactly this amount. Network fee ({fee}) is extra.
+                  <Hint kind="info" label="Network fee">Your wallet or exchange charges its own {order.paymentNetwork} fee on top. Make sure the full amount above arrives. That fee is not paid to RupChain.</Hint>
+                </p>
+              )
+            })()}
           </div>
 
           {/* Details row */}
@@ -215,9 +220,7 @@ export function GasCryptoQRStep() {
               ) : (
                 <div className="bg-surface-alt border border-border rounded-xl p-4 space-y-3">
                   <p className="text-sm font-semibold text-text-primary">Cancel this order?</p>
-                  <p className="text-xs text-text-muted">
-                    Only cancel if you haven&apos;t sent the payment. If you already paid, keep this open so we can detect it.
-                  </p>
+                  <p className="text-xs text-text-muted">Only if you haven&apos;t paid. Paid already? Keep it open.</p>
                   {cancelPreview && (
                     <div className={cancelPreview.cooldownLabel ? 'bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2' : 'bg-surface border border-border rounded-lg px-3 py-2'}>
                       <p className={cancelPreview.cooldownLabel ? 'text-xs text-amber-700 dark:text-amber-300' : 'text-xs text-text-muted'}>
@@ -252,8 +255,9 @@ export function GasCryptoQRStep() {
                 <svg className="w-4 h-4 text-primary shrink-0 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
                 <p className="text-sm font-semibold text-primary">Detecting your on-chain payment…</p>
               </div>
-              <p className="text-xs text-primary/80">
-                We&apos;re scanning the blockchain for your USDT transfer. This usually completes within a few minutes — please keep this page open.
+              <p className="flex items-center justify-center gap-1.5 text-xs text-primary/80">
+                Keep this page open.
+                <Hint kind="info" label="How detection works">We scan the blockchain for your USDT transfer. This usually takes a few minutes.</Hint>
               </p>
               {detectDeadline && (
                 <div className="text-2xl font-mono font-bold text-primary">
@@ -269,11 +273,9 @@ export function GasCryptoQRStep() {
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Still detecting your payment</p>
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Not detected yet</p>
+                <Hint kind="info" label="What to do">If you already sent it, add your transaction hash and our team will check it and release your gas.</Hint>
               </div>
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                We haven&apos;t confirmed your payment automatically yet. If you&apos;ve already sent it, paste your transaction hash below and our team will verify it manually and release your gas.
-              </p>
               <button onClick={() => setVerifyOpen(true)} className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold transition-colors">
                 Enter Transaction Hash
               </button>
@@ -297,7 +299,7 @@ export function GasCryptoQRStep() {
       {order.status === 'payment_verified' && (
         <div className="text-center py-4">
           <p className="text-sm font-bold text-green-700 dark:text-green-300 mb-1">Payment Verified</p>
-          <p className="text-xs text-text-muted">Your payment has been confirmed on-chain. Gas will be released shortly.</p>
+          <p className="text-xs text-text-muted">Gas is on its way.</p>
         </div>
       )}
 
@@ -319,15 +321,12 @@ export function GasCryptoQRStep() {
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Your payment is confirmed</p>
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Payment confirmed. Sending gas</p>
+                <Hint kind="info" label="Is my USDT safe?">This can take a few minutes. If we can&apos;t deliver, your USDT is refunded automatically to the wallet you paid from.</Hint>
               </div>
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                We&apos;re delivering your gas now. This occasionally takes a few minutes. Your USDT is safe — if we can&apos;t
-                deliver, it&apos;s refunded automatically to the wallet you paid from.
-              </p>
               {refundEligible ? (
                 <div className="pt-1 space-y-2">
-                  <p className="text-xs text-amber-700 dark:text-amber-300">Taking longer than expected? You can request your refund now.</p>
+                  <p className="text-xs text-amber-700 dark:text-amber-300">Taking too long? Get your USDT back.</p>
                   {refundReqError && <p className="text-xs text-red-600 dark:text-red-400">{refundReqError}</p>}
                   <button
                     onClick={handleRequestRefund}
@@ -338,9 +337,7 @@ export function GasCryptoQRStep() {
                   </button>
                 </div>
               ) : (
-                <p className="text-xs text-amber-600 dark:text-amber-400/80 pt-1">
-                  If it isn&apos;t delivered shortly, a refund option will appear here.
-                </p>
+                <p className="text-xs text-amber-600 dark:text-amber-400/80 pt-1">A refund button appears here if it stalls.</p>
               )}
             </div>
           </div>
@@ -355,7 +352,7 @@ export function GasCryptoQRStep() {
               <p className="text-sm text-text-muted mb-3">Payment not received in time.</p>
               {!verifyOpen && !verifySuccess ? (
                 <div className="mb-4 space-y-2">
-                  <p className="text-xs text-text-muted">Already sent the payment? We can still verify it.</p>
+                  <p className="text-xs text-text-muted">Already paid? We can still check it.</p>
                   <button onClick={() => setVerifyOpen(true)} className="text-xs text-blue-600 dark:text-blue-400 underline underline-offset-2 hover:text-blue-800 dark:hover:text-blue-300 font-semibold">
                     Enter transaction hash to verify
                   </button>
@@ -375,7 +372,7 @@ export function GasCryptoQRStep() {
                     handleVerifyPayment={handleVerifyPayment}
                     onClose={() => setVerifyOpen(false)}
                     label="Verify Your Payment"
-                    hint="Enter the transaction hash from your wallet. If you paid before the timer expired, we'll process your order."
+                    hint="If you paid before the timer ended, we'll process your order."
                     buttonLabel="Verify Payment"
                   />
                 </div>
@@ -394,11 +391,11 @@ export function GasCryptoQRStep() {
       {order.status === 'cancelled' && (
         <div className="text-center py-4">
           <p className="text-base font-bold text-text-primary mb-2">Order Cancelled</p>
-          <p className="text-sm text-text-muted mb-3">This gas order was cancelled. No payment was taken.</p>
+          <p className="text-sm text-text-muted mb-3">No payment was taken.</p>
           {cancelResult?.cooldownLabel && (
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 mb-4 text-left">
               <p className="text-xs text-amber-700 dark:text-amber-300">
-                Because of repeated cancellations, new gas orders are paused for <strong>{cancelResult.cooldownLabel}</strong>. Thanks for understanding.
+                New orders are paused for <strong>{cancelResult.cooldownLabel}</strong> after repeated cancellations.
               </p>
             </div>
           )}
@@ -412,8 +409,8 @@ export function GasCryptoQRStep() {
             <p className="text-sm font-bold text-amber-700 dark:text-amber-300 mb-0.5">{order.status === 'refund_pending' ? 'Refunding Your Payment' : 'USDT Refunded'}</p>
             <p className="text-xs text-amber-600 dark:text-amber-400">
               {order.status === 'refund_pending'
-                ? "We couldn't deliver your gas, so your USDT is being sent back to the wallet you paid from. No action needed."
-                : 'Your USDT has been sent back to the wallet you paid from.'}
+                ? "Couldn't deliver. Your USDT is on its way back to the wallet you paid from."
+                : 'Your USDT was sent back to the wallet you paid from.'}
             </p>
           </div>
           <RefundTimeline status={order.status} />
@@ -432,7 +429,7 @@ function VerifyHashForm({
   verifyError, verifying, handleVerifyPayment,
   onClose,
   label = 'Enter Transaction Hash',
-  hint = "Paste your transaction hash from your wallet or blockchain explorer. We'll verify it (manually if needed) and release your gas shortly.",
+  hint = "Paste the hash from your wallet or a block explorer. We check it and release your gas.",
   buttonLabel = 'Confirm Payment',
 }: {
   verifyTxHash: string
@@ -448,10 +445,9 @@ function VerifyHashForm({
   return (
     <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-bold text-blue-800 dark:text-blue-300">{label}</p>
+        <p className="flex items-center gap-1.5 text-xs font-bold text-blue-800 dark:text-blue-300">{label}<Hint kind="info" label="About the transaction hash">{hint}</Hint></p>
         <button onClick={onClose} className="text-blue-400 hover:text-blue-600 dark:hover:text-blue-400 text-lg leading-none" aria-label="Close">&times;</button>
       </div>
-      <p className="text-xs text-blue-700 dark:text-blue-300">{hint}</p>
       <input
         type="text"
         value={verifyTxHash}

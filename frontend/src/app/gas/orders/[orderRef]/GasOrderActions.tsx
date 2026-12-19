@@ -6,6 +6,7 @@ import { toast } from '@/lib/toast'
 import { Button } from '@/components/ui/Button'
 import { Spinner } from '@/components/ui/Spinner'
 import { CopyButton } from '@/components/ui/CopyButton'
+import { Hint } from '@/components/ui/Hint'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { UploadProgress } from '@/components/ui/UploadProgress'
 
@@ -115,7 +116,6 @@ export function GasOrderActions({ order, trackingToken, onChanged }: {
           {/* Exchange transfer: the send + UID/order-id form lives in the gas wizard */}
           <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 space-y-3">
             <p className="text-sm font-bold text-text-primary">Send {parseFloat(order.paymentAmount).toFixed(2)} USDT by internal transfer on {order.exchangeName ?? 'your exchange'}</p>
-            <p className="text-xs text-text-muted">Continue to see the account UID and enter your transfer details.</p>
             <Link href={`/gas?order=${encodeURIComponent(order.orderRef)}${trackingToken ? `&token=${encodeURIComponent(trackingToken)}` : ''}`}>
               <Button className="w-full">Continue payment</Button>
             </Link>
@@ -189,7 +189,10 @@ export function GasOrderActions({ order, trackingToken, onChanged }: {
                 {order.paymentAddress && <CopyButton text={order.paymentAddress} size="sm" />}
               </div>
             </div>
-            <p className="text-xs text-text-muted">Send the exact amount on the <strong>{order.paymentNetwork}</strong> network. We detect your payment automatically — this page updates within a couple of minutes.</p>
+            <p className="flex items-center gap-1.5 text-xs text-text-muted">
+              Send the exact amount on <strong>{order.paymentNetwork}</strong>.
+              <Hint kind="info" label="How payment is detected">We detect your payment automatically. This page updates within a couple of minutes.</Hint>
+            </p>
           </div>
         </>
       )}

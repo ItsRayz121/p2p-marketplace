@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Timer, AlertTriangle } from 'lucide-react'
 import { CountdownTimer } from '@/components/ui/CountdownTimer'
 import { Button } from '@/components/ui/Button'
+import { Hint } from '@/components/ui/Hint'
 import { useCountdown } from '@/hooks/useCountdown'
 import { useGasCtx } from './GasContext'
 
@@ -34,8 +35,8 @@ export function PaymentDeadline() {
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger" aria-hidden />
           <span>
             <span className="font-semibold text-text-primary">Time is up. This order has expired.</span>{' '}
-            You can start a new order right away. If you already sent money for this order, please{' '}
-            <Link href="/messages/support" className="font-semibold text-primary underline">contact support</Link>{' '}
+            Already paid?{' '}
+            <Link href="/messages/support" className="font-semibold text-primary underline">Contact support</Link>{' '}
             with order {order.orderRef}.
           </span>
         </p>
@@ -46,9 +47,10 @@ export function PaymentDeadline() {
 
   return (
     <div role="timer" className="flex items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5">
-      <span className="flex min-w-0 items-start gap-2 text-xs text-text-secondary">
-        <Timer className="mt-0.5 h-4 w-4 flex-shrink-0 text-warning" aria-hidden />
-        <span>Pay and upload your proof before time runs out, or this order closes and you will need to start a new one.</span>
+      <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-text-secondary">
+        <Timer className="h-4 w-4 flex-shrink-0 text-warning" aria-hidden />
+        Pay and upload proof in time
+        <Hint kind="info" label="What happens when time runs out">When the timer ends this order closes and you need to start a new one.</Hint>
       </span>
       <span className="flex-shrink-0 font-mono text-base font-black tabular-nums text-warning">
         <CountdownTimer expiresAt={order.expiresAt} showLabel={false} />

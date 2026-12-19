@@ -18,8 +18,7 @@ export function GasCompleteView() {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <p className="text-xl font-bold text-text-primary">Order Completed!</p>
-        <p className="text-sm text-text-muted mt-1">Your gas fee order has been processed successfully.</p>
+        <p className="text-xl font-bold text-text-primary">Gas delivered</p>
       </div>
 
       <GasFreeCodeApplied />

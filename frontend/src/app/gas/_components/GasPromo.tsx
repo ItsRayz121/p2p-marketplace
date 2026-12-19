@@ -121,7 +121,7 @@ export function GasAffiliateApplied() {
           🎉 {pct > 0 ? `${pct}% ` : ''}affiliate discount applied
         </p>
         <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
-          You saved ${orderDisc.toFixed(2)} courtesy of {referrer}&apos;s link — the amount below is already discounted.
+          You saved ${orderDisc.toFixed(2)} via {referrer}&apos;s link. Already taken off below.
         </p>
       </div>
     )
@@ -135,7 +135,7 @@ export function GasAffiliateApplied() {
         🎉 {affiliateQuote.discountPct}% affiliate discount applied
       </p>
       <p className="text-xs text-green-600 dark:text-green-400 mt-0.5">
-        You saved ${affiliateDiscountUsd.toFixed(2)} courtesy of {affiliateQuote.referrerLabel}&apos;s link — the amount below is already discounted.
+        You saved ${affiliateDiscountUsd.toFixed(2)} via {affiliateQuote.referrerLabel}&apos;s link. Already taken off below.
       </p>
     </div>
   )
