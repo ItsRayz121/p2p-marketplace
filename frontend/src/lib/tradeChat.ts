@@ -100,6 +100,17 @@ const HIDDEN_NOTICE_PATTERNS: readonly RegExp[] = [
   /^Trade [A-Z]{2,5}-[\w-]+ (opened|completed)\.$/,
 ]
 
+/**
+ * The trade room used to post "🔔 I'm sending the USDT now…" as an ordinary chat
+ * message from the seller when they opened the proof form. It repeated the
+ * "Seller has sent …" line, so it is no longer sent; old rows are hidden here.
+ */
+const AUTO_SENDING_PING = /^(\p{Extended_Pictographic}\uFE0F?\s*)?I'm sending the \S+ now\. Please wait for it to arrive in your wallet\/account, then confirm receipt to complete the trade\.$/u
+
+export function isAutoSendingPing(body: string): boolean {
+  return AUTO_SENDING_PING.test(body.trim())
+}
+
 export function isHiddenTradeNotice(body: string): boolean {
   const text = body.trim()
   return HIDDEN_NOTICE_PATTERNS.some((re) => re.test(text))
@@ -138,7 +149,7 @@ export function presentTradeMessage(
   participants: Record<string, string>,
 ): TradeMessagePresentation {
   const mine = !!viewerId && msg.senderId === viewerId
-  if (!msg.isSystem) return { kind: 'message', mine }
+  if (!msg.isSystem) return isAutoSendingPing(msg.body) ? { kind: 'hidden' } : { kind: 'message', mine }
   if (isHiddenTradeNotice(msg.body)) return { kind: 'hidden' }
   const notice = (): TradeMessagePresentation => ({ kind: 'notice', tone: noticeTone(msg.body.trim()), text: cleanNoticeText(msg.body) })
   if (!msg.senderId || !(msg.senderId in participants)) return notice()

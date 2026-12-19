@@ -21,6 +21,9 @@ import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
 import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubble'
 import { presentTradeMessage } from '@/lib/tradeChat'
+import { Hint } from '@/components/ui/Hint'
+import { CopyButton } from '@/components/ui/CopyButton'
+import { Clock, MessageCircle, Star } from 'lucide-react'
 
 /** Never surface an opaque payment-method ID to users — fall back to a label. */
 function prettyMethod(value?: string | null): string {
@@ -309,6 +312,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
   const searchParams = useSearchParams()
   const focusDispute = searchParams.get('focus') === 'dispute'
   const { user } = useAuth()
+  const [showRatingComment, setShowRatingComment] = useState(false)
   const disputeSectionRef = useRef<HTMLDivElement>(null)
   const [highlightDispute, setHighlightDispute] = useState(false)
   const [trade, setTrade] = useState<Trade | null>(null)
@@ -873,95 +877,72 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
   const disputeWindowOpen = ['payment_uploaded', 'payment_confirmed', 'seller_transferring', 'proof_submitted'].includes(trade.status) && !trade.dispute
   const disputeBtn = disputeLockedForMe
     ? (
-      <div className="bg-surface rounded-xl border border-border p-4 text-sm text-text-secondary">
-        <p className="mb-2">You already confirmed your counterparty delivered their part, so the only remaining step is to <span className="font-medium text-text-primary">send your own leg</span>. You can&apos;t open a dispute at this stage.</p>
-        <p>If something is genuinely wrong, <a href={supportMailto(`CTM trade ${trade.displayRef ?? trade.tradeRef} — issue after confirming`)} className="text-primary underline">contact support</a>.</p>
-      </div>
+      <p className="flex items-center justify-center gap-1.5 text-xs text-text-muted">
+        Send your part to finish. Disputes are closed at this step.
+        <Hint kind="info" label="Why can't I dispute?">
+          <p>You already confirmed the other side delivered, so the only step left is to send your own part.</p>
+          <p>If something is genuinely wrong, <a href={supportMailto(`CTM trade ${trade.displayRef ?? trade.tradeRef} — issue after confirming`)} className="text-primary underline">contact support</a>.</p>
+        </Hint>
+      </p>
     )
     : (isBuyer || isSeller) && disputeWindowOpen
     ? <DisputeUnlockGate unlockAt={disputeUnlockAt} onOpen={() => setDisputeOpen(true)} />
     : null
 
+  const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent']
   const ratingPanel = (counterparty: string) => (
-    <div className="space-y-5">
-      <p className="text-sm text-text-muted -mt-1">Thank you for using RupChain.</p>
-      {/* Trade summary — mirrors the USDT marketplace rating box. Full-width so the
-          four tiles sit on one horizontal row on larger screens. */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-        <div className="bg-surface rounded-lg border border-border p-3">
-          <p className="text-text-muted text-xs mb-0.5">Token</p>
-          <p className="font-semibold text-text-primary inline-flex items-center gap-1.5"><EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />{trade.tokenAmount} {trade.token.symbol}</p>
-        </div>
-        <div className="bg-surface rounded-lg border border-border p-3">
-          <p className="text-text-muted text-xs mb-0.5">{isUsdtTrade ? 'Total USDT' : 'Total PKR'}</p>
-          <p className="font-semibold text-text-primary">{payAmountLabelShort}</p>
-        </div>
-        <div className="bg-surface rounded-lg border border-border p-3">
-          <p className="text-text-muted text-xs mb-0.5">Payment Method</p>
-          <p className="font-semibold text-text-primary inline-flex items-center gap-1.5">{payIcon}{paymentMethodLabel}</p>
-        </div>
-        <div className="bg-surface rounded-lg border border-border p-3">
-          <p className="text-text-muted text-xs mb-0.5">{isBuyer ? 'Seller' : 'Buyer'}</p>
-          <p className="font-semibold text-text-primary">{counterparty}</p>
-        </div>
-      </div>
-      {/* Public platform review — prioritized above the in-app trader rating so
-          traders see the Trustpilot ask first. Self-gates: hidden unless
-          NEXT_PUBLIC_TRUSTPILOT_URL is set, shown at most once per browser per
-          ~75 days, never incentivised. Offered for every completed CTM trade
-          at any in-app score. */}
-      <TrustpilotPrompt surface="trade" />
-
-      <div className="border-t border-border pt-4 space-y-3">
+    <div className="space-y-4">
+      <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-text-primary">Rate your experience with {counterparty}</p>
-          {ratingWindowOpen && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gold flex-shrink-0" title="Time left to submit your rating">
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-              {ratingCountdown} left
+          <p className="text-sm font-semibold text-text-primary truncate">Rate {counterparty}</p>
+          {ratingWindowOpen && !traderRatingDone && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-gold bg-gold/10 rounded-full px-2 py-0.5 flex-shrink-0" title="Time left to submit your rating">
+              <Clock size={11} aria-hidden /> {ratingCountdown}
             </span>
           )}
         </div>
         {traderRatingDone ? (
-          <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-700 dark:text-green-300">✓ Trader rating submitted.</div>
+          <p className="text-sm text-text-muted">Thanks, your rating is saved.</p>
         ) : (
           <>
-            {ratingError && <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-sm text-red-700 dark:text-red-300">{ratingError}</div>}
-            <div>
-              <p className="text-sm text-text-muted mb-2">How was your experience?</p>
-              <div className="flex gap-2" role="group" aria-label="Star rating">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <button key={s} onClick={() => setRating(s)} aria-label={`Rate ${s} out of 5`} aria-pressed={s <= rating}
-                    className={`text-2xl transition-transform hover:scale-110 ${s <= rating ? 'text-gold' : 'text-text-muted/30'}`}>★</button>
+            {ratingError && <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{ratingError}</p>}
+            <div className="flex items-center gap-3">
+              <div className="flex gap-0.5" role="group" aria-label="Star rating">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" onClick={() => setRating(n)} aria-label={`Rate ${n} out of 5`} aria-pressed={n <= rating}
+                    className="h-9 w-9 inline-flex items-center justify-center rounded-lg hover:bg-gold/10 transition-colors">
+                    <Star size={24} className={n <= rating ? 'fill-gold text-gold' : 'text-text-muted/40'} aria-hidden />
+                  </button>
                 ))}
               </div>
+              <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-1.5">
               {RATING_TAGS.map((tag) => (
-                <button key={tag} type="button"
+                <button key={tag} type="button" aria-pressed={ratingTags.includes(tag)}
                   onClick={() => setRatingTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag])}
-                  className={`px-3 py-1.5 text-xs rounded-full border transition-colors ${ratingTags.includes(tag) ? 'bg-primary text-white border-primary' : 'border-border text-text-secondary hover:border-primary/40'}`}>
+                  className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${ratingTags.includes(tag) ? 'bg-primary/10 text-primary border-primary/40 font-medium' : 'border-border text-text-secondary hover:border-primary/40'}`}>
                   {tag}
                 </button>
               ))}
             </div>
-            <textarea rows={3} placeholder="Add a comment (optional)" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} className="w-full border border-border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none" />
-            {/* When the window closes the form stays visible — only submission is
-                blocked — so the trade record/details remain readable. */}
-            {ratingWindowClosed && (
-              <p className="text-xs text-text-muted bg-surface-alt/60 rounded-lg px-3 py-2">
-                The {RATING_WINDOW_MINUTES}-minute rating window has closed — this trade can no longer be rated.
-              </p>
+            {showRatingComment ? (
+              <textarea rows={2} autoFocus placeholder="Add a comment" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary resize-none" />
+            ) : (
+              <button type="button" onClick={() => setShowRatingComment(true)} className="text-xs font-medium text-primary hover:underline">+ Add a comment</button>
             )}
+            {ratingWindowClosed && <p className="text-xs text-text-muted">The rating window has closed.</p>}
             <div className="flex gap-2">
-              <button onClick={() => setStep4Collapsed(true)} className="flex-1 border border-border py-2 rounded-xl text-sm">Skip</button>
-              <button onClick={handleRate} disabled={ratingWindowClosed} className="flex-1 bg-primary text-white py-2 rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Submit Rating</button>
+              <button onClick={() => setStep4Collapsed(true)} className="flex-1 border border-border py-2 rounded-xl text-sm text-text-secondary">Skip</button>
+              <button onClick={handleRate} disabled={ratingWindowClosed} className="flex-[2] bg-primary text-white py-2 rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">Submit rating</button>
             </div>
           </>
         )}
       </div>
-
-      <button onClick={() => setStep4Collapsed(true)} className="w-full border border-border py-2 rounded-xl text-sm text-text-muted hover:bg-surface transition-colors">Close</button>
+      {/* Public platform review. Self-gates: hidden unless
+          NEXT_PUBLIC_TRUSTPILOT_URL is set, shown at most once per browser per
+          ~75 days, never incentivised. */}
+      <TrustpilotPrompt surface="trade" />
     </div>
   )
 
@@ -969,15 +950,21 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
     ? (trade.seller.fullName || trade.seller.username)
     : (trade.buyer.fullName || trade.buyer.username)
 
+  // Mobile: the header chat icon opens the room's own chat. It must stay the
+  // trade chat (not the 1:1 Messages thread): replies typed in a Messages thread
+  // are stored on the thread, never in the trade room, so the other trader and
+  // a dispute admin would not see them.
+  const openChat = () => setMobileTab((t) => (t === 'chat' ? 'trade' : 'chat'))
+
   // Rating-aware summary for the completed step so it reads like the USDT room's
   // obvious "Rate the Trade — Optional · countdown" card (C1).
   const completedSummary = trade.status !== 'completed'
-    ? 'You can rate your counterparty below'
+    ? ''
     : traderRatingDone
-      ? 'Rating submitted — thank you'
+      ? 'Done · rated'
       : ratingWindowOpen
-        ? `Rate the trade — optional · ${ratingCountdown} left`
-        : 'You can rate your counterparty below'
+        ? `Done · rate within ${ratingCountdown}`
+        : 'Done'
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
@@ -987,42 +974,41 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
 
       {/* Header — trade identity + status. The details live here so the progress
           bar below stays a clean, at-a-glance strip (mirrors the USDT room). */}
-      <div className="mb-4 space-y-1.5">
-        {/* Token amount + status on the top row. The status pill can be long
-            ("Action required: review payment proof"), so the streak badge and the
-            trade-ref line each get their OWN full-width row below — that stops the
-            ref from wrapping across four lines when the status squeezes the column. */}
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="font-bold text-text-primary text-lg sm:text-xl leading-tight min-w-0 inline-flex items-center gap-2"><EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />{trade.tokenAmount} {trade.token.symbol}</h1>
-          <span className={`text-xs px-2.5 py-1 rounded-full font-medium flex-shrink-0 text-right ${trade.status === 'completed' ? 'bg-green-500/15 text-green-700 dark:text-green-300' : trade.status === 'disputed' ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300'}`}>
+      <div className="mb-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-bold text-text-primary text-base sm:text-lg leading-tight truncate">{trade.tokenAmount} {trade.token.symbol}</h1>
+            <p className="text-[11px] text-text-muted truncate">{payAmountLabelShort}{(isBuyer || isSeller) ? ` · with ${completedCounterparty}` : ''}</p>
+          </div>
+          {/* Mobile: chat lives in Messages, so the room has no Chat tab. */}
+          <button
+            type="button"
+            onClick={openChat}
+            aria-pressed={mobileTab === 'chat'}
+            aria-label="Open chat"
+            className="lg:hidden relative flex-shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-text-secondary hover:text-primary hover:border-primary/40"
+          >
+            <MessageCircle size={17} aria-hidden />
+            {unreadChat && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border-2 border-surface" />}
+          </button>
+        </div>
+        <div className="flex items-center gap-2 mt-2 flex-wrap">
+          <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted font-mono">
+            #{trade.displayRef ?? trade.tradeRef.slice(-8)}
+            <CopyButton text={trade.displayRef ?? trade.tradeRef} size="sm" label="Copy trade ID" />
+          </span>
+          <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${trade.status === 'completed' ? 'bg-green-500/15 text-green-700 dark:text-green-300' : trade.status === 'disputed' ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300'}`}>
             {statusLabelForRole(trade.status, isBuyer ? 'buyer' : isSeller ? 'seller' : 'admin')}
           </span>
         </div>
-        {typeof trade.streakCount === 'number' && trade.streakCount > 0 && (
-          <span
-            className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400"
-            title="Combined completed trades between you two (USDT + community tokens)"
-          >
-            🤝 {trade.streakCount} {trade.streakCount === 1 ? 'trade' : 'trades'} together
-          </span>
-        )}
-        <p className="text-text-muted text-sm">{payAmountLabelShort} · Trade #{trade.displayRef ?? trade.tradeRef.slice(-8)}</p>
       </div>
 
-      {/* Mobile Trade/Chat tabs — chat gets its own tab so completing a step never
-          scrolls the page down into the chat. Desktop shows both columns. */}
-      <div className="flex bg-surface border border-border rounded-xl overflow-hidden mb-4 lg:hidden">
-        {(['trade', 'chat'] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setMobileTab(t)}
-            className={`flex-1 px-4 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${mobileTab === t ? 'bg-primary text-white' : 'text-text-secondary hover:bg-surface'}`}
-          >
-            {t === 'trade' ? 'Trade' : 'Chat'}
-            {t === 'chat' && unreadChat && <span className="w-2 h-2 rounded-full bg-red-500" />}
-          </button>
-        ))}
-      </div>
+      {mobileTab === 'chat' && (
+        <button type="button" onClick={() => setMobileTab('trade')} className="lg:hidden mb-3 text-xs font-medium text-primary hover:underline">
+          ← Back to trade
+        </button>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
 
@@ -1098,23 +1084,19 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                       <p className="text-[11px] text-red-500 mt-0.5">{new Date(m.createdAt).toLocaleString()}</p>
                     </div>
                   ))}
-                  <p className="text-xs text-red-700 dark:text-red-300">Respond in the chat (Chat tab on mobile), or upload evidence below.</p>
+                  <p className="text-xs text-red-700 dark:text-red-300">Reply in the chat or upload evidence below.</p>
                 </div>
               )}
               {/* Dispute-resume: the steps below are still live. Say so — the old
                   banner read as a dead end, so neither side ever tried to finish. */}
               {partiesCanSettle && (
-                <div className="mt-3 border-t border-red-500/30 pt-3 text-red-800 dark:text-red-200">
-                  <p className="font-medium">This trade can still be completed.</p>
-                  <p className="mt-1">
-                    The steps below stay open. If the {isBuyer ? 'seller sends the tokens' : 'tokens are sent'} and{' '}
-                    {isBuyer ? 'you' : 'the buyer'} confirm{isBuyer ? '' : 's'} receipt, the trade completes and this
-                    dispute closes automatically — with no ruling against either side.
-                  </p>
-                  <p className="mt-1 text-xs text-red-700 dark:text-red-300">
-                    Once an admin takes the case over, the steps lock until they rule.
-                  </p>
-                </div>
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-800 dark:text-red-200">
+                  You can still finish the trade below.
+                  <Hint kind="info" label="Finishing during a dispute">
+                    <p>If the {isBuyer ? 'seller sends the tokens' : 'tokens are sent'} and {isBuyer ? 'you' : 'the buyer'} confirm{isBuyer ? '' : 's'} receipt, the trade completes and the dispute closes with no ruling against either side.</p>
+                    <p>Once an admin takes the case over, the steps lock until they rule.</p>
+                  </Hint>
+                </p>
               )}
               {trade.dispute.resolution && <p className="mt-2 text-green-700 dark:text-green-300 font-medium">Resolution: {trade.dispute.resolution}</p>}
             </div>
@@ -1151,18 +1133,18 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
-                    <p className="text-sm font-semibold text-text-primary">{isUsdtTrade ? 'Seller USDT Address' : 'Seller Receiving Account'}</p>
+                    <p className="text-sm font-semibold text-text-primary">Pay to</p>
+                    <Hint label="About this account">Send exactly {payAmountLabel} to {isUsdtTrade ? 'this USDT address' : 'this account'}, then upload your proof.</Hint>
                     {isAccountLocked && <span className="text-xs bg-green-500/15 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full font-medium ml-auto">Locked</span>}
                   </div>
-                  <p className="text-xs text-text-muted mb-2">Send {payAmountLabel} to {isUsdtTrade ? 'this USDT address' : 'this account'}.</p>
                   {renderSellerAccountBlock(true)}
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
-                    <p className="text-sm font-semibold text-text-primary">Your Sending Account</p>
+                    <p className="text-sm font-semibold text-text-primary">Pay from</p>
+                    <Hint label="About the sending account">Pay from this account so the seller can match it.</Hint>
                   </div>
-                  <p className="text-xs text-text-muted mb-2">You will send payment from this account.</p>
                   {renderBuyerAccountBlock()}
                 </div>
                 {myTurn && isAction('send_fiat') && trade.settlementType === 'ON_CHAIN' && trade.escrowAddress && (
@@ -1204,13 +1186,15 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   return (
                     <div className="space-y-2">
                       {trade.lastProofRejectReason && (
-                        <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-xs text-red-700 dark:text-red-300">
-                          <p className="font-semibold mb-0.5">The seller says your payment was not received</p>
-                          <p>Reason: {trade.lastProofRejectReason}</p>
-                          <p className="mt-1 opacity-80">Re-check and upload correct proof below. If you&apos;re sure it was sent, open a dispute instead.</p>
+                        <div className="bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2 text-xs text-red-700 dark:text-red-300 flex items-start gap-2">
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold">Seller says payment not received</p>
+                            <p>{trade.lastProofRejectReason}</p>
+                          </div>
+                          <Hint kind="info" label="What to do">Re-check and upload the correct proof. If you&apos;re sure you paid, open a dispute instead.</Hint>
                         </div>
                       )}
-                      <p className="text-xs text-text-muted">Upload screenshot of your PKR payment as proof.</p>
+                      <p className="text-xs text-text-muted">Payment screenshot</p>
                       <input type="file" accept="image/*" onChange={(e) => setProofFile(e.target.files?.[0] ?? null)} className="w-full border border-border rounded-xl p-2 text-sm" />
                       <button onClick={handleUploadPaymentProof} disabled={actionLoading || !proofFile} className="w-full bg-primary text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60 hover:bg-primary/90">
                         {actionLoading ? 'Uploading…' : 'Upload Payment Proof'}
@@ -1246,14 +1230,9 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 summary="Payment confirmed by seller"
                 expanded={expandedSteps.has(legPos.fiat_confirm)} onToggle={() => toggleStep(legPos.fiat_confirm)}>
                 {isAction('confirm_fiat') ? (
-                  <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm">
-                    <p className="font-semibold text-yellow-800 dark:text-yellow-300 mb-1">Payment proof submitted</p>
-                    <p className="text-yellow-700 dark:text-yellow-300">Waiting for seller to confirm they received your payment. This usually takes a few minutes.</p>
-                  </div>
+                  <WaitLine>Waiting for seller to confirm</WaitLine>
                 ) : legState(['confirm_fiat']) === 'completed' ? (
-                  <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-700 dark:text-green-300">
-                    ✓ Seller confirmed your payment.
-                  </div>
+                  <p className="text-xs font-medium text-green-700 dark:text-green-300">✓ Seller confirmed your payment</p>
                 ) : null}
               </StepCard>
               </div>
@@ -1276,12 +1255,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   </div>
                 )}
                 {!myTurn && isAction('start_crypto') && (
-                  <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 text-sm">
-                    <p className="font-semibold text-blue-800 dark:text-blue-300 mb-1">
-                      {takerFirst ? 'Waiting for seller to start the transfer' : 'Payment confirmed by seller'}
-                    </p>
-                    <p className="text-blue-700 dark:text-blue-300">Seller is now sending your {trade.token.symbol} tokens. Please wait.</p>
-                  </div>
+                  <WaitLine>Waiting for seller to send {trade.token.symbol}</WaitLine>
                 )}
                 {/* Buyer/maker may cancel while waiting for a taker-first seller's very
                     first move — nothing has moved yet at this rung, same free-cancel
@@ -1290,17 +1264,16 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   <button onClick={() => doAction(() => ctmApi.cancelTrade(ref, { reason: 'Cancelled by buyer' }))} disabled={actionLoading} className="w-full mt-2 border border-red-500/30 text-red-600 dark:text-red-400 py-2 rounded-xl text-sm hover:bg-red-500/10">Cancel Trade</button>
                 )}
                 {!myTurn && isAction('prove_crypto') && (
-                  <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 text-sm">
-                    <p className="font-semibold text-blue-800 dark:text-blue-300 mb-1">Seller is transferring tokens</p>
-                    <p className="text-blue-700 dark:text-blue-300">Seller has started the transfer. They will upload proof shortly. Check your wallet.</p>
-                  </div>
+                  <WaitLine>Seller is sending {trade.token.symbol}. Proof coming</WaitLine>
                 )}
                 {renderTokenProofsList()}
                 {myTurn && isAction('confirm_crypto') && (
                   <div className="space-y-3">
                     <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 space-y-3">
-                      <p className="font-semibold text-green-800 dark:text-green-300">Seller has submitted transfer proof</p>
-                      <p className="text-xs text-green-700 dark:text-green-300">Check your wallet / account for the incoming tokens, then confirm below.</p>
+                      <p className="flex items-center gap-1.5 font-semibold text-green-800 dark:text-green-300">
+                        Check your wallet, then confirm
+                        <Hint kind="info" label="Before you confirm">The seller submitted transfer proof. Only confirm after the tokens show in your own wallet or account. If they never arrive, open a dispute instead.</Hint>
+                      </p>
                       <div className="bg-surface rounded-lg border border-green-500/30 p-3 space-y-1.5 text-sm">
                         <p className="text-xs font-semibold text-text-muted mb-2">Delivery Summary</p>
                         <Row label="Token" value={`${trade.tokenAmount} ${trade.token.symbol}`} icon={<EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />} />
@@ -1337,7 +1310,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                       className="w-full bg-green-600 text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60 hover:bg-green-700">
                       {actionLoading ? '…' : 'I Received the Tokens'}
                     </button>
-                    <p className="text-xs text-center text-text-muted">Did not receive? Use the chat to contact the seller or open a dispute below.</p>
                   </div>
                 )}
                 {disputeBtn}
@@ -1351,9 +1323,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 expanded={!step4Collapsed} onToggle={() => setStep4Collapsed((v) => !v)}>
                 {trade.status === 'completed' ? (
                   <div className="space-y-4">
-                    <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-700 dark:text-green-300">
-                      ✓ Trade complete. Rating is optional — leave feedback below if you like.
-                    </div>
                     {ratingPanel(completedCounterparty)}
                   </div>
                 ) : (
@@ -1383,10 +1352,9 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
-                    <p className="text-sm font-semibold text-text-primary">{isUsdtTrade ? 'Your USDT Receiving Address' : 'Your Receiving Account'}</p>
+                    <p className="text-sm font-semibold text-text-primary">{isUsdtTrade ? 'Your receiving address' : 'Your receiving account'}</p>
                     {isAccountLocked && <span className="text-xs bg-green-500/15 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full font-medium ml-auto">Locked</span>}
                   </div>
-                  <p className="text-xs text-text-muted mb-2">You will receive {payAmountLabel} from the buyer.</p>
                   {renderSellerAccountBlock(false)}
                 </div>
                 {/* Buyer's sending account — shown for both fiat and USDT payments
@@ -1396,16 +1364,13 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
-                    <p className="text-sm font-semibold text-text-primary">Buyer&apos;s Sending Account</p>
+                    <p className="text-sm font-semibold text-text-primary">Buyer pays from</p>
+                    <Hint label="About the sending account">The buyer will send {isUsdtTrade ? 'USDT' : 'PKR'} from this account. Match it against your incoming payment.</Hint>
                   </div>
-                  <p className="text-xs text-text-muted mb-2">Buyer will send {isUsdtTrade ? 'USDT' : 'PKR'} from this account. Watch for incoming payment here.</p>
                   {renderBuyerAccountBlock(false)}
                 </div>
                 {!myTurn && isAction('send_fiat') && (
-                  <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm">
-                    <p className="font-semibold text-yellow-800 dark:text-yellow-300 mb-1">Waiting for buyer payment</p>
-                    <p className="text-yellow-700 dark:text-yellow-300">The buyer is sending {isUsdtTrade ? 'USDT' : 'PKR'} to your {isUsdtTrade ? 'address' : 'account'}. You&apos;ll be notified when payment proof is uploaded.</p>
-                  </div>
+                  <WaitLine>Waiting for buyer&apos;s payment</WaitLine>
                 )}
                 {/* Seller may cancel while nothing of value has moved (classic flow,
                     before the buyer uploads proof). Once proof is up the seller can
@@ -1431,11 +1396,12 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                         <Row label="Amount to confirm" value={payAmountLabel} />
                       </div>
                     </div>
-                    <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-sm text-amber-800 dark:text-amber-300">
-                      Only confirm after <span className="font-semibold">{payAmountLabel}</span> has actually arrived {isUsdtTrade ? 'at your USDT address' : 'in your account'}. Once confirmed, you must send the tokens.
-                    </div>
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+                      Check your {isUsdtTrade ? 'address' : 'account'} first
+                      <Hint kind="info" label="Before you confirm">Only confirm after {payAmountLabel} has actually arrived {isUsdtTrade ? 'at your USDT address' : 'in your account'}. A screenshot alone is not proof. Once confirmed, you must send the tokens.</Hint>
+                    </p>
                     <div className="bg-surface rounded-xl p-3 text-sm">
-                      <p className="text-text-muted text-xs mb-2">Buyer has uploaded payment proof. Review then confirm.</p>
+                      <p className="text-text-muted text-xs mb-2">Payment proof</p>
                       {paymentProofs[0]?.fileUrl && (
                         isTrustedImageUrl(paymentProofs[0].fileUrl)
                           ? <NextImage src={paymentProofs[0].fileUrl} alt="payment proof" width={320} height={160} className="max-h-40 w-auto rounded-lg object-contain border border-border mb-2" referrerPolicy="no-referrer" unoptimized />
@@ -1456,9 +1422,9 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                     )}
                     {myTurn && !takerFirst && rejectOpen && (
                       <div className="mt-2 border border-red-500/30 rounded-xl p-3 space-y-2 bg-red-500/5">
-                        <p className="text-xs text-text-secondary">
-                          Use this only if the payment genuinely has not arrived. The trade goes back to the unpaid step
-                          and the buyer re-uploads correct proof. After the limit, the next rejection opens a dispute.
+                        <p className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+                          Report payment not received
+                          <Hint kind="info" label="What this does">Use this only if the payment genuinely has not arrived. The trade goes back to the unpaid step and the buyer re-uploads correct proof. After the limit, the next report opens a dispute.</Hint>
                         </p>
                         <select value={rejectReason} onChange={(e) => setRejectReason(e.target.value)}
                           className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface">
@@ -1484,9 +1450,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                     )}
                   </div>
                 ) : (
-                  <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-700 dark:text-green-300">
-                    ✓ You confirmed receiving {payAmountLabel}.
-                  </div>
+                  <p className="text-xs font-medium text-green-700 dark:text-green-300">✓ You confirmed receiving {payAmountLabel}</p>
                 )}
               </StepCard>
               </div>
@@ -1526,7 +1490,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                         placeholder={proofHashPlaceholder(trade.settlementType)}
                         className="w-full border border-border rounded-xl px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30" />
                       {(trade.settlementType === 'ON_CHAIN' || trade.token.explorerUrl) && (
-                        <p className="text-xs text-text-muted mt-1">Paste the blockchain transaction hash so the buyer can verify it on the explorer.</p>
+                        <p className="text-[11px] text-text-muted mt-1">The buyer can check it on the explorer.</p>
                       )}
                       {trade.token.explorerUrl && txHash.trim() && trade.settlementType !== 'MANUAL' && (
                         <a href={buildExplorerUrl(trade.token.explorerUrl, txHash.trim())} target="_blank" rel="noopener noreferrer"
@@ -1535,7 +1499,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                         </a>
                       )}
                       {trade.settlementType === 'MANUAL' && (
-                        <p className="text-xs text-text-muted mt-1">Enter the transfer reference number from your payment app or bank.</p>
+                        <p className="text-[11px] text-text-muted mt-1">Reference number from your app or bank.</p>
                       )}
                     </div>
                     <div>
@@ -1547,7 +1511,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                       </label>
                       <input type="file" accept="image/*" onChange={(e) => setProofFile(e.target.files?.[0] ?? null)} className="w-full border border-border rounded-xl p-2 text-sm" />
                       {isScreenshotRequired(trade.settlementType) && (
-                        <p className="text-xs text-text-muted mt-1">Upload a screenshot of the transfer confirmation. The reference / ID above is optional.</p>
+                        <p className="text-[11px] text-text-muted mt-1">The transfer confirmation screen.</p>
                       )}
                     </div>
                     <button onClick={handleUploadTokenProof}
@@ -1565,10 +1529,11 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 {/* Seller's leg isn't done until the buyer confirms receipt, so this
                     waiting note lives in the Send-Tokens card (which stays active). */}
                 {!myTurn && isAction('confirm_crypto') && (
-                  <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 text-sm">
-                    <p className="font-semibold text-yellow-800 dark:text-yellow-300 mb-1">Waiting for buyer confirmation</p>
-                    <p className="text-yellow-700 dark:text-yellow-300">Transfer proof submitted. Buyer has 30 minutes to confirm receipt. If they don&apos;t respond, the trade escalates to admin.</p>
-                  </div>
+                  <p className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+                    <Clock size={13} className="flex-shrink-0" aria-hidden />
+                    Waiting for buyer to confirm receipt
+                    <Hint kind="info" label="What happens next">Your proof is in. The buyer has 30 minutes to confirm receipt. If they don&apos;t respond, the trade goes to an admin.</Hint>
+                  </p>
                 )}
                 {disputeBtn}
               </StepCard>
@@ -1581,9 +1546,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 expanded={!step4Collapsed} onToggle={() => setStep4Collapsed((v) => !v)}>
                 {trade.status === 'completed' && (
                   <div className="space-y-4">
-                    <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-3 text-sm text-green-700 dark:text-green-300">
-                      ✓ Trade complete. Rating is optional — leave feedback below if you like.
-                    </div>
                     {ratingPanel(completedCounterparty)}
                   </div>
                 )}
@@ -1763,12 +1725,12 @@ function DisputeUnlockGate({ unlockAt, onOpen }: { unlockAt: number | null; onOp
   return (
     <div className="rounded-xl border border-border bg-surface px-3 py-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-text-secondary">Dispute available in</span>
+        <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
+          Dispute available in
+          <Hint kind="info" label="Why the wait?">Give the other side a moment to send or confirm. If it isn&apos;t resolved, you can open a dispute when the timer ends.</Hint>
+        </span>
         <span className="font-mono font-semibold text-sm text-text-primary">{formatted}</span>
       </div>
-      <p className="text-xs text-text-muted leading-snug">
-        Give your counterparty a moment to send or confirm. If the issue isn&apos;t resolved, you&apos;ll be able to open a dispute once the timer ends.
-      </p>
       <button disabled className="w-full border border-red-500/20 text-red-400/60 py-2 rounded-xl text-sm cursor-not-allowed">
         Open Dispute
       </button>
@@ -1838,5 +1800,15 @@ export default function CtmTradeRoomPage({ params }: { params: Promise<{ ref: st
     <Suspense fallback={<div className="max-w-5xl mx-auto px-4 py-12 animate-pulse"><div className="bg-surface rounded-xl h-96 border border-border" /></div>}>
       <CtmTradeRoomPageInner params={params} />
     </Suspense>
+  )
+}
+
+// One-line "waiting on the other side" status.
+function WaitLine({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+      <Clock size={13} className="flex-shrink-0" aria-hidden />
+      {children}
+    </p>
   )
 }

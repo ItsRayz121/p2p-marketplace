@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
+import { Hint } from '@/components/ui/Hint'
 
 // Public Trustpilot "write a review" page for rupchain.com. The domain is
 // claimed/verified, so this is stable — the env var only exists as an override
@@ -121,7 +122,10 @@ export function TrustpilotPrompt({ surface }: { surface: 'gas' | 'trade' }) {
         </span>
       </div>
 
-      <p className="mt-1.5 pr-6 text-[13.5px] font-semibold text-text-primary">Rate RupChain publicly</p>
+      <p className="mt-1.5 pr-6 flex items-center gap-1.5 text-[13.5px] font-semibold text-text-primary">
+        Rate RupChain publicly
+        <Hint kind="info" label="About Trustpilot reviews">{CAPTION[surface]}</Hint>
+      </p>
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <div
@@ -151,10 +155,7 @@ export function TrustpilotPrompt({ surface }: { surface: 'gas' | 'trade' }) {
             </button>
           ))}
         </div>
-        <span className="text-[11px] italic text-text-muted">tap a star to start</span>
       </div>
-
-      <p className="mt-2 text-[11.5px] leading-snug text-text-muted">{CAPTION[surface]}</p>
     </div>
   )
 }

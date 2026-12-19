@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import NextImage from 'next/image'
 import { tradesApi } from '@/lib/api'
+import { Hint } from '@/components/ui/Hint'
 import type { Trade } from '@/lib/api'
 import { analytics } from '@/lib/analytics'
 import { hapticNotify } from '@/lib/telegram'
@@ -48,6 +49,8 @@ import {
   WifiOff,
   BadgeCheck,
   Clock,
+  MessageCircle,
+  Star,
 } from 'lucide-react'
 import { plural } from '@/lib/fmt'
 
@@ -146,6 +149,8 @@ function stepIndex(status: string): number {
 
 const RATING_TAGS = ['Fast Payment', 'Good Communication', 'Smooth Trade', 'Trustworthy', 'Patient']
 
+const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent']
+
 function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
   onSubmit: (rating: number, comment: string, tags: string[]) => Promise<void>
   actionError: string | null
@@ -154,6 +159,7 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
 }) {
   const [rating, setRating] = useState(5)
   const [comment, setComment] = useState('')
+  const [showComment, setShowComment] = useState(false)
   const [tags, setTags] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
 
@@ -171,31 +177,34 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
   }
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-sm text-text-muted mb-2">How was your experience?</p>
-        <div className="flex gap-2" role="group" aria-label="Star rating">
+    <div className="space-y-3">
+      <div className="flex items-center gap-3">
+        <div className="flex gap-0.5" role="group" aria-label="Star rating">
           {[1, 2, 3, 4, 5].map((star) => (
             <button
               key={star}
+              type="button"
               onClick={() => setRating(star)}
               aria-label={`Rate ${star} out of 5 stars`}
               aria-pressed={star <= rating}
-              className={`text-2xl transition-transform hover:scale-110 ${star <= rating ? 'text-gold' : 'text-text-muted/30'}`}
+              className="h-9 w-9 inline-flex items-center justify-center rounded-lg hover:bg-gold/10 transition-colors"
             >
-              ★
+              <Star size={24} className={star <= rating ? 'fill-gold text-gold' : 'text-text-muted/40'} aria-hidden />
             </button>
           ))}
         </div>
+        <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {RATING_TAGS.map((tag) => (
           <button
             key={tag}
+            type="button"
             onClick={() => toggleTag(tag)}
-            className={`px-3 py-1.5 text-xs rounded-full border transition-colors ${
+            aria-pressed={tags.includes(tag)}
+            className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
               tags.includes(tag)
-                ? 'bg-primary text-white border-primary'
+                ? 'bg-primary/10 text-primary border-primary/40 font-medium'
                 : 'border-border text-text-secondary hover:border-primary/40'
             }`}
           >
@@ -203,29 +212,35 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
           </button>
         ))}
       </div>
-      <textarea
-        value={comment}
-        onChange={(e) => setComment(e.target.value)}
-        placeholder="Add a comment (optional)"
-        rows={3}
-        className="w-full px-3 py-2 text-sm border border-border rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-primary"
-      />
+      {showComment ? (
+        <textarea
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="Add a comment"
+          rows={2}
+          autoFocus
+          className="w-full px-3 py-2 text-sm border border-border rounded-lg resize-none bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
+        />
+      ) : (
+        <button type="button" onClick={() => setShowComment(true)} className="text-xs font-medium text-primary hover:underline">
+          + Add a comment
+        </button>
+      )}
       {actionError && (
         <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{actionError}</p>
       )}
       {disabled && disabledNote && (
-        <p className="text-xs text-text-muted bg-surface-alt/60 rounded-lg px-3 py-2">{disabledNote}</p>
+        <p className="text-xs text-text-muted">{disabledNote}</p>
       )}
-      <Button fullWidth loading={submitting} onClick={handleSubmit} disabled={disabled}>Submit Rating</Button>
+      <Button fullWidth loading={submitting} onClick={handleSubmit} disabled={disabled}>Submit rating</Button>
     </div>
   )
 }
 
 // ─── Completed Trade Card ──────────────────────────────────────────────────────
 
-function CompletedTradeCard({ trade, isUserBuyer, counterparty, ratedAlready, onRatingSubmit, actionError }: {
+function CompletedTradeCard({ trade, counterparty, ratedAlready, onRatingSubmit, actionError }: {
   trade: ExtendedTrade
-  isUserBuyer: boolean
   counterparty: string
   ratedAlready: boolean
   onRatingSubmit: (rating: number, comment: string, tags: string[]) => Promise<void>
@@ -246,9 +261,8 @@ function CompletedTradeCard({ trade, isUserBuyer, counterparty, ratedAlready, on
   const ratingOpen = !ratedAlready && msLeft > 0
   const windowClosed = !ratedAlready && msLeft <= 0
 
-  // Rating is optional, so this card is collapsed by default — the trade is already
-  // done. The header still surfaces the countdown chip so the user knows a rating
-  // window is open; they tap to expand and leave feedback if they want to.
+  // Rating is optional, so the card starts collapsed; the countdown chip in the
+  // header tells the user a rating window is open.
   const [expanded, setExpanded] = useState(false)
 
   const mm = Math.max(0, Math.floor(msLeft / 60_000))
@@ -256,30 +270,24 @@ function CompletedTradeCard({ trade, isUserBuyer, counterparty, ratedAlready, on
   const countdown = `${mm}:${ss.toString().padStart(2, '0')}`
 
   return (
-    <div className="bg-success/5 border border-success/20 rounded-xl mb-6 overflow-hidden">
-      {/* Collapsible header */}
+    <div className="bg-surface border border-border rounded-xl shadow-card mb-6 overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="w-full flex items-center gap-3 p-4 text-left hover:bg-success/[0.07] transition-colors"
+        aria-expanded={expanded}
+        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-alt/40 transition-colors"
       >
-        <div className="w-9 h-9 rounded-full bg-success/10 flex items-center justify-center flex-shrink-0">
-          <CheckCircle2 size={20} className="text-success" aria-hidden />
-        </div>
+        <Star size={18} className={ratedAlready ? 'fill-gold text-gold flex-shrink-0' : 'text-gold flex-shrink-0'} aria-hidden />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h2 className="text-base font-bold text-success">Rate the Trade</h2>
-            <span className="text-[10px] font-medium text-text-muted bg-surface-alt/70 rounded-full px-1.5 py-0.5 flex-shrink-0">Optional</span>
-          </div>
-          {!expanded && (
-            <p className="text-xs text-text-muted truncate">
-              {parseFloat(trade.amount).toFixed(2)} {trade.coin} · PKR {Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()} · {counterparty}
-            </p>
-          )}
+          <p className="text-sm font-semibold text-text-primary truncate">
+            {ratedAlready ? 'Rated' : `Rate ${counterparty}`}
+          </p>
+          <p className="text-[11px] text-text-muted truncate">
+            {parseFloat(trade.amount).toLocaleString(undefined, { maximumFractionDigits: 3 })} {trade.coin} · PKR {Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()} · {trade.paymentMethodLabel ?? trade.paymentMethod}
+          </p>
         </div>
-        {/* Small rating-window indicator (no big banner) */}
         {ratingOpen && (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gold bg-gold/10 rounded-full px-2 py-0.5 flex-shrink-0" title={`${countdown} left to rate this trade`}>
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium tabular-nums text-gold bg-gold/10 rounded-full px-2 py-0.5 flex-shrink-0" title={`${countdown} left to rate this trade`}>
             <Clock size={11} aria-hidden /> {countdown}
           </span>
         )}
@@ -289,59 +297,23 @@ function CompletedTradeCard({ trade, isUserBuyer, counterparty, ratedAlready, on
       </button>
 
       {expanded && (
-        <div className="px-4 pb-4 space-y-5">
-          <p className="text-sm text-text-muted -mt-1">Thank you for using RupChain.</p>
-
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="bg-surface rounded-lg border border-border p-3">
-              <p className="text-text-muted text-xs mb-0.5">Token</p>
-              <p className="font-semibold text-text-primary">{parseFloat(trade.amount).toLocaleString(undefined, { maximumFractionDigits: 3 })} {trade.coin}</p>
-            </div>
-            <div className="bg-surface rounded-lg border border-border p-3">
-              <p className="text-text-muted text-xs mb-0.5">Total PKR</p>
-              <p className="font-semibold text-text-primary">PKR {Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()}</p>
-            </div>
-            <div className="bg-surface rounded-lg border border-border p-3">
-              <p className="text-text-muted text-xs mb-0.5">Payment Method</p>
-              <p className="font-semibold text-text-primary">{trade.paymentMethodLabel ?? trade.paymentMethod}</p>
-            </div>
-            <div className="bg-surface rounded-lg border border-border p-3">
-              <p className="text-text-muted text-xs mb-0.5">{isUserBuyer ? 'Seller' : 'Buyer'}</p>
-              <p className="font-semibold text-text-primary">{counterparty}</p>
-            </div>
-          </div>
-
-          {/* Public platform review — prioritized above the in-app counterparty
-              rating so traders see the Trustpilot ask first. Self-gates: hidden
-              unless NEXT_PUBLIC_TRUSTPILOT_URL is set, shown at most once per
-              browser per ~75 days, never incentivised. Offered for every
-              completed trade at any in-app score. */}
-          <TrustpilotPrompt surface="trade" />
-
-          <div className="border-t border-border pt-4">
+        <div className="px-4 pb-4 pt-1 space-y-4 border-t border-border">
+          <div className="pt-3">
             {ratedAlready ? (
-              <p className="text-sm text-text-muted text-center">You already rated this trade.</p>
+              <p className="text-sm text-text-muted">Thanks, your rating is saved.</p>
             ) : (
-              <>
-                <div className="flex items-center justify-between mb-3 gap-2">
-                  <p className="text-sm font-semibold text-text-primary">Rate your experience with {counterparty}</p>
-                  {ratingOpen && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-gold flex-shrink-0" title="Time left to submit your rating">
-                      <Clock size={11} aria-hidden /> {countdown} left
-                    </span>
-                  )}
-                </div>
-                {/* When the window closes the form stays visible — only submission is
-                    blocked (button disabled), so the trade record/details remain. */}
-                <InlineRatingForm
-                  onSubmit={onRatingSubmit}
-                  actionError={actionError}
-                  disabled={windowClosed}
-                  disabledNote={windowClosed ? `The ${RATING_WINDOW_MINUTES}-minute rating window has closed — this trade can no longer be rated.` : undefined}
-                />
-              </>
+              <InlineRatingForm
+                onSubmit={onRatingSubmit}
+                actionError={actionError}
+                disabled={windowClosed}
+                disabledNote={windowClosed ? 'The rating window has closed.' : undefined}
+              />
             )}
           </div>
+          {/* Public platform review. Self-gates: hidden unless
+              NEXT_PUBLIC_TRUSTPILOT_URL is set, shown at most once per browser
+              per ~75 days, never incentivised. */}
+          <TrustpilotPrompt surface="trade" />
         </div>
       )}
     </div>
@@ -455,9 +427,6 @@ export default function TradePage() {
   const [unreadChat, setUnreadChat] = useState(false)
 
   const chatEndRef = useRef<HTMLDivElement>(null)
-  // Guards the one-time "I'm sending the crypto" ping so re-opening the proof
-  // form doesn't spam the buyer with duplicate messages.
-  const announcedSendingRef = useRef(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const chatImageInputRef = useRef<HTMLInputElement>(null)
   const prevMsgCountRef = useRef(0)
@@ -641,19 +610,15 @@ export default function TradePage() {
     }
   }
 
-  // Seller stage 1: announce "I'm sending the crypto now". Opens the proof form
-  // and pings the buyer once so they know the transfer is on its way before the
-  // hash/screenshot lands. Non-blocking — the form opens regardless.
-  const handleStartSending = async () => {
-    setShowCryptoSentForm(true)
-    if (announcedSendingRef.current) return
-    announcedSendingRef.current = true
-    try {
-      const coin = trade?.coin ?? 'USDT'
-      await tradesApi.sendMessage(id, `🔔 I'm sending the ${coin} now. Please wait for it to arrive in your wallet/account, then confirm receipt to complete the trade.`)
-      await fetchTrade()
-    } catch { /* non-blocking: the proof form is already open */ }
-  }
+  // Seller stage 1: open the proof form. No chat ping any more: the buyer is
+  // told once, by the "Seller has sent …" line, when the proof is submitted.
+  const handleStartSending = () => setShowCryptoSentForm(true)
+
+  // Mobile: the header chat icon opens the trade room's own chat. It must stay
+  // the trade chat (not the 1:1 Messages thread): replies typed in a Messages
+  // thread are stored on the thread, never in the trade room, so the other
+  // trader and a dispute admin would not see them.
+  const openChat = () => setMobileTab((t) => (t === 'chat' ? 'trade' : 'chat'))
 
   // Buyer: release escrow (crypto_sent → crypto_released)
   const handleRelease = async () => {
@@ -919,70 +884,70 @@ export default function TradePage() {
       {/* Header — title row, then a single wrapping meta row that keeps the
           status badge inline next to the streak chip so it reads as one tidy
           block (no lone "status" row dangling on its own line on mobile). */}
-      <div className="mb-6">
-        <div className="flex items-center gap-2 flex-wrap">
-          <UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="md" tier={counterpartyBadge} />
-          <h1 className="text-lg sm:text-xl font-bold text-text-primary">
-            Trade with {counterparty}
-          </h1>
-          <BadgeChip badge={counterpartyBadge} />
+      {/* Compact header: who (name + level on one line), the trade ref with copy,
+          then one small stats line. The no-custody note lives behind the ? icon. */}
+      <div className="mb-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="sm" tier={counterpartyBadge} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-text-primary truncate">{counterparty}</h1>
+              <BadgeChip badge={counterpartyBadge} />
+            </div>
+            <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-[11px] text-text-muted leading-tight">
+              {counterpartyStats && (
+                <span>
+                  {counterpartyStats.completedTrades} {plural(counterpartyStats.completedTrades, 'trade')} ·{' '}
+                  <span className={completionRateColor(Number(counterpartyStats.completionRate) ?? 0)}>
+                    {((Number(counterpartyStats.completionRate) ?? 0) * 100).toFixed(0)}%
+                  </span>
+                </span>
+              )}
+              {counterpartyKycVerified && (
+                <span className="inline-flex items-center gap-0.5 text-success font-medium" title="KYC verified">
+                  <BadgeCheck size={11} aria-hidden /> KYC
+                </span>
+              )}
+            </div>
+          </div>
+          {/* Mobile: chat lives in Messages, so the trade page has no Chat tab. */}
+          <button
+            type="button"
+            onClick={openChat}
+            aria-pressed={mobileTab === 'chat'}
+            aria-label={`Chat with ${counterparty}`}
+            className="lg:hidden relative flex-shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-text-secondary hover:text-primary hover:border-primary/40"
+          >
+            <MessageCircle size={17} aria-hidden />
+            {unreadChat && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border-2 border-surface" />}
+          </button>
         </div>
-        <div className="flex items-center gap-x-3 gap-y-2 mt-2 flex-wrap">
-          <p className="text-xs text-text-muted font-mono break-words">Trade #{trade.orderRef || trade.id.slice(-6).toUpperCase()}</p>
-          {counterpartyStats && (
-            <span className="text-xs text-text-muted">
-              {counterpartyStats.completedTrades} {plural(counterpartyStats.completedTrades, 'trade')} ·{' '}
-              <span className={completionRateColor(Number(counterpartyStats.completionRate) ?? 0)}>
-                {((Number(counterpartyStats.completionRate) ?? 0) * 100).toFixed(0)}% completion
-              </span>
-            </span>
-          )}
-          {counterpartyKycVerified && (
-            <span className="inline-flex items-center gap-1 text-xs text-success font-medium">
-              <BadgeCheck size={12} />
-              KYC Verified
-            </span>
-          )}
-          {typeof trade.streakCount === 'number' && trade.streakCount > 0 && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400"
-              title="Combined completed trades between you two (USDT + community tokens)"
-            >
-              🤝 {trade.streakCount} {trade.streakCount === 1 ? 'trade' : 'trades'} together
-            </span>
-          )}
+        <div className="flex items-center gap-2 mt-2 flex-wrap">
+          <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted font-mono">
+            #{trade.orderRef || trade.id.slice(-6).toUpperCase()}
+            <CopyButton text={trade.orderRef || trade.id} size="sm" label="Copy trade ID" />
+          </span>
           {(() => {
             const s = getTradeStatus(trade.status)
-            return <Badge variant={s.variant} icon={s.icon}>{s.label}</Badge>
+            // Taker-first reorders the legs, so the generic label ("Proof Uploaded")
+            // would contradict the step strip; use the strip's own wording.
+            const label = trade.takerFirst && trade.status !== 'payment_pending' ? (TIMELINE_LABELS_TAKER_FIRST[trade.status] ?? s.label) : s.label
+            return <Badge variant={s.variant} icon={s.icon} size="sm">{label}</Badge>
           })()}
+          {!['crypto_released', 'cancelled', 'expired', 'disputed', 'dispute_resolved'].includes(trade.status) && (
+            <Hint title="How this trade works" label="How this trade works">
+              <p className="flex items-start gap-1.5"><ShieldCheck size={14} className="text-primary flex-shrink-0 mt-0.5" aria-hidden />RupChain never holds the money in this trade: you pay each other directly.</p>
+              <p>Only confirm once it has arrived in your own account or wallet. If something goes wrong, open a dispute.</p>
+            </Hint>
+          )}
         </div>
       </div>
 
-      {/* No-custody reminder — only on active trades */}
-      {!['crypto_released', 'cancelled', 'expired', 'disputed', 'dispute_resolved'].includes(trade.status) && (
-        <div className="mb-4 flex items-start gap-3 rounded-xl bg-primary/5 border border-primary/15 px-4 py-3">
-          <ShieldCheck size={16} className="text-primary flex-shrink-0 mt-0.5" aria-hidden />
-          <p className="text-sm text-primary/90">
-            RupChain never holds the money in this trade: you pay each other directly. Only confirm once it has arrived in your own account or wallet. If something goes wrong, open a dispute.
-          </p>
-        </div>
+      {mobileTab === 'chat' && (
+        <button type="button" onClick={() => setMobileTab('trade')} className="lg:hidden mb-3 text-xs font-medium text-primary hover:underline">
+          ← Back to trade
+        </button>
       )}
-
-      {/* Mobile tab switcher */}
-      <div className="flex bg-surface border border-border rounded-xl overflow-hidden mb-4 lg:hidden">
-        {(['trade', 'chat'] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setMobileTab(t)}
-            className={`flex-1 px-4 py-2.5 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
-              mobileTab === t ? 'bg-primary text-white' : 'text-text-secondary hover:bg-surface'
-            }`}
-          >
-            {t === 'trade' ? 'Trade' : 'Chat'}
-            {t === 'chat' && unreadChat && <span className="w-2 h-2 rounded-full bg-danger" />}
-          </button>
-        ))}
-      </div>
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Left: status + actions. min-w-0 lets this grid column shrink to the
@@ -1037,29 +1002,30 @@ export default function TradePage() {
           </div>
 
           {trade.status === 'disputed' && (
-            <div className="bg-danger/10 border border-danger/30 rounded-xl p-4 text-sm">
-              <p className="font-semibold text-danger mb-1">Dispute in progress</p>
-              <p className="text-text-muted text-xs">Our team is reviewing this trade. Please respond in the chat with any evidence you have.</p>
-              {/* Dispute-resume: the steps below are still live. Say so — the old
-                  banner read as a dead end, so neither side ever tried to finish. */}
-              {partiesCanSettle && (
-                <div className="mt-3 border-t border-danger/30 pt-3 text-xs text-text-secondary">
-                  <p className="font-medium text-text-primary">This trade can still be completed.</p>
-                  <p className="mt-1">
-                    The steps below stay open. If the {isUserBuyer ? 'seller sends the crypto' : 'crypto is sent'} and{' '}
-                    {isUserBuyer ? 'you' : 'the buyer'} confirm{isUserBuyer ? '' : 's'} receipt, the trade completes and
-                    this dispute closes automatically — with no ruling against either side.
-                  </p>
-                  <p className="mt-1 text-text-muted">Once an admin takes the case over, the steps lock until they rule.</p>
-                </div>
-              )}
+            <div className="bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold text-danger">
+                Dispute in progress
+                <Hint kind="info" label="About this dispute">
+                  <p>Our team is reviewing this trade. Reply in the chat with any evidence you have.</p>
+                  {partiesCanSettle && (
+                    <>
+                      <p>The steps below stay open. If the {isUserBuyer ? 'seller sends the crypto' : 'crypto is sent'} and {isUserBuyer ? 'you' : 'the buyer'} confirm{isUserBuyer ? '' : 's'} receipt, the trade completes and the dispute closes with no ruling against either side.</p>
+                      <p>Once an admin takes the case over, the steps lock until they rule.</p>
+                    </>
+                  )}
+                </Hint>
+              </p>
+              {/* Dispute-resume: the steps below are still live. Say so in one line. */}
+              {partiesCanSettle && <p className="mt-0.5 text-xs text-text-secondary">You can still finish the trade below.</p>}
             </div>
           )}
 
           {trade.status === 'dispute_resolved' && (
-            <div className="bg-surface-alt border border-border rounded-xl p-4 text-sm">
-              <p className="font-semibold text-text-primary mb-1">Dispute resolved</p>
-              <p className="text-text-muted text-xs">An admin has resolved this dispute — see your notifications and the chat for the ruling. The platform doesn&apos;t move funds, so settle directly with your counterparty per the decision. The trade details below are kept for your reference.</p>
+            <div className="bg-surface-alt border border-border rounded-xl px-4 py-3 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold text-text-primary">
+                Dispute resolved
+                <Hint kind="info" label="About the ruling">An admin resolved this dispute. See your notifications and the chat for the ruling. RupChain doesn&apos;t move funds, so settle directly with the other side as decided.</Hint>
+              </p>
             </div>
           )}
 
@@ -1110,13 +1076,13 @@ export default function TradePage() {
                 <div>
                   <div className="flex items-center gap-2 mb-2">
                     <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
-                    <p className="text-sm font-semibold text-text-primary">{isUserBuyer ? 'Seller Receiving Account' : 'Your Receiving Account'}</p>
+                    <p className="text-sm font-semibold text-text-primary">{isUserBuyer ? 'Pay to' : 'Your receiving account'}</p>
+                    <Hint label="About this account">
+                      {isUserBuyer
+                        ? `Send exactly PKR ${Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()} to this account, then upload your payment proof.`
+                        : 'The buyer will send your PKR payment to this account.'}
+                    </Hint>
                   </div>
-                  <p className="text-xs text-text-muted mb-2">
-                    {isUserBuyer
-                      ? `Send PKR ${Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()} to this account.`
-                      : 'The buyer will send your PKR payment to this account.'}
-                  </p>
                   {sellerAccount ? (
                     <div className="bg-surface-alt/40 rounded-lg p-3 space-y-2 text-sm">
                       <div className="flex items-center justify-between gap-3">
@@ -1140,11 +1106,6 @@ export default function TradePage() {
                       </span>
                     </div>
                   )}
-                  {myTurn && isAction('send_fiat') && sellerAccount && (
-                    <p className="text-xs text-text-muted leading-snug pt-2">
-                      Send exactly <span className="font-semibold text-text-primary">PKR {Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()}</span> to this account, then upload your payment proof.
-                    </p>
-                  )}
                 </div>
                 {/* 🔵 Sending Account — the account the PKR is (or will be) paid FROM.
                     One block for both sides (buyer sees "Your", seller sees "Buyer's"),
@@ -1158,13 +1119,13 @@ export default function TradePage() {
                     <div>
                       <div className="flex items-center gap-2 mb-2">
                         <span className="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0" />
-                        <p className="text-sm font-semibold text-text-primary">{isUserBuyer ? 'Your Sending Account' : "Buyer's Sending Account"}</p>
+                        <p className="text-sm font-semibold text-text-primary">{isUserBuyer ? 'Pay from' : "Buyer pays from"}</p>
+                        <Hint label="About the sending account">
+                          {isUserBuyer
+                            ? `Pay from ${accounts.length > 1 ? 'one of these accounts' : 'this account'} so the seller can match it.`
+                            : `The buyer will pay from ${accounts.length > 1 ? 'one of these accounts' : 'this account'}. Match it against your incoming payment.`}
+                        </Hint>
                       </div>
-                      <p className="text-xs text-text-muted mb-2">
-                        {isUserBuyer
-                          ? `You will send payment from ${accounts.length > 1 ? 'one of these accounts' : 'this account'}, so the seller can match it.`
-                          : `The buyer will pay from ${accounts.length > 1 ? 'one of these accounts' : 'this account'} — match it against your incoming payment.`}
-                      </p>
                       {accounts.length > 0 ? (
                         <div className="space-y-2">
                           {accounts.map((acc, i) => (
@@ -1186,19 +1147,19 @@ export default function TradePage() {
                         </div>
                       ) : (
                         <div className="bg-surface-alt/40 rounded-lg p-3 text-sm text-text-muted">
-                          {isUserBuyer
-                            ? `Send PKR ${Number(trade.fiatAmount ?? trade.totalPkr).toLocaleString()} from your own ${pmLabel} account so the seller can match it.`
-                            : `The buyer will send from their own ${pmLabel} account — match the incoming payment against the amount above.`}
+                          {isUserBuyer ? `Your own ${pmLabel} account` : `Buyer's own ${pmLabel} account`}
                         </div>
                       )}
                     </div>
                   )
                 })()}
                 {isUserBuyer && isAction('send_fiat') && trade.lastProofRejectReason && (
-                  <div className="bg-danger/10 border border-danger/30 rounded-lg p-3 text-xs text-danger mb-2">
-                    <p className="font-semibold mb-0.5">The seller says your payment was not received</p>
-                    <p>Reason: {trade.lastProofRejectReason}</p>
-                    <p className="mt-1 text-danger/80">Re-check and upload correct proof below. If you&apos;re sure the payment was sent, open a dispute instead.</p>
+                  <div className="bg-danger/10 border border-danger/30 rounded-lg px-3 py-2 text-xs text-danger flex items-start gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold">Seller says payment not received</p>
+                      <p>{trade.lastProofRejectReason}</p>
+                    </div>
+                    <Hint kind="info" label="What to do">Re-check and upload the correct proof. If you&apos;re sure you paid, open a dispute instead.</Hint>
                   </div>
                 )}
                 {myTurn && isAction('send_fiat') && (
@@ -1215,9 +1176,7 @@ export default function TradePage() {
                 )}
                 {!myTurn && isAction('send_fiat') && (
                   <>
-                    <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 text-xs text-warning">
-                      Waiting for the buyer to send PKR and upload payment proof.
-                    </div>
+                    <WaitLine>Waiting for buyer&apos;s payment</WaitLine>
                     {/* Seller may cancel while the buyer has not paid yet. Once proof
                         is uploaded this disappears — recourse is "Payment not received". */}
                     {isUserSeller && trade.status === 'payment_pending' && (
@@ -1240,7 +1199,7 @@ export default function TradePage() {
               >
                 {trade.paymentProofUrl && (
                   <div>
-                    <p className="text-xs text-text-muted mb-2">Payment Proof</p>
+                    <p className="text-xs text-text-muted mb-1.5">Payment proof</p>
                     {isTrustedImageUrl(trade.paymentProofUrl) ? (
                       <a href={trade.paymentProofUrl} target="_blank" rel="noopener noreferrer">
                         <NextImage src={trade.paymentProofUrl} alt="Payment proof" width={320} height={240} className="rounded-lg border border-border hover:opacity-90 transition-opacity cursor-pointer max-h-60 w-auto max-w-full object-contain" referrerPolicy="no-referrer" unoptimized />
@@ -1252,7 +1211,10 @@ export default function TradePage() {
                 )}
                 {myTurn && isAction('confirm_fiat') && (
                   <>
-                    <p className="text-xs text-text-muted">Confirm only after the PKR has actually arrived in your account — a screenshot alone is not proof of funds.</p>
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+                      Check your account first
+                      <Hint kind="info" label="Before you confirm">Confirm only after the PKR has actually arrived in your account. A screenshot alone is not proof of funds.</Hint>
+                    </p>
                     <Button fullWidth loading={actionLoading} disabled={actionLoading} onClick={handleConfirmPayment}>Confirm Payment Received</Button>
                     {!trade.takerFirst && (
                       <button
@@ -1264,15 +1226,15 @@ export default function TradePage() {
                       </button>
                     )}
                     {typeof trade.proofRejectionCount === 'number' && trade.proofRejectionCount > 0 && (
-                      <p className="text-[11px] text-text-muted mt-1">You&apos;ve reported this {trade.proofRejectionCount} time(s). After the limit, the next report opens a dispute.</p>
+                      <p className="text-[11px] text-text-muted mt-1">Reported {trade.proofRejectionCount}×. Past the limit, the next report opens a dispute.</p>
                     )}
                   </>
                 )}
                 {!myTurn && isAction('confirm_fiat') && (
-                  <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 text-xs text-warning">Waiting for the seller to confirm they received your payment.</div>
+                  <WaitLine>Waiting for seller to confirm</WaitLine>
                 )}
                 {legState(['confirm_fiat']) === 'completed' && (
-                  <div className="bg-success/10 border border-success/20 rounded-lg p-3 text-xs text-success">✓ Payment confirmed.</div>
+                  <p className="text-xs font-medium text-success">✓ Payment confirmed</p>
                 )}
               </StepCard>
               </div>
@@ -1371,7 +1333,7 @@ export default function TradePage() {
                 )}
                 {trade.sellerDeliveryProofUrl && (
                   <div>
-                    <p className="text-xs text-text-muted mb-2">Transfer Screenshot</p>
+                    <p className="text-xs text-text-muted mb-1.5">Transfer screenshot</p>
                     {isTrustedImageUrl(trade.sellerDeliveryProofUrl) ? (
                       <a href={trade.sellerDeliveryProofUrl} target="_blank" rel="noopener noreferrer">
                         <NextImage src={trade.sellerDeliveryProofUrl} alt="Transfer screenshot" width={320} height={240} className="rounded-lg border border-border hover:opacity-90 transition-opacity cursor-pointer max-h-60 w-auto max-w-full object-contain" referrerPolicy="no-referrer" unoptimized />
@@ -1385,10 +1347,7 @@ export default function TradePage() {
                 {/* Seller: send crypto (dual proof) */}
                 {myTurn && isAction('send_crypto') && !showCryptoSentForm && (
                   <>
-                    <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-xs text-primary/90">
-                      Tap below to let the buyer know you&apos;re sending now, then send the {trade.coin} to the address above and submit your transfer proof.
-                    </div>
-                    <Button fullWidth onClick={handleStartSending}>I&apos;m Sending the Crypto Now →</Button>
+                    <Button fullWidth onClick={handleStartSending}>Send {trade.coin} &amp; add proof →</Button>
                   </>
                 )}
                 {myTurn && isAction('send_crypto') && showCryptoSentForm && (() => {
@@ -1397,14 +1356,17 @@ export default function TradePage() {
                   const canSubmit = !!txHash.trim() || !!deliveryShot
                   return (
                     <div className="space-y-3">
-                      <p className="text-xs text-text-muted">
-                        {isWalletDelivery
-                          ? 'Enter the blockchain transaction hash for the transfer you sent to the buyer. You can also attach a screenshot as extra proof.'
-                          : 'Attach a screenshot of the transfer you sent (e.g. the exchange / app confirmation). A reference or hash is optional for this delivery method.'}
+                      <p className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
+                        {isWalletDelivery ? 'Add the transaction hash' : 'Add a transfer screenshot'}
+                        <Hint kind="info" label="What proof to add">
+                          {isWalletDelivery
+                            ? 'Paste the blockchain transaction hash of the transfer. A screenshot is optional extra proof.'
+                            : 'Attach a screenshot of the exchange or app confirmation. A reference or hash is optional.'}
+                        </Hint>
                       </p>
                       <div>
                         <label className="block text-xs font-medium text-text-primary mb-1">Transaction Hash {isWalletDelivery ? '' : <span className="text-text-muted">(optional)</span>}</label>
-                        <input type="text" value={txHash} onChange={(e) => setTxHash(e.target.value)} placeholder="Paste the blockchain transaction hash (e.g. 0xabc123…)" className="w-full px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono" />
+                        <input type="text" value={txHash} onChange={(e) => setTxHash(e.target.value)} placeholder="0xabc123…" className="w-full px-3 py-2 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono" />
                         {isWalletDelivery && txHash.trim() && (() => {
                           const url = explorerTxUrl(trade.network ?? '', txHash.trim())
                           if (!url) return null
@@ -1430,7 +1392,7 @@ export default function TradePage() {
                 })()}
                 {!myTurn && isAction('send_crypto') && (
                   <>
-                    <div className="bg-primary/5 border border-primary/15 rounded-lg p-3 text-xs text-primary/90">The seller is sending your {trade.coin} now. Once it arrives in your wallet, confirm receipt below to complete the trade.</div>
+                    <WaitLine>Waiting for seller to send {trade.coin}</WaitLine>
                     {/* Buyer/maker may cancel while waiting for a taker-first seller's
                         very first move — nothing has moved yet at this rung, same
                         free-cancel window canCancel already grants everywhere else. */}
@@ -1447,25 +1409,20 @@ export default function TradePage() {
                   const unverified = vs === 'skipped' || vs === 'rpc_error' || vs === 'pending' || vs === 'not_found'
                   return (
                     <>
-                      <ReleaseReminder />
-                      {vs === 'verified' && (
-                        <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-3 text-sm text-green-800 dark:text-green-300">
-                          <p className="font-semibold">✓ On-chain verified</p>
-                          <p className="text-xs">The transaction was independently verified on the blockchain. Confirm once you have checked it arrived in your wallet.</p>
-                        </div>
-                      )}
-                      {unverified && (
-                        <div className="rounded-lg border border-yellow-500/30 bg-yellow-500/10 p-3 text-sm text-yellow-800 dark:text-yellow-300 space-y-1">
-                          <p className="font-semibold">Confirm receipt in your own wallet first</p>
-                          <p className="text-xs">We couldn&apos;t auto-verify this transfer — that&apos;s normal for {trade.network ?? 'this network'}, exchange-UID/email delivery, or a momentarily busy node. Check your wallet or account and make sure the crypto actually arrived before you confirm. If it never arrives, open a dispute instead of confirming.</p>
-                        </div>
-                      )}
+                      <p className={`flex items-center gap-1.5 text-xs font-medium ${vs === 'verified' ? 'text-success' : unverified ? 'text-warning' : 'text-text-secondary'}`}>
+                        {vs === 'verified' ? '✓ On-chain verified. Check your wallet, then confirm' : 'Check your wallet first'}
+                        <Hint kind="info" label="Before you confirm">
+                          <p>The seller is waiting for you. Only confirm after you have seen the crypto arrive in your own wallet or account. This cannot be undone.</p>
+                          {unverified && <p>We couldn&apos;t auto-verify this transfer. That&apos;s normal for {trade.network ?? 'this network'}, exchange UID or email delivery, or a busy node.</p>}
+                          <p>If it never arrives, open a dispute instead of confirming.</p>
+                        </Hint>
+                      </p>
                       <Button fullWidth loading={actionLoading} disabled={actionLoading} onClick={() => setShowReleaseModal(true)}>I&apos;ve Received the Crypto — Confirm</Button>
                     </>
                   )
                 })()}
                 {!myTurn && isAction('confirm_crypto') && (
-                  <div className="bg-warning/10 border border-warning/20 rounded-lg p-3 text-xs text-warning">Waiting for the buyer to confirm receipt and release the trade.</div>
+                  <WaitLine>Waiting for buyer to confirm receipt</WaitLine>
                 )}
               </StepCard>
               </div>
@@ -1476,11 +1433,11 @@ export default function TradePage() {
                 stepNum={legPos.complete}
                 title="Trade Completed"
                 state={trade.status === 'crypto_released' ? 'completed' : 'future'}
-                summary={ratedAlready ? 'Trade complete — thanks for your rating' : 'Trade complete — you can rate your counterparty below'}
+                summary={ratedAlready ? 'Done · rated' : 'Done'}
                 expanded={expandedSteps.has(legPos.complete)}
                 onToggle={() => toggleStep(legPos.complete)}
               >
-                <p className="text-xs text-text-muted">Once the buyer confirms receipt and releases, the trade is complete and you can rate each other.</p>
+                <p className="text-xs text-text-muted">Done. You can rate each other below.</p>
               </StepCard>
               </div>
               </div>
@@ -1490,10 +1447,13 @@ export default function TradePage() {
                 <DisputeUnlockGate unlockAt={disputeUnlockAt} onOpen={() => setShowDisputeForm(true)} />
               )}
               {disputeLockedForMe && trade.status !== 'disputed' && (
-                <div className="bg-surface rounded-xl border border-border shadow-card p-4 text-sm text-text-secondary">
-                  <p className="mb-2">You already confirmed your counterparty delivered their part, so the only remaining step is to <span className="font-medium text-text-primary">send your own leg</span>. You can&apos;t open a dispute at this stage.</p>
-                  <p>If something is genuinely wrong (e.g. the payment was reversed after you confirmed), <a href={supportMailto(`Trade ${trade.orderRef} — issue after confirming`)} className="text-primary underline">contact support</a>.</p>
-                </div>
+                <p className="flex items-center justify-center gap-1.5 text-xs text-text-muted">
+                  Send your part to finish. Disputes are closed at this step.
+                  <Hint kind="info" label="Why can't I dispute?">
+                    <p>You already confirmed the other side delivered, so the only step left is to send your own part.</p>
+                    <p>If something is genuinely wrong (e.g. the payment was reversed after you confirmed), <a href={supportMailto(`Trade ${trade.orderRef} — issue after confirming`)} className="text-primary underline">contact support</a>.</p>
+                  </Hint>
+                </p>
               )}
               {showDisputeForm && (
                 <div className="bg-surface rounded-xl border border-border shadow-card p-5 space-y-3">
@@ -1531,7 +1491,6 @@ export default function TradePage() {
           {trade.status === 'crypto_released' && (
             <CompletedTradeCard
               trade={trade}
-              isUserBuyer={isUserBuyer}
               counterparty={counterparty}
               ratedAlready={ratedAlready}
               onRatingSubmit={handleRatingSubmit}
@@ -1834,13 +1793,12 @@ function DisputeUnlockGate({ unlockAt, onOpen }: { unlockAt: number | null; onOp
   return (
     <div className="rounded-lg border border-border bg-surface px-3 py-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm text-text-secondary">Dispute available in</span>
+        <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
+          Dispute available in
+          <Hint kind="info" label="Why the wait?">Give the other side a moment to send or confirm. If it isn&apos;t resolved, you can open a dispute when the timer ends.</Hint>
+        </span>
         <span className="font-mono font-semibold text-sm text-text-primary">{formatted}</span>
       </div>
-      <p className="text-xs text-text-muted leading-snug">
-        Give your counterparty a moment to send or confirm. If the issue isn&apos;t
-        resolved, you&apos;ll be able to open a dispute once the timer ends.
-      </p>
       <Button variant="danger" fullWidth disabled>
         Open Dispute
       </Button>
@@ -1848,20 +1806,12 @@ function DisputeUnlockGate({ unlockAt, onOpen }: { unlockAt: number | null; onOp
   )
 }
 
-// Honest release reminder. (There is intentionally no automatic auto-release of
-// crypto_sent trades on the backend — only the buyer's confirmation or a dispute
-// moves the trade forward — so we no longer promise a misleading auto-release.)
-function ReleaseReminder() {
+// One-line "waiting on the other side" status.
+function WaitLine({ children }: { children: React.ReactNode }) {
   return (
-    <div className="bg-primary/5 border border-primary/20 rounded-lg px-3 py-2.5 flex items-start gap-2.5 text-xs">
-      <svg className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-      </svg>
-      <span className="text-text-secondary leading-snug">
-        The seller is waiting for you to confirm. Only confirm{' '}
-        <span className="font-semibold text-primary">after</span> you have verified the
-        crypto arrived in your wallet. If it doesn&apos;t arrive, open a dispute instead of confirming.
-      </span>
-    </div>
+    <p className="flex items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-xs font-medium text-warning">
+      <Clock size={13} className="flex-shrink-0" aria-hidden />
+      {children}
+    </p>
   )
 }
