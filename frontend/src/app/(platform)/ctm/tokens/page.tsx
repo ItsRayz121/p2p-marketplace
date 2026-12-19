@@ -14,13 +14,8 @@ import { Coins, Plus } from 'lucide-react'
 import { plural } from '@/lib/fmt'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-
-const RISK_COLORS: Record<string, string> = {
-  low: 'bg-green-500/15 text-green-800 dark:text-green-300',
-  medium: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300',
-  high: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
-  extreme: 'bg-red-500/15 text-red-800 dark:text-red-300',
-}
+import { Hint } from '@/components/ui/Hint'
+import { RISK_COLORS, settlementShort } from '@/lib/ctmToken'
 
 interface CtmToken {
   id: string
@@ -89,8 +84,14 @@ export default function CtmTokensPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-text-primary">Featured Tokens</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-text-primary">
+          Featured Tokens
+          <Hint kind="info" title="Risk and settlement">
+            <p>Risk is our team&apos;s rating of the token.</p>
+            <p>Settlement is how the token is sent: manual transfer, blockchain transfer, or either (hybrid).</p>
+          </Hint>
+        </h1>
         <div className="flex items-center gap-3">
           <Button size="sm" variant="secondary" onClick={() => (user ? setShowRequest(true) : router.push('/login?redirect=%2Fctm%2Ftokens'))}><Plus className="w-4 h-4 mr-1" />Request a token</Button>
           <Link href="/ctm" className="text-sm text-primary hover:underline">← CTM Home</Link>
@@ -99,7 +100,7 @@ export default function CtmTokensPage() {
 
       <Modal isOpen={showRequest} onClose={() => setShowRequest(false)} title="Request a token">
         <div className="space-y-3">
-          <p className="text-xs text-text-muted">Don&apos;t see your token? Tell us about it. Our team reviews every request before it is listed.</p>
+          <p className="text-xs text-text-muted">We review every request before listing it.</p>
           <div className="grid grid-cols-2 gap-3">
             <label className="text-xs font-semibold text-text-primary">Token name
               <input value={req.tokenName} maxLength={100} onChange={(e) => setReq({ ...req, tokenName: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
@@ -114,8 +115,8 @@ export default function CtmTokensPage() {
           <label className="block text-xs font-semibold text-text-primary">Official website (optional)
             <input value={req.officialWebsite} type="url" inputMode="url" autoCapitalize="none" placeholder="https://" onChange={(e) => setReq({ ...req, officialWebsite: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
           </label>
-          <label className="block text-xs font-semibold text-text-primary">Proof link, e.g. explorer or CoinGecko (optional)
-            <input value={req.evidenceUrl} type="url" inputMode="url" autoCapitalize="none" placeholder="https://" onChange={(e) => setReq({ ...req, evidenceUrl: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
+          <label className="block text-xs font-semibold text-text-primary">Proof link (optional)
+            <input value={req.evidenceUrl} type="url" inputMode="url" autoCapitalize="none" placeholder="https:// explorer or CoinGecko" onChange={(e) => setReq({ ...req, evidenceUrl: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
           </label>
           <div className="flex gap-2 pt-1">
             <Button size="sm" variant="primary" onClick={submitRequest} disabled={sending}>{sending ? 'Sending…' : 'Send request'}</Button>
@@ -175,7 +176,7 @@ export default function CtmTokensPage() {
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RISK_COLORS[token.riskTier] ?? 'bg-surface-alt text-text-secondary'}`}>
                   {token.riskTier} risk
                 </span>
-                <Badge variant="default" size="sm">{token.settlementType}</Badge>
+                <Badge variant="default" size="sm">{settlementShort(token.settlementType)}</Badge>
               </div>
               <div className="text-xs text-text-muted space-y-0.5">
                 <div>{token.totalTrades.toLocaleString()} {plural(token.totalTrades, 'trade')}</div>

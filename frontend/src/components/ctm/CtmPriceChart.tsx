@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Calculator, X, ArrowLeftRight, ChevronDown } from 'lucide-react'
 import { ctmApi, type CtmPriceHistory, type CtmPriceRange } from '@/lib/api'
 import { PriceChartCanvas, type ChartView } from '@/components/ui/PriceChartCanvas'
+import { Hint } from '@/components/ui/Hint'
 
 // Price chart for a CTM token. Prices come from completed trades on THIS
 // platform (source of truth), returned in PKR and converted to USDT client-side
@@ -100,7 +101,6 @@ export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
           <div className="flex items-center gap-2 text-[10px] font-semibold text-text-muted">
             <ChevronDown size={13} className={`transition-transform text-text-muted ${collapsed ? '-rotate-90' : ''}`} />
             {tokenSymbol} price chart
-            <span className="rounded bg-surface-alt px-1.5 py-0.5 text-[10px] font-medium normal-case text-text-muted">from platform trades</span>
           </div>
           <div className="mt-1 flex items-baseline gap-2 pl-[19px]">
             <span className={`font-bold text-text-primary ${collapsed ? 'text-lg' : 'text-2xl'}`}>
@@ -116,6 +116,13 @@ export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
 
         {!collapsed && (
         <div className="flex items-center gap-2">
+          <Hint kind="info" title="About this chart">
+            <p>Built from completed trades on RupChain.</p>
+            {data && data.droppedOutliers > 0 && (
+              <p>{data.droppedOutliers} outlier {data.droppedOutliers === 1 ? 'record' : 'records'} skipped in this range.</p>
+            )}
+            {usdtAvailable && <p>USDT prices use 1 USDT ≈ PKR {fmtPkr(rate as number)}.</p>}
+          </Hint>
           {/* Currency toggle */}
           <div className="inline-flex rounded-lg border border-border overflow-hidden">
             {(['USDT', 'PKR'] as Currency[]).map((c) => (
@@ -184,10 +191,9 @@ export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
         ) : !data || data.tradeCount === 0 || points.length === 0 ? (
           <div className="h-[240px] flex flex-col items-center justify-center text-center rounded-lg border border-dashed border-border">
             <p className="text-sm font-medium text-text-secondary">No trades in {RANGE_PHRASE[range]}</p>
-            <p className="mt-1 text-xs text-text-muted">
-              The chart is built from completed trades on RupChain.{' '}
-              {range !== 'all' && <button onClick={() => setRange('all')} className="text-primary font-medium hover:underline">Try “All”.</button>}
-            </p>
+            {range !== 'all' && (
+              <button onClick={() => setRange('all')} className="mt-1 text-xs text-primary font-medium hover:underline">Try “All”</button>
+            )}
           </div>
         ) : (
           <PriceChartCanvas
@@ -205,8 +211,6 @@ export function CtmPriceChart({ tokenId, tokenSymbol }: Props) {
       {data && data.tradeCount > 0 && (
         <p className="mt-2 text-[11px] text-text-muted">
           {data.tradeCount} completed {data.tradeCount === 1 ? 'trade' : 'trades'} in range
-          {data.droppedOutliers > 0 ? ` · ${data.droppedOutliers} outlier ${data.droppedOutliers === 1 ? 'record' : 'records'} skipped` : ''}
-          {effCurrency === 'USDT' && usdtAvailable ? ` · converted at 1 USDT ≈ PKR ${fmtPkr(rate as number)}` : ''}
         </p>
       )}
       </>

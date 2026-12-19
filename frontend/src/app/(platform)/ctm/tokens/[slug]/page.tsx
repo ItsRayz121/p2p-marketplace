@@ -9,13 +9,8 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
 import { CtmPriceChart } from '@/components/ctm/CtmPriceChart'
-
-const RISK_COLORS: Record<string, string> = {
-  low: 'bg-green-500/15 text-green-800 dark:text-green-300',
-  medium: 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300',
-  high: 'bg-orange-500/15 text-orange-800 dark:text-orange-300',
-  extreme: 'bg-red-500/15 text-red-800 dark:text-red-300',
-}
+import { Hint } from '@/components/ui/Hint'
+import { RISK_COLORS, settlementShort } from '@/lib/ctmToken'
 
 interface CtmToken {
   id: string
@@ -71,7 +66,11 @@ export default function CtmTokenDetailPage() {
               <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RISK_COLORS[token.riskTier] ?? 'bg-surface-alt text-text-secondary'}`}>
                 {token.riskTier} risk
               </span>
-              <Badge variant="default" size="sm">{token.settlementType}</Badge>
+              <Hint kind="info" title="Risk and settlement">
+                <p>Risk is our team&apos;s rating of the token.</p>
+                <p>Settlement is how the token is sent: manual transfer, blockchain transfer, or either (hybrid).</p>
+              </Hint>
+              <Badge variant="default" size="sm">{settlementShort(token.settlementType)}</Badge>
               {token.network && <Badge variant="default" size="sm">{token.network}</Badge>}
             </div>
           </div>
