@@ -13,8 +13,12 @@ No application code changed. The old database `rupchain_prod` on the Railway
 `Postgres` service was left in place, **read-only** (`default_transaction_read_only = on`),
 as a fallback.
 
-**Revert (about 1 minute of variable swap + one redeploy):**
+**Revert (about 5 minutes: start the old database, swap variables, one redeploy):**
 
+0. **Start the old database first.** The Railway `Postgres` service has been stopped since
+   2026-12-21 to save memory (its volume, and so the data, was kept). In Railway → `Postgres` →
+   Deployments → latest deployment → ⋮ → **Redeploy**. Wait until it shows Online and its logs
+   say `database system is ready to accept connections`. Do not change or detach the volume.
 1. Stop money activity first: stop the app deployment (Railway dashboard → service → Stop,
    or `railway api 'mutation { deploymentStop(id: "<id>") }'`). Workers run inside the app.
 2. Unfreeze the old database (Railway `Postgres` service):
