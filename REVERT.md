@@ -1,5 +1,22 @@
 # How to revert
 
+## 2026-12-22 — Rate updater writes its DB rate copies in one transaction
+
+**What changed:** `backend/src/jobs/rateUpdater.job.ts` (runs every 5 min) now saves the
+~14 `rate_<COIN>_PKR` rows in `PlatformConfig` with one `db.$transaction([...])` instead of
+`Promise.all` of separate upserts. Same rows, same values, same `updatedAt`. It now uses one
+pooled connection and one commit instead of up to all 8 (`connection_limit=8`).
+
+**Symptom that would mean it broke:** logs show `Rate update failed` every 5 min with a
+transaction / pooler error, and an admin notification "Rate Updater Failed 3 Times".
+Live prices still come from Redis for up to an hour, so trades keep their rates for a while.
+
+**Revert:** `git revert <this commit>` and push to `main` (Railway redeploys in a few minutes).
+No kill switch: this is a plain code change with no data or schema impact.
+
+**Know before reverting:** nothing to undo. No data was changed; a revert only goes back to
+separate upserts.
+
 ## 2026-12-19 — Production database moved from Railway Postgres to Supabase
 
 **What changed:** the `P2P Market Place` service's `DATABASE_URL` and

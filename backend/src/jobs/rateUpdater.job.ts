@@ -795,7 +795,14 @@ export async function updateRates(): Promise<void> {
       logger.debug({ key: 'rate:USD_PKR', usdPkr }, 'Redis SET rate:USD_PKR confirmed')
     }
 
-    await Promise.all(
+    // One transaction = one pooled connection and one commit. The previous
+    // Promise.all fired ~14 upserts at once every 5 min, which could take all
+    // 8 Prisma pool connections (connection_limit=8) and make user requests
+    // queue behind it. Every row is still written each run on purpose:
+    // `updatedAt` is the rate's freshness on the DB fallback path
+    // (marketplace.service getRate/getAllRates), so skipping unchanged values
+    // would make a confirmed-current rate look stale.
+    await db.$transaction(
       updates.map(({ key, value }) =>
         db.platformConfig.upsert({ where: { key }, create: { key, value }, update: { value } }),
       ),
