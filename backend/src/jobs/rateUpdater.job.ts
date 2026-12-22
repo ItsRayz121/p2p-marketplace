@@ -51,6 +51,7 @@ import { logger } from '../lib/logger'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { env } from '../lib/env'
 import { coingeckoAuth } from '../lib/coingeckoApi'
+import { resolveUsdPkr } from './usdPkrRate'
 
 const COINGECKO_IDS: Record<string, string> = {
   BTC:  'bitcoin',
@@ -638,37 +639,9 @@ export async function updateRates(): Promise<void> {
       logger.warn({ err: dbErr }, '[rateUpdater] DB coin map fetch failed — falling back to hardcoded COINGECKO_IDS only')
     }
 
-    // 1. Fetch USD/PKR rate
-    const HARDCODED_USD_PKR = 278.5
-    let usdPkr = HARDCODED_USD_PKR
-    let usingHardcodedPkr = false
-    try {
-      const fxRes = await fetch(
-        `https://v6.exchangerate-api.com/v6/${env.EXCHANGERATE_API_KEY}/latest/USD`,
-        { signal: AbortSignal.timeout(8000) },
-      )
-      if (fxRes.ok) {
-        const fxData = (await fxRes.json()) as { conversion_rates?: Record<string, number> }
-        usdPkr = fxData.conversion_rates?.PKR ?? usdPkr
-      }
-    } catch (e) {
-      logger.warn({ err: e }, 'ExchangeRate API failed — checking Redis cache for USD/PKR')
-      const cached = await redis.get('rate:USD_PKR')
-      if (cached) {
-        usdPkr = parseFloat(cached)
-        logger.warn({ usdPkr }, 'USD/PKR loaded from Redis cache')
-      } else {
-        usingHardcodedPkr = true
-        logger.error({ usdPkr: HARDCODED_USD_PKR }, 'USD/PKR ExchangeRate API failed AND no Redis cache — using hardcoded fallback')
-        void createAdminNotif({
-          category: 'SYSTEM',
-          title: 'USD/PKR Rate: Using Hardcoded Fallback',
-          body: `The ExchangeRate API failed and no cached USD/PKR rate was found in Redis.\n\nAll gas fee prices and trade rate calculations are currently using the hardcoded fallback value of ${HARDCODED_USD_PKR} PKR/USD.\n\nThis will produce incorrect prices if the real rate has changed significantly. Check the ExchangeRate API key and connectivity immediately.`,
-          href: '/admin',
-          telegram: true,
-        })
-      }
-    }
+    // 1. USD/PKR rate (fetched at most hourly; failures are never silent and the
+    //    hardcoded fallback is never cached as real — see usdPkrRate.ts).
+    const { usdPkr, usingHardcodedPkr, source: fxSource } = await resolveUsdPkr()
     if (usingHardcodedPkr) {
       logger.warn({ usdPkr }, 'Rate cycle proceeding with hardcoded USD/PKR — prices may be inaccurate')
     }
@@ -811,7 +784,7 @@ export async function updateRates(): Promise<void> {
     await redis.del('rate_update_fail_count')
 
     logger.info(
-      { coinsUpdated: updates.length, skippedCoins, legacyDroppedCoins, usdPkr, bulkSource: priceSource, coinSources },
+      { coinsUpdated: updates.length, skippedCoins, legacyDroppedCoins, usdPkr, fxSource, bulkSource: priceSource, coinSources },
       'Rates updated successfully',
     )
   } catch (err) {

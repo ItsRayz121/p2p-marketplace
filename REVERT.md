@@ -1,5 +1,34 @@
 # How to revert
 
+## 2026-12-22 — Real USD/PKR rate (keyless source) and no more silent 278.5
+
+**What changed:** `EXCHANGERATE_API_KEY` was never set on Railway, so every USD/PKR fetch got
+`403 invalid-key`, and the old code silently used the hardcoded **278.5** (and cached it as
+real, with no alert). Real rate on 2026-12-22 was ~276.55, so every PKR price was ~0.7% high.
+New `backend/src/jobs/usdPkrRate.ts`:
+
+- With no key it uses the provider's free keyless endpoint `open.er-api.com` (with a key set,
+  the keyed v6 API). Fetched **at most once an hour** (marker `rate:USD_PKR:fresh`).
+- Any HTTP error, non-success body or missing/out-of-range PKR is a failure → last real cached
+  rate (15-min retry backoff; admin alert if it is older than 6 h or never confirmed), else
+  hardcoded 278.5 with an alert. Alerts at most once per 6 h. 278.5 is never cached as real.
+- Footer shows "Rates By Exchange Rate API" (required by the keyless endpoint's terms).
+
+**Effect on money:** all PKR prices (coin rates, `rate_USDT_PKR` used by CTM trades and
+portfolio, gas fees) move to the real rate, about **0.7% lower** on 2026-12-22.
+
+**Symptom that would mean it broke:** logs show `USD/PKR fetch failed`, or the admin alert
+"USD/PKR Rate: Fetch Failing" / "Using Hardcoded Fallback".
+
+**Switch source with no code change:** set `EXCHANGERATE_API_KEY` on the `P2P Market Place`
+service to use the keyed API; remove it to go back to keyless.
+
+**Revert:** `git revert <this commit>` and push to `main`. That brings back the silent 278.5
+(prices ~0.7% high again).
+
+**Know before reverting:** trades, orders and gas payments priced in between used the real
+rate; a revert does not reprice them.
+
 ## 2026-12-22 — Rate updater writes its DB rate copies in one transaction
 
 **What changed:** `backend/src/jobs/rateUpdater.job.ts` (runs every 5 min) now saves the

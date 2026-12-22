@@ -77,6 +77,17 @@ export default function Footer() {
             Crypto trading involves risk. Only trade what you can afford to lose.
             RupChain does not provide financial advice.
           </p>
+          <p className="mt-2 text-xs text-text-muted">
+            USD/PKR exchange rate:{' '}
+            <a
+              href="https://www.exchangerate-api.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-2 hover:text-text-secondary hover:underline"
+            >
+              Rates By Exchange Rate API
+            </a>
+          </p>
         </div>
       </div>
     </footer>
