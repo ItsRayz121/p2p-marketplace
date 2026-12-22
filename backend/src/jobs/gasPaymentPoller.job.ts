@@ -215,6 +215,69 @@ async function resolveDepositAddress(dbKey: string, envValue: string | undefined
   return envValue ?? null
 }
 
+// ── Idle ticks ──────────────────────────────────────────────────────────────────
+// Most ticks have no order waiting on any network, yet each one used to cost ~13
+// queries. One grouped count per tick now tells every scanner whether it is idle.
+
+const ACTIONABLE_STATUSES = ['payment_pending', 'payment_uploaded', 'expired'] as const
+
+function actionableWhere(graceCutoff: Date) {
+  return { status: { in: [...ACTIONABLE_STATUSES] }, expiresAt: { gte: graceCutoff } }
+}
+
+/** Orders that could still receive a payment, per network, counted at the start of the tick. */
+type OpenOrders = ReadonlyMap<string, number>
+
+/** Null when the count fails: every scanner then counts for itself, exactly as before. */
+async function countOpenOrders(): Promise<OpenOrders | null> {
+  try {
+    const rows = await db.gasFeeOrder.groupBy({
+      by: ['paymentNetwork'],
+      where: actionableWhere(new Date(Date.now() - GRACE_WINDOW_MS)),
+      _count: { _all: true },
+    })
+    return new Map(rows.map((r) => [r.paymentNetwork, r._count._all]))
+  } catch (err) {
+    logger.warn({ err }, 'gasPaymentPoller: grouped open-order count failed — counting per network')
+    return null
+  }
+}
+
+function isIdle(open: OpenOrders | null, network: string): boolean {
+  return open !== null && (open.get(network) ?? 0) === 0
+}
+
+/** This network's open orders: the tick's shared count, or its own query when that failed. */
+async function openOrdersFor(open: OpenOrders | null, network: string, graceCutoff: Date): Promise<number> {
+  if (open) return open.get(network) ?? 0
+  return db.gasFeeOrder.count({ where: { paymentNetwork: network, ...actionableWhere(graceCutoff) } })
+}
+
+// On an idle tick the deposit address only feeds the "is it configured?" health card, so
+// it may be a few minutes old. A tick with an open order ALWAYS reads it fresh.
+const IDLE_ADDRESS_TTL_MS = 10 * 60 * 1000
+const idleAddressCache = new Map<string, { at: number; address: string }>()
+/** Test hook. */
+export function resetIdleAddressCache(): void { idleAddressCache.clear() }
+
+async function depositAddressFor(network: string, idle: boolean, resolve: () => Promise<string | null>): Promise<string | null> {
+  if (idle) {
+    const hit = idleAddressCache.get(network)
+    if (hit && Date.now() - hit.at < IDLE_ADDRESS_TTL_MS) return hit.address
+  }
+  const address = await resolve()
+  // "Not configured" is never cached, so a fix shows on the next tick.
+  if (address) idleAddressCache.set(network, { at: Date.now(), address })
+  else idleAddressCache.delete(network)
+  return address
+}
+
+/** EVM deposit address, resolved the SAME way order creation does: override → env → HD hot wallet. */
+async function resolveEvmDepositAddress(cfg: NetworkConfig): Promise<string | null> {
+  return (await resolveDepositAddress(cfg.depositAddressDbKey, cfg.depositAddressEnvFn(), cfg.paymentNetwork))
+    ?? getEvmHotWalletAddress()
+}
+
 // ── EVM last-resort fallback (Moralis Web3 Data API) ─────────────────────────────
 // Reached ONLY when Etherscan and EVERY getLogs RPC endpoint have failed, so it runs
 // essentially never in steady state (≈zero CU) and is never the primary detection
@@ -263,15 +326,14 @@ async function scanViaMoralis(
 }
 
 // ── EVM scanner (getLogs) ───────────────────────────────────────────────────────
-async function scanNetwork(cfg: NetworkConfig): Promise<void> {
+async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise<void> {
   // Resolve the deposit address the SAME way order creation does:
   //   env override → platformConfig override → HD-mnemonic EVM hot wallet.
   // Previously this only checked env/DB, so a mnemonic-only deployment resolved
   // null and the poller silently returned — leaving BEP20/ERC20 unscanned and
   // showing "no scan yet" in the admin health card.
-  const depositAddress =
-    (await resolveDepositAddress(cfg.depositAddressDbKey, cfg.depositAddressEnvFn(), cfg.paymentNetwork))
-    ?? getEvmHotWalletAddress()
+  const idleAtStart = isIdle(open, cfg.paymentNetwork)
+  let depositAddress = await depositAddressFor(cfg.paymentNetwork, idleAtStart, () => resolveEvmDepositAddress(cfg))
   if (!depositAddress) {
     await writePollerHeartbeat(cfg.paymentNetwork, { ok: false, configured: false, error: 'No deposit address configured (env, platformConfig, or mnemonic)' })
     return
@@ -311,13 +373,13 @@ async function scanNetwork(cfg: NetworkConfig): Promise<void> {
   // Skip the (expensive) getLogs when there are no actionable orders, but still
   // record a healthy heartbeat with the current/synced block so admins can see
   // the poller is alive and how far it has synced.
+  //
+  // This count must stay AFTER the getBlockNumber read above and must not use the
+  // tick's shared count: idling moves the cursor to that block, so an order created
+  // (and paid) between an earlier count and the block read would be skipped for good.
   const graceCutoff = new Date(Date.now() - GRACE_WINDOW_MS)
   const activeOrExpired = await db.gasFeeOrder.count({
-    where: {
-      paymentNetwork: cfg.paymentNetwork,
-      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
-      expiresAt: { gte: graceCutoff },
-    },
+    where: { paymentNetwork: cfg.paymentNetwork, ...actionableWhere(graceCutoff) },
   })
   if (activeOrExpired === 0) {
     // Nothing to match, so nothing can be missed: move the cursor up to the confirmed
@@ -330,6 +392,15 @@ async function scanNetwork(cfg: NetworkConfig): Promise<void> {
     }
     await writePollerHeartbeat(cfg.paymentNetwork, { ok: true, found: 0, currentBlock, syncedBlock: idleTip > 0n ? idleTip : (syncedBlock ?? currentBlock) })
     return
+  }
+
+  // An order appeared since the tick started: never match payments on a cached address.
+  if (idleAtStart) {
+    depositAddress = await depositAddressFor(cfg.paymentNetwork, false, () => resolveEvmDepositAddress(cfg))
+    if (!depositAddress) {
+      await writePollerHeartbeat(cfg.paymentNetwork, { ok: false, configured: false, error: 'No deposit address configured (env, platformConfig, or mnemonic)' })
+      return
+    }
   }
 
   // Only scan up to a "safe tip" that is already minConfirmations deep. Scanning
@@ -597,16 +668,14 @@ async function getEtherscanBlockNumber(chainId: number, apiKey: string): Promise
   }
 }
 
-async function scanEvmExplorer(cfg: NetworkConfig): Promise<void> {
+async function scanEvmExplorer(cfg: NetworkConfig, open: OpenOrders | null): Promise<void> {
   const apiKey = env.ETHERSCAN_API_KEY
-  if (!apiKey) { await scanNetwork(cfg); return } // no key → fall back to getLogs
+  if (!apiKey) { await scanNetwork(cfg, open); return } // no key → fall back to getLogs
   // This chain isn't covered by the current Etherscan plan (cached) — don't waste a
   // failing call every tick; use the getLogs/Alchemy scanner directly.
-  if (await isEtherscanUnsupported(cfg.etherscanChainId)) { await scanNetwork(cfg); return }
+  if (await isEtherscanUnsupported(cfg.etherscanChainId)) { await scanNetwork(cfg, open); return }
 
-  const depositAddress =
-    (await resolveDepositAddress(cfg.depositAddressDbKey, cfg.depositAddressEnvFn(), cfg.paymentNetwork))
-    ?? getEvmHotWalletAddress()
+  const depositAddress = await depositAddressFor(cfg.paymentNetwork, isIdle(open, cfg.paymentNetwork), () => resolveEvmDepositAddress(cfg))
   if (!depositAddress) {
     await writePollerHeartbeat(cfg.paymentNetwork, { ok: false, configured: false, error: 'No deposit address configured (env, platformConfig, or mnemonic)' })
     return
@@ -614,13 +683,7 @@ async function scanEvmExplorer(cfg: NetworkConfig): Promise<void> {
 
   // Skip the API call entirely when nothing is awaiting payment.
   const graceCutoff = new Date(Date.now() - GRACE_WINDOW_MS)
-  const actionable = await db.gasFeeOrder.count({
-    where: {
-      paymentNetwork: cfg.paymentNetwork,
-      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
-      expiresAt: { gte: graceCutoff },
-    },
-  })
+  const actionable = await openOrdersFor(open, cfg.paymentNetwork, graceCutoff)
   if (actionable === 0) { await writePollerHeartbeat(cfg.paymentNetwork, { ok: true, found: 0 }); return }
 
   // Durable cursor: last block we've fully scanned. Cold start anchors to the
@@ -638,7 +701,7 @@ async function scanEvmExplorer(cfg: NetworkConfig): Promise<void> {
     // payments are still detected (and the explorer path retries next tick).
     if (head == null) {
       logger.warn({ network: cfg.paymentNetwork }, 'gasPaymentPoller: Etherscan eth_blockNumber failed on cold start — falling back to getLogs/RPC scanner')
-      return scanNetwork(cfg)
+      return scanNetwork(cfg, open)
     }
     startBlock = Math.max(0, head - cfg.scanBlocks)
   }
@@ -664,7 +727,7 @@ async function scanEvmExplorer(cfg: NetworkConfig): Promise<void> {
     const res = await fetch(url.toString(), { signal: AbortSignal.timeout(12_000) })
     if (!res.ok) {
       logger.warn({ network: cfg.paymentNetwork, status: res.status }, 'gasPaymentPoller: Etherscan HTTP error — falling back to getLogs/RPC scanner')
-      return scanNetwork(cfg)
+      return scanNetwork(cfg, open)
     }
     const json = (await res.json()) as { status?: string; message?: string; result?: EtherscanTokenTx[] | string }
     // Etherscan returns result as a STRING message on status "0" (empty set OR error).
@@ -675,12 +738,12 @@ async function scanEvmExplorer(cfg: NetworkConfig): Promise<void> {
       }
       if (isEtherscanPlanGate(json.result)) await markEtherscanUnsupported(cfg.etherscanChainId, json.result)
       logger.warn({ network: cfg.paymentNetwork, msg: json.result }, 'gasPaymentPoller: Etherscan returned error/limit — falling back to getLogs/RPC scanner')
-      return scanNetwork(cfg)
+      return scanNetwork(cfg, open)
     }
     result = json.result ?? []
   } catch (err) {
     logger.warn({ err, network: cfg.paymentNetwork }, 'gasPaymentPoller: Etherscan fetch errored — falling back to getLogs/RPC scanner')
-    return scanNetwork(cfg)
+    return scanNetwork(cfg, open)
   }
 
   if (result.length === 0) { await writePollerHeartbeat(cfg.paymentNetwork, { ok: true, found: 0 }); return }
@@ -748,21 +811,15 @@ interface TronTrc20Tx {
   token_info?: { address?: string; decimals?: number; symbol?: string }
 }
 
-async function scanTron(): Promise<void> {
+async function scanTron(open: OpenOrders | null): Promise<void> {
   const base = env.TRON_FULLNODE_URL
   if (!base) { await writePollerHeartbeat('TRC20', { ok: false, configured: false, error: 'TRON_FULLNODE_URL not set' }); return }
 
-  const depositAddress = await resolveDepositAddress('gas_usdt_trc20_address', env.GAS_FEE_DEPOSIT_ADDRESS_TRC20, 'TRON')
+  const depositAddress = await depositAddressFor('TRC20', isIdle(open, 'TRC20'), () => resolveDepositAddress('gas_usdt_trc20_address', env.GAS_FEE_DEPOSIT_ADDRESS_TRC20, 'TRON'))
   if (!depositAddress) { await writePollerHeartbeat('TRC20', { ok: false, configured: false, error: 'TRC20 deposit address not configured' }); return }
 
   const graceCutoff = new Date(Date.now() - GRACE_WINDOW_MS)
-  const actionable = await db.gasFeeOrder.count({
-    where: {
-      paymentNetwork: 'TRC20',
-      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
-      expiresAt: { gte: graceCutoff },
-    },
-  })
+  const actionable = await openOrdersFor(open, 'TRC20', graceCutoff)
   if (actionable === 0) { await writePollerHeartbeat('TRC20', 0); return }
 
   const cursorKey = `gas_poller_last_ts:TRC20`
@@ -856,25 +913,19 @@ interface AptosFaActivity {
   transaction_timestamp?: string
 }
 
-async function scanAptos(): Promise<void> {
+async function scanAptos(open: OpenOrders | null): Promise<void> {
   const indexerUrl = env.APTOS_INDEXER_URL
   if (!indexerUrl) { await writePollerHeartbeat('APTOS', { ok: false, configured: false, error: 'Aptos indexer URL not set' }); return }
 
-  const depositAddress = await resolveDepositAddress('gas_usdt_aptos_address', getAptosHotWalletAddress() ?? undefined, 'APT')
+  const depositAddress = await depositAddressFor('APTOS', isIdle(open, 'APTOS'), () => resolveDepositAddress('gas_usdt_aptos_address', getAptosHotWalletAddress() ?? undefined, 'APT'))
   if (!depositAddress) { await writePollerHeartbeat('APTOS', { ok: false, configured: false, error: 'Aptos deposit address not configured' }); return }
+
+  const graceCutoff = new Date(Date.now() - GRACE_WINDOW_MS)
+  const actionable = await openOrdersFor(open, 'APTOS', graceCutoff)
+  if (actionable === 0) { await writePollerHeartbeat('APTOS', 0); return }
 
   const assetCfg = await db.platformConfig.findUnique({ where: { key: 'gas_usdt_aptos_asset' } })
   const assetType = assetCfg?.value || USDT_APTOS_ASSET_DEFAULT
-
-  const graceCutoff = new Date(Date.now() - GRACE_WINDOW_MS)
-  const actionable = await db.gasFeeOrder.count({
-    where: {
-      paymentNetwork: 'APTOS',
-      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
-      expiresAt: { gte: graceCutoff },
-    },
-  })
-  if (actionable === 0) { await writePollerHeartbeat('APTOS', 0); return }
 
   const cursorKey = 'gas_poller_last_ts:APTOS'
   const storedTs = await redis.get(cursorKey)
@@ -1010,25 +1061,27 @@ async function fetchAptosTxSender(version: string): Promise<string | null> {
 }
 
 export async function runGasPaymentPoller(): Promise<void> {
+  const open = await countOpenOrders()
+
   for (const cfg of NETWORK_CONFIGS) {
     try {
       // Prefer the Etherscan explorer API (reliable, indexer-grade) when a key is
       // configured; otherwise fall back to the getLogs RPC scanner. scanEvmExplorer
       // itself defers to scanNetwork when ETHERSCAN_API_KEY is absent.
-      await scanEvmExplorer(cfg)
+      await scanEvmExplorer(cfg, open)
     } catch (err) {
       logger.error({ err, network: cfg.paymentNetwork }, 'gasPaymentPoller: EVM scan threw unexpectedly')
     }
   }
 
   try {
-    await scanTron()
+    await scanTron(open)
   } catch (err) {
     logger.error({ err, network: 'TRC20' }, 'gasPaymentPoller: scanTron threw unexpectedly')
   }
 
   try {
-    await scanAptos()
+    await scanAptos(open)
   } catch (err) {
     logger.error({ err, network: 'APTOS' }, 'gasPaymentPoller: scanAptos threw unexpectedly')
   }

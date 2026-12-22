@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { cleanRate } from '../lib/portfolio/currency'
@@ -62,14 +63,31 @@ export function snapshotSoon(userId: string, trigger: SnapshotTrigger): void {
   void recordSnapshot(userId, trigger).catch((err) => logger.warn({ err, userId, trigger }, 'portfolio snapshot failed'))
 }
 
-/** Scheduled run: one point for every user with an active period. Bounded work, one user at a time. */
+/**
+ * Periods a scheduled run has to look at. Most accounts hold nothing, and recordSnapshot() ends in "skipped" for
+ * them only after ~8 queries each, so they are filtered out here in one. Kept deliberately wider than that skip
+ * rule: anything that could hold a token, that has no point yet, or that ever held something is still visited.
+ */
+const WORTH_A_SNAPSHOT = {
+  status: 'active',
+  OR: [
+    { holdings: { some: {} } },
+    { user: { portfolioEvents: { some: { voidedAt: null, archivedInPeriodId: null } } } },
+    { snapshots: { none: {} } },
+    { snapshots: { some: { heldCount: { gt: 0 } } } },
+  ],
+} satisfies Prisma.PortfolioTrackingPeriodWhereInput
+
+/** Scheduled run: one point for every user whose active period can have changed. Bounded work, one user at a time. */
 export async function runPortfolioSnapshots(): Promise<{ users: number; recorded: number; failed: number }> {
   let users = 0, recorded = 0, failed = 0
   let cursor: string | undefined
   for (;;) {
     const page = await db.portfolioTrackingPeriod.findMany({
-      where: { status: 'active' }, orderBy: { id: 'asc' }, take: 200, select: { id: true, userId: true },
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      // Keyset paging, not Prisma's cursor + skip: recording a point can take the cursor row out of the filter,
+      // and skip: 1 would then drop the next user instead of the cursor row.
+      where: { ...WORTH_A_SNAPSHOT, ...(cursor ? { id: { gt: cursor } } : {}) },
+      orderBy: { id: 'asc' }, take: 200, select: { id: true, userId: true },
     })
     if (page.length === 0) break
     cursor = page[page.length - 1]!.id

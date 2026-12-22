@@ -1,0 +1,139 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+/**
+ * The payment poller must stay cheap when no order is waiting, without ever letting that saving
+ * hide a payment: a waiting order always gets a fresh address and a real scan.
+ */
+const m = vi.hoisted(() => ({
+  calls: [] as string[],
+  groupBy: vi.fn(), count: vi.fn(), chainCfg: vi.fn(), platformCfg: vi.fn(),
+  blockNumber: vi.fn(), getLogs: vi.fn(), match: vi.fn(), store: new Map<string, string>(),
+}))
+
+vi.mock('viem', async (orig) => ({
+  ...(await orig<typeof import('viem')>()),
+  createPublicClient: () => ({ getBlockNumber: m.blockNumber, getLogs: m.getLogs, readContract: async () => 0n }),
+}))
+vi.mock('../../lib/prisma', () => ({
+  db: {
+    gasFeeOrder: { groupBy: m.groupBy, count: m.count },
+    gasChainConfig: { findFirst: m.chainCfg },
+    platformConfig: { findUnique: m.platformCfg },
+  },
+}))
+vi.mock('../../lib/redis', () => ({
+  redis: {
+    get: async (k: string) => m.store.get(k) ?? null,
+    set: async (k: string, v: string) => { m.store.set(k, v) },
+    expire: async () => 1,
+  },
+}))
+vi.mock('../../lib/env', () => ({ env: { TRON_FULLNODE_URL: 'https://tron.test', APTOS_INDEXER_URL: 'https://aptos.test', APTOS_FULLNODE_URL: 'https://aptos.test' } }))
+vi.mock('../../lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
+vi.mock('../../lib/gas/aptosWalletService', () => ({ getAptosHotWalletAddress: () => '0xapt' }))
+vi.mock('../../lib/gas/gasWalletService', () => ({ getEvmHotWalletAddress: () => null }))
+vi.mock('../../lib/gas/rpcFallback', () => ({ getExtraRpcUrls: () => [], orderByRpcHealth: (u: string[]) => u, markRpcFailure: vi.fn(), markRpcSuccess: vi.fn() }))
+vi.mock('../../lib/gas/gas.matching', () => ({ matchAndDeliverGasPayment: m.match }))
+vi.mock('../../lib/moralisClient', () => ({ getWalletErc20Transfers: async () => null }))
+vi.mock('../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
+
+import { runGasPaymentPoller, resetIdleAddressCache } from '../gasPaymentPoller.job'
+
+const OLD = '0x1111111111111111111111111111111111111111'
+const NEW = '0x2222222222222222222222222222222222222222'
+const fetchMock = vi.fn()
+const waiting = (network: string, n = 1) => m.groupBy.mockResolvedValue([{ paymentNetwork: network, _count: { _all: n } }])
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  resetIdleAddressCache()
+  m.store.clear()
+  m.calls.length = 0
+  m.groupBy.mockResolvedValue([])
+  m.count.mockImplementation(async () => { m.calls.push('count'); return 0 })
+  m.blockNumber.mockImplementation(async () => { m.calls.push('block'); return 1000n })
+  m.getLogs.mockResolvedValue([])
+  m.chainCfg.mockResolvedValue(null)
+  m.platformCfg.mockResolvedValue({ value: OLD })
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: [] }) })
+  vi.stubGlobal('fetch', fetchMock)
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+const lookups = () => m.chainCfg.mock.calls.length + m.platformCfg.mock.calls.length
+const health = (n: string) => JSON.parse(m.store.get(`gas_poller_health:${n}`)!) as { ok: boolean; configured: boolean }
+
+describe('gas payment poller: idle ticks', () => {
+  it('settles into one grouped count plus the two EVM safety counts, and still reports every network healthy', async () => {
+    await runGasPaymentPoller()
+    vi.clearAllMocks()
+    await runGasPaymentPoller()
+    expect(m.groupBy).toHaveBeenCalledTimes(1)
+    expect(m.count).toHaveBeenCalledTimes(2) // BEP20 + ERC20 only
+    expect(lookups()).toBe(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+    for (const n of ['BEP20', 'ERC20', 'TRC20', 'APTOS']) expect(health(n)).toMatchObject({ ok: true, configured: true })
+  })
+
+  it('refreshes the idle address after 10 minutes and never caches "not configured"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    await runGasPaymentPoller()
+    const first = lookups()
+    vi.setSystemTime(Date.now() + 11 * 60_000)
+    await runGasPaymentPoller()
+    expect(lookups()).toBe(first * 2)
+
+    resetIdleAddressCache()
+    m.platformCfg.mockResolvedValue(null)
+    await runGasPaymentPoller()
+    expect(health('TRC20')).toMatchObject({ ok: false, configured: false })
+    m.platformCfg.mockResolvedValue({ value: OLD })
+    await runGasPaymentPoller()
+    expect(health('TRC20')).toMatchObject({ ok: true, configured: true })
+  })
+})
+
+describe('gas payment poller: a waiting order is never missed', () => {
+  it('TRC20: ignores the cached address and scans the current one', async () => {
+    await runGasPaymentPoller() // idle: caches OLD
+    m.platformCfg.mockResolvedValue({ value: NEW })
+    waiting('TRC20')
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: [{ transaction_id: 'tx1', block_timestamp: Date.now(), type: 'Transfer', value: '5000000' }] }) })
+    await runGasPaymentPoller()
+    expect(String(fetchMock.mock.calls[0]![0])).toContain(NEW)
+    expect(m.match).toHaveBeenCalledWith(expect.objectContaining({ paymentNetwork: 'TRC20', txHash: 'tx1', incoming: 5, depositAddress: NEW }))
+  })
+
+  it('APTOS: scans when an order is waiting', async () => {
+    waiting('APTOS')
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: { fungible_asset_activities: [] } }) })
+    await runGasPaymentPoller()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('aptos.test')
+  })
+
+  it('EVM: counts after reading the block, so the cursor cannot jump past a new order', async () => {
+    await runGasPaymentPoller()
+    expect(m.calls).toEqual(['block', 'count', 'block', 'count'])
+  })
+
+  it('EVM: an order created mid-tick is scanned on a fresh address although the tick began idle', async () => {
+    await runGasPaymentPoller() // idle: caches OLD, cursor at the confirmed tip
+    m.platformCfg.mockResolvedValue({ value: NEW })
+    m.blockNumber.mockResolvedValue(1010n)
+    m.count.mockResolvedValue(1) // grouped count still says 0
+    await runGasPaymentPoller()
+    expect(m.getLogs).toHaveBeenCalledTimes(2)
+    for (const [arg] of m.getLogs.mock.calls) expect(arg.args.to).toBe(NEW)
+    expect(m.getLogs.mock.calls[0]![0]).toMatchObject({ fromBlock: 998n, toBlock: 1007n })
+  })
+
+  it('falls back to a count per network when the grouped count fails', async () => {
+    m.groupBy.mockRejectedValue(new Error('db hiccup'))
+    m.count.mockResolvedValue(1)
+    await runGasPaymentPoller()
+    expect(m.count).toHaveBeenCalledTimes(4)
+    expect(fetchMock).toHaveBeenCalledTimes(2) // TRON and Aptos both scanned
+    expect(m.getLogs).toHaveBeenCalledTimes(2)
+  })
+})

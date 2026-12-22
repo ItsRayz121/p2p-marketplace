@@ -20,18 +20,24 @@ export const SUPPORT_IDLE_CLOSE_MINUTES = 10
  */
 export async function runSupportIdleClose(): Promise<void> {
   const cutoff = new Date(Date.now() - SUPPORT_IDLE_CLOSE_MINUTES * 60_000)
-  const candidates = await db.supportConversation.findMany({
-    where: { status: 'open', lastMessageAt: { lt: cutoff } },
-    select: { id: true, messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { sender: true } } },
-  })
-
   // Only close chats whose last word was ours — i.e. we're waiting on the user.
-  const toClose = candidates
-    .filter((c) => {
-      const lastSender = c.messages[0]?.sender
-      return lastSender === 'admin' || lastSender === 'system'
-    })
-    .map((c) => c.id)
+  // Raw SQL on purpose: Prisma's nested `take: 1` loads EVERY message of every open
+  // chat and trims it in memory, which this sweep repeated each minute. The LATERAL
+  // reads one row per chat off the (conversationId, createdAt) index.
+  // `lastMessageAt` is a timestamp without time zone holding UTC, hence the cast.
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    SELECT c."id"
+    FROM "SupportConversation" c
+    CROSS JOIN LATERAL (
+      SELECT m."sender" FROM "SupportMessage" m
+      WHERE m."conversationId" = c."id"
+      ORDER BY m."createdAt" DESC
+      LIMIT 1
+    ) last
+    WHERE c."status" = 'open'
+      AND c."lastMessageAt" < ${cutoff.toISOString()}::timestamp
+      AND last."sender" IN ('admin', 'system')`
+  const toClose = rows.map((r) => r.id)
 
   if (toClose.length === 0) return
 
