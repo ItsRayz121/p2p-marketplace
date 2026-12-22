@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import Navbar from '@/components/layout/Navbar'
 import BottomNav from '@/components/layout/BottomNav'
+import RateCredit from '@/components/layout/RateCredit'
 import Link from 'next/link'
 import { Headphones } from 'lucide-react'
 
@@ -29,6 +30,7 @@ export default function GasChrome({ children }: { children: React.ReactNode }) {
       <Navbar />
       <main className="flex-1 overflow-x-clip pb-[calc(8.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         {children}
+        <RateCredit />
       </main>
       {/* Support shortcut: a slim edge tab just above the bottom bar (page padding clears it at the end of
           every screen), so it does not cover the main button or inputs. */}

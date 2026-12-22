@@ -3,6 +3,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Navbar from '@/components/layout/Navbar'
 import Footer from '@/components/layout/Footer'
+import RateCredit from '@/components/layout/RateCredit'
 import BottomNav from '@/components/layout/BottomNav'
 import { usePolling } from '@/hooks/usePolling'
 import { marketplaceApi } from '@/lib/api'
@@ -164,6 +165,9 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
         ? 'flex flex-col flex-1 min-h-0 overflow-hidden pb-[calc(4rem+1px+max(1rem,env(safe-area-inset-bottom)))] lg:pb-0'
         : 'flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0'}>
         {authLoading ? <StartupLoader /> : children}
+        {/* USD/PKR source credit. Not in chat rooms (full-height flex column); on the
+            mobile Home tab the Footer below already carries it. */}
+        {!authLoading && !isChatRoom && <RateCredit className={isHomeTab ? 'hidden lg:block' : ''} />}
       </main>
 
       {/* Dashboard is the mobile Home tab; on desktop only the landing page has a footer. */}
