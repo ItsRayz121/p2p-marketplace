@@ -36,7 +36,7 @@ export const usdtRateToday: Guide = {
 <h2>How do I spot a fake rate?</h2>
 <p>Compare five or six offers. They should sit close together. One that is far better than the rest is usually bait: the trader will ask you to move to WhatsApp, pay a "release fee" or confirm before the money arrives. Leave those offers alone, however good the number looks.</p>
 <h2>Where can I trade at the P2P rate?</h2>
-<p>The <a href="https://rupchain.com/marketplace">RupChain USDT marketplace</a> lists offers in PKR from identity-checked traders. From other countries, you can use USDT to trade <a href="https://rupchain.com/ctm">community tokens</a> or to <a href="https://rupchain.com/gas">buy gas</a>. Before your first sale, read <a href="https://rupchain.com/blog/how-to-sell-usdt-safely">how to sell USDT safely</a>.</p>
+<p>See the latest rate on our <a href="https://rupchain.com/markets/usdt">USDT to PKR price page</a>. The <a href="https://rupchain.com/marketplace">RupChain USDT marketplace</a> lists offers in PKR from identity-checked traders. From other countries, you can use USDT to trade <a href="https://rupchain.com/ctm">community tokens</a> or to <a href="https://rupchain.com/gas">buy gas</a>. Before your first sale, read <a href="https://rupchain.com/blog/how-to-sell-usdt-safely">how to sell USDT safely</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Is 1 USDT always equal to 1 US dollar?</h3>
 <p>It aims to be, and it normally stays within a small fraction of a cent on large exchanges. It has dipped briefly during market panics. In local currency the difference is larger, because P2P sellers set their own rate.</p>

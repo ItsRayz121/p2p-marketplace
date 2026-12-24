@@ -17,7 +17,9 @@
 // degrades to an empty-state homepage rather than failing — which was the
 // original reason this page was pinned to force-dynamic.
 export const revalidate = 60
+export const metadata: Metadata = { alternates: { canonical: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com' } }
 
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { SERVER_API_ORIGIN } from '@/lib/serverApiOrigin'
 import type { LucideIcon } from 'lucide-react'

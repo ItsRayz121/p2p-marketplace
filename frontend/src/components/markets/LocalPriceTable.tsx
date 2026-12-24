@@ -23,7 +23,7 @@ export function LocalPriceTable({ row, fx }: { row: MarketRow; fx: DisplayRates 
       <table className="w-full text-sm">
         <caption className="px-4 pt-4 pb-2 text-left text-sm font-bold text-text-primary">1 {row.symbol} in your currency</caption>
         <tbody>
-          {row.lastPriceUsdt !== null && (
+          {row.lastPriceUsdt !== null && row.symbol !== 'USDT' && (
             <tr className="border-t border-border bg-primary/5">
               <th scope="row" className="px-4 py-2.5 text-left font-semibold text-text-primary">USDT <span className="font-normal text-text-muted">· any country</span></th>
               <td className="px-4 py-2.5 text-right font-bold tabular-nums text-text-primary">{fmtLocal(row.lastPriceUsdt)}</td>

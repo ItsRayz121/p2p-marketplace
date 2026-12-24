@@ -6,7 +6,7 @@ vi.mock('../../lib/env', () => key)
 vi.mock('../../lib/logger', () => ({ logger: { warn: vi.fn() } }))
 
 import { getSiteSearches } from '../../lib/searchConsole'
-import { getNews, isRelevant, parseFeed } from '../topicNews.service'
+import { getNews, getTrending, isRelevant, parseFeed } from '../topicNews.service'
 
 const NOW = Date.parse('2026-12-24T12:00:00Z')
 const item = (title: string, link: string, date = 'Wed, 23 Dec 2026 10:00:00 GMT') => `<item><title><![CDATA[${title}]]></title><link>${link}</link><pubDate>${date}</pubDate></item>`
@@ -56,5 +56,14 @@ describe('Search Console', () => {
     key.env.GSC_SERVICE_ACCOUNT = account
     vi.stubGlobal('fetch', vi.fn(async (u: string) => u.includes('oauth2') ? new Response('{"access_token":"t"}') : new Response('{}', { status: 403 })))
     expect(await getSiteSearches()).toMatchObject({ status: 'error', message: expect.stringContaining('bot@x.iam') })
+  })
+})
+
+describe('getTrending', () => {
+  const xml = (q: string) => `<rss><item><title>${q}</title><ht:approx_traffic>2,000+</ht:approx_traffic></item><item><title>cricket score</title></item></rss>`
+  it('keeps only crypto searches, with country and count, and survives a failed country', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => { if (u.endsWith('=NG')) throw new Error('down'); return new Response(xml('binance hack')) }))
+    expect(await getTrending({ pk: 'Pakistan', ng: 'Nigeria' }, [])).toEqual([{ query: 'binance hack', country: 'Pakistan', traffic: '2,000+' }])
+    vi.unstubAllGlobals()
   })
 })

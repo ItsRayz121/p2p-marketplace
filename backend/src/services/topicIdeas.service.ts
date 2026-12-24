@@ -1,11 +1,12 @@
-// Article ideas for admins, from three free sources:
+// Article ideas for admins, from free sources:
 //  - what people type into Google and YouTube (their search suggestions), for evergreen articles,
 //    with searches we had not seen before marked as new (rising);
+//  - searches suddenly popular today in our countries (Google Trends feed), checked every morning;
 //  - this week's headlines on our subjects (topicNews.service), for articles to write now;
 //  - our own Google searches (lib/searchConsole), once a key is set.
 //
-// Rebuilt on Monday and Thursday morning with a Telegram/bell summary to admins, about 85
-// small requests each time. The suggestions endpoint is not an official API and gives no
+// Rebuilt on Monday and Thursday morning with a Telegram/bell summary to admins, about 90
+// small requests each time; the daily trending check is 5. The suggestions endpoint is not an official API and gives no
 // search volumes. If it stops answering, only this admin panel is affected.
 
 import { db } from '../lib/prisma'
@@ -14,7 +15,7 @@ import { logger } from '../lib/logger'
 import { AppError } from '../lib/errors'
 import { getSiteSearches, type SiteSearches } from '../lib/searchConsole'
 import { createAdminNotif } from './adminNotification.service'
-import { getNews, type NewsItem } from './topicNews.service'
+import { getNews, getTrending, type NewsItem, type TrendItem } from './topicNews.service'
 
 const ENDPOINT = 'https://suggestqueries.google.com/complete/search'
 const KEY = 'blog:topic-ideas'
@@ -28,6 +29,8 @@ const MAX_IDEAS = 200
 
 const COUNTRIES: Record<string, string> = { pk: 'Pakistan', in: 'India', bd: 'Bangladesh', ng: 'Nigeria', id: 'Indonesia' }
 const SEEDS = ['how to sell usdt', 'usdt rate', 'p2p usdt', 'bnb gas fee', 'usdt scam', 'usdt wrong network']
+// By far the most searched phrases about USDT in each country (Google Trends, Dec 2026).
+const RATE_SEEDS: Record<string, string> = { in: 'usdt to inr', bd: 'usdt to bdt', ng: 'usdt to naira', id: 'usdt to idr' }
 const HOME_SEEDS = ['usdt to pkr', 'is usdt legal in', 'p2p account freeze', 'trc20 fee', 'trc20 vs bep20', 'fake usdt', 'address poisoning', 'not enough bnb for gas', 'binance p2p']
 
 // Searches we must not write for: tools for cheating people, or "free money" bait.
@@ -37,8 +40,23 @@ const BLOCKED = /\b(hack|crack|generator|sender|software|mod apk|free usdt|flash
 const CRYPTO_WORD = /\b(coin|token|crypto|contract|airdrop|network|wallet|listing|exchange|usdt|binance)\b/i
 
 interface RawIdea { query: string; countries: string[]; sources: string[]; score: number; isNew: boolean }
-interface Saved { ideas: RawIdea[]; news: NewsItem[]; site: SiteSearches; checkedAt: string }
-export interface TopicIdea extends RawIdea { coveredBy: { id: string; title: string } | null }
+interface Saved { ideas: RawIdea[]; trending: TrendItem[]; news: NewsItem[]; site: SiteSearches; checkedAt: string }
+/** The page of ours a search belongs to. `answers`: the page itself is the answer, so no article is needed. */
+export interface SitePage { path: string; answers: boolean }
+export interface TopicIdea extends RawIdea { coveredBy: { id: string; title: string } | null; page: SitePage | null }
+
+export function sitePage(query: string, tokens: { name: string; slug: string }[]): SitePage | null {
+  const token = tokens.find((t) => aboutToken(query, t.name))
+  const asksPrice = /\b(price|rate|value|worth)\b/i.test(query)
+  if (token) return { path: `/markets/${token.slug}`, answers: asksPrice && !/\b(prediction|20\d\d|why|how)\b/i.test(query) }
+  if (/\b(gas|trx|energy)\b/i.test(query)) return { path: '/gas', answers: false }
+  if (/\busdt\b/i.test(query)) {
+    // "usdt to pkr", "100 usdt to pkr", "pkr to usdt today", "usdt rate in pakistan"
+    if (/^(\d[\d,.]* )?(usdt|pkr)( (to|in|rate|price|today|now|live|pakistan|pkr|usdt))+$/i.test(query) && /\b(pkr|pakistan)\b/i.test(query)) return { path: '/markets/usdt', answers: true }
+    if (asksPrice || /\b(pkr|inr|bdt|naira|ngn|idr|rupiah)\b/i.test(query)) return { path: '/markets/usdt', answers: false }
+  }
+  return /\b(p2p|sell|buy|usdt)\b/i.test(query) ? { path: '/marketplace', answers: false } : null
+}
 
 const STOP = new Set(['how', 'to', 'the', 'a', 'an', 'in', 'on', 'of', 'is', 'for', 'and', 'or', 'what', 'my', 'do', 'i', 'it', 'you', 'your', 'today', 'now', 'vs', 'from', 'with', 'can', 'get', 'after', 'due'])
 const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
@@ -78,6 +96,7 @@ async function build(): Promise<Saved> {
     ...[...SEEDS, ...HOME_SEEDS].map((seed) => ({ country: 'pk', seed, youtube: true })),
     ...Object.keys(COUNTRIES).flatMap((country) => SEEDS.map((seed) => ({ country, seed }))),
     ...HOME_SEEDS.map((seed) => ({ country: 'pk', seed })),
+    ...Object.entries(RATE_SEEDS).map(([country, seed]) => ({ country, seed })),
     ...tokens.flatMap((t) => [`${t.name} coin`, `${t.name} token price`].map((seed) => ({ country: 'pk', seed, token: t.name }))),
   ]
   const found = new Map<string, { countries: Set<string>; sources: Set<string>; score: number }>()
@@ -105,12 +124,13 @@ async function build(): Promise<Saved> {
   // The first run has nothing to compare with, so nothing counts as new.
   const seen = new Set(await redis.smembers(SEEN_KEY))
   if (found.size > 0) { await redis.sadd(SEEN_KEY, ...found.keys()); await redis.expire(SEEN_KEY, SEEN_SECONDS) }
-  const [news, site] = await Promise.all([getNews(tokens.map((t) => t.name)), getSiteSearches()])
+  const names = tokens.map((t) => t.name)
+  const [news, trending, site] = await Promise.all([getNews(names), getTrending(COUNTRIES, names), getSiteSearches()])
   const ideas = [...found.entries()]
     .map(([query, e]) => ({ query, countries: [...e.countries], sources: [...e.sources], score: e.score, isNew: seen.size > 0 && !seen.has(query) }))
     .sort((a, b) => Number(b.isNew) - Number(a.isNew) || b.score - a.score || a.query.localeCompare(b.query))
     .slice(0, MAX_IDEAS)
-  return { ideas, news, site, checkedAt: new Date().toISOString() }
+  return { ideas, trending, news, site, checkedAt: new Date().toISOString() }
 }
 
 async function rebuild(): Promise<Saved> {
@@ -124,7 +144,7 @@ export interface TopicIdeas extends Omit<Saved, 'ideas'> { ideas: TopicIdea[] }
 export async function getTopicIdeas(): Promise<TopicIdeas> {
   const raw = await redis.get(KEY)
   let saved = raw ? JSON.parse(raw) as Saved : null
-  if (saved && !saved.news) saved = null // saved before news and YouTube were added
+  if (saved && !saved.trending) saved = null // saved before trending searches were added
   if (!saved) {
     if (!(await redis.set(LOCK_KEY, '1', 'EX', 60, 'NX'))) throw new AppError('TOPICS_BUSY', 'The topic list is being built. Try again in a minute.', 503)
     try {
@@ -138,26 +158,49 @@ export async function getTopicIdeas(): Promise<TopicIdeas> {
 }
 
 async function withCoverage(saved: Saved): Promise<TopicIdeas> {
-  const posts = await db.blogPost.findMany({ select: { id: true, title: true, slug: true, metaTitle: true, focusKeyword: true } })
+  const [posts, tokens] = await Promise.all([
+    db.blogPost.findMany({ select: { id: true, title: true, slug: true, metaTitle: true, focusKeyword: true } }),
+    db.ctmToken.findMany({ where: { status: 'approved', isListingEnabled: true }, select: { name: true, slug: true } }),
+  ])
   const ideas = saved.ideas.map((i) => {
     const hit = posts.find((p) => covers(i.query, [p.title, p.slug, p.metaTitle, p.focusKeyword]))
-    return { ...i, coveredBy: hit ? { id: hit.id, title: hit.title } : null }
+    return { ...i, coveredBy: hit ? { id: hit.id, title: hit.title } : null, page: sitePage(i.query, tokens) }
   })
   return { ...saved, ideas }
 }
 
-/** Monday or Thursday from 9:00 Pakistan time (UTC+5, no clock changes): the day to report, else null. */
-export function digestDay(now: Date): string | null {
+/** From 9:00 Pakistan time (UTC+5, no clock changes): the day to report, else null. `full` on Monday and Thursday. */
+export function digestDay(now: Date): { day: string; full: boolean } | null {
   const pk = new Date(now.getTime() + 5 * 3600_000)
-  return [1, 4].includes(pk.getUTCDay()) && pk.getUTCHours() >= 9 ? pk.toISOString().slice(0, 10) : null
+  return pk.getUTCHours() >= 9 ? { day: pk.toISOString().slice(0, 10), full: [1, 4].includes(pk.getUTCDay()) } : null
 }
 
-/** Hourly check that does nothing outside the two mornings. The Redis mark keeps it to one message a day. */
+const trendLine = (t: TrendItem) => `${t.query} (${t.country}${t.traffic ? `, ${t.traffic} searches` : ''})`
+
+/** The days between two summaries: a message only when a crypto search is trending. */
+async function runTrendAlert(): Promise<void> {
+  const tokens = await db.ctmToken.findMany({ where: { status: 'approved', isListingEnabled: true }, select: { name: true } })
+  const trending = await getTrending(COUNTRIES, tokens.map((t) => t.name))
+  const raw = await redis.get(KEY)
+  if (raw) await redis.set(KEY, JSON.stringify({ ...JSON.parse(raw) as Saved, trending }), 'KEEPTTL')
+  if (trending.length === 0) return
+  await createAdminNotif({
+    category: 'SYSTEM',
+    title: `Trending now: ${trending[0]!.query}`,
+    body: `${trending.slice(0, 5).map((t) => `- ${trendLine(t)}`).join('\n')}\n\nAn article within a day or two can catch this.`,
+    href: '/admin/blog',
+    telegram: true,
+  })
+}
+
+/** Hourly check that does its work once each morning. The Redis mark keeps it to one run a day. */
 export async function runTopicDigest(now = new Date()): Promise<void> {
-  const day = digestDay(now)
-  if (!day) return
+  const due = digestDay(now)
+  if (!due) return
+  const { day, full } = due
   const mark = `blog:topic-digest:${day}`
   if (!(await redis.set(mark, '1', 'EX', 3 * 24 * 3600, 'NX'))) return
+  if (!full) return runTrendAlert()
   let topics: TopicIdeas
   try {
     topics = await withCoverage(await rebuild())
@@ -166,7 +209,7 @@ export async function runTopicDigest(now = new Date()): Promise<void> {
     logger.warn({ err }, 'Topic digest skipped')
     return
   }
-  const open = topics.ideas.filter((i) => !i.coveredBy)
+  const open = topics.ideas.filter((i) => !i.coveredBy && !i.page?.answers)
   const rising = open.filter((i) => i.isNew)
   const list = (title: string, lines: string[]) => (lines.length ? `${title}\n${lines.map((l) => `- ${l}`).join('\n')}` : '')
   const site = topics.site.status === 'ok' ? topics.site.queries.slice(0, 5).map((q) => `${q.query} (${q.clicks} clicks, position ${q.position})`) : []
@@ -174,6 +217,7 @@ export async function runTopicDigest(now = new Date()): Promise<void> {
     category: 'SYSTEM',
     title: `Blog topics: ${rising.length} new ${rising.length === 1 ? 'search' : 'searches'}, ${topics.news.length} ${topics.news.length === 1 ? 'headline' : 'headlines'}`,
     body: [
+      list('Trending now', topics.trending.slice(0, 3).map(trendLine)),
       list(rising.length ? 'New searches' : 'Not written yet', (rising.length ? rising : open).slice(0, 5).map((i) => i.query)),
       list('In the news', topics.news.slice(0, 3).map((n) => `${n.title} (${n.source})`)),
       list('Your top Google searches', site),

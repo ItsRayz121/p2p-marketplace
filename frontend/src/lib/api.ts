@@ -3799,13 +3799,14 @@ export interface NewsletterSubscriber {
   createdAt: string
 }
 
-export interface TopicIdea { query: string; countries: string[]; sources: string[]; isNew: boolean; coveredBy: { id: string; title: string } | null }
+export interface TopicIdea { query: string; countries: string[]; sources: string[]; isNew: boolean; coveredBy: { id: string; title: string } | null; page: { path: string; answers: boolean } | null }
+export interface TopicTrend { query: string; country: string; traffic: string }
 export interface TopicNews { title: string; link: string; source: string; publishedAt: string }
 export type SiteSearches =
   | { status: 'not_connected' }
   | { status: 'error'; message: string }
   | { status: 'ok'; queries: { query: string; clicks: number; impressions: number; position: number }[] }
-export interface TopicIdeas { ideas: TopicIdea[]; news: TopicNews[]; site: SiteSearches; checkedAt: string }
+export interface TopicIdeas { ideas: TopicIdea[]; trending: TopicTrend[]; news: TopicNews[]; site: SiteSearches; checkedAt: string }
 
 export const blogApi = {
   // Public

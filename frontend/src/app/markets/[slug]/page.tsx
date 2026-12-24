@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildMeta } from '@/lib/metadata'
+import { UsdtAmountTable } from '@/components/markets/UsdtAmountTable'
 import { LocalPriceTable } from '@/components/markets/LocalPriceTable'
 import { fetchCtmTokenBySlug, fetchDisplayRates, fetchMarketsOverview, fetchMarketActivity, fetchReferencePrices, type CtmTokenDetail } from '@/lib/marketsFetch'
 import type { DisplayRates, MarketRow, MarketActivity, MarketTrade, ReferenceItem } from '@/lib/api'
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (lower === 'usdt') {
     return buildMeta(
       'USDT to PKR Price Today — Live Chart',
-      'Live USDT/PKR price on RupChain, built from real completed P2P trades — 24h change, buy/sell averages, and the full price chart.',
+      'What 1, 10, 100 or 1,000 USDT is worth in PKR today, from real P2P trades on RupChain. Also in INR, BDT, NGN and IDR, with the full price chart.',
       '/markets/usdt',
     )
   }
@@ -95,7 +96,7 @@ export default async function MarketTokenPage({ params }: { params: Promise<{ sl
   const otherRows = overview?.rows.filter((r) => r.slug.toLowerCase() !== lower) ?? []
 
   if (lower === 'usdt') {
-    return <UsdtDetail row={row} activity={activity} otherRows={otherRows} />
+    return <UsdtDetail fx={await fetchDisplayRates()} row={row} activity={activity} otherRows={otherRows} />
   }
 
   if (row?.kind === 'gas') {
@@ -207,7 +208,7 @@ function RecentTradesCard({ activity, unit }: { activity: MarketActivity | null;
         <table className="w-full text-xs">
           <thead>
             <tr className="text-text-muted">
-              <th className="text-left font-medium pb-2">Time</th>
+              <th className="text-left font-medium pb-2">Time (UTC)</th>
               <th className="text-right font-medium pb-2">Amount</th>
               <th className="text-right font-medium pb-2">Price (PKR)</th>
               <th className="text-right font-medium pb-2">Side</th>
@@ -217,7 +218,7 @@ function RecentTradesCard({ activity, unit }: { activity: MarketActivity | null;
             {activity.recentTrades.map((t: MarketTrade, i: number) => (
               <tr key={i} className="border-t border-border/60">
                 <td className="py-1.5 text-text-muted tabular-nums">
-                  {new Date(t.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                  {new Date(t.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}
                 </td>
                 <td className="py-1.5 text-right tabular-nums text-text-primary">{fmtUnits(t.amount)} {unit}</td>
                 <td className="py-1.5 text-right tabular-nums text-text-primary">{fmtPkr(t.pricePkr)}</td>
@@ -253,7 +254,7 @@ function CtmDetail({ fx, token, row, activity, otherRows, reference }: {
             <div className="flex items-start gap-4">
               <EntityLogo type="token" slug={token.symbol} logoUrl={token.logoUrl} size="2xl" />
               <div className="flex-1 min-w-0">
-                <h1 className="text-2xl font-bold text-text-primary">{token.name} <span className="text-text-muted font-medium">({token.symbol})</span></h1>
+                <h1 className="text-2xl font-bold text-text-primary">{token.name}{!token.name.toUpperCase().includes(token.symbol.toUpperCase()) && <span className="text-text-muted font-medium"> ({token.symbol})</span>} price today</h1>
                 <div className="flex items-center gap-2 flex-wrap mt-2">
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${RISK_COLORS[token.riskTier] ?? 'bg-surface-alt text-text-secondary'}`}>
                     {token.riskTier} risk
@@ -342,7 +343,7 @@ function StatCard({ label, value, href }: { label: string; value: string; href?:
 
 // ─── USDT detail ──────────────────────────────────────────────────────────────
 
-function UsdtDetail({ row, activity, otherRows }: { row: MarketRow | null; activity: MarketActivity | null; otherRows: MarketRow[] }) {
+function UsdtDetail({ fx, row, activity, otherRows }: { fx: DisplayRates | null; row: MarketRow | null; activity: MarketActivity | null; otherRows: MarketRow[] }) {
   const url = `${BASE_URL}/markets/usdt`
   const jsonLd = buildJsonLd({
     name: 'Tether USD', symbol: 'USDT', url, pricePkr: row?.lastPricePkr ?? null,
@@ -360,8 +361,8 @@ function UsdtDetail({ row, activity, otherRows }: { row: MarketRow | null; activ
             <div className="flex items-center gap-4">
               <EntityLogo type="token" slug="usdt" size="2xl" />
               <div>
-                <h1 className="text-2xl font-bold text-text-primary">Tether USD <span className="text-text-muted font-medium">(USDT)</span></h1>
-                <p className="text-sm text-text-muted">The world&apos;s most-traded stablecoin, pegged 1:1 to the US Dollar.</p>
+                <h1 className="text-2xl font-bold text-text-primary">USDT to PKR price today</h1>
+                <p className="text-sm text-text-muted">Tether USD (USDT) is the world&apos;s most-traded stablecoin, pegged 1:1 to the US Dollar.</p>
               </div>
             </div>
           </div>
@@ -387,6 +388,9 @@ function UsdtDetail({ row, activity, otherRows }: { row: MarketRow | null; activ
               <button className="border border-primary text-primary px-4 py-2 rounded-lg text-sm font-medium hover:bg-primary/5 transition-colors">Sell USDT</button>
             </Link>
           </div>
+
+          {row && <UsdtAmountTable row={row} />}
+          {row && <LocalPriceTable row={row} fx={fx} />}
 
           <MarketplacePriceChart />
 

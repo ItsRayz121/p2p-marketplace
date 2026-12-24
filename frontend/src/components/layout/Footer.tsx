@@ -32,6 +32,7 @@ export default function Footer() {
               <FooterLink href="/marketplace">USDT marketplace</FooterLink>
               <FooterLink href="/ctm">Community tokens</FooterLink>
               <FooterLink href="/gas">Gas top-ups</FooterLink>
+              <FooterLink href="/markets/usdt">USDT to PKR price</FooterLink>
               <FooterLink href="/markets">Token markets</FooterLink>
               <FooterLink href="/fees">Fee schedule</FooterLink>
               <FooterLink href="/tracker">Portfolio tracker</FooterLink>

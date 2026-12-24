@@ -25,6 +25,32 @@ export const isRelevant = (title: string, tokenNames: string[] = []): boolean =>
   OURS.test(title) || (HOME.test(title) && CRYPTO.test(title))
   || tokenNames.some((n) => n.includes(' ') && title.toLowerCase().includes(n.toLowerCase()))
 
+/** A search that is suddenly popular in one country today, with Google's rough count ("500+"). */
+export interface TrendItem { query: string; country: string; traffic: string }
+
+export function parseTrends(xml: string, country: string): TrendItem[] {
+  return [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g)].flatMap(([item]) => {
+    const query = decode(item.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? '').slice(0, 120)
+    const traffic = item.match(/<ht:approx_traffic>\s*([\d,]+\+?)\s*</)?.[1] ?? ''
+    return query ? [{ query, country, traffic }] : []
+  })
+}
+
+/** Google Trends' public "trending now" feed, one small request per country. Most days nothing is about crypto. */
+export async function getTrending(countries: Record<string, string>, tokenNames: string[]): Promise<TrendItem[]> {
+  const lists = await Promise.all(Object.entries(countries).map(async ([code, country]) => {
+    try {
+      const res = await fetch(`https://trends.google.com/trending/rss?geo=${code.toUpperCase()}`, { signal: AbortSignal.timeout(8000) })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      return parseTrends(await res.text(), country)
+    } catch (err) {
+      logger.warn({ err, country }, 'Trending searches could not be read')
+      return []
+    }
+  }))
+  return lists.flat().filter((t) => isRelevant(t.query, tokenNames) || CRYPTO.test(t.query))
+}
+
 const decode = (s: string) => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Math.min(Number(n), 0x10ffff)))
   .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()
 
