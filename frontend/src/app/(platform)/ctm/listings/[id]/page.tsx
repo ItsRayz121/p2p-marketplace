@@ -98,8 +98,10 @@ interface Listing {
   usdtSettlementDestinations?: { method: string; address: string; label?: string }[]
   token: { id: string; name: string; symbol: string; logoUrl?: string; riskTier: string; settlementType: string; description: string; addressExample?: string }
   underReview?: boolean
-  merchantProfile: { id: string; tier: string; totalCtmTrades: number; completedCtmTrades: number; ctmAvgRating: string; user: { id: string; username: string; fullName: string | null; avatarUrl: string | null } }
+  merchantProfile: { id: string; tier: string; totalCtmTrades: number; completedCtmTrades: number; ctmAvgRating: string; user: { id: string; username: string; fullName: string | null; avatarUrl: string | null; lastSeenAt?: string | null } }
 }
+
+const AWAY_AFTER_MS = 7 * 24 * 60 * 60 * 1000 // same as the listings order on the server
 
 const DELIVERY_LABELS: Record<string, string> = {
   blockchain: 'Wallet / Blockchain',
@@ -553,6 +555,13 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           </Link>
         )}
       </div>
+
+      {!isMine && listing.merchantProfile.user.lastSeenAt !== undefined
+        && Date.now() - new Date(listing.merchantProfile.user.lastSeenAt ?? 0).getTime() > AWAY_AFTER_MS && (
+        <div role="note" className="rounded-xl border border-warning/40 bg-warning/10 p-4 text-sm text-text-primary">
+          This trader hasn’t been online for over a week. Don’t send money or tokens until they reply to you.
+        </div>
+      )}
 
       {/* BUY listing: the maker is the BUYER — show their token receiving address so
           the seller-taker knows where to send tokens (applies to any payment rail). */}

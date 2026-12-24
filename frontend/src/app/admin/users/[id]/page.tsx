@@ -703,7 +703,7 @@ export default function AdminUserProfilePage() {
                         <td className="px-4 py-2"><Link href={`/admin/withdrawals/${w.id}`} className="font-mono text-xs text-primary hover:underline">{w.orderRef}</Link></td>
                         <td className="px-4 py-2 text-text-secondary">{w.coin} ({w.network})</td>
                         <td className="px-4 py-2 text-text-primary">{fmtNumber(w.amount)}</td>
-                        <td className="px-4 py-2 font-mono text-xs text-text-muted">{w.toAddress?.slice(0, 6)}…{w.toAddress?.slice(-4)}</td>
+                        <td className="px-4 py-2 font-mono text-xs text-text-muted"><span className="block break-all max-w-[12rem]">{w.toAddress}</span></td>
                         <td className="px-4 py-2"><Badge variant={statusTone(w.status) as any} size="sm">{w.status.replace(/_/g, ' ')}</Badge></td>
                         <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(w.createdAt)}</td>
                       </tr>

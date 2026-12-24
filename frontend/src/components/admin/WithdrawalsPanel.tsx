@@ -446,7 +446,7 @@ export default function WithdrawalsPanel() {
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-text-secondary" data-label="Address">
-                      {w.toAddress ? `${w.toAddress.slice(0, 8)}...${w.toAddress.slice(-6)}` : '—'}
+                      {w.toAddress ? <span className="block break-all max-w-[12rem]">{w.toAddress}</span> : '—'}
                     </td>
                     <td className="px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(w.status, !!w.txHash)} size="sm">
@@ -847,7 +847,7 @@ export default function WithdrawalsPanel() {
                 <p className="text-text-secondary">
                   This is a Tier-1 withdrawal that should have been sent automatically. Use this only if the auto-send failed.
                   Send <span className="font-bold">{selected.amount} {selected.coin}</span> to{' '}
-                  <span className="font-mono">{selected.toAddress?.slice(0, 12)}...{selected.toAddress?.slice(-6)}</span> on {selected.network} from the hot wallet,
+                  <span className="font-mono break-all">{selected.toAddress}</span> on {selected.network} from the hot wallet,
                   then enter the transaction hash below.
                 </p>
               </div>
@@ -856,7 +856,7 @@ export default function WithdrawalsPanel() {
                 <p className="font-medium text-warning mb-1">Final step — confirm the on-chain transaction</p>
                 <p className="text-text-secondary">
                   Broadcasting <span className="font-bold">{selected.amount} {selected.coin}</span> to{' '}
-                  <span className="font-mono">{selected.toAddress?.slice(0, 12)}...{selected.toAddress?.slice(-6)}</span> on {selected.network}.
+                  <span className="font-mono break-all">{selected.toAddress}</span> on {selected.network}.
                 </p>
               </div>
             )}

@@ -468,7 +468,7 @@ function WithdrawModal({
         onClose={() => setShowConfirm(false)}
         onConfirm={handleSubmit}
         title="Confirm Withdrawal"
-        description={`Send ${state.amount} ${coin} to ${state.address.slice(0, 12)}...${state.address.slice(-6)} on ${state.network} network. Total deduction: ${total} ${coin}.`}
+        description={`Send ${state.amount} ${coin} to ${state.address} on ${state.network} network. Total deduction: ${total} ${coin}.`}
         confirmLabel="Confirm Withdrawal"
         confirmVariant="danger"
       />

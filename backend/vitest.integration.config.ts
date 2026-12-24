@@ -10,6 +10,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.integration.test.ts'],
     testTimeout: 60_000,
+    // One shared database: a background sweep tested in one file writes rows another file counts.
+    fileParallelism: false,
     // Provide the env module's required values; the database itself comes from TEST_DATABASE_URL only.
     env: {
       DATABASE_URL: 'postgresql://unused:unused@localhost:1/unused',

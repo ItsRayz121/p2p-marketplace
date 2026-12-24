@@ -15,17 +15,20 @@ const findFirst = vi.fn()
 const findMany = vi.fn()
 const updateMany = vi.fn()
 const configRows: { key: string; value: string }[] = []
+const parked: string[] = []
+const findUnique = vi.fn()
+const enqueue = vi.fn()
 
 vi.mock('../../env', () => ({ env: new Proxy({}, { get: () => undefined }) }))
 vi.mock('../../logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
-vi.mock('../../redis', () => ({ redis: { lpush: vi.fn(), ltrim: vi.fn(), expire: vi.fn(), zadd: vi.fn(), zremrangebyrank: vi.fn(), sadd: vi.fn(), set: vi.fn(), get: vi.fn() } }))
+vi.mock('../../redis', () => ({ redis: { lpush: vi.fn(), ltrim: vi.fn(), expire: vi.fn(), zadd: vi.fn(), zremrangebyrank: vi.fn(), zrange: async () => parked, zrem: async (_k: string, ...m: string[]) => { for (const x of m) parked.splice(parked.indexOf(x), 1) }, sadd: vi.fn(), set: vi.fn(), get: vi.fn() } }))
 vi.mock('../../prisma', () => ({
   db: {
-    gasFeeOrder: { findFirst: (a: unknown) => findFirst(a), findMany: (a: unknown) => findMany(a), updateMany: (a: unknown) => updateMany(a), findUnique: vi.fn() },
+    gasFeeOrder: { findFirst: (a: unknown) => findFirst(a), findMany: (a: unknown) => findMany(a), updateMany: (a: unknown) => updateMany(a), findUnique: (a: unknown) => findUnique(a) },
     platformConfig: { findMany: vi.fn(async () => configRows) },
   },
 }))
-vi.mock('../../../queues/definitions', () => ({ queues: new Proxy({}, { get: () => ({ add: vi.fn() }) }) }))
+vi.mock('../../../queues/definitions', () => ({ queues: new Proxy({}, { get: () => ({ add: (...a: unknown[]) => enqueue(...a) }) }) }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 vi.mock('../gas.ledger', () => ({ appendLedgerEntry: vi.fn() }))
 vi.mock('../gasWalletService', () => ({ getEvmHotWalletAddress: () => HOT, getEvmTreasuryAddress: () => null, getTronHotWalletAddress: () => 'TXyzTronHotWallet', getTronTreasuryAddress: () => null }))
@@ -37,7 +40,7 @@ vi.mock('../gas.chains', () => ({
 }))
 
 import { amountWithinTolerance, clearInternalSendersCache, isInternalSender, getInternalSenders, normalizeAddress, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
-import { matchAndDeliverGasPayment } from '../gas.matching'
+import { attributeParkedPayment, matchAndDeliverGasPayment } from '../gas.matching'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 
@@ -54,6 +57,7 @@ beforeEach(() => {
   findFirst.mockReset(); findMany.mockReset(); updateMany.mockReset()
   findFirst.mockResolvedValue(null); findMany.mockResolvedValue([]); updateMany.mockResolvedValue({ count: 0 })
   configRows.length = 0
+  parked.length = 0; findUnique.mockReset(); enqueue.mockReset()
   clearInternalSendersCache()
 })
 
@@ -108,6 +112,16 @@ describe('matchAndDeliverGasPayment', () => {
     for (const w of queries) expect(w.createdAt?.lte.getTime()).toBe(T0 + 2 * 60_000)
   })
 
+  it.each(['poller', 'webhook'] as const)('parks a transfer whose time is unknown instead of releasing gas (%s)', async (source) => {
+    findMany.mockResolvedValue([{ id: 'o1', orderRef: 'ORD1', chain: 'BSC', paymentAmount: 70, createdAt: new Date(T0 - 60_000) }])
+    updateMany.mockResolvedValue({ count: 1 })
+    for (const getBlockTimestampMs of [async () => null, async () => NaN, async () => { throw new Error('rpc down') }]) {
+      const r = await matchAndDeliverGasPayment(params({ source, getBlockTimestampMs }))
+      expect(r).toEqual({ matched: false, reason: 'unknown_block_time' })
+    }
+    expect(updateMany).not.toHaveBeenCalled()
+  })
+
   it('rejects a submitted tx hash whose amount does not match the order', async () => {
     findFirst.mockImplementation(async (a: { where: { status?: unknown } }) =>
       a.where.status === 'payment_uploaded' ? { id: 'o2', orderRef: 'ORD2', chain: 'BSC', paymentAmount: 500, createdAt: new Date(T0 - 60_000) } : null)
@@ -141,5 +155,40 @@ describe('normalizeAddress', () => {
   it('includes the TRON hot wallet in the internal senders', async () => {
     clearInternalSendersCache()
     expect(isInternalSender('TXyzTronHotWallet', await getInternalSenders())).toBe(true)
+  })
+})
+
+describe('one payment releases gas once', () => {
+  const entry = (over = {}) => JSON.stringify({ txHash: '0xabc', amount: '70.0000', network: 'BEP20', paymentNote: 'unknown_block_time', ...over })
+  const order = { id: 'o1', orderRef: 'ORD1', status: 'payment_pending', paymentNetwork: 'BEP20', paymentAmount: 70 }
+
+  it('forgets a parked payment once it is matched automatically, so staff cannot attribute it again', async () => {
+    parked.push(entry(), entry({ txHash: '0xother' }))
+    findMany.mockResolvedValue([{ id: 'o1', orderRef: 'ORD1', chain: 'BSC', paymentAmount: 70, createdAt: new Date(T0 - 60_000) }])
+    updateMany.mockResolvedValue({ count: 1 })
+    expect((await matchAndDeliverGasPayment(params())).matched).toBe(true)
+    expect(parked).toEqual([entry({ txHash: '0xother' })])
+    enqueue.mockClear()
+    await expect(attributeParkedPayment('0xabc', 'o2')).rejects.toThrow(/no longer waiting/)
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('attributes a parked payment once', async () => {
+    parked.push(entry()); findUnique.mockResolvedValue(order); updateMany.mockResolvedValue({ count: 1 })
+    await attributeParkedPayment('0xabc', 'o1')
+    expect(enqueue).toHaveBeenCalledOnce()
+    await expect(attributeParkedPayment('0xabc', 'o1')).rejects.toThrow()
+    expect(enqueue).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['the hash already paid for another order', () => findFirst.mockResolvedValue({ orderRef: 'ORD9' }), {}, {}, /already paid/],
+    ['the order was already delivered', () => updateMany.mockResolvedValue({ count: 0 }), { status: 'delivered' }, {}, /'delivered'/],
+    ['the payment is too small', () => {}, { paymentAmount: 500 }, {}, /less than/],
+    ['the network differs', () => {}, {}, { network: 'ERC20' }, /ERC20/],
+  ] as const)('refuses when %s', async (_n, setup, orderOver, entryOver, msg) => {
+    parked.push(entry(entryOver)); findUnique.mockResolvedValue({ ...order, ...orderOver }); setup()
+    await expect(attributeParkedPayment('0xabc', 'o1')).rejects.toThrow(msg)
+    expect(enqueue).not.toHaveBeenCalled()
   })
 })

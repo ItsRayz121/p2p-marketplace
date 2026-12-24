@@ -37,7 +37,7 @@ export function ConfirmModal({
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="sm">
-      <p className="text-text-secondary mb-6">{description}</p>
+      <p className="text-text-secondary mb-6 [overflow-wrap:anywhere]">{description}</p>
       <div className="flex gap-3 justify-end">
         <Button variant="secondary" size="md" onClick={onClose} disabled={loading}>
           {cancelLabel}

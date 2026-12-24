@@ -46,7 +46,9 @@ export interface BlogList {
 // fighting it with no-store, means the two layers agree and a stale response
 // self-heals on the same schedule everywhere. See
 // memory/project_connection_reset_edge_caching.md.
-const READ_OPTS = { next: { revalidate: 60 }, signal: AbortSignal.timeout(8_000) } as const
+// A function, not a constant: a timeout signal starts counting when it is created, so a shared
+// one aborts every read made more than 8s after the server started (published posts became 404s).
+const readOpts = () => ({ next: { revalidate: 60 }, signal: AbortSignal.timeout(8_000) })
 
 export async function fetchBlogList(params: { page?: number; category?: string; tag?: string; q?: string } = {}): Promise<BlogList> {
   const qs = new URLSearchParams()
@@ -56,7 +58,7 @@ export async function fetchBlogList(params: { page?: number; category?: string; 
   if (params.q) qs.set('q', params.q)
   const url = `${API}/api/v1/blog?${qs.toString()}`
   try {
-    const res = await fetch(url, READ_OPTS)
+    const res = await fetch(url, readOpts())
     if (!res.ok) console.error(`[blogFetch] list ${res.status} from ${url} (originOverride=${USING_ORIGIN_OVERRIDE})`)
     return (await unwrap<BlogList>(res)) ?? { posts: [], total: 0, page: 1, pageSize: 12 }
   } catch (err) {
@@ -68,7 +70,7 @@ export async function fetchBlogList(params: { page?: number; category?: string; 
 export async function fetchBlogPost(slug: string): Promise<BlogPost | null> {
   const url = `${API}/api/v1/blog/post/${encodeURIComponent(slug)}`
   try {
-    const res = await fetch(url, READ_OPTS)
+    const res = await fetch(url, readOpts())
     if (!res.ok) console.error(`[blogFetch] post ${res.status} from ${url} (originOverride=${USING_ORIGIN_OVERRIDE})`)
     return await unwrap<BlogPost>(res)
   } catch (err) {

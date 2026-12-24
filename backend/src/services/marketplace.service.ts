@@ -1,4 +1,5 @@
 import { getDisputedUserIds } from '../lib/tradingHold'
+import { presentMaker } from '../ctm/ctm.away'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { Errors } from '../lib/errors'
@@ -1075,7 +1076,7 @@ export async function getMarketRatesSummary(): Promise<MarketRatesSummary> {
     by: ['tokenId'],
     where: {
       status: 'active',
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], ...presentMaker(now),
     },
   })
 
@@ -1097,7 +1098,7 @@ export async function getMarketRatesSummary(): Promise<MarketRatesSummary> {
           where: {
             tokenId,
             status: 'active',
-            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], ...presentMaker(now),
           },
           orderBy: { updatedAt: 'desc' },
           take: RATE_SAMPLE_SIZE,

@@ -472,7 +472,7 @@ function PaymentOrdersInner() {
                       <span className="text-text-muted text-xs ml-1">/ ${parseFloat(String(o.paymentAmount)).toFixed(2)}</span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-text-secondary">
-                      {o.toAddress.slice(0, 6)}…{o.toAddress.slice(-4)}
+                      <span className="block break-all max-w-[12rem]">{o.toAddress}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div>

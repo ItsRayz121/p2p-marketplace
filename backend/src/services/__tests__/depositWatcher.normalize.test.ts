@@ -13,7 +13,7 @@ vi.mock('../chainRegistry.service', () => ({
   getRpcUrl: vi.fn(() => undefined),
 }))
 
-import { normalizeMoralisEvent } from '../depositWatcher.service'
+import { normalizeMoralisEvent, processDepositEvent } from '../depositWatcher.service'
 
 describe('normalizeMoralisEvent', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -64,4 +64,12 @@ describe('normalizeMoralisEvent', () => {
     expect(native).toBeDefined()
     expect(token?.decimals).toBe(6)
   })
+})
+
+it('never credits an unknown contract as the native coin because it is named "BNB"', async () => {
+  const [fake] = await normalizeMoralisEvent({
+    chainId: '0x38', confirmed: true,
+    erc20Transfers: [{ transactionHash: '0xfake', from: '0xs', to: '0xuser', value: '5000000000000000000', contract: '0x' + 'ab'.repeat(20), tokenSymbol: 'BNB', tokenDecimals: 18 }],
+  })
+  expect(await processDepositEvent(fake!)).toMatchObject({ status: 'ignored', reason: expect.stringContaining('not whitelisted') })
 })

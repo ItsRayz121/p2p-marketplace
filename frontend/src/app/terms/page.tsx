@@ -8,7 +8,7 @@ export const metadata = buildMeta(
 )
 
 export default function TermsPage() {
-  const lastUpdated = '10 June 2026'
+  const lastUpdated = '24 December 2026'
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 pb-16">
@@ -29,7 +29,7 @@ export default function TermsPage() {
             title: '1. Eligibility',
             content: [
               'You must be at least 18 years of age to use RupChain.',
-              'You must be a resident of Pakistan or otherwise legally permitted to access cryptocurrency services.',
+              'You must be legally permitted to use cryptocurrency services in the country where you live.',
               'You must complete our KYC (Know Your Customer) verification before conducting trades.',
               'You may not use RupChain if you are subject to any sanctions, are a Politically Exposed Person (PEP) without disclosure, or have been previously banned from our platform.',
               'By registering, you confirm that all information you provide is accurate, current, and complete.',

@@ -1271,6 +1271,12 @@ export interface MarketsOverview {
   updatedAt: string
 }
 
+/** Local currency per 1 USD, for display estimates only. */
+export interface DisplayRates {
+  rates: Partial<Record<'PKR' | 'INR' | 'BDT' | 'NGN' | 'IDR', number>>
+  updatedAt: string
+}
+
 export interface MarketTrade {
   at: string
   amount: number
@@ -3814,6 +3820,8 @@ export const blogApi = {
     apiRequest<BlogPost>(`/blog/admin/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   adminDelete: (id: string) =>
     apiRequest<{ id: string }>(`/blog/admin/${id}`, { method: 'DELETE' }),
+  adminSyncTokenArticles: () =>
+    apiRequest<{ created: string[]; upgraded: string[]; unchanged: string[] }>('/blog/admin/token-articles/sync', { method: 'POST' }),
   adminSubscribers: (params?: Record<string, string | number | undefined>) =>
     apiRequest<{ subscribers: NewsletterSubscriber[]; total: number; page: number; pageSize: number }>('/blog/subscribers' + buildQs(params)),
 }

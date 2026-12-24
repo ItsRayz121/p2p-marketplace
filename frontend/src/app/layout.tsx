@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: 'website',
-    locale: 'en_PK',
+    locale: 'en_US',
     url: BASE_URL,
     siteName: 'RupChain',
     title: 'RupChain — P2P Crypto Marketplace',

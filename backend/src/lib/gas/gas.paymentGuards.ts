@@ -29,8 +29,8 @@ export const INTERNAL_SENDERS_KEY = 'gas_internal_sender_addresses'
 
 /**
  * True when the transfer could be a payment for an order created at `createdAt`.
- * `blockTimestampMs` null means the time is unknown: allowed, because the callers that
- * can't supply it (webhook) only ever see live transfers.
+ * `blockTimestampMs` null means the time is unknown. This helper lets it through; the matcher
+ * parks such a transfer before it gets here.
  */
 export function paidAfterOrderCreated(blockTimestampMs: number | null, createdAt: Date): boolean {
   if (blockTimestampMs === null) return true

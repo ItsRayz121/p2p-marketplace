@@ -357,7 +357,7 @@ export default async function HomePage() {
           <div className="comparer-boite">
             <div className="tete-centre apparait depuis-bas">
               <RiseTitle text="The same deal, in a group chat and on RupChain" />
-              <p>Many USDT deals in Pakistan still start in a group chat. Here is what changes when the deal happens in a trade room.</p>
+              <p>Many USDT deals still start in a group chat. Here is what changes when the deal happens in a trade room.</p>
             </div>
             <div className="comparer-tableau">
               <div className="colonne colonne-autres">

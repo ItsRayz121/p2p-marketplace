@@ -43,7 +43,7 @@ export const TRUST_CLAIMS = {
 
 /** One-line summary for meta descriptions and social cards. */
 export const SITE_DESCRIPTION =
-  'Buy and sell USDT with JazzCash, Easypaisa or bank transfer, directly with KYC-verified traders. RupChain never holds your money. Community tokens and gas top-ups too.'
+  'Trade USDT and community tokens directly with KYC-verified traders. Pay in USDT from any country, or in PKR in Pakistan. RupChain never holds your money.'
 
 /** Shorter variant where the full one is too long (Twitter card, OG). */
 export const SITE_DESCRIPTION_SHORT =

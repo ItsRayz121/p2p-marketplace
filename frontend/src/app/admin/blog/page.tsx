@@ -28,6 +28,22 @@ export default function AdminBlogListPage() {
 
   useEffect(() => { void load() }, [load])
 
+  const [syncing, setSyncing] = useState(false)
+  const [syncNote, setSyncNote] = useState<string | null>(null)
+  async function syncTokenArticles() {
+    setSyncing(true); setSyncNote(null)
+    try {
+      const r = await blogApi.adminSyncTokenArticles()
+      const made = [...r.created, ...r.upgraded]
+      setSyncNote(made.length ? `Drafts ready to review: ${made.join(', ')}` : 'Every listed token already has an article.')
+      await load()
+    } catch (err) {
+      setSyncNote(err instanceof ApiError ? err.message : 'Could not create the token drafts')
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   async function remove(id: string, title: string) {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return
     try {
@@ -40,15 +56,21 @@ export default function AdminBlogListPage() {
 
   return (
     <div className="max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <PageHeader
           title="Blog"
           subtitle={<>Write and publish articles to drive search traffic.</>}
         />
-        <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
-          + New Post
-        </Link>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={() => void syncTokenArticles()} disabled={syncing} className="px-4 py-2 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
+            {syncing ? 'Creating…' : 'Create token drafts'}
+          </button>
+          <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
+            + New Post
+          </Link>
+        </div>
       </div>
+      {syncNote && <p role="status" className="mb-4 text-sm text-text-secondary">{syncNote}</p>}
 
       <div className="admin-toolbar flex items-center gap-2 mb-4">
         {(['all', 'published', 'draft'] as const).map((s) => (

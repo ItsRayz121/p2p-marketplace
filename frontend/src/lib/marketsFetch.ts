@@ -2,7 +2,7 @@
 // metadata) and the sitemap. Plain fetch against the backend, no client-only
 // imports (same reasoning as blogFetch.ts: this runs on the server, and
 // api.ts pulls in a zustand auth store that must never touch SSR).
-import type { MarketsOverview, MarketActivity, ReferenceItem } from './api'
+import type { CtmPriceHistory, DisplayRates, MarketsOverview, MarketActivity, ReferenceItem } from './api'
 
 function normaliseOrigin(raw: string): string {
   let v = raw.trim().replace(/\/$/, '')
@@ -109,4 +109,25 @@ export async function fetchReferencePrices(slugs: string[]): Promise<Record<stri
   } catch {
     return {}
   }
+}
+
+// Reads for blog articles. Cached for 5 minutes and capped at 8s: an article must stay a
+// cached page and must still render when the market data is slow or down.
+async function articleRead<T>(path: string, revalidate = 300): Promise<T | null> {
+  try {
+    return await unwrap<T>(await fetch(`${API}/api/v1${path}`, { next: { revalidate }, signal: AbortSignal.timeout(8_000) }))
+  } catch (err) {
+    console.error(`[marketsFetch] ${path} threw:`, err)
+    return null
+  }
+}
+
+export const fetchOverviewForArticle = () => articleRead<MarketsOverview>('/markets/overview')
+export const fetchTokenForArticle = (slug: string) => articleRead<CtmTokenDetail>(`/ctm/tokens/${encodeURIComponent(slug)}`)
+export const fetchAllTimeHistory = (tokenId: string) => articleRead<CtmPriceHistory>(`/ctm/tokens/${encodeURIComponent(tokenId)}/price-history?range=all`)
+
+/** USD → local currency rates for estimates. null = hide them. */
+export async function fetchDisplayRates(): Promise<DisplayRates | null> {
+  const data = await articleRead<DisplayRates>('/markets/fx', 3600)
+  return data?.rates ? data : null
 }

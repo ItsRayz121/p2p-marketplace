@@ -8,7 +8,7 @@ export const metadata = buildMeta(
 )
 
 export default function PrivacyPage() {
-  const lastUpdated = '1 January 2025'
+  const lastUpdated = '24 December 2026'
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 pb-16">
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
               { label: 'Service Delivery', desc: 'To facilitate trades, process payments, and operate platform wallet services.' },
               { label: 'Security', desc: 'To detect and prevent fraud, money laundering, and unauthorized access.' },
               { label: 'Communication', desc: 'To send transaction notifications, security alerts, and platform updates.' },
-              { label: 'Compliance', desc: 'To comply with applicable Pakistani laws and regulatory requirements.' },
+              { label: 'Compliance', desc: 'To comply with the laws and regulatory requirements that apply to us.' },
               { label: 'Platform Improvement', desc: 'Anonymized usage data helps us improve performance and user experience.' },
             ],
           },
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
             items: [
               { label: 'Storage', desc: 'ID and passport images are stored encrypted using AES-256 encryption on secure cloud infrastructure.' },
               { label: 'Access', desc: 'Only authorized KYC review staff can access identity documents.' },
-              { label: 'Retention', desc: 'Documents are retained for 5 years after account closure as required by Pakistani financial regulations.' },
+              { label: 'Retention', desc: 'Documents are retained for 5 years after account closure as required by the financial regulations that apply to us.' },
               { label: 'No Sharing', desc: 'We do not sell or share your identity document data with third parties, except as required by law or court order.' },
               { label: 'Security', desc: 'Documents are transmitted over TLS and stored with access controls and audit logging.' },
             ],

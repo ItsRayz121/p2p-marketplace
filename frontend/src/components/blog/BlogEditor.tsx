@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Placeholder from '@tiptap/extension-placeholder'
 import Youtube from '@tiptap/extension-youtube'
+import { TableKit } from '@tiptap/extension-table'
 import { TextSelection } from '@tiptap/pm/state'
 import type { Fragment, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { marked } from 'marked'
@@ -264,6 +265,7 @@ export function BlogEditor({ value, onChange }: { value: string; onChange: (html
       Placeholder.configure({ placeholder: 'Write your article… use the toolbar for headings, images, and videos.' }),
       Youtube.configure({ width: 640, height: 360, HTMLAttributes: { class: 'blog-embed' } }),
       Iframe,
+      TableKit.configure({ table: { resizable: false } }), // without it, opening an article with a table loses the table
     ],
     content: value || '',
     onUpdate: ({ editor }) => onChange(editor.getHTML()),

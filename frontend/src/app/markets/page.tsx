@@ -8,8 +8,8 @@ import { MarketsTable } from '@/components/markets/MarketsTable'
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com'
 
 export const metadata: Metadata = buildMeta(
-  'Live Token Prices in PKR — Markets',
-  'Real-time PKR prices, 12h change, buy/sell averages and charts for USDT and every RupChain Community Token — built from real completed P2P trades, not an external feed.',
+  'Live Token Prices in USDT and PKR — Markets',
+  'Live USDT and PKR prices, 12h change, buy/sell averages and charts for USDT and every RupChain Community Token — built from real completed P2P trades, not an external feed.',
   '/markets',
 )
 
@@ -55,7 +55,7 @@ export default async function MarketsPage() {
           Prices come from real completed trades on RupChain, not an outside feed, and update continuously. Tap any token for its full chart and trade history.
         </Hint>
       </h1>
-      <p className="mt-1 text-sm text-text-muted">Live PKR prices for USDT and Community Tokens.</p>
+      <p className="mt-1 text-sm text-text-muted">Live USDT and PKR prices for USDT and Community Tokens.</p>
 
       <div className="mt-6">
         {overview && overview.rows.length > 0 ? (

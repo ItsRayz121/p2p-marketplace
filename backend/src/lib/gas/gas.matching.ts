@@ -17,7 +17,8 @@ import { queues } from '../../queues/definitions'
 import { createAdminNotif } from '../../services/adminNotification.service'
 import { appendLedgerEntry } from './gas.ledger'
 import { fromDbChain, paymentNetworkSettlementChain } from './gas.chains'
-import { amountWithinTolerance, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
+import { AppError } from '../errors'
+import { AMOUNT_TOLERANCE, amountWithinTolerance, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
 import type { GasChainId } from './gas.chains'
 
 // Orders carry a UNIQUE paymentAmount (assigned on a 0.001 grid). An incoming
@@ -139,6 +140,22 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   // A payment can't be older than the order it pays for. Orders created after this
   // transfer are excluded from every pass below.
   const blockTimestampMs = await p.getBlockTimestampMs().catch(() => null)
+  if (blockTimestampMs === null || !Number.isFinite(blockTimestampMs)) {
+    // Without the time we can't rule out an old transfer being replayed against a newer
+    // order, so never release gas on it. The money is parked and staff are told, not lost.
+    await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, 'unknown_block_time')
+    await recordGasAudit({ txHash }, { source, event: 'parked', paymentNetwork, txHash, detectedAmount: incoming, reason: 'unknown_block_time' })
+    logger.warn({ txHash, incoming, paymentNetwork, source }, 'gas.matching: transfer time unknown — parked, NOT auto-delivering')
+    void createAdminNotif({
+      category: 'GAS',
+      // The amount and hash keep each alert distinct: phones are only buzzed once per title.
+      title: `Gas Payment Needs a Check — ${incoming.toFixed(2)} USDT (${txHash.slice(0, 10)})`,
+      body: `A USDT payment (${incoming}) on ${paymentNetwork} arrived, but its time on the blockchain could not be read.\n\nTX: ${txHash}\n\nAuto-delivery was skipped so an old transfer can't pay for a new order. Check the transaction time and the sender, then attribute manually.`,
+      href: '/admin/gas',
+      telegram: true,
+    })
+    return { matched: false, reason: 'unknown_block_time' }
+  }
   const createdBefore = latestPayableCreatedAt(blockTimestampMs)
   const createdFilter = createdBefore ? { createdAt: { lte: createdBefore } } : {}
 
@@ -301,8 +318,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   })
 
   if (expiredOrder) {
-    const paidBeforeExpiry =
-      blockTimestampMs === null || blockTimestampMs < expiredOrder.expiresAt.getTime()
+    const paidBeforeExpiry = blockTimestampMs < expiredOrder.expiresAt.getTime()
 
     if (paidBeforeExpiry) {
       const claimed = await db.gasFeeOrder.updateMany({
@@ -353,7 +369,67 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   return { matched: false, reason: 'no_match' }
 }
 
+const PARKED_KEY = 'gas_unattributed'
+
+interface ParkedPayment { txHash: string; amount: string; network: string; paymentNote: string }
+
+async function findParked(txHash: string): Promise<{ entry: ParkedPayment; members: string[] } | null> {
+  const members: string[] = []
+  let entry: ParkedPayment | null = null
+  for (const raw of await redis.zrange(PARKED_KEY, 0, -1)) {
+    try {
+      const p = JSON.parse(raw) as ParkedPayment
+      if (p.txHash === txHash) { members.push(raw); entry = p }
+    } catch { /* skip malformed entries */ }
+  }
+  return entry ? { entry, members } : null
+}
+
+/** Best-effort: the unique tx hash on the order is what really stops a second release. */
+async function clearParked(txHash: string): Promise<void> {
+  try {
+    const found = await findParked(txHash)
+    if (found) await redis.zrem(PARKED_KEY, ...found.members)
+  } catch (err) {
+    logger.warn({ err, txHash }, 'gas.matching: could not clear a parked payment')
+  }
+}
+
+/**
+ * Staff link a parked payment to an order. One payment releases gas once: the hash must be
+ * parked and unused, and the order must still be waiting for a payment of this size.
+ */
+export async function attributeParkedPayment(txHash: string, orderId: string): Promise<void> {
+  const parked = await findParked(txHash)
+  if (!parked) throw new AppError('NOT_FOUND', 'This payment is no longer waiting. It may already be linked to an order.', 404)
+
+  const order = await db.gasFeeOrder.findUnique({ where: { id: orderId } })
+  if (!order) throw new AppError('NOT_FOUND', 'Gas fee order not found', 404)
+  const used = await db.gasFeeOrder.findFirst({ where: { paymentTxHash: txHash, id: { not: orderId } }, select: { orderRef: true } })
+  if (used) throw new AppError('CONFLICT', `This transaction already paid for order ${used.orderRef}.`, 409)
+  if (order.paymentNetwork !== parked.entry.network) throw new AppError('CONFLICT', `The payment is on ${parked.entry.network}, but this order expects ${order.paymentNetwork}.`, 409)
+  const amount = Number(parked.entry.amount)
+  if (!(amount >= Number(order.paymentAmount) * (1 - AMOUNT_TOLERANCE))) {
+    throw new AppError('CONFLICT', `The payment is ${parked.entry.amount} USDT, less than the ${Number(order.paymentAmount)} USDT this order costs.`, 409)
+  }
+
+  const claimed = await db.gasFeeOrder.updateMany({
+    where: {
+      id: orderId,
+      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
+      OR: [{ paymentTxHash: null }, { paymentTxHash: txHash }],
+    },
+    data: { status: 'payment_detected', paymentTxHash: txHash, paymentVerifiedAt: new Date(), verifiedAmount: amount, verifiedAsset: 'USDT' },
+  })
+  if (claimed.count === 0) throw new AppError('CONFLICT', `This order is '${order.status}' and can't take a payment now.`, 409)
+
+  await clearParked(txHash)
+  await recordGasAudit({ orderId, txHash }, { source: 'admin', event: 'matched', matchPass: 'manual', paymentNetwork: parked.entry.network, txHash, detectedAmount: amount, expectedAmount: Number(order.paymentAmount) })
+  await queues.gasFee.add('deliver', { orderId }, { priority: 1 })
+}
+
 export async function parkUnattributed(txHash: string, incoming: number, paymentNetwork: string, depositAddress: string, paymentNote: string): Promise<void> {
+  await clearParked(txHash) // seen twice (webhook, then poller): keep one row
   const member = JSON.stringify({
     txHash,
     amount: incoming.toFixed(4),
@@ -362,8 +438,8 @@ export async function parkUnattributed(txHash: string, incoming: number, payment
     paymentNote,
     detectedAt: new Date().toISOString(),
   })
-  await redis.zadd('gas_unattributed', Date.now(), member)
-  await redis.zremrangebyrank('gas_unattributed', 0, -101) // keep newest 100
+  await redis.zadd(PARKED_KEY, Date.now(), member)
+  await redis.zremrangebyrank(PARKED_KEY, 0, -101) // keep newest 100
 }
 
 // Queue automatic delivery (same path as the webhook), then record ledger + notif.
@@ -382,6 +458,7 @@ export async function onPaymentDetected(
   senderAddress: string | undefined,
   source: 'poller' | 'webhook',
 ): Promise<void> {
+  await clearParked(txHash) // an earlier sighting may have parked it; it must not be attributable again
   // Queue delivery FIRST and await it — this is the money path, not fire-and-forget.
   // The worker claims payment_detected → sending via CAS, so a duplicate enqueue is safe.
   try {

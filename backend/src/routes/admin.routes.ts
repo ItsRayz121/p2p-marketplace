@@ -6008,34 +6008,13 @@ export async function adminRoutes(app: FastifyInstance) {
   })
 
   // POST /admin/gas/unattributed/:txHash/attribute — link an unattributed payment to an order
-  app.post('/admin/gas/unattributed/:txHash/attribute', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/unattributed/:txHash/attribute', { preHandler: adminStepUp }, async (req, reply) => {
     const { txHash } = req.params as { txHash: string }
     const { orderId } = req.body as { orderId: string }
     if (!orderId) throw new AppError('VALIDATION_ERROR', 'orderId is required', 400)
 
-    const { redis: redisClient } = await import('../lib/redis')
-
-    // Find and remove the matching entry from the sorted set
-    const raw = await redisClient.zrevrange('gas_unattributed', 0, 99)
-    for (const entry of raw) {
-      try {
-        const parsed = JSON.parse(entry) as { txHash?: string }
-        if (parsed.txHash === txHash) {
-          await redisClient.zrem('gas_unattributed', entry)
-          break
-        }
-      } catch { /* skip malformed entries */ }
-    }
-
-    // Update the gas order to payment_detected and enqueue delivery
-    const order = await db.gasFeeOrder.findUnique({ where: { id: orderId } })
-    if (!order) throw Errors.NOT_FOUND('Gas fee order')
-
-    await db.gasFeeOrder.update({
-      where: { id: orderId },
-      data: { status: 'payment_detected', paymentTxHash: txHash },
-    })
-    await queues.gasFee.add('deliver', { orderId }, { priority: 1 })
+    const { attributeParkedPayment } = await import('../lib/gas/gas.matching')
+    await attributeParkedPayment(txHash, orderId)
     await createAuditLog(req.user!.id, 'GAS_UNATTRIBUTED_ATTRIBUTED', 'GasFeeOrder', orderId, { txHash }, clientIp(req), req.headers['user-agent'] as string | undefined)
 
     return reply.send({ success: true })

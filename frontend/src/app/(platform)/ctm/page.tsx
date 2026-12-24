@@ -108,7 +108,7 @@ function activeLabel(lastSeenAt: string | null | undefined): { text: string; cls
   if (hrs < 24)   return { text: 'Active today',        cls: 'text-text-muted' }
   const days = Math.floor(hrs / 24)
   if (days <= 3)  return { text: `Active ${days}d ago`, cls: 'text-text-muted' }
-  return null
+  return { text: `Last seen ${days}d ago`, cls: 'text-text-muted' }
 }
 
 function memberSince(dateStr: string | null | undefined): string {

@@ -119,7 +119,9 @@ function resolveAsset(chain: ChainConfig, assetField: string, symbolHint?: strin
   const lower = assetField.toLowerCase()
   const token = chain.tokens.find((t) => t.address?.toLowerCase() === lower)
   if (token) return { symbol: token.symbol, decimals: token.decimals, isNative: false as const }
-  if (symbolHint && symbolHint.toUpperCase() === chain.nativeSymbol) {
+  // A contract address that isn't on the list is never the native coin, whatever it calls
+  // itself: anyone can deploy a token named "BNB" or "ETH".
+  if (!/^0x/i.test(assetField) && symbolHint && symbolHint.toUpperCase() === chain.nativeSymbol) {
     return { symbol: chain.nativeSymbol, decimals: 18, isNative: true as const }
   }
   return null

@@ -21,7 +21,7 @@ import { runMerchantSettlementJob } from '../jobs/gasMerchantSettlement.job'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { processSubscription } from '../services/moralisStreams.service'
 import { runReconcileTick } from '../services/depositReconcile.service'
-import { runCtmTradeExpiry, runCtmProofDeadline, runCtmDisputeEscalation, runCtmMerchantTierUpgrade, runCtmEscrowMonitor, runCtmInactiveMerchantPause, runCtmBidExpiry, runCtmConfirmReminder, runCtmConfirmFinalWarning } from '../ctm/ctm.jobs'
+import { runCtmTradeExpiry, runCtmProofDeadline, runCtmDisputeEscalation, runCtmMerchantTierUpgrade, runCtmEscrowMonitor, runCtmBidExpiry, runCtmConfirmReminder, runCtmConfirmFinalWarning } from '../ctm/ctm.jobs'
 import { runUsdtConfirmReminder, runUsdtConfirmAdminWarning, runUsdtConfirmDeadline, runUsdtConfirmFinalWarning } from '../jobs/usdtTradeDeadline.job'
 import { runAdBidExpiry } from '../jobs/adBidExpiry.job'
 import { runGasPaymentPoller } from '../jobs/gasPaymentPoller.job'
@@ -253,7 +253,7 @@ export function startWorkers() {
   )
 
   // CTM repeatable jobs. Expiry/proof-deadline/tier-upgrade/escrow-monitor/
-  // inactive-pause/bid-expiry all ran with BullMQ attempts:1 — plain-interval
+  // bid-expiry all ran with BullMQ attempts:1 — plain-interval
   // sweeps below. Dispute-escalation retains real BullMQ retry/backoff
   // (default attempts:3), so it stays a Queue+Worker.
   // Deletes the bot's Telegram DMs for cleanly finished trades (see lib/telegram.messageLog.ts).
@@ -289,7 +289,6 @@ export function startWorkers() {
 
   scheduleSweep('ctm-tier-upgrade', runCtmMerchantTierUpgrade, 24 * 60 * 60 * 1000)
   scheduleSweep('ctm-escrow-monitor', runCtmEscrowMonitor, 5 * 60 * 1000)
-  scheduleSweep('ctm-inactive-pause', runCtmInactiveMerchantPause, 6 * 60 * 60 * 1000)
   scheduleSweep('ctm-bid-expiry', runCtmBidExpiry, 5 * 60 * 1000)
 
   // Gas payment poller — fallback RPC-based detection when Moralis misses a webhook.

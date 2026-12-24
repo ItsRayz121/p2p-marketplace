@@ -15,6 +15,16 @@
 
 ---
 
+## Token articles (one for every listed token)
+
+- **New token:** adding or approving a token creates a draft in Admin > Blog by itself, built from the token's own details. An admin gets a notification. Nothing is ever published without an admin.
+- **Written articles** live in `backend/src/content/tokenArticles/`, one file per token, listed in `index.ts`. After deploying a new one, press **Create token drafts** in Admin > Blog. It fills in missing drafts and replaces a starter draft nobody has edited. Edited or published posts are left alone.
+- **Live price and chart:** put `[[price:token-slug]]` or `[[chart:token-slug]]` alone in its own paragraph. The public page swaps it for the price table (USDT, PKR, INR, BDT, NGN, IDR) or the all-time chart. Never type a price into the text, because it goes stale.
+- **FAQ:** an h2 "Frequently asked questions" with each question as an h3 becomes FAQ structured data automatically.
+- Check every fact on the project's own pages, link the source, and say plainly when something is not confirmed. Token trading for other countries is in USDT; only Pakistan has local-currency trading.
+
+---
+
 ## 0. Before writing — quick intake
 
 When a topic comes in, confirm (or infer sensibly and state your assumptions) these before drafting:

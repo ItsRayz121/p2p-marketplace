@@ -325,6 +325,9 @@ async function scanViaMoralis(
   return processed
 }
 
+/** Ticks to wait for a payment's block time before handing it to staff (inside the 15-min grace window). */
+const MAX_BLOCK_TIME_RETRIES = 5
+
 // ── EVM scanner (getLogs) ───────────────────────────────────────────────────────
 async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise<void> {
   // Resolve the deposit address the SAME way order creation does:
@@ -554,6 +557,17 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
     return
   }
 
+  async function readBlockTimeMs(blockNumber: bigint): Promise<number | null> {
+    for (const url of orderByRpcHealth(rpcUrls)) {
+      try {
+        const c = createPublicClient({ chain: cfg.viemChain, transport: http(url, { timeout: 8_000 }) })
+        return Number((await c.getBlock({ blockNumber })).timestamp) * 1000
+      } catch { /* try the next endpoint */ }
+    }
+    logger.warn({ network: cfg.paymentNetwork, block: blockNumber.toString() }, 'gasPaymentPoller: no RPC could return the block time')
+    return null
+  }
+
   const totalFound = logs.length
   for (const log of logs) {
     const txHash = log.transactionHash
@@ -565,7 +579,19 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
     const incoming = Number(rawValue) / Math.pow(10, cfg.usdtDecimals)
     if (!(incoming > 0)) continue
     const senderAddress = log.args.from ?? undefined
-    const logBlockNumber = log.blockNumber
+    const blockTimestampMs = log.blockNumber != null ? await readBlockTimeMs(log.blockNumber) : null
+    if (blockTimestampMs === null && log.blockNumber != null) {
+      // No RPC could give the time, and the matcher won't release gas without it. Stop here and
+      // retry from this block next tick; after a few tries let the matcher park it for staff.
+      const failKey = `gas_poller_blocktime_fail:${txHash}`
+      const fails = await redis.incr(failKey)
+      await redis.expire(failKey, 3600)
+      if (fails < MAX_BLOCK_TIME_RETRIES) {
+        if (log.blockNumber > effectiveFrom) await redis.set(redisKey, (log.blockNumber - 1n).toString())
+        await writePollerHeartbeat(cfg.paymentNetwork, { ok: false, error: `Could not read the time of block ${log.blockNumber}; retrying`, currentBlock, syncedBlock: log.blockNumber - 1n })
+        return
+      }
+    }
     await matchAndDeliverGasPayment({
       source: 'poller',
       paymentNetwork: cfg.paymentNetwork,
@@ -575,16 +601,7 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
       ...(senderAddress !== undefined ? { senderAddress } : {}),
       depositAddress,
       graceCutoff,
-      getBlockTimestampMs: async () => {
-        if (logBlockNumber == null) return null
-        try {
-          const block = await client!.getBlock({ blockNumber: logBlockNumber })
-          return Number(block.timestamp) * 1000
-        } catch (err) {
-          logger.warn({ err, txHash }, 'gasPaymentPoller: could not fetch block timestamp for grace check')
-          return null
-        }
-      },
+      getBlockTimestampMs: async () => blockTimestampMs,
     })
   }
 

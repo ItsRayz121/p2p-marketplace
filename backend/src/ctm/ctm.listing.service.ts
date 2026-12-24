@@ -1,6 +1,7 @@
 import { assertNotOnTradingHold, getDisputedUserIds } from '../lib/tradingHold'
 import { assertMakerEligible, decideInitialStatus } from '../lib/makerGate'
 import { db } from '../lib/prisma'
+import { awaySince, presentMaker } from './ctm.away'
 import { AppError } from '../lib/errors'
 import { assertTokenAddressFormat } from './ctm.address'
 import { effectiveCapForTier } from './ctm.tier'
@@ -321,7 +322,9 @@ export async function getListings(filters: ListingsFilter = {}) {
   } satisfies Prisma.CtmListingInclude
 
   // Public browse in default (newest) order lists Points-boosted listings first, then the
-  // rest. Two segments so an expired boost needs no cleanup: it just stops matching.
+  // rest, then listings whose seller has been away for a while. Listings are never paused
+  // for inactivity, so a token never looks empty; away sellers just rank last.
+  // Segments, so an expired boost needs no cleanup: it just stops matching.
   // Explicit sorts (price, rating…), "My Listings" and the admin view keep their own order.
   const useBoost = !adminView && !merchantProfileId && (!sortBy || sortBy === 'createdAt')
   let listings: Awaited<ReturnType<typeof db.ctmListing.findMany<{ include: typeof include }>>> = []
@@ -329,10 +332,14 @@ export async function getListings(filters: ListingsFilter = {}) {
   if (useBoost) {
     const now = new Date()
     const boosted = { AND: [where, { boostedUntil: { gt: now } }] } as Prisma.CtmListingWhereInput
-    const rest = { AND: [where, { OR: [{ boostedUntil: null }, { boostedUntil: { lte: now } }] }] } as Prisma.CtmListingWhereInput
-    const segments = [boosted, rest]
+    const notBoosted = { OR: [{ boostedUntil: null }, { boostedUntil: { lte: now } }] }
+    const segments = [
+      boosted,
+      { AND: [where, notBoosted, presentMaker(now)] } as Prisma.CtmListingWhereInput,
+      { AND: [where, notBoosted, { merchantProfile: { is: { user: { is: { OR: [{ lastSeenAt: null }, { lastSeenAt: { lte: awaySince(now) } }] } } } } }] } as Prisma.CtmListingWhereInput,
+    ]
     const counts = await Promise.all(segments.map((w) => db.ctmListing.count({ where: w })))
-    total = counts[0]! + counts[1]!
+    total = counts.reduce((a, b) => a + b, 0)
     let segStart = 0
     for (let i = 0; i < segments.length && listings.length < limit; i++) {
       const segCount = counts[i]!
@@ -413,7 +420,7 @@ export async function getListingById(id: string) {
       token: true,
       merchantProfile: {
         include: {
-          user: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+          user: { select: { id: true, username: true, fullName: true, avatarUrl: true, lastSeenAt: true } },
         },
       },
     },

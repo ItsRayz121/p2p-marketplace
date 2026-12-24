@@ -4,6 +4,8 @@
 // styles, cover, meta line, tags) from an in-memory snapshot. Shared by the
 // admin editor's live preview tab so "what you see" matches the published page.
 
+import { splitArticle } from '@/lib/articleBlocks'
+
 export const BLOG_PREVIEW_CHANNEL = 'rupchain-blog-preview'
 export const BLOG_PREVIEW_STORAGE_KEY = 'rupchain-blog-preview-snapshot'
 
@@ -64,7 +66,15 @@ export function BlogArticlePreview({ snapshot }: { snapshot: BlogPreviewSnapshot
       )}
 
       {hasBody ? (
-        <div className="blog-article mt-8" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+        <div className="mt-8 space-y-6">
+          {splitArticle(bodyHtml).map((seg, i) => seg.type === 'html'
+            ? <div key={i} className="blog-article" dangerouslySetInnerHTML={{ __html: seg.html }} />
+            : (
+              <div key={i} className="rounded-xl border border-dashed border-border bg-surface-alt p-5 text-center text-sm text-text-secondary">
+                {seg.type === 'price' ? 'Live price table' : 'All-time price chart'} ({seg.slug}) appears here on the published page.
+              </div>
+            ))}
+        </div>
       ) : (
         <p className="mt-8 text-text-muted italic">Nothing written yet — add some article body to preview it.</p>
       )}

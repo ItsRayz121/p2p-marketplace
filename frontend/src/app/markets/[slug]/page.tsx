@@ -2,8 +2,9 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { buildMeta } from '@/lib/metadata'
-import { fetchCtmTokenBySlug, fetchMarketsOverview, fetchMarketActivity, fetchReferencePrices, type CtmTokenDetail } from '@/lib/marketsFetch'
-import type { MarketRow, MarketActivity, MarketTrade, ReferenceItem } from '@/lib/api'
+import { LocalPriceTable } from '@/components/markets/LocalPriceTable'
+import { fetchCtmTokenBySlug, fetchDisplayRates, fetchMarketsOverview, fetchMarketActivity, fetchReferencePrices, type CtmTokenDetail } from '@/lib/marketsFetch'
+import type { DisplayRates, MarketRow, MarketActivity, MarketTrade, ReferenceItem } from '@/lib/api'
 import { ReferencePriceCard } from '@/components/markets/ReferencePriceCard'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { Badge } from '@/components/ui/Badge'
@@ -58,8 +59,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const token = await fetchCtmTokenBySlug(lower)
   if (token) {
     return buildMeta(
-      `${token.symbol} Price in PKR — ${token.name} Live Chart`,
-      `Live ${token.symbol} (${token.name}) price in PKR on RupChain, built from real completed P2P trades — 24h change, buy/sell averages, and the full price history chart.`,
+      `${token.symbol} Price Today in USDT, PKR, INR, NGN — ${token.name}`,
+      `${token.symbol} (${token.name}) price in USDT, PKR, INR, BDT, NGN and IDR, from trades and offers on RupChain, with the full price history chart.`,
       `/markets/${token.slug}`,
     )
   }
@@ -104,9 +105,9 @@ export default async function MarketTokenPage({ params }: { params: Promise<{ sl
   // Same normalization as generateMetadata above — keeps this in sync with the
   // already-lowercased activity/row lookups so a mixed-case URL doesn't 404 a
   // token that actually exists.
-  const token = await fetchCtmTokenBySlug(lower)
+  const [token, fx] = await Promise.all([fetchCtmTokenBySlug(lower), fetchDisplayRates()])
   if (!token) notFound()
-  return <CtmDetail token={token} row={row} activity={activity} otherRows={otherRows} reference={ref} />
+  return <CtmDetail fx={fx} token={token} row={row} activity={activity} otherRows={otherRows} reference={ref} />
 }
 
 // ─── Breadcrumb + JSON-LD helper ──────────────────────────────────────────────
@@ -234,8 +235,8 @@ function RecentTradesCard({ activity, unit }: { activity: MarketActivity | null;
 
 // ─── CTM token detail ─────────────────────────────────────────────────────────
 
-function CtmDetail({ token, row, activity, otherRows, reference }: {
-  token: CtmTokenDetail; row: MarketRow | null; activity: MarketActivity | null; otherRows: MarketRow[]; reference: ReferenceItem | null
+function CtmDetail({ fx, token, row, activity, otherRows, reference }: {
+  fx: DisplayRates | null; token: CtmTokenDetail; row: MarketRow | null; activity: MarketActivity | null; otherRows: MarketRow[]; reference: ReferenceItem | null
 }) {
   const url = `${BASE_URL}/markets/${token.slug}`
   const jsonLd = buildJsonLd({ name: token.name, symbol: token.symbol, url, pricePkr: row?.lastPricePkr ?? null, description: token.description })
@@ -284,6 +285,8 @@ function CtmDetail({ token, row, activity, otherRows, reference }: {
               <p className="text-sm text-text-muted tabular-nums mt-0.5">≈ PKR {fmtPkr(row?.lastPricePkr ?? null)} · per {token.symbol} · 24h</p>
             </div>
           </div>
+
+          {row && <LocalPriceTable row={row} fx={fx} />}
 
           <MarketInsightWidget tokenId={token.id} tokenSymbol={token.symbol} side="sell" />
 

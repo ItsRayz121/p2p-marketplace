@@ -10,6 +10,7 @@ import {
   listPublic, getPublicBySlug, recordView, subscribeNewsletter,
   listSubscribers, listAllSubscribers,
 } from '../services/blog.service'
+import { syncTokenArticles } from '../services/tokenArticles.service'
 
 const adminGuard = [authenticate, requireRole('admin', 'super_admin')]
 
@@ -145,6 +146,13 @@ export async function blogRoutes(app: FastifyInstance) {
       .header('Content-Type', 'text/csv; charset=utf-8')
       .header('Content-Disposition', `attachment; filename="newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv"`)
       .send(csv)
+  })
+
+  // Create the missing token articles as drafts. Never publishes and never touches an
+  // article an admin has edited or published.
+  app.post('/blog/admin/token-articles/sync', { preHandler: adminGuard }, async (req, reply) => {
+    const data = await syncTokenArticles(req.user!.id)
+    return reply.send({ success: true, data })
   })
 
   app.get('/blog/admin/:id', { preHandler: adminGuard }, async (req, reply) => {

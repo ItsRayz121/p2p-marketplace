@@ -25,7 +25,7 @@ export function GasCompleteView() {
 
       <div className="bg-surface-alt rounded-xl p-4 text-left space-y-2.5 text-xs">
         <div className="flex justify-between"><span className="text-text-muted">Amount Received</span><span className="font-bold text-text-primary">{order.gasAmountNative} {order.nativeSymbol ?? selectedToken?.symbol}</span></div>
-        <div className="flex justify-between"><span className="text-text-muted">Destination</span><span className="font-mono text-text-secondary">{order.toAddress.slice(0, 14)}...{order.toAddress.slice(-6)}</span></div>
+        <div className="flex justify-between gap-4"><span className="text-text-muted">Destination</span><span className="font-mono text-text-secondary text-right break-all">{order.toAddress}</span></div>
         <div className="flex justify-between"><span className="text-text-muted">Payment Method</span><span className="font-semibold capitalize">{isPkrOrder ? `PKR · ${order.pkrPaymentMethod?.replace('_', ' ') ?? ''}` : `USDT · ${order.paymentNetwork}`}</span></div>
         <div className="flex justify-between"><span className="text-text-muted">Order ID</span><span className="font-mono text-text-secondary">{order.orderRef}</span></div>
         {order.deliveryTxHash && selectedChain && (

@@ -13,6 +13,10 @@ import { BlogSearchBox } from '@/components/blog/BlogSearchBox'
 import { extractHeadings } from '@/lib/blogHeadings'
 import { fetchBlogPost } from '@/lib/blogFetch'
 import { responsiveCover } from '@/lib/coverImage'
+import { ArticleLiveBlock } from '@/components/blog/ArticleLiveBlock'
+import { extractFaq, hasLiveBlocks, splitArticle, tokenRowFor, withDefaultBlocks } from '@/lib/articleBlocks'
+import { fetchDisplayRates, fetchOverviewForArticle } from '@/lib/marketsFetch'
+import { CATEGORY } from '@/lib/blogTaxonomy'
 
 // ISR, not force-dynamic — see lib/blogFetch.ts for why. A cached `notFound()`
 // can now linger for up to 60s after publishing rather than never; that bound
@@ -81,7 +85,16 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const image = post.ogImageUrl || post.coverImageUrl || `${BASE_URL}/opengraph-image`
 
   // Inject heading ids + build the "On this page" list from the stored HTML.
-  const { html, headings } = extractHeadings(post.bodyHtml)
+  const { html: bodyHtml, headings } = extractHeadings(post.bodyHtml)
+  // Live token prices and charts, only for articles that show them.
+  const ownBlocks = hasLiveBlocks(bodyHtml)
+  const [overview, fx] = ownBlocks || post.category === CATEGORY.CTM
+    ? await Promise.all([fetchOverviewForArticle(), fetchDisplayRates()])
+    : [null, null]
+  const rows = overview?.rows ?? []
+  const tokenRow = ownBlocks ? null : tokenRowFor(post, rows)
+  const segments = splitArticle(tokenRow ? withDefaultBlocks(bodyHtml, tokenRow.slug) : bodyHtml)
+  const faq = extractFaq(post.bodyHtml)
   const views = typeof post.viewCount === 'number' ? post.viewCount : 0
 
   const jsonLd = [
@@ -110,11 +123,16 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         { '@type': 'ListItem', position: 3, name: post.title, item: url },
       ],
     },
+    ...(faq.length > 0 ? [{
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+    }] : []),
   ]
 
   return (
     <div className="min-h-screen bg-surface">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <ReadingProgress />
       <BlogViewPing slug={post.slug} />
       <MarketingHeader />
@@ -161,7 +179,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               </div>
             )}
 
-            <div className="blog-article mt-8" dangerouslySetInnerHTML={{ __html: html }} />
+            <div className="mt-8 space-y-6">
+              {segments.map((seg, i) => seg.type === 'html'
+                ? <div key={i} className="blog-article" dangerouslySetInnerHTML={{ __html: seg.html }} />
+                : <ArticleLiveBlock key={i} type={seg.type} slug={seg.slug} rows={rows} fx={fx} />)}
+            </div>
 
             {post.tags.length > 0 && (
               <div className="mt-10 flex flex-wrap gap-2">

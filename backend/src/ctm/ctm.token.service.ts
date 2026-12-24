@@ -2,6 +2,8 @@ import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { getUsdtReferenceRate } from '../services/marketplace.service'
 import { buildPriceHistory, priceRangeStart, type PriceRange } from '../lib/priceHistory'
+import { presentMaker } from './ctm.away'
+import { draftArticleForNewToken } from '../services/tokenArticles.service'
 import type { CtmTokenStatus, CtmTokenRiskTier, CtmSettlementType } from '@prisma/client'
 
 export interface ListTokensFilters {
@@ -82,13 +84,16 @@ export async function adminCreateToken(adminId: string, data: {
   const existing = await db.ctmToken.findUnique({ where: { slug: data.slug } })
   if (existing) throw new AppError('CONFLICT', 'Token with this slug already exists', 409)
 
-  return db.ctmToken.create({
+  const token = await db.ctmToken.create({
     data: {
       ...data,
       status: 'approved',
       addedByAdminId: adminId,
     },
   })
+  // Every new token gets an article draft for an admin to review. Never blocks the token.
+  void draftArticleForNewToken(token)
+  return token
 }
 
 export async function adminUpdateToken(adminId: string, tokenId: string, data: {
@@ -315,7 +320,7 @@ export async function getTokenMarketInsight(tokenId: string): Promise<MarketInsi
 
   // Fallback: active listings
   const activeListings = await db.ctmListing.findMany({
-    where: { tokenId, status: 'active' },
+    where: { tokenId, status: 'active', ...presentMaker(now) },
     select: { pricePerUnit: true, side: true },
   })
 

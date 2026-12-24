@@ -2,6 +2,7 @@ import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { redis } from '../lib/redis'
 import { getMarketRatesSummary, getUsdtReferenceRate, getUsdtPriceHistory } from './marketplace.service'
+import { presentMaker } from '../ctm/ctm.away'
 import { getTokenMarketInsight, getTokenPriceHistory, getTokenBySlug } from '../ctm/ctm.token.service'
 
 // ─── Markets overview ─────────────────────────────────────────────────────────
@@ -267,6 +268,18 @@ async function getGasTokenActivity(symbol: string): Promise<MarketActivity> {
   }
 }
 
+/** The newest trade, skipping any priced over 3x away from the median (a mistyped record; same rule as the chart). */
+export function lastPlausibleTrade(trades: { price: number; at: string }[]): { price: number; at: string } | null {
+  const sorted = trades.map((t) => t.price).filter((p) => p > 0).sort((a, b) => a - b)
+  const median = sorted[sorted.length >> 1]
+  if (!median) return null
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const t = trades[i]!
+    if (t.price >= median / 3 && t.price <= median * 3) return t
+  }
+  return null
+}
+
 export async function getMarketsOverview(): Promise<MarketsOverview> {
   const cacheKey = 'markets:overview'
   const cached = await redis.get(cacheKey)
@@ -291,7 +304,9 @@ export async function getMarketsOverview(): Promise<MarketsOverview> {
   const ctmRows: MarketRow[] = tokens.map((t, i) => {
     const insight = tokenInsights[i] as Awaited<ReturnType<typeof getTokenMarketInsight>>
     const rates = rateBySlug.get(t.slug)
-    const lastPricePkr = insight.lastTradePrice ?? insight.avg12h ?? rates?.buyPricePkr ?? rates?.sellPricePkr ?? null
+    // What someone last paid beats what sellers ask for, however long ago it was.
+    const lastTrade = insight.dataSource === 'completed_trades' ? null : lastPlausibleTrade(insight.recentPrices)
+    const lastPricePkr = insight.lastTradePrice ?? lastTrade?.price ?? insight.avg12h ?? rates?.buyPricePkr ?? rates?.sellPricePkr ?? null
     return {
       kind: 'ctm',
       slug: t.slug,
@@ -306,9 +321,9 @@ export async function getMarketsOverview(): Promise<MarketsOverview> {
       sparkline: insight.recentPrices.map((p) => p.price),
       totalVolumePkr: t.totalVolumePkr.toString(),
       totalTrades: t.totalTrades,
-      lastTradedAt: insight.lastTradedAt,
-      dataSource: insight.dataSource,
-      lowData: insight.lowData,
+      lastTradedAt: insight.lastTradedAt ?? lastTrade?.at ?? null,
+      dataSource: lastTrade ? 'completed_trades' : insight.dataSource,
+      lowData: insight.lowData || lastTrade !== null,
     }
   })
 
@@ -390,7 +405,7 @@ export async function getCtmTokenActivity(tokenId: string): Promise<MarketActivi
 
   const [listings, history, volumeAgg, recentTradesRaw] = await Promise.all([
     db.ctmListing.findMany({
-      where: { tokenId, status: 'active', OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      where: { tokenId, status: 'active', OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], ...presentMaker(now) },
       select: { side: true, pricePerUnit: true, availableAmount: true },
     }),
     getTokenPriceHistory(tokenId, '24h'),

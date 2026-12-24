@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { getMarketsOverview, getMarketActivityBySlug } from '../services/markets.service'
+import { getDisplayRates } from '../services/displayRates.service'
 import { getReferencePrices } from '../services/referencePrices.service'
 
 // Public "Token Markets" overview — one cached snapshot combining USDT and every
@@ -21,6 +22,16 @@ export async function marketsRoutes(app: FastifyInstance) {
     try { items = await getReferencePrices(raw) } catch { /* never fail the page over market data */ }
     reply.header('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=900')
     return reply.send({ success: true, data: { items, source: 'CoinGecko', generatedAt: new Date().toISOString() } })
+  })
+
+  // GET /markets/fx — USD rates for the local-currency estimates on token pages and articles.
+  // Display only: nothing that moves money reads this.
+  app.get('/markets/fx', async (_req, reply) => {
+    const data = await getDisplayRates()
+    reply.header('Cache-Control', data ? 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' : 'no-store')
+    // Not a 200: the site caches a 200 for an hour, which would hide local prices that long.
+    if (!data) return reply.code(503).send({ success: false, error: { code: 'RATES_UNAVAILABLE', message: 'Exchange rates are unavailable right now' } })
+    return reply.send({ success: true, data })
   })
 
   // GET /markets/:slug/activity — order-book snapshot (active listings) + 24h

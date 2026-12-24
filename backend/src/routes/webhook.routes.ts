@@ -5,7 +5,6 @@ import { keccak256, toBytes } from 'viem'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { env } from '../lib/env'
-import { queues } from '../queues/definitions'
 import { logger } from '../lib/logger'
 import {
   normalizeMoralisEvent,
@@ -14,7 +13,7 @@ import {
 import { createAdminNotif } from '../services/adminNotification.service'
 import { getEffectiveDepositAddress } from '../lib/gas/gasWalletService'
 import { appendLedgerEntry } from '../lib/gas/gas.ledger'
-import { fromDbChain, toDbChain, GAS_CHAINS, paymentNetworkSettlementChain } from '../lib/gas/gas.chains'
+import { fromDbChain, toDbChain, GAS_CHAINS } from '../lib/gas/gas.chains'
 import type { GasChainId } from '../lib/gas/gas.chains'
 import { getHotWalletBalance } from '../lib/gas/gas.balance'
 import { matchAndDeliverGasPayment } from '../lib/gas/gas.matching'
@@ -48,11 +47,15 @@ function resolveTokenDecimals(symbol: string, provided: number | undefined, chai
   return 18
 }
 
-// USDT contracts by gas payment network — used to recognise a gas payment in a
-// Moralis ERC20 event without trusting the (sometimes blank) tokenSymbol field.
+// USDT contracts by gas payment network. The contract is the ONLY proof that a token is
+// USDT: anyone can deploy a worthless token whose symbol says "USDT".
 const USDT_CONTRACT_BY_NETWORK: Record<string, string> = {
   BEP20: '0x55d398326f99059fF775485246999027B3197955', // 18 decimals on BSC
   ERC20: '0xdAC17F958D2ee523a2206206994597C13D831ec7', // 6 decimals on ETH
+}
+
+export function isRealUsdt(contract: string, paymentNetwork: string): boolean {
+  return contract.toLowerCase() === USDT_CONTRACT_BY_NETWORK[paymentNetwork]?.toLowerCase()
 }
 
 /**
@@ -72,12 +75,12 @@ async function tryMatchGasPaymentFromWebhook(event: NormalizedDepositEvent): Pro
   if (gasChain !== 'BSC' && gasChain !== 'ETHEREUM') return false
   const paymentNetwork = gasChain === 'BSC' ? 'BEP20' : 'ERC20'
 
-  // Must be USDT — match by known contract first, symbol as a fallback.
-  const expectedUsdt = USDT_CONTRACT_BY_NETWORK[paymentNetwork]
-  const isUsdt =
-    (expectedUsdt && event.asset.toLowerCase() === expectedUsdt.toLowerCase()) ||
-    /usdt/i.test(event.symbol)
-  if (!isUsdt) return false
+  if (!isRealUsdt(event.asset, paymentNetwork)) {
+    if (/usd/i.test(event.symbol)) {
+      logger.warn({ txHash: event.txHash, contract: event.asset, symbol: event.symbol, paymentNetwork }, 'Webhook: token claims to be a dollar coin but is not the USDT contract — not a gas payment')
+    }
+    return false
+  }
 
   // toAddress must be the configured gas deposit address for this network.
   const depositInfo = paymentNetwork === 'BEP20'
@@ -86,7 +89,7 @@ async function tryMatchGasPaymentFromWebhook(event: NormalizedDepositEvent): Pro
   const depositAddress = depositInfo.address
   if (!depositAddress || event.toAddress.toLowerCase() !== depositAddress.toLowerCase()) return false
 
-  const decimals = resolveTokenDecimals(event.symbol, event.decimals, gasChain)
+  const decimals = gasChain === 'BSC' ? 18 : 6 // fixed by the USDT contract itself, never taken from the event
   let incoming: number
   try {
     const { formatUnits } = await import('viem')
@@ -440,7 +443,11 @@ export async function webhookRoutes(app: FastifyInstance) {
                   tokenAmount = parseFloat(event.amount)
                 }
                 if (tokenAmount > 0) {
-                  const tokenSym = (event.symbol || 'TOKEN').toUpperCase()
+                  // A fake token must not show up as dollars in Wallet Activity (address-poisoning
+                  // scams send these so staff copy the sender's lookalike address).
+                  const usdtNetwork = hwChainId === 'BSC' ? 'BEP20' : hwChainId === 'ETHEREUM' ? 'ERC20' : null
+                  const fakeUsdt = !!usdtNetwork && /usdt/i.test(event.symbol) && !isRealUsdt(event.asset, usdtNetwork)
+                  const tokenSym = fakeUsdt ? 'FAKE-USDT' : (event.symbol || 'TOKEN').toUpperCase()
                   // USD value: stablecoins ≈ $1; other tokens unknown → 0 (priced manually).
                   const usdAmount = isStablecoin(tokenSym) ? tokenAmount : 0
                   // sourceKey includes the contract so a tx moving both native + token
@@ -602,8 +609,6 @@ export async function webhookRoutes(app: FastifyInstance) {
     // 4. Match GasFeeOrder
     // Payment goes to the platform gas fee deposit address for the relevant payment network.
     // GasFeeOrder.toAddress is the user's delivery address — do not match on it here.
-    // Match by deposit address → paymentNetwork (not chain), then by amount (±1% tolerance), oldest first.
-    // This allows TRC20/BEP20/ERC20 to be used as payment for any gas delivery chain.
     const GAS_DEPOSIT_ADDRESSES = [
       { address: getEffectiveDepositAddress('TRON',     env.GAS_FEE_DEPOSIT_ADDRESS_TRC20).address, network: 'TRC20' },
       { address: getEffectiveDepositAddress('BSC',      env.GAS_FEE_DEPOSIT_ADDRESS_BEP20).address, network: 'BEP20' },
@@ -617,188 +622,21 @@ export async function webhookRoutes(app: FastifyInstance) {
     if (matchedDeposit) {
       const incoming = parseFloat((payload as { amount?: string }).amount ?? '0')
       if (incoming > 0) {
-        // Tx hash deduplication: reject replay attacks where the same txHash is presented twice.
-        const alreadyUsed = await db.gasFeeOrder.findFirst({ where: { paymentTxHash: txHash } })
-        if (alreadyUsed) {
-          logger.warn({ txHash, existingOrderId: alreadyUsed.id }, 'Duplicate txHash detected — possible replay attack, skipping')
-          return reply.send({ success: true })
-        }
-
-        // Orders carry a UNIQUE paymentAmount, so try an exact (±epsilon) match
-        // first — it attributes to exactly one order even when many share a base
-        // gas size. Fall back to a tolerant ±1% match only for under/overpayment.
-        const EXACT_EPSILON = 0.0004
-        const exLo = (incoming - EXACT_EPSILON).toFixed(4)
-        const exHi = (incoming + EXACT_EPSILON).toFixed(4)
-        const exactGas = await db.gasFeeOrder.findMany({
-          where: {
-            status: 'payment_pending',
-            paymentNetwork: matchedDeposit.network,
-            paymentAmount: { gte: exLo, lte: exHi },
-            expiresAt: { gt: new Date() },
-          },
-          orderBy: { createdAt: 'asc' },
-          take: 2,
+        // One matcher for every path, so the fraud guards (own-wallet sender, transfer older
+        // than the order, duplicate hash) can't be skipped here. This payload shape carries no
+        // block time, so the matcher parks it for staff instead of releasing gas on its own.
+        const from = (payload as { fromAddress?: unknown }).fromAddress
+        await matchAndDeliverGasPayment({
+          source: 'webhook',
+          paymentNetwork: matchedDeposit.network,
+          txHash,
+          incoming,
+          confirmations: 0,
+          ...(typeof from === 'string' && from ? { senderAddress: from } : {}),
+          depositAddress: matchedDeposit.address,
+          graceCutoff: new Date(Date.now() - 15 * 60 * 1000),
+          getBlockTimestampMs: async () => null,
         })
-
-        const lo = (incoming * 0.99).toFixed(4)
-        const hi = (incoming * 1.01).toFixed(4)
-
-        // Match by paymentNetwork (not chain) so TRC20/BEP20/ERC20 can pay for any delivery chain.
-        // Fetch up to TWO so we can detect amount ambiguity on the shared deposit address.
-        const gasCandidates = exactGas.length > 0
-          ? exactGas
-          : await db.gasFeeOrder.findMany({
-              where: {
-                status: 'payment_pending',
-                paymentNetwork: matchedDeposit.network,
-                paymentAmount: { gte: lo, lte: hi },
-                expiresAt: { gt: new Date() },
-              },
-              orderBy: { createdAt: 'asc' }, // oldest matching order first (spec §6)
-              take: 2,
-            })
-
-        if (gasCandidates.length > 1) {
-          // Two live orders share this amount — auto-attributing to the oldest could
-          // credit the wrong user. Park it as unattributed for manual review.
-          const member = JSON.stringify({
-            txHash,
-            amount: (payload as { amount?: string }).amount,
-            network: matchedDeposit.network,
-            toAddress,
-            paymentNote: 'ambiguous_multiple_matches',
-            detectedAt: new Date().toISOString(),
-          })
-          await redis.zadd('gas_unattributed', Date.now(), member)
-          await redis.zremrangebyrank('gas_unattributed', 0, -101)
-          logger.warn(
-            { txHash, amount: incoming, network: matchedDeposit.network, candidateCount: gasCandidates.length },
-            'Gas payment matches multiple pending orders — flagged unattributed, NOT auto-crediting',
-          )
-          void createAdminNotif({
-            category: 'GAS',
-            title: 'Ambiguous Gas Fee Payment — manual review',
-            body: `A USDT payment (${incoming}) on ${matchedDeposit.network} matched ${gasCandidates.length} pending gas orders by amount.\n\nTX: ${txHash}\n\nAuto-credit was skipped to avoid crediting the wrong user. Attribute manually.`,
-            href: '/admin/gas',
-            telegram: true,
-          })
-          return reply.send({ success: true })
-        }
-
-        const gasOrder = gasCandidates[0] ?? null
-
-        if (gasOrder) {
-          // Atomic claim: updateMany with status guard prevents two concurrent
-          // webhook calls from both crediting the same order (optimistic lock).
-          const claimed = await db.gasFeeOrder.updateMany({
-            where: { id: gasOrder.id, status: 'payment_pending' },
-            data: { status: 'payment_detected', paymentTxHash: txHash },
-          })
-          if (claimed.count === 0) {
-            // Another concurrent webhook call already claimed this order.
-            logger.warn({ txHash, orderId: gasOrder.id }, 'Gas order already claimed by concurrent webhook — skipping')
-            return reply.send({ success: true })
-          }
-          await queues.gasFee.add('deliver', { orderId: gasOrder.id }, { priority: 1 })
-          // Record on the chain the USDT actually settled on (from paymentNetwork),
-          // as a USDT token movement — NOT the gas-delivery chain with a native amount.
-          const settle = paymentNetworkSettlementChain(matchedDeposit.network)
-          appendLedgerEntry({
-            entryType:      'order_payment',
-            chain:          fromDbChain(gasOrder.chain) as GasChainId,
-            ...(settle ? { chainOverride: settle } : {}),
-            nativeAmount:   0,
-            usdAmount:      incoming,
-            tokenSymbol:    'USDT',
-            tokenAmount:    incoming,
-            txHash,
-            relatedOrderId: gasOrder.id,
-          }).catch((e) => logger.warn({ err: e, orderId: gasOrder.id }, 'Failed to write order_payment ledger entry'))
-          logger.info({ txHash, orderId: gasOrder.id, paymentNetwork: matchedDeposit.network }, 'Payment detected for gas fee order')
-        } else {
-          // No active match — try recently-expired orders as a grace window.
-          // Moralis can fire the webhook after the order expiry job has already run.
-          // If payment arrived while the order was still live, attribute it.
-          const GRACE_MS = 15 * 60 * 1000
-          const graceCutoff = new Date(Date.now() - GRACE_MS)
-          const expiredOrder = await db.gasFeeOrder.findFirst({
-            where: {
-              status:         'expired',
-              paymentNetwork: matchedDeposit.network,
-              paymentAmount:  { gte: lo, lte: hi },
-              expiresAt:      { gte: graceCutoff },
-              paymentTxHash:  null,
-            },
-            orderBy: { createdAt: 'asc' },
-          })
-
-          if (expiredOrder) {
-            const claimed = await db.gasFeeOrder.updateMany({
-              where: { id: expiredOrder.id, status: 'expired', paymentTxHash: null },
-              data:  { status: 'payment_detected', paymentTxHash: txHash },
-            })
-            if (claimed.count > 0) {
-              await queues.gasFee.add('deliver', { orderId: expiredOrder.id }, { priority: 1 })
-              const settle = paymentNetworkSettlementChain(matchedDeposit.network)
-              appendLedgerEntry({
-                entryType:      'order_payment',
-                chain:          fromDbChain(expiredOrder.chain) as GasChainId,
-                ...(settle ? { chainOverride: settle } : {}),
-                nativeAmount:   0,
-                usdAmount:      incoming,
-                tokenSymbol:    'USDT',
-                tokenAmount:    incoming,
-                txHash,
-                relatedOrderId: expiredOrder.id,
-              }).catch((e) => logger.warn({ err: e, orderId: expiredOrder.id }, 'Failed to write order_payment ledger entry'))
-              logger.info({ txHash, orderId: expiredOrder.id, paymentNetwork: matchedDeposit.network }, 'Late webhook — expired order resurrected (payment was on-time)')
-              void createAdminNotif({
-                category: 'GAS',
-                title: `Gas Order Resurrected — Late Moralis Webhook`,
-                body: `Order ref: ${expiredOrder.orderRef}\nOrder ID: ${expiredOrder.id}\nNetwork: ${matchedDeposit.network}\nAmount: ${incoming} USDT\nTx Hash: ${txHash}\n\nMoralis webhook arrived after the order expired. The order was resurrected and delivery queued.`,
-                href: `/admin/gas/orders/${expiredOrder.orderRef}`,
-                telegram: true,
-              })
-            }
-          } else {
-            // No matching active or recently-expired order — log for admin review
-            const nearestOrder = await db.gasFeeOrder.findFirst({
-              where: {
-                status: 'payment_pending',
-                paymentNetwork: matchedDeposit.network,
-                expiresAt: { gt: new Date() },
-              },
-              orderBy: { createdAt: 'asc' },
-            })
-            let paymentNote = 'unmatched'
-            if (nearestOrder) {
-              const expected = parseFloat(nearestOrder.paymentAmount.toString())
-              if (incoming < expected * 0.99) paymentNote = 'underpayment'
-              else if (incoming > expected * 1.01) paymentNote = 'overpayment'
-              else paymentNote = 'expired_order'
-            }
-
-            const member = JSON.stringify({
-              txHash,
-              amount: (payload as { amount?: string }).amount,
-              network: matchedDeposit.network,
-              toAddress,
-              paymentNote,
-              detectedAt: new Date().toISOString(),
-            })
-            await redis.zadd('gas_unattributed', Date.now(), member)
-            await redis.zremrangebyrank('gas_unattributed', 0, -101) // keep newest 100
-            logger.warn({ txHash, amount: incoming, paymentNote, network: matchedDeposit.network }, 'Unattributed gas fee payment received')
-            void createAdminNotif({
-              category: 'GAS',
-              title: `Unattributed Gas Fee Payment — ${paymentNote}`,
-              body: `A USDT payment arrived at the ${matchedDeposit.network} gas fee deposit address with no matching order.\n\nTX Hash: ${txHash}\nAmount: ${(payload as { amount?: string }).amount} USDT\nNetwork: ${matchedDeposit.network}\nNote: ${paymentNote}\n\nReview and attribute manually.`,
-              href: '/admin/gas',
-              telegram: true,
-            })
-          }
-        }
       }
     }
 
