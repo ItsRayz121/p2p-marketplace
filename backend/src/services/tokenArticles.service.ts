@@ -3,11 +3,13 @@
 //  - content/tokenArticles: articles written for a specific token.
 //  - buildStarterArticle: built from the token's own record when no written one exists yet,
 //    so a token added today has a draft at once. It only states what the record says.
+// The same sync loads content/guides: articles that answer common searches.
 
 import type { BlogPost, CtmToken } from '@prisma/client'
 import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { TOKEN_ARTICLES, type TokenArticle } from '../content/tokenArticles'
+import { GUIDES } from '../content/guides'
 import { createPost, sanitizeHtml, updatePost } from './blog.service'
 import { createAdminNotif } from './adminNotification.service'
 
@@ -114,8 +116,19 @@ function isUntouchedStarter(post: StoredText, s: TokenArticle): boolean {
 
 export interface TokenArticleSync { created: string[]; upgraded: string[]; unchanged: string[] }
 
+/** Drafts for guides that are not in the blog yet. Matched by title too, in case an admin changed the slug. */
+async function syncGuides(adminId?: string): Promise<string[]> {
+  const existing = await db.blogPost.findMany({
+    where: { OR: [{ slug: { in: GUIDES.map((g) => g.slug) } }, { title: { in: GUIDES.map((g) => g.title) } }] },
+    select: { slug: true, title: true },
+  })
+  const missing = GUIDES.filter((g) => !existing.some((p) => p.slug === g.slug || p.title === g.title))
+  for (const g of missing) await createPost({ ...g, status: 'draft' }, adminId)
+  return missing.map((g) => g.title)
+}
+
 /**
- * Give every approved token an article draft. A starter draft nobody has edited is replaced
+ * Give every approved token an article draft, and load any new guide. A starter draft nobody has edited is replaced
  * once a written article exists; anything edited or published is left alone.
  */
 export async function syncTokenArticles(adminId?: string): Promise<TokenArticleSync> {
@@ -139,5 +152,6 @@ export async function syncTokenArticles(adminId?: string): Promise<TokenArticleS
       out.unchanged.push(t.symbol)
     }
   }
+  out.created.push(...await syncGuides(adminId))
   return out
 }

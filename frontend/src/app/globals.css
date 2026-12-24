@@ -394,6 +394,12 @@
 .blog-content ol, .blog-article ol { list-style: decimal; padding-left: 1.5rem; }
 .blog-content li, .blog-article li { margin: 0.25rem 0; }
 .blog-content a, .blog-article a { color: hsl(var(--primary)); text-decoration: underline; }
+/* Whole words in cells; a table wider than the phone scrolls on its own. */
+.blog-content table, .blog-article table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+.blog-content th, .blog-article th,
+.blog-content td, .blog-article td { border: 1px solid hsl(var(--border)); padding: 0.5rem 0.75rem; text-align: left; vertical-align: top; min-width: 7.5rem; overflow-wrap: break-word; }
+.blog-content th, .blog-article th { font-weight: 600; background: rgb(var(--color-surface-alt)); }
+.blog-content td p, .blog-article td p, .blog-content th p, .blog-article th p { margin: 0; }
 .blog-content blockquote, .blog-article blockquote {
   border-left: 3px solid hsl(var(--primary));
   padding-left: 1rem; color: rgb(var(--color-text-secondary)); font-style: italic;

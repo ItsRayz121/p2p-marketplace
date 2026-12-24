@@ -11,6 +11,7 @@ import {
   listSubscribers, listAllSubscribers,
 } from '../services/blog.service'
 import { syncTokenArticles } from '../services/tokenArticles.service'
+import { getTopicIdeas } from '../services/topicIdeas.service'
 
 const adminGuard = [authenticate, requireRole('admin', 'super_admin')]
 
@@ -152,6 +153,12 @@ export async function blogRoutes(app: FastifyInstance) {
   // article an admin has edited or published.
   app.post('/blog/admin/token-articles/sync', { preHandler: adminGuard }, async (req, reply) => {
     const data = await syncTokenArticles(req.user!.id)
+    return reply.send({ success: true, data })
+  })
+
+  // What people search for, checked against our own posts. Cached for a week.
+  app.get('/blog/admin/topic-ideas', { preHandler: adminGuard }, async (_req, reply) => {
+    const data = await getTopicIdeas()
     return reply.send({ success: true, data })
   })
 

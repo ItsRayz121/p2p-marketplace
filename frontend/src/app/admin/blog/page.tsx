@@ -5,6 +5,7 @@ import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
 import { Eye } from 'lucide-react'
 import { blogApi, type BlogPost, ApiError } from '@/lib/api'
+import { TopicIdeasPanel } from '@/components/admin/TopicIdeasPanel'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/ui/PageHeader'
 
@@ -35,10 +36,10 @@ export default function AdminBlogListPage() {
     try {
       const r = await blogApi.adminSyncTokenArticles()
       const made = [...r.created, ...r.upgraded]
-      setSyncNote(made.length ? `Drafts ready to review: ${made.join(', ')}` : 'Every listed token already has an article.')
+      setSyncNote(made.length ? `Drafts ready to review: ${made.join(' · ')}` : 'Nothing new: every listed token and guide is already in the blog.')
       await load()
     } catch (err) {
-      setSyncNote(err instanceof ApiError ? err.message : 'Could not create the token drafts')
+      setSyncNote(err instanceof ApiError ? err.message : 'Could not create the article drafts')
     } finally {
       setSyncing(false)
     }
@@ -63,7 +64,7 @@ export default function AdminBlogListPage() {
         />
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => void syncTokenArticles()} disabled={syncing} className="px-4 py-2 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
-            {syncing ? 'Creating…' : 'Create token drafts'}
+            {syncing ? 'Creating…' : 'Create article drafts'}
           </button>
           <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
             + New Post
@@ -71,6 +72,8 @@ export default function AdminBlogListPage() {
         </div>
       </div>
       {syncNote && <p role="status" className="mb-4 text-sm text-text-secondary">{syncNote}</p>}
+
+      <TopicIdeasPanel />
 
       <div className="admin-toolbar flex items-center gap-2 mb-4">
         {(['all', 'published', 'draft'] as const).map((s) => (

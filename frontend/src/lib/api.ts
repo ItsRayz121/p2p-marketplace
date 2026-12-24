@@ -3798,6 +3798,9 @@ export interface NewsletterSubscriber {
   createdAt: string
 }
 
+export interface TopicIdea { query: string; countries: string[]; coveredBy: { id: string; title: string } | null }
+export interface TopicIdeas { ideas: TopicIdea[]; checkedAt: string }
+
 export const blogApi = {
   // Public
   list: (params?: Record<string, string | number | undefined>) =>
@@ -3820,6 +3823,7 @@ export const blogApi = {
     apiRequest<BlogPost>(`/blog/admin/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   adminDelete: (id: string) =>
     apiRequest<{ id: string }>(`/blog/admin/${id}`, { method: 'DELETE' }),
+  adminTopicIdeas: () => apiRequest<TopicIdeas>('/blog/admin/topic-ideas'),
   adminSyncTokenArticles: () =>
     apiRequest<{ created: string[]; upgraded: string[]; unchanged: string[] }>('/blog/admin/token-articles/sync', { method: 'POST' }),
   adminSubscribers: (params?: Record<string, string | number | undefined>) =>

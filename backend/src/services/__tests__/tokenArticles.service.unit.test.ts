@@ -8,6 +8,7 @@ vi.mock('../../lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), err
 vi.mock('../adminNotification.service', () => ({ createAdminNotif: h.notif }))
 
 import { TOKEN_ARTICLES } from '../../content/tokenArticles'
+import { GUIDES } from '../../content/guides'
 import { sanitizeHtml } from '../blog.service'
 import { buildStarterArticle, draftArticleForNewToken, syncTokenArticles, tokenLabel } from '../tokenArticles.service'
 
@@ -37,6 +38,23 @@ describe('written articles', () => {
   it('has one article per token and unique slugs', () => {
     expect(new Set(TOKEN_ARTICLES.map((a) => a.tokenSlug)).size).toBe(TOKEN_ARTICLES.length)
     expect(new Set(TOKEN_ARTICLES.map((a) => a.slug)).size).toBe(TOKEN_ARTICLES.length)
+  })
+})
+
+describe('guides', () => {
+  it.each(GUIDES.map((g) => [g.slug, g] as const))('%s fits the blog limits and survives the sanitiser', (_slug, g) => {
+    expect(g.title.length).toBeLessThanOrEqual(65)
+    expect(g.metaTitle.length).toBeLessThanOrEqual(60)
+    expect(g.metaDescription.length).toBeLessThanOrEqual(160)
+    expect(g.bodyHtml).not.toMatch(/[\u2013\u2014]/)
+    expect(g.bodyHtml).toMatch(/<h2>Frequently asked questions<\/h2>\s*<h3>/)
+    // Every tag we wrote is still there after cleaning (links only gain a rel).
+    expect(sanitizeHtml(g.bodyHtml).replace(/ rel="[^"]*"/g, '')).toBe(g.bodyHtml)
+  })
+  it('only links to guides that exist', () => {
+    const slugs = new Set(GUIDES.map((g) => g.slug))
+    expect(slugs.size).toBe(GUIDES.length)
+    for (const g of GUIDES) for (const m of g.bodyHtml.matchAll(/rupchain\.com\/blog\/([a-z0-9-]+)/g)) expect(slugs).toContain(m[1])
   })
 })
 
@@ -71,7 +89,7 @@ describe('syncTokenArticles', () => {
   const starter = () => sanitizeHtml(buildStarterArticle(sda).bodyHtml)
   it('uses the written article for a token without a post', async () => {
     h.tokens.mockResolvedValue([sda])
-    expect(await syncTokenArticles('a')).toEqual({ created: ['SDA'], upgraded: [], unchanged: [] })
+    expect(await syncTokenArticles('a')).toEqual({ created: ['SDA', ...GUIDES.map((g) => g.title)], upgraded: [], unchanged: [] })
     expect(h.create.mock.calls[0]![0].data).toMatchObject({ slug: 'sidra-chain-sda-price-buy-sell', status: 'draft' })
   })
   it('replaces only an untouched starter draft', async () => {
@@ -90,7 +108,14 @@ describe('syncTokenArticles', () => {
     h.tokens.mockResolvedValue([sda])
     h.findMany.mockResolvedValue([{ id: 'p', status, bodyHtml: body() }])
     expect((await syncTokenArticles()).unchanged).toEqual(['SDA'])
-    expect(h.update).not.toHaveBeenCalled(); expect(h.create).not.toHaveBeenCalled()
+    expect(h.update).not.toHaveBeenCalled()
+    expect(h.create.mock.calls.map((c) => c[0].data.slug)).toEqual(GUIDES.map((g) => g.slug)) // guides only
+  })
+  it('loads guides as drafts and skips one already in the blog, even with a new slug', async () => {
+    h.tokens.mockResolvedValue([])
+    h.findMany.mockResolvedValue([{ slug: 'renamed', title: GUIDES[0]!.title }, { slug: GUIDES[1]!.slug, title: 'New title' }])
+    expect((await syncTokenArticles()).created).toEqual(GUIDES.slice(2).map((g) => g.title))
+    expect(h.create.mock.calls.every((c) => c[0].data.status === 'draft')).toBe(true)
   })
 })
 

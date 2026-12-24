@@ -18,9 +18,11 @@
 ## Token articles (one for every listed token)
 
 - **New token:** adding or approving a token creates a draft in Admin > Blog by itself, built from the token's own details. An admin gets a notification. Nothing is ever published without an admin.
-- **Written articles** live in `backend/src/content/tokenArticles/`, one file per token, listed in `index.ts`. After deploying a new one, press **Create token drafts** in Admin > Blog. It fills in missing drafts and replaces a starter draft nobody has edited. Edited or published posts are left alone.
+- **Written articles** live in `backend/src/content/tokenArticles/`, one file per token, listed in `index.ts`. After deploying a new one, press **Create article drafts** in Admin > Blog. It fills in missing drafts and replaces a starter draft nobody has edited. Edited or published posts are left alone.
 - **Live price and chart:** put `[[price:token-slug]]` or `[[chart:token-slug]]` alone in its own paragraph. The public page swaps it for the price table (USDT, PKR, INR, BDT, NGN, IDR) or the all-time chart. Never type a price into the text, because it goes stale.
 - **FAQ:** an h2 "Frequently asked questions" with each question as an h3 becomes FAQ structured data automatically.
+- **Guides** (articles that answer a common search) live in `backend/src/content/guides/` and load as drafts through the same button.
+- **Picking a topic:** Admin > Blog > **Find topics** lists what people type into Google in Pakistan, India, Bangladesh, Nigeria and Indonesia, and marks what we already cover. It shows that a search is common, not how many people make it. Google Search Console has the real numbers for our own pages.
 - Check every fact on the project's own pages, link the source, and say plainly when something is not confirmed. Token trading for other countries is in USDT; only Pakistan has local-currency trading.
 
 ---
