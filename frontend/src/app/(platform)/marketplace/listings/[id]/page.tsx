@@ -1136,15 +1136,14 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                 {iwStep === iwLastStepN && iwDests.length > 0 && (
                   <div>
                     <label className="block text-sm font-medium text-text-primary mb-0.5">Where will you send {ad.coin}?</label>
-                    <p className="text-xs text-text-muted mb-1.5">{iwDests.length > 1 ? "Choose one of the buyer's receiving methods." : "The buyer's receiving method."}</p>
+                    <p className="text-xs text-text-muted mb-1.5">{iwDests.length > 1 ? "Choose one of the buyer's receiving methods." : "The buyer's receiving method."} The trade room shows the address after you start the trade.</p>
                     {iwDests.length > 2 ? (
-                      // Long receiving-method list collapses into a dropdown; the
-                      // destination address shows as the sublabel of each option.
+                      // Long receiving-method list collapses into a dropdown.
                       <MethodSelect
                         options={iwDests.map((d) => ({
                           id: destKeyOf(d),
                           label: destLabelOf(d),
-                          sublabel: d.address,
+                          ...(d.address ? { sublabel: d.address } : {}),
                           logo: d.method === 'wallet_blockchain' ? { type: 'token' as const, slug: 'USDT' } : { type: 'exchange' as const, slug: d.method },
                         }))}
                         value={instantSendDestKey}
@@ -1161,7 +1160,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                               className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-left transition-colors ${selected ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:bg-surface-alt'}`}>
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-text-primary">{destLabelOf(d)}</p>
-                                <p className="text-xs text-text-muted font-mono break-all">{d.address}</p>
+                                {d.address && <p className="text-xs text-text-muted font-mono break-all">{d.address}</p>}
                               </div>
                               {iwDests.length > 1 && <span className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${selected ? 'border-primary bg-primary' : 'border-border'}`}>{selected && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 12 12"><path d="M2 6l3 3 5-5" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>}
                             </button>

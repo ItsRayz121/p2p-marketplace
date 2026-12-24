@@ -1,3 +1,4 @@
+import { runTopicDigest } from '../services/topicIdeas.service'
 import { Worker, type Processor } from 'bullmq'
 import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'
@@ -258,6 +259,9 @@ export function startWorkers() {
   // (default attempts:3), so it stays a Queue+Worker.
   // Deletes the bot's Telegram DMs for cleanly finished trades (see lib/telegram.messageLog.ts).
   scheduleSweep('telegram-message-cleanup', () => runTelegramMessageCleanup(), 5 * 60 * 1000)
+
+  // Blog topics for admins, Monday and Thursday morning. Exits at once at any other hour.
+  scheduleSweep('blog-topic-digest', () => runTopicDigest(), 60 * 60 * 1000)
 
   scheduleSweep('ctm-trade-expiry', runCtmTradeExpiry, 5 * 60 * 1000)
   scheduleSweep('ctm-proof-deadline', runCtmProofDeadline, 5 * 60 * 1000)

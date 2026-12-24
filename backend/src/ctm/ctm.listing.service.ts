@@ -3,6 +3,7 @@ import { assertMakerEligible, decideInitialStatus } from '../lib/makerGate'
 import { db } from '../lib/prisma'
 import { awaySince, presentMaker } from './ctm.away'
 import { AppError } from '../lib/errors'
+import { maskMethods, publicCtmListing } from '../lib/privateListing'
 import { assertTokenAddressFormat } from './ctm.address'
 import { effectiveCapForTier } from './ctm.tier'
 import { Prisma } from '@prisma/client'
@@ -367,8 +368,9 @@ export async function getListings(filters: ListingsFilter = {}) {
     select: { id: true, type: true, accountName: true, bankName: true },
   })
   const nowTs = Date.now()
+  // adminView is set only by the admin list and by a maker's own "My Listings".
   const resolvedListings: Array<Record<string, unknown>> = listings.map((l) => ({
-    ...l,
+    ...(adminView ? l : publicCtmListing(l)),
     boostedUntil: l.boostedUntil && l.boostedUntil.getTime() > nowTs ? l.boostedUntil.toISOString() : null,
     resolvedPaymentMethods: l.paymentMethods.map((id) => {
       const m = allMethods.find((x) => x.id === id)
@@ -413,7 +415,7 @@ export async function getListings(filters: ListingsFilter = {}) {
   return { listings: resolvedListings, total, page, limit, totalPages: Math.ceil(total / limit) }
 }
 
-export async function getListingById(id: string) {
+export async function getListingById(id: string, viewerId?: string) {
   const listing = await db.ctmListing.findUnique({
     where: { id },
     include: {
@@ -429,7 +431,9 @@ export async function getListingById(id: string) {
   const resolvedPaymentMethods = await resolvePaymentMethods(listing.paymentMethods)
   // Not shown publicly as a badge — only surfaced as a neutral notice at trade start.
   const underReview = (await getDisputedUserIds([listing.merchantProfile.user.id])).has(listing.merchantProfile.user.id)
-  return { ...listing, resolvedPaymentMethods, underReview }
+  if (viewerId === listing.merchantProfile.user.id) return { ...listing, resolvedPaymentMethods, underReview }
+  const { settlementInstructions: _i, suspendReason: _r, approvedBy: _a, ...merchantProfile } = listing.merchantProfile
+  return { ...publicCtmListing(listing), merchantProfile, resolvedPaymentMethods: maskMethods(resolvedPaymentMethods), underReview }
 }
 
 export async function updateListing(userId: string, listingId: string, data: {

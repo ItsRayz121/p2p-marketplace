@@ -1519,8 +1519,9 @@ export const adsApi = {
     apiRequest<Ad>(`/ads/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   deleteAd: (id: string) =>
     apiRequest<void>(`/ads/${id}`, { method: 'DELETE' }),
-  getAd: (id: string) =>
-    apiRequest<Ad & { resolvedPaymentMethods: Array<{ id: string; type: string; label: string }>; user: { id: string; username: string; tradeStats?: { totalTrades: number; completedTrades: number; completionRate: string } | null } }>(`/ads/${id}`),
+  /** `edit`: the owner's full copy for the edit form; asks for a login instead of hiding addresses. */
+  getAd: (id: string, edit = false) =>
+    apiRequest<Ad & { resolvedPaymentMethods: Array<{ id: string; type: string; label: string }>; user: { id: string; username: string; tradeStats?: { totalTrades: number; completedTrades: number; completionRate: string } | null } }>(`/ads/${id}${edit ? '?edit=1' : ''}`),
   getMyAds: (params?: { page?: number; limit?: number; status?: string; archived?: boolean }) => {
     const qs = params
       ? '?' + new URLSearchParams(
@@ -3798,8 +3799,13 @@ export interface NewsletterSubscriber {
   createdAt: string
 }
 
-export interface TopicIdea { query: string; countries: string[]; coveredBy: { id: string; title: string } | null }
-export interface TopicIdeas { ideas: TopicIdea[]; checkedAt: string }
+export interface TopicIdea { query: string; countries: string[]; sources: string[]; isNew: boolean; coveredBy: { id: string; title: string } | null }
+export interface TopicNews { title: string; link: string; source: string; publishedAt: string }
+export type SiteSearches =
+  | { status: 'not_connected' }
+  | { status: 'error'; message: string }
+  | { status: 'ok'; queries: { query: string; clicks: number; impressions: number; position: number }[] }
+export interface TopicIdeas { ideas: TopicIdea[]; news: TopicNews[]; site: SiteSearches; checkedAt: string }
 
 export const blogApi = {
   // Public
@@ -3914,7 +3920,8 @@ export const ctmApi = {
     apiRequest<{ listings: unknown[]; total: number; page: number; limit: number; totalPages: number }>('/ctm/listings' + buildQs(params)),
   getMyListings: (params?: { archived?: boolean }) =>
     apiRequest<{ listings: unknown[]; total: number }>('/ctm/listings/me' + buildQs(params ? { archived: params.archived !== undefined ? String(params.archived) : undefined } : undefined)),
-  getListing: (id: string) => apiRequest<unknown>(`/ctm/listings/${id}`),
+  /** `edit`: the owner's full copy for the edit form; asks for a login instead of hiding addresses. */
+  getListing: (id: string, edit = false) => apiRequest<unknown>(`/ctm/listings/${id}${edit ? '?edit=1' : ''}`),
   createListing: (data: object) => apiRequest<unknown>('/ctm/listings', { method: 'POST', body: JSON.stringify(data) }),
   updateListing: (id: string, data: object) => apiRequest<unknown>(`/ctm/listings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
   pauseListing: (id: string) => apiRequest<unknown>(`/ctm/listings/${id}/pause`, { method: 'POST' }),

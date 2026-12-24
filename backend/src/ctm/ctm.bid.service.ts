@@ -1,6 +1,7 @@
 import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/tradingHold'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
+import { publicCtmListing } from '../lib/privateListing'
 import { Prisma } from '@prisma/client'
 import { notify as centralNotify } from '../lib/notify'
 import { generateCtmDisplayRef } from './ctm.ref'
@@ -385,7 +386,8 @@ export async function getMyBids(userId: string, page = 1, limit = 20) {
     db.ctmListingBid.count({ where }),
   ])
 
-  return { bids, total, page, limit, totalPages: Math.ceil(total / limit) }
+  // The bidder is not the owner: payout addresses stay out until a trade opens.
+  return { bids: bids.map((b) => ({ ...b, listing: publicCtmListing(b.listing) })), total, page, limit, totalPages: Math.ceil(total / limit) }
 }
 
 export async function confirmBidDetails(

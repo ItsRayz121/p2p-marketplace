@@ -1,6 +1,7 @@
 import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/tradingHold'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
+import { publicAd } from '../lib/privateListing'
 import { Prisma } from '@prisma/client'
 import { notify } from '../lib/notify'
 import { generateOrderRef } from '../lib/hash'
@@ -456,5 +457,6 @@ export async function getMyAdBids(userId: string, page = 1, limit = 20) {
     db.adBid.count({ where }),
   ])
 
-  return { bids, total, page, limit, totalPages: Math.ceil(total / limit) }
+  // The bidder is not the owner: payout addresses stay out until a trade opens.
+  return { bids: bids.map((b) => ({ ...b, ad: publicAd(b.ad) })), total, page, limit, totalPages: Math.ceil(total / limit) }
 }

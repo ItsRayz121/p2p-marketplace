@@ -250,6 +250,8 @@ const envSchema = z.object({
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
   FIREBASE_SERVICE_ACCOUNT: z.string().optional(),
+  // Google service account JSON for reading Search Console (lib/searchConsole.ts).
+  GSC_SERVICE_ACCOUNT: z.string().optional(),
 
   // Google OAuth
   GOOGLE_CLIENT_ID: z.string().optional(),

@@ -4,12 +4,14 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { ApiError, blogApi, type TopicIdeas } from '@/lib/api'
 
-/** What people search for on Google, split into "not written yet" and "already covered". */
+type Tab = 'open' | 'news' | 'site' | 'covered'
+
+/** Article ideas: open searches, this week's headlines, our own Google searches, and what is already covered. */
 export function TopicIdeasPanel() {
   const [data, setData] = useState<TopicIdeas | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showCovered, setShowCovered] = useState(false)
+  const [tab, setTab] = useState<Tab>('open')
   const [copied, setCopied] = useState(false)
 
   async function load() {
@@ -25,7 +27,8 @@ export function TopicIdeasPanel() {
 
   const open = data?.ideas.filter((i) => !i.coveredBy) ?? []
   const covered = data?.ideas.filter((i) => i.coveredBy) ?? []
-  const shown = showCovered ? covered : open
+  const shown = tab === 'covered' ? covered : open
+  const tabs: [Tab, string][] = [['open', `Not written (${open.length})`], ['news', `In the news (${data?.news.length ?? 0})`], ['site', 'Your site'], ['covered', `Covered (${covered.length})`]]
 
   async function copy() {
     try {
@@ -41,7 +44,7 @@ export function TopicIdeasPanel() {
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-text-primary">What people search for</h2>
           <p className="text-xs text-text-muted">
-            {data ? `From Google suggestions, ${new Date(data.checkedAt).toLocaleDateString()}. Updates weekly.` : 'Google searches with no article on our blog yet.'}
+            {data ? `Checked ${new Date(data.checkedAt).toLocaleDateString()}. Updates every Monday and Thursday.` : 'Google and YouTube searches, crypto news and your own Google traffic.'}
           </p>
         </div>
         {data ? (
@@ -57,25 +60,45 @@ export function TopicIdeasPanel() {
       {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
       {data && (
         <>
-          <div className="mt-3 flex gap-2">
-            {([[false, `Not written (${open.length})`], [true, `Covered (${covered.length})`]] as const).map(([value, label]) => (
-              <button key={label} type="button" aria-pressed={showCovered === value} onClick={() => setShowCovered(value)}
-                className={`px-3 py-1 rounded-lg text-xs font-medium border ${showCovered === value ? 'bg-primary text-white border-primary' : 'border-border text-text-secondary hover:bg-surface-alt'}`}>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {tabs.map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}
+                className={`px-3 py-1 rounded-lg text-xs font-medium border ${tab === value ? 'bg-primary text-white border-primary' : 'border-border text-text-secondary hover:bg-surface-alt'}`}>
                 {label}
               </button>
             ))}
           </div>
-          <ul className="mt-3 max-h-80 overflow-y-auto divide-y divide-border">
-            {shown.map((i) => (
-              <li key={i.query} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
-                <span className="text-text-primary">{i.query}</span>
-                {i.coveredBy
-                  ? <Link href={`/admin/blog/${i.coveredBy.id}`} className="text-xs text-primary hover:underline">{i.coveredBy.title}</Link>
-                  : <span className="text-xs text-text-muted">{i.countries.join(', ')}</span>}
-              </li>
-            ))}
-            {shown.length === 0 && <li className="py-3 text-sm text-text-muted">Nothing here.</li>}
-          </ul>
+          {tab === 'site' && data.site.status !== 'ok' ? (
+            <p className="mt-3 text-sm text-text-secondary">
+              {data.site.status === 'error' ? data.site.message : 'Search Console is not connected yet. Once it is, the real searches that bring people to your site show here.'}
+            </p>
+          ) : (
+            <ul className="mt-3 max-h-80 overflow-y-auto divide-y divide-border">
+              {tab === 'news' && data.news.map((n) => (
+                <li key={n.link} className="py-2 text-sm">
+                  <a href={n.link} target="_blank" rel="noopener noreferrer" className="text-text-primary hover:text-primary hover:underline">{n.title}</a>
+                  <p className="text-xs text-text-muted">{n.source}, {new Date(n.publishedAt).toLocaleDateString()}</p>
+                </li>
+              ))}
+              {tab === 'site' && data.site.status === 'ok' && data.site.queries.map((q) => (
+                <li key={q.query} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+                  <span className="text-text-primary">{q.query}</span>
+                  <span className="text-xs text-text-muted">{q.clicks} clicks, {q.impressions} views, position {q.position}</span>
+                </li>
+              ))}
+              {(tab === 'open' || tab === 'covered') && shown.map((i) => (
+                <li key={i.query} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2 text-sm">
+                  <span className="text-text-primary">{i.query}{i.isNew && <span className="ml-2 text-xs font-semibold text-success">New</span>}</span>
+                  {i.coveredBy
+                    ? <Link href={`/admin/blog/${i.coveredBy.id}`} className="text-xs text-primary hover:underline">{i.coveredBy.title}</Link>
+                    : <span className="text-xs text-text-muted">{i.sources.join(', ')} · {i.countries.join(', ')}</span>}
+                </li>
+              ))}
+              {((tab === 'news' && data.news.length === 0) || (tab === 'site' && data.site.status === 'ok' && data.site.queries.length === 0) || ((tab === 'open' || tab === 'covered') && shown.length === 0)) && (
+                <li className="py-3 text-sm text-text-muted">Nothing here.</li>
+              )}
+            </ul>
+          )}
         </>
       )}
     </section>

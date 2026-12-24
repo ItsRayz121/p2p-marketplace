@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, optionalAuth } from '../middleware/auth.middleware'
+import { maskMethods, publicAd } from '../lib/privateListing'
 import {
   createAd,
   getUserAds,
@@ -134,6 +135,9 @@ export async function adRoutes(app: FastifyInstance) {
   // GET /api/ads/:id — single ad by ID (listing detail — public with optional auth)
   app.get('/ads/:id', { preHandler: [optionalAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string }
+    // The edit form needs the owner's full data. With an expired login this must be a 401 (the app
+    // then renews it and retries), never a visitor's copy whose blank addresses could be saved back.
+    if ((req.query as { edit?: string }).edit && !req.user) throw new AppError('UNAUTHORIZED', 'Authentication required', 401)
     const ad = await db.ad.findUnique({
       where: { id },
       include: { user: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: { select: { totalTrades: true, completedTrades: true, completionRate: true } } } } },
@@ -152,7 +156,12 @@ export async function adRoutes(app: FastifyInstance) {
     const availability = await getUserAvailability(ad.userId)
     // Not shown publicly as a badge — only surfaced as a neutral notice at trade start.
     const underReview = (await getDisputedUserIds([ad.userId])).has(ad.userId)
-    return reply.send({ success: true, data: { ...ad, resolvedPaymentMethods, availability, underReview } })
+    const isOwner = req.user?.id === ad.userId
+    return reply.send({ success: true, data: {
+      ...(isOwner ? ad : publicAd(ad)),
+      resolvedPaymentMethods: isOwner ? resolvedPaymentMethods : maskMethods(resolvedPaymentMethods),
+      availability, underReview,
+    } })
   })
 
   // GET /api/ads — user's own ads (also exposed at /ads/me for frontend convenience)

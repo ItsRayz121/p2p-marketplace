@@ -185,7 +185,7 @@ function CreateListingPageContent() {
         savedTermsApi.getAll().catch(() => [] as SavedTerms[]),
         walletApi.getSavedAddresses().catch(() => [] as SavedDeliveryAddress[]),
         editId
-          ? adsApi.getAd(editId).then((ad) => {
+          ? adsApi.getAd(editId, true).then((ad) => {
               const deliveryTypes = ad.tokenDeliveryTypes ?? []
               setExchangeOpen(deliveryTypes.some((v) => EXCHANGE_VALUES.includes(v)))
               setForm({

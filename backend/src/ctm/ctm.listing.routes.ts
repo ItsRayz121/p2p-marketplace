@@ -179,7 +179,10 @@ export async function ctmListingRoutes(app: FastifyInstance) {
   // GET /ctm/listings/:id — listing detail
   app.get('/ctm/listings/:id', { preHandler: [optionalAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string }
-    const listing = await getListingById(id)
+    // The edit form needs the owner's full data. With an expired login this must be a 401 (the app
+    // then renews it and retries), never a visitor's copy whose blank addresses could be saved back.
+    if ((req.query as { edit?: string }).edit && !req.user) throw new AppError('UNAUTHORIZED', 'Authentication required', 401)
+    const listing = await getListingById(id, req.user?.id)
     return reply.send({ success: true, data: listing })
   })
 

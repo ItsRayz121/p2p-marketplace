@@ -22,7 +22,8 @@
 - **Live price and chart:** put `[[price:token-slug]]` or `[[chart:token-slug]]` alone in its own paragraph. The public page swaps it for the price table (USDT, PKR, INR, BDT, NGN, IDR) or the all-time chart. Never type a price into the text, because it goes stale.
 - **FAQ:** an h2 "Frequently asked questions" with each question as an h3 becomes FAQ structured data automatically.
 - **Guides** (articles that answer a common search) live in `backend/src/content/guides/` and load as drafts through the same button.
-- **Picking a topic:** Admin > Blog > **Find topics** lists what people type into Google in Pakistan, India, Bangladesh, Nigeria and Indonesia, and marks what we already cover. It shows that a search is common, not how many people make it. Google Search Console has the real numbers for our own pages.
+- **Picking a topic:** Admin > Blog > **Find topics**. "Not written" lists what people type into Google and YouTube in our five countries ("New" = not seen before, so rising). "In the news" lists this week's headlines on our subjects. "Your site" shows our real Google searches once `GSC_SERVICE_ACCOUNT` is set. It rebuilds on Monday and Thursday morning and sends admins a summary. Suggestions show that a search is common, not how many people make it.
+- **Two kinds of article:** *evergreen* answers a search that will still exist next year (most of our effort). *News* covers something that just happened: write it within a day or two, link the original report, say what it means for someone holding USDT or trading P2P, and skip it if we have nothing to add. Link every news article to an evergreen guide.
 - Check every fact on the project's own pages, link the source, and say plainly when something is not confirmed. Token trading for other countries is in USDT; only Pakistan has local-currency trading.
 
 ---

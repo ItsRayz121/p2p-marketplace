@@ -116,7 +116,7 @@ function CreateListingInner() {
           savedTermsApi.getAll().catch(() => [] as SavedTerms[]),
           walletApi.getSavedAddresses().catch(() => [] as SavedDeliveryAddress[]),
           ctmApi.getCtmConfig().catch(() => ({ usdtPaymentEnabled: false })),
-          editId ? ctmApi.getListing(editId).catch(() => null) : Promise.resolve(null),
+          editId ? ctmApi.getListing(editId, true).catch(() => null) : Promise.resolve(null),
         ])
         setTokens((tokensRes as { tokens: CtmToken[] }).tokens ?? [])
         setSavedMethods(Array.isArray(methodsRes) ? methodsRes : [])

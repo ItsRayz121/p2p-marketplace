@@ -419,7 +419,6 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const isMine = user?.id === listing.merchantProfile.user.id
   const isBuyListing = listing.side === 'buy'
   const usdtOffered = listing.usdtPaymentMethods ?? []
-  const usdtDestFor = (m: string) => (listing.usdtSettlementDestinations ?? []).find((d) => d.method === m)?.address ?? ''
   const resolvedMethods = listing.resolvedPaymentMethods ?? listing.paymentMethods.map((m) => ({
     id: m,
     type: PK_MOBILE_METHODS.includes(m) ? m : 'bank_transfer',
@@ -580,9 +579,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               <p className="text-xs text-text-muted mb-3">
                 {isMine
                   ? 'Sellers will send tokens to this address after you confirm payment.'
-                  : 'Send tokens to this address after the buyer confirms payment.'}
+                  : 'The trade room shows the address after you start the trade.'}
               </p>
-              {listing.settlementMethod ? (
+              {!isMine ? null : listing.settlementMethod ? (
                 <p className="text-sm font-mono bg-surface border border-border rounded-lg px-3 py-2 break-all text-text-primary">
                   {listing.settlementMethod}
                 </p>
@@ -1158,12 +1157,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                     </>
                   )
                 })()}
-                {/* SELL listing: show the maker's receive address for the chosen method */}
-                {!isBuyListing && usdtMethod && usdtDestFor(usdtMethod) && (
-                  <div className="mt-2">
-                    <p className="text-xs text-text-muted mb-1">Send USDT ({usdtMethod}) to the seller at:</p>
-                    <p className="text-xs font-mono bg-surface border border-border rounded-lg px-3 py-2 break-all text-text-primary">{usdtDestFor(usdtMethod)}</p>
-                  </div>
+                {/* SELL listing: the maker's address is private until the trade starts */}
+                {!isBuyListing && usdtMethod && (
+                  <p className="mt-2 text-xs text-text-muted">The trade room shows the seller&apos;s {ctmUsdtMethodLabel(usdtMethod)} address after you start the trade.</p>
                 )}
                 {/* SELL listing: the taker PAYS USDT — they must give their OWN
                     sending account for the SAME method (a Binance transfer can
