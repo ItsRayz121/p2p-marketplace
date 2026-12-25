@@ -72,7 +72,7 @@ export function isSettled(r: InsightOrderRow): boolean {
   // A 'failed' order only counts as paid when payment was demonstrably accepted
   // (mirrors PAID_FAILED_WHERE in gas.orderStates.ts).
   return r.status === 'failed'
-    && (r.retryCount > 0 || !!r.paymentTxHash || (r.failureReason ?? '').startsWith('refund_skipped'))
+    && (r.retryCount > 0 || !!r.paymentTxHash || /^(refund_skipped|blocked_address)/.test(r.failureReason ?? ''))
 }
 
 export type DeliveryOutcome = 'delivered' | 'failed' | 'pending' | 'none'

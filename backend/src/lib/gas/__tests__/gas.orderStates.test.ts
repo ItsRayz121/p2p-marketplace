@@ -77,6 +77,7 @@ describe('paid-failed rule (retry / refund / manual delivery)', () => {
   it('delivery failures and skipped refunds are paid-failed', () => {
     expect(isPaidFailed({ status: 'failed', retryCount: 3, paymentTxHash: null, failureReason: 'rpc down' })).toBe(true)
     expect(isPaidFailed({ status: 'failed', retryCount: 0, paymentTxHash: null, failureReason: 'refund_skipped: no payment tx hash on record' })).toBe(true)
+    expect(isPaidFailed({ status: 'failed', retryCount: 0, paymentTxHash: null, failureReason: 'blocked_address: on the blocked list' })).toBe(true)
   })
 })
 

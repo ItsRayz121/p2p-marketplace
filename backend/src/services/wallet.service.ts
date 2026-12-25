@@ -10,6 +10,7 @@ import { getOrCreateEvmDepositAddress, getOrCreateAptosDepositAddress } from './
 import { recordAuditLog } from '../lib/audit'
 import { assertFeatureAllowed } from '../lib/tradingHold'
 import { assertAddressAllowed } from '../lib/blockedAddresses'
+import { logger } from '../lib/logger'
 import { assertPayoutsOpen, checkWithdrawalPattern } from '../lib/payoutGuard'
 import { getNumberConfig } from './platformFlags.service'
 import { assessWithdrawalRisk, getWithdrawalTierConfig } from './withdrawal-risk.service'
@@ -365,8 +366,8 @@ async function requestWithdrawalLocked(
       orderRef: result.orderRef,
       amountUsd,
     })
-    const patternOk = await checkWithdrawalPattern()
     if (!autoSend) {
+      await checkWithdrawalPattern()
       void db.user
         .findUnique({ where: { id: userId }, select: { email: true } })
         .then((u) => u?.email
@@ -377,8 +378,9 @@ async function requestWithdrawalLocked(
     }
     // Fire-and-forget: broadcast the on-chain transaction from the hot wallet.
     // On failure the withdrawal stays auto_approved and an admin alert is sent.
-    // If the pattern check failed, the recovery job tries later and re-reads the pause switch first.
-    if (patternOk) void sendWithdrawalOnChain({
+    // The sender runs the pause, blocked address and pattern checks itself, and moves the row to
+    // review when one fails, so the recovery job goes through the same gate.
+    void sendWithdrawalOnChain({
       id: result.id,
       userId,
       coin: data.coin,
@@ -386,7 +388,7 @@ async function requestWithdrawalLocked(
       amount: data.amount,
       fee,
       toAddress: data.toAddress,
-    })
+    }).catch((err: unknown) => logger.error({ err, withdrawalId: result.id }, 'withdrawal not sent, the recovery job will try again'))
     return result
   }
 
@@ -589,6 +591,9 @@ export async function confirmWithdrawal(
       409,
     )
   }
+
+  // The address may have been blocked after the request was made.
+  await assertAddressAllowed(wd.toAddress, userId, `Withdrawal ${wd.orderRef ?? wd.id}`)
 
   // Run risk assessment now that the user has confirmed intent
   const risk = await assessWithdrawalRisk(

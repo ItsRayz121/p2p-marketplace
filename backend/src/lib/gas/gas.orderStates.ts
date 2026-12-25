@@ -23,8 +23,8 @@ export const MANUAL_PROOF_WHERE: Prisma.GasFeeOrderWhereInput = {
 /**
  * A 'failed' order only counts as PAID (and so is eligible for Retry / Manual
  * Delivery / Refund) when the platform demonstrably accepted a payment: a delivery
- * was attempted, a payment tx is on record, or an auto-refund was skipped for lack
- * of a tx hash. A 'failed' order that never had payment accepted (legacy rejected /
+ * was attempted, a payment tx is on record, an auto-refund was skipped for lack
+ * of a tx hash, or the payout guard stopped it for a blocked delivery address. A 'failed' order that never had payment accepted (legacy rejected /
  * cancelled proofs) must never be retried or refunded.
  */
 export const PAID_FAILED_WHERE: Prisma.GasFeeOrderWhereInput = {
@@ -33,12 +33,13 @@ export const PAID_FAILED_WHERE: Prisma.GasFeeOrderWhereInput = {
     { retryCount: { gt: 0 } },
     { paymentTxHash: { not: null } },
     { failureReason: { startsWith: 'refund_skipped' } },
+    { failureReason: { startsWith: 'blocked_address' } },
   ],
 }
 
 export function isPaidFailed(o: Pick<OrderStateFacts, 'status' | 'retryCount' | 'paymentTxHash' | 'failureReason'>): boolean {
   return o.status === 'failed'
-    && (o.retryCount > 0 || !!o.paymentTxHash || (o.failureReason ?? '').startsWith('refund_skipped'))
+    && (o.retryCount > 0 || !!o.paymentTxHash || /^(refund_skipped|blocked_address)/.test(o.failureReason ?? ''))
 }
 
 export interface OrderStateFacts {

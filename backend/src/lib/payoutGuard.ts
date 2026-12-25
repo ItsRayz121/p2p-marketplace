@@ -22,6 +22,9 @@ export const PAUSE_KEY = 'gas_global_pause'
 export const PAUSE_REASON_KEY = 'gas_global_pause_reason'
 /** Payouts made before the last resume were already reviewed, so they no longer count. */
 export const RESUMED_AT_KEY = 'payout_guard_resumed_at'
+/** Comma separated ids of the orders recent resumes let through. An admin already looked at them. */
+export const RELEASED_KEY = 'payout_guard_released_orders'
+const MAX_RELEASED = 2000
 /** How often a refund that is held by the pause looks again. */
 export const HELD_RECHECK_MS = 5 * 60_000
 
@@ -109,7 +112,16 @@ async function windowStart(): Promise<Date> {
   return new Date(Math.max(Date.now() - WINDOW_MS, Number.isFinite(resumedAt) ? resumedAt : 0))
 }
 
-const ADMIN_ISSUED = 'admin' // ipAddress of free grants and giveaways, which an admin releases with 2FA
+async function releasedOrders(): Promise<Set<string>> {
+  const row = await db.platformConfig.findUnique({ where: { key: RELEASED_KEY } })
+  return new Set((row?.value ?? '').split(',').filter(Boolean))
+}
+
+/**
+ * Gas an admin gave away with 2FA. Never decide this from ipAddress: it can come from a request header,
+ * so a buyer could claim to be the admin.
+ */
+const isAdminGrant = (o: Pick<GasFeeOrder, 'isFreeGrant' | 'gasFreeCodeId'>) => o.isFreeGrant && !o.gasFreeCodeId
 
 type PayoutFields = Pick<GasFeeOrder, 'id' | 'userId' | 'merchantApiKeyId' | 'ipAddress' | 'toAddress' | 'chain' | 'gasAmountNative' | 'gasAmountUSD' | 'gasFreeCodeId'>
 const toPayout = (o: PayoutFields): GasPayout => ({
@@ -122,6 +134,29 @@ const toPayout = (o: PayoutFields): GasPayout => ({
 })
 
 /**
+ * Fails a paid order whose delivery address is blocked, so an admin can decide. True means it was stopped.
+ * An order with an earlier attempt is left to the worker: that gas may already have arrived, and the worker
+ * only confirms such an order or asks for a manual review. It never sends it again.
+ */
+export async function failIfAddressBlocked(
+  order: Pick<GasFeeOrder, 'id' | 'orderRef' | 'userId' | 'toAddress' | 'unconfirmedDeliveryTxHash'>,
+  from: 'payment_detected' | 'awaiting_refund',
+): Promise<boolean> {
+  if (order.unconfirmedDeliveryTxHash) return false
+  if (!(await getBlockedAddresses()).has(normalizeAddress(order.toAddress))) return false
+  const stopped = await db.gasFeeOrder.updateMany({
+    where: { id: order.id, status: from },
+    data: { status: 'failed', failureReason: 'blocked_address: this delivery address is on the blocked list, nothing was sent' },
+  })
+  if (stopped.count > 0) {
+    await onBlockedAddressUsed(order.toAddress, order.userId, `Gas order ${order.orderRef}`)
+    const { notifyMerchantWebhook } = await import('./gas/gas.merchant')
+    await notifyMerchantWebhook(order.id, 'failed')
+  }
+  return true
+}
+
+/**
  * Last check before the worker sends gas. False means do not send: the order stays paid and waiting,
  * or, for a blocked address, fails for an admin to look at. A database error throws, so nothing is sent.
  */
@@ -130,15 +165,10 @@ export async function mayDeliverGas(orderId: string): Promise<boolean> {
   const order = await db.gasFeeOrder.findUnique({ where: { id: orderId } })
   if (!order) return true // the worker reports a missing order itself
 
-  if ((await getBlockedAddresses()).has(normalizeAddress(order.toAddress))) {
-    const stopped = await db.gasFeeOrder.updateMany({
-      where: { id: orderId, status: 'payment_detected' },
-      data: { status: 'failed', failureReason: 'blocked_address: this delivery address is on the blocked list, nothing was sent' },
-    })
-    if (stopped.count > 0) await onBlockedAddressUsed(order.toAddress, order.userId, `Gas order ${order.orderRef}`)
-    return false
-  }
-  if (order.ipAddress === ADMIN_ISSUED) return true
+  if (await failIfAddressBlocked(order, 'payment_detected')) return false
+  if (isAdminGrant(order)) return true
+  const released = await releasedOrders()
+  if (released.has(orderId)) return true
 
   const since = await windowStart()
   const [recent, sameAddress, sameAmountBuyers, hourlyUsd] = await Promise.all([
@@ -148,14 +178,14 @@ export async function mayDeliverGas(orderId: string): Promise<boolean> {
         deliveryMode: null,
         OR: [{ deliveredAt: { gte: since } }, { deliveryAttemptAt: { gte: since } }, { status: 'sending', updatedAt: { gte: since } }],
       },
-      select: { id: true, userId: true, merchantApiKeyId: true, ipAddress: true, toAddress: true, chain: true, gasAmountNative: true, gasAmountUSD: true, gasFreeCodeId: true },
+      select: { id: true, userId: true, merchantApiKeyId: true, ipAddress: true, toAddress: true, chain: true, gasAmountNative: true, gasAmountUSD: true, gasFreeCodeId: true, isFreeGrant: true },
       take: 1000,
     }),
     getNumberConfig('payout_guard_same_address', 4),
     getNumberConfig('payout_guard_same_amount_buyers', 5),
     getNumberConfig('payout_guard_hourly_usd', 100),
   ])
-  const all = [...recent.filter((o) => o.ipAddress !== ADMIN_ISSUED), order].map(toPayout)
+  const all = [...recent.filter((o) => !isAdminGrant(o) && !released.has(o.id)), order].map(toPayout)
   const pattern = findGasPattern(all, { sameAddress, sameAmountBuyers, hourlyUsd })
   if (!pattern) return true
   await pauseBecause(pattern)
@@ -189,11 +219,15 @@ export function countHeldOrders(): Promise<number> {
 
 /** Turn payouts back on and queue the paid orders that were waiting. Held refunds pick themselves up. */
 export async function resumePayouts(): Promise<number> {
+  // Resume pressed in a stale tab: nothing was held, so nothing was reviewed and nothing may skip the check.
+  if (!(await isPayoutsPaused())) return 0
   const { queues } = await import('../queues/definitions')
   const held = await db.gasFeeOrder.findMany({ where: { status: 'payment_detected' }, select: { id: true } })
   // Before the switch flips: otherwise the expiry sweep could refund an order we are about to deliver.
-  await db.gasFeeOrder.updateMany({ where: { status: 'payment_detected' }, data: { expiresAt: new Date(Date.now() + RESUME_GRACE_MS) } })
+  await db.gasFeeOrder.updateMany({ where: { id: { in: held.map((o) => o.id) }, status: 'payment_detected' }, data: { expiresAt: new Date(Date.now() + RESUME_GRACE_MS) } })
   await setConfig(RESUMED_AT_KEY, String(Date.now()))
+  // Without this the held orders would match the same pattern again and stop everything a second time.
+  await setConfig(RELEASED_KEY, [...new Set([...(await releasedOrders()), ...held.map((o) => o.id)])].slice(-MAX_RELEASED).join(','))
   await setConfig(PAUSE_KEY, '0')
   await db.platformConfig.deleteMany({ where: { key: PAUSE_REASON_KEY } })
   for (const o of held) await queues.gasFee.add('deliver', { orderId: o.id }, { priority: 1 })

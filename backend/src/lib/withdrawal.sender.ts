@@ -31,7 +31,9 @@ import type { GasChainId } from './gas/gas.chains'
 import { aptosWithdrawalClaimHeld, sendAptosWithdrawalOnChain } from './withdrawal.aptos.sender'
 import { getWithdrawalTierConfig } from '../services/withdrawal-risk.service'
 import { finalizeWithdrawalSent } from './withdrawal.finalize'
-import { isPayoutsPaused } from './payoutGuard'
+import { checkWithdrawalPattern, isPayoutsPaused } from './payoutGuard'
+import { getBlockedAddresses, onBlockedAddressUsed } from './blockedAddresses'
+import { normalizeAddress } from './gas/gas.paymentGuards'
 
 // Claim key guarding the window between broadcast and DB finalize (same idea as the Aptos sender).
 // The row only leaves 'auto_approved' AFTER the transfer is on-chain, so without this a slow first
@@ -149,8 +151,9 @@ interface AutoWithdrawal {
 export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
   // Last gate before money moves, so no caller (request, retry job) can bypass the master switch.
   // A failed read throws, which also means nothing is sent.
-  if (!(await getWithdrawalTierConfig(db)).autoApproveEnabled || (await isPayoutsPaused())) {
-    await holdForApproval(wd)
+  const why = await holdReason(wd)
+  if (why) {
+    await holdForApproval(wd, why)
     return
   }
 
@@ -409,19 +412,31 @@ export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
   }
 }
 
-/** Automatic sending is off or paused: hand an auto-approved row back to the admin queue. */
-async function holdForApproval(wd: AutoWithdrawal): Promise<void> {
+/** Why this withdrawal must not be sent automatically, or null when it may be. */
+async function holdReason(wd: AutoWithdrawal): Promise<string | null> {
+  if (!(await getWithdrawalTierConfig(db)).autoApproveEnabled) return 'automatic sending is off'
+  if (await isPayoutsPaused()) return 'all payouts are paused'
+  if ((await getBlockedAddresses()).has(normalizeAddress(wd.toAddress))) {
+    await onBlockedAddressUsed(wd.toAddress, wd.userId, `Withdrawal ${wd.id}`)
+    return 'the address is on the blocked list'
+  }
+  if (!(await checkWithdrawalPattern())) return 'the check for coordinated withdrawals did not pass'
+  return null
+}
+
+/** Hand an auto-approved row back to the admin queue. */
+async function holdForApproval(wd: AutoWithdrawal, why: string): Promise<void> {
   // A send already in flight (or of unknown outcome) must not look like it is safe to pay again.
   const held = wd.network.toUpperCase() === 'APTOS' ? await aptosWithdrawalClaimHeld(wd.id) : await evmWithdrawalClaimHeld(wd.id)
   if (held) return
   const moved = await db.withdrawal.updateMany({ where: { id: wd.id, status: 'auto_approved', txHash: null }, data: { status: 'pending' } })
   if (moved.count === 0) return
-  log.warn({ withdrawalId: wd.id }, 'sendWithdrawalOnChain: automatic sending is off, moved to review')
+  log.warn({ withdrawalId: wd.id, why }, 'sendWithdrawalOnChain: not sent, moved to review')
   await createAdminNotif({
     category: 'WITHDRAWAL',
     title:    'Withdrawal waiting for your approval',
     repeatKey: `withdrawal-hold:${wd.id}`,
-    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) was not sent because automatic sending is off or paused. Check the hot wallet on the block explorer before you send it by hand.`,
+    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) was not sent because ${why}. Check the hot wallet on the block explorer before you send it by hand.`,
     href:     '/admin/withdrawals',
     metadata: { withdrawalId: wd.id },
   })

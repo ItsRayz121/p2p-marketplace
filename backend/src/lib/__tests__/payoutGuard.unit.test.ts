@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   userUpdate: vi.fn(async (_a: { data: Record<string, unknown> }) => ({})),
   notif: vi.fn(async (_a: { title: string }) => {}),
   queued: vi.fn(async (..._a: unknown[]) => ({})),
+  webhook: vi.fn(async (..._a: unknown[]) => {}),
   since: null as Date | null,
 }))
 vi.mock('../prisma', () => ({
@@ -42,9 +43,10 @@ vi.mock('../gas/gas.paymentGuards', () => ({
 vi.mock('../moderation', () => ({ computeModerationStatus: () => 'active', recordModerationAction: async () => {} }))
 vi.mock('../tradingHold', () => ({ pauseUserListings: async () => ({ ads: 0, listings: 0 }) }))
 vi.mock('../../services/adminNotification.service', () => ({ createAdminNotif: m.notif }))
+vi.mock('../gas/gas.merchant', () => ({ notifyMerchantWebhook: m.webhook }))
 vi.mock('../../queues/definitions', () => ({ queues: { gasFee: { add: m.queued } } }))
 
-import { checkWithdrawalPattern, findGasPattern, findWithdrawalPattern, gasOrderGate, isPayoutsPaused, mayDeliverGas, resumePayouts, type GasPayout } from '../payoutGuard'
+import { checkWithdrawalPattern, failIfAddressBlocked, findGasPattern, findWithdrawalPattern, gasOrderGate, isPayoutsPaused, mayDeliverGas, resumePayouts, type GasPayout } from '../payoutGuard'
 import { mergeLinks } from '../../services/linkedAccounts.service'
 
 const SCAM = '0x467dA810050d0E426875D350c6AE10e4508f4eD1'
@@ -52,7 +54,7 @@ const limits = { sameAddress: 4, sameAmountBuyers: 5, hourlyUsd: 100 }
 const pay = (over: Partial<GasPayout> = {}): GasPayout => ({ buyer: 'a', address: '0x1', chain: 'BSC', amount: '0.001', usd: 0.6, freeCode: false, ...over })
 const order = (id: string, over: Row = {}): Row => ({
   id, orderRef: id, userId: id, merchantApiKeyId: null, ipAddress: '1.1.1.1', toAddress: `0x${id}`, chain: 'BSC',
-  gasAmountNative: '0.01', gasAmountUSD: '1', gasFreeCodeId: null, status: 'delivered', ...over,
+  gasAmountNative: '0.01', gasAmountUSD: '1', gasFreeCodeId: null, isFreeGrant: false, status: 'delivered', ...over,
 })
 
 beforeEach(() => { vi.clearAllMocks(); m.config.clear(); m.orders = []; m.withdrawals = []; m.since = null })
@@ -105,8 +107,15 @@ describe('mayDeliverGas', () => {
     expect(await mayDeliverGas('z')).toBe(false)
   })
   it('does not count gas an admin gave away', async () => {
-    m.orders = [...['a', 'b', 'c', 'd'].map((id) => order(id, { ipAddress: 'admin' })), order('e', { status: 'payment_detected' })]
+    m.orders = [...['a', 'b', 'c', 'd'].map((id) => order(id, { isFreeGrant: true })), order('e', { status: 'payment_detected' })]
     expect(await mayDeliverGas('e')).toBe(true)
+  })
+  it('still checks buyers who send a fake "admin" IP, and free-code orders', async () => {
+    m.orders = [...['a', 'b', 'c', 'd'].map((id) => order(id, { ipAddress: 'admin' })), order('e', { ipAddress: 'admin', status: 'payment_detected' })]
+    expect(await mayDeliverGas('e')).toBe(false)
+    m.config.clear()
+    m.orders = [...['a', 'b', 'c'].map((id) => order(id, { toAddress: '0xsame' })), order('f', { toAddress: '0xsame', isFreeGrant: true, gasFreeCodeId: 'code', status: 'payment_detected' })]
+    expect(await mayDeliverGas('f')).toBe(false)
   })
   it('fails an order to a blocked address and holds the account, without pausing everyone', async () => {
     m.orders = [order('s', { toAddress: SCAM, status: 'payment_detected' })]
@@ -114,6 +123,18 @@ describe('mayDeliverGas', () => {
     expect(m.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'failed' }) }))
     expect(m.userUpdate.mock.calls[0]![0].data).toMatchObject({ tradingHold: true, restrictedFeatures: ['withdraw'] })
     expect(await isPayoutsPaused()).toBe(false)
+    expect(m.webhook).toHaveBeenCalledWith('s', 'failed')
+  })
+  it('also stops a retry to an address blocked after the first attempt', async () => {
+    const o = order('r', { toAddress: SCAM, status: 'awaiting_refund' }) as never
+    expect(await failIfAddressBlocked(o, 'awaiting_refund')).toBe(true)
+    expect(m.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'r', status: 'awaiting_refund' } }))
+    expect(await failIfAddressBlocked(order('ok') as never, 'awaiting_refund')).toBe(false)
+  })
+  it('leaves an order with an earlier attempt to the worker, because that gas may have arrived', async () => {
+    const o = order('r', { toAddress: SCAM, status: 'awaiting_refund', unconfirmedDeliveryTxHash: '0xsent' }) as never
+    expect(await failIfAddressBlocked(o, 'awaiting_refund')).toBe(false)
+    expect(m.updateMany).not.toHaveBeenCalled()
   })
 })
 
@@ -136,7 +157,31 @@ describe('resume', () => {
     expect(await resumePayouts()).toBe(1)
     expect(m.queued).toHaveBeenCalledWith('deliver', { orderId: 'w' }, { priority: 1 })
     expect(await mayDeliverGas('w')).toBe(true)
-    expect(m.since!.getTime()).toBeGreaterThanOrEqual(before)
+    expect(Number(m.config.get('payout_guard_resumed_at'))).toBeGreaterThanOrEqual(before)
+  })
+  it('does nothing when payouts are not paused, and keeps earlier released orders on the list', async () => {
+    m.orders = [order('w', { status: 'payment_detected' })]
+    expect(await resumePayouts()).toBe(0)
+    expect(m.config.has('payout_guard_released_orders')).toBe(false)
+    expect(m.queued).not.toHaveBeenCalled()
+    m.config.set('payout_guard_released_orders', 'old')
+    m.config.set('gas_global_pause', '1')
+    await resumePayouts()
+    expect(m.config.get('payout_guard_released_orders')).toBe('old,w')
+  })
+  it('delivers all the reviewed orders without tripping again, but keeps the blocked list', async () => {
+    m.config.set('gas_global_pause', '1')
+    m.orders = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => order(id, { status: 'payment_detected' }))
+    m.orders.push(order('s', { toAddress: SCAM, status: 'payment_detected' }))
+    await resumePayouts()
+    for (const o of m.orders.slice(0, 6)) {
+      expect(await mayDeliverGas(o.id as string)).toBe(true)
+      o.status = 'delivered'
+    }
+    expect(await mayDeliverGas('s')).toBe(false)
+    m.orders.push(order('new', { status: 'payment_detected' }))
+    expect(await mayDeliverGas('new')).toBe(true)
+    expect(await isPayoutsPaused()).toBe(false)
   })
 })
 

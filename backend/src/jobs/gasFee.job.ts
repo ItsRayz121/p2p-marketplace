@@ -13,7 +13,7 @@ function supportsAttemptJournal(chain: string): boolean {
   return supportsBuiltinAttemptJournal(chain) || isCustomEvmChainSync(chain)
 }
 import { logger } from '../lib/logger'
-import { HELD_RECHECK_MS, isPayoutsPaused, mayDeliverGas } from '../lib/payoutGuard'
+import { failIfAddressBlocked, HELD_RECHECK_MS, isPayoutsPaused, mayDeliverGas } from '../lib/payoutGuard'
 import { queues } from '../queues/definitions'
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { appendLedgerEntry } from '../lib/gas/gas.ledger'
@@ -486,6 +486,8 @@ export async function processGasDeliveryRetry(job: Job<{ orderId: string }>) {
     await scheduleDeliveryRetry(orderId)
     return
   }
+  // The address may have been blocked after the first attempt.
+  if (await failIfAddressBlocked(order, 'awaiting_refund')) return
 
   // CAS claim: awaiting_refund → sending. Races the user button and the auto-refund
   // job (both do awaiting_refund → refund_pending); only one transition can win, so

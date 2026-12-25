@@ -47,7 +47,7 @@ export const isManualProofOrder = (o: GasOrderFacts) => o.paymentCoin === 'PKR' 
 /** A failed order counts as paid only if a payment was demonstrably accepted. */
 export function isPaidFailed(o: GasOrderFacts): boolean {
   return o.status === 'failed'
-    && ((o.retryCount ?? 0) > 0 || !!o.paymentTxHash || (o.failureReason ?? '').startsWith('refund_skipped'))
+    && ((o.retryCount ?? 0) > 0 || !!o.paymentTxHash || /^(refund_skipped|blocked_address)/.test(o.failureReason ?? ''))
 }
 
 /** Reject applies to a manual-review proof that is awaiting a decision. */

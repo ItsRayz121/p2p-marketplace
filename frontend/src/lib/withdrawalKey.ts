@@ -17,3 +17,9 @@ export function withdrawalIdempotencyKey(sessionId: string, parts: readonly stri
   }
   return `${sessionId}:${h.toString(36)}`
 }
+
+/** Up to 6 decimals, rounded DOWN: a rounded-up "Max" would be above the balance or the limit and get refused. */
+export function floorAmount(n: number): string {
+  // The inner rounding absorbs float noise, so 2.3 does not become 2.299999.
+  return (Math.floor(Number((n * 1e6).toFixed(3))) / 1e6).toFixed(6).replace(/\.?0+$/, '')
+}

@@ -2,7 +2,7 @@
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { walletApi, marketplaceApi, userPaymentMethodsApi, ctmApi, portfolioApi, isNetworkError } from '@/lib/api'
-import { withdrawalIdempotencyKey } from '@/lib/withdrawalKey'
+import { floorAmount, withdrawalIdempotencyKey } from '@/lib/withdrawalKey'
 import type { WalletBalance, Transaction, TrustedAddress, UserPaymentMethod, SavedDeliveryAddress } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { usePolling } from '@/hooks/usePolling'
@@ -214,7 +214,7 @@ function WithdrawModal({
   const canFillMax = maxWithdrawable !== undefined && maxWithdrawable > 0 && !state.loadingFee && !state.feeError
   const fillMax = () => {
     if (maxWithdrawable === undefined) return
-    setState((s) => ({ ...s, amount: maxWithdrawable.toFixed(6).replace(/\.?0+$/, '') }))
+    setState((s) => ({ ...s, amount: floorAmount(maxWithdrawable) }))
   }
 
   const addrWarn = withdrawAddressWarning(state.address, state.network)

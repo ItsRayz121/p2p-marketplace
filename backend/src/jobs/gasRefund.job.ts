@@ -1,11 +1,11 @@
-import type { Job } from 'bullmq'
+import { DelayedError, type Job } from 'bullmq'
 import { db } from '../lib/prisma'
 import { sendUsdtRefund, getSenderAddressFromTx } from '../lib/gas/gas.refund'
 import { sendAptosUsdtRefund, getAptosSenderFromTx } from '../lib/gas/aptosRefund'
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { logger } from '../lib/logger'
-import { queues } from '../queues/definitions'
+import { redis } from '../lib/redis'
 import { HELD_RECHECK_MS, isPayoutsPaused } from '../lib/payoutGuard'
 import type { GasChainId } from '../lib/gas/gas.chains'
 import { fromDbChain, paymentNetworkSettlementChain } from '../lib/gas/gas.chains'
@@ -28,12 +28,38 @@ function planRefund(order: { paymentNetwork: string }): RefundPlan {
   return null // no automated refund path for this payment network
 }
 
-export async function processGasRefund(job: Job<{ orderId: string; toAddressOverride?: string; networkOverride?: string }>) {
+type RefundJob = Job<{ orderId: string; toAddressOverride?: string; networkOverride?: string }>
+
+/** Longer than any refund broadcast takes, so a crashed worker's claim still clears by itself. */
+const CLAIM_TTL_SECS = 15 * 60
+
+/**
+ * Put this same job back to wait. It keeps its id, so an admin who sends the refund to another address
+ * replaces it (the admin route removes `gas-refund-<id>`) and an order never has two refund jobs.
+ */
+async function waitAndRecheck(job: RefundJob): Promise<never> {
+  await job.moveToDelayed(Date.now() + HELD_RECHECK_MS, job.token)
+  throw new DelayedError()
+}
+
+export async function processGasRefund(job: RefundJob) {
+  // One refund per order at a time, whatever queued it. Two running together would pay twice.
+  const claim = `gas:refund-claim:${job.data.orderId}`
+  if ((await redis.set(claim, String(job.id), 'EX', CLAIM_TTL_SECS, 'NX')) !== 'OK') {
+    logger.warn({ orderId: job.data.orderId }, 'processGasRefund: another refund job is working on this order, waiting')
+    return waitAndRecheck(job)
+  }
+  try {
+    await refundOrder(job)
+  } finally {
+    await redis.del(claim).catch(() => { /* expires by itself */ })
+  }
+}
+
+async function refundOrder(job: RefundJob) {
   const { orderId, toAddressOverride, networkOverride } = job.data
 
-  // CAS claim: only proceed if status is still refund_pending.
-  // jobId dedup (gas-refund-{orderId}) prevents duplicate jobs, but the CAS
-  // is the authoritative guard — protects against manual re-queues.
+  // Read after the claim, so a refund another job just finished is seen here as 'refunded'.
   const order = await db.gasFeeOrder.findUnique({ where: { id: orderId } })
   if (!order) {
     logger.warn({ orderId }, 'processGasRefund: order not found — skipping')
@@ -45,10 +71,7 @@ export async function processGasRefund(job: Job<{ orderId: string; toAddressOver
   }
   if (await isPayoutsPaused()) {
     logger.warn({ orderId }, 'processGasRefund: payouts are paused, refund held')
-    await queues.gasFee.add('process-refund', job.data, {
-      jobId: `gas-refund-${orderId}-held-${Date.now()}`, delay: HELD_RECHECK_MS, attempts: 5, backoff: { type: 'exponential', delay: 30_000 },
-    })
-    return
+    return waitAndRecheck(job)
   }
   // A delivery broadcast that never confirmed may STILL land (stuck in a mempool). Refunding
   // the customer while it can land would pay them twice — refund only when it is PROVEN dead.

@@ -48,7 +48,7 @@ export async function getLinkedAccounts() {
       SELECT min(address) AS address, array_agg(DISTINCT uid) AS users
       FROM (
         SELECT "userId" AS uid, "toAddress" AS address FROM "GasFeeOrder"
-          WHERE "userId" IS NOT NULL AND "ipAddress" IS DISTINCT FROM 'admin' AND chain::text <> 'TON'
+          WHERE "userId" IS NOT NULL AND NOT ("isFreeGrant" AND "gasFreeCodeId" IS NULL) AND chain::text <> 'TON'
         UNION SELECT "userId", "toAddress" FROM "Withdrawal" WHERE upper(network) <> 'TON'
         UNION SELECT "userId", address FROM "SavedAddress" WHERE upper(network) <> 'TON'
       ) used

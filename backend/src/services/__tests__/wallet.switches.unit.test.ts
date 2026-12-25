@@ -8,8 +8,8 @@ const m = vi.hoisted(() => ({
   txCreate: vi.fn(async (_a: { data: { metadata: Record<string, unknown> } }) => ({})),
   walletUpdate: vi.fn(async () => ({})),
   send: vi.fn(async () => {}),
-  patternOk: true,
   paused: false,
+  addressAllowed: vi.fn(async (..._a: unknown[]) => {}),
   evmAddress: vi.fn(async () => ({ address: '0xabc', derivationIndex: 1 })),
   aptosAddress: vi.fn(async () => ({ address: '0xdef', derivationIndex: 1 })),
 }))
@@ -23,6 +23,7 @@ vi.mock('../../lib/prisma', () => ({
       transaction: { create: m.txCreate },
     }),
     withdrawalTierConfig: { findUnique: async () => m.tierRow },
+    withdrawal: { findUnique: async () => ({ id: 'wd1', userId: 'u1', status: 'email_pending', toAddress: '0xblocked', orderRef: 'WDR-1' }) },
     trustedWithdrawalAddress: { findFirst: async () => null },
     user: { findUnique: async () => ({ email: null, restrictedFeatures: [], restrictionReason: null }) },
     platformConfig: {
@@ -34,10 +35,10 @@ vi.mock('../../lib/prisma', () => ({
 vi.mock('../../lib/redis', () => ({ redis: { get: async () => null, set: async () => 'OK', del: async () => 1 } }))
 vi.mock('../../lib/env', () => ({ env: { FRONTEND_URL: 'https://example.test' } }))
 vi.mock('../../lib/audit', () => ({ recordAuditLog: vi.fn(async () => {}) }))
-vi.mock('../../lib/blockedAddresses', () => ({ assertAddressAllowed: vi.fn(async () => {}) }))
+vi.mock('../../lib/blockedAddresses', () => ({ assertAddressAllowed: m.addressAllowed }))
 vi.mock('../../lib/payoutGuard', () => ({
   assertPayoutsOpen: async () => { if (m.paused) throw Object.assign(new Error('paused'), { code: 'PAYOUTS_PAUSED' }) },
-  checkWithdrawalPattern: async () => m.patternOk,
+  checkWithdrawalPattern: async () => true,
 }))
 vi.mock('../../lib/hash', () => ({ generateOrderRef: () => 'WDR-TEST' }))
 vi.mock('../../lib/withdrawal.sender', () => ({ sendWithdrawalOnChain: m.send }))
@@ -48,15 +49,15 @@ vi.mock('../chainRegistry.service', () => ({
 vi.mock('../depositAddress.service', () => ({ getOrCreateEvmDepositAddress: m.evmAddress, getOrCreateAptosDepositAddress: m.aptosAddress }))
 vi.mock('../email.service', () => ({ sendWithdrawalEmail: vi.fn(async () => {}), sendWithdrawalConfirmationEmail: vi.fn(async () => {}) }))
 vi.mock('../withdrawal-security.service', () => ({
-  assertWithdrawalNotLocked: async () => {}, storeConfirmationTokens: vi.fn(), consumeConfirmToken: vi.fn(),
+  assertWithdrawalNotLocked: async () => {}, storeConfirmationTokens: vi.fn(), consumeConfirmToken: async () => true,
   consumeCancelToken: vi.fn(), incrementResendCount: vi.fn(), MAX_RESENDS: 3, cancelExpiredConfirmations: vi.fn(),
 }))
 
-import { getDepositAddress, getMaxWithdrawalAmount, requestWithdrawal } from '../wallet.service'
+import { confirmWithdrawal, getDepositAddress, getMaxWithdrawalAmount, requestWithdrawal } from '../wallet.service'
 
 const small = { coin: 'USDT', network: 'BEP20', amount: 1, toAddress: '0x' + 'ab'.repeat(20) }
 
-beforeEach(() => { vi.clearAllMocks(); m.depositsValue = undefined; m.tierRow = null; m.patternOk = true; m.paused = false })
+beforeEach(() => { vi.clearAllMocks(); m.depositsValue = undefined; m.tierRow = null; m.paused = false })
 
 describe('deposit switch', () => {
   it.each([undefined, 'false', 'TRUE', '1'])('refuses every network when the setting is %s', async (value) => {
@@ -110,14 +111,10 @@ describe('withdrawal limit and payout pause', () => {
     await expect(requestWithdrawal('u1', { ...small, idempotencyKey: 'k5' })).rejects.toMatchObject({ code: 'PAYOUTS_PAUSED' })
     expect(m.walletUpdate).not.toHaveBeenCalled()
   })
-  it('does not auto-send the request that trips the guard', async () => {
-    m.patternOk = false
-    m.tierRow = {
-      tier1MaxUsd: 100, tier2MaxUsd: 999999, tier3MaxUsd: 999999, autoApproveEnabled: true, firstWithdrawalReview: false,
-      newWalletReview: false, velocityWindowMins: 60, velocityMaxCount: 10, coinPricesUsd: { USDT: 1 },
-      emailConfirmationEnabled: true, emailConfirmationTtlMins: 15, addressActivationHours: 24,
-    }
-    await requestWithdrawal('u1', { ...small, idempotencyKey: 'k6' })
-    expect(m.send).not.toHaveBeenCalled()
+  it('refuses to confirm by email when the address was blocked after the request', async () => {
+    m.addressAllowed.mockRejectedValueOnce(Object.assign(new Error('blocked'), { code: 'ADDRESS_BLOCKED' }))
+    await expect(confirmWithdrawal('wd1', 'u1', 'token')).rejects.toMatchObject({ code: 'ADDRESS_BLOCKED' })
+    expect(m.addressAllowed).toHaveBeenCalledWith('0xblocked', 'u1', 'Withdrawal WDR-1')
+    expect(m.walletUpdate).not.toHaveBeenCalled()
   })
 })

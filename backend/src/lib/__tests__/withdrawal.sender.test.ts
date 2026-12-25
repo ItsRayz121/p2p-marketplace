@@ -72,7 +72,12 @@ const tierConfig = vi.fn(async () => ({ autoApproveEnabled: true }))
 vi.mock('../withdrawal.aptos.sender', () => ({ sendAptosWithdrawalOnChain: (...a: unknown[]) => aptosSend(...a), aptosWithdrawalClaimHeld: async () => false }))
 vi.mock('../../services/withdrawal-risk.service', () => ({ getWithdrawalTierConfig: () => tierConfig() }))
 const paused = vi.fn(async () => false)
-vi.mock('../payoutGuard', () => ({ isPayoutsPaused: () => paused() }))
+const patternOk = vi.fn(async () => true)
+const blocked = new Set<string>()
+const blockedUsed = vi.fn(async () => {})
+vi.mock('../payoutGuard', () => ({ isPayoutsPaused: () => paused(), checkWithdrawalPattern: () => patternOk() }))
+vi.mock('../blockedAddresses', () => ({ getBlockedAddresses: async () => blocked, onBlockedAddressUsed: blockedUsed }))
+vi.mock('../gas/gas.paymentGuards', () => ({ normalizeAddress: (a: string) => a.trim().toLowerCase() }))
 vi.mock('../withdrawal.finalize', () => ({ finalizeWithdrawalSent: finalize }))
 
 const { sendWithdrawalOnChain, evmWithdrawalClaimHeld } = await import('../withdrawal.sender')
@@ -213,6 +218,18 @@ describe('automatic sending switched off', () => {
     expect(aptosSend).not.toHaveBeenCalled()
     expect(dbMock.withdrawal.updateMany).toHaveBeenCalledWith({ where: { id: `off-${network}`, status: 'auto_approved', txHash: null }, data: { status: 'pending' } })
     expect(notif).toHaveBeenCalledTimes(1)
+  })
+
+  it('moves the row to review when the pattern check fails or the address is blocked', async () => {
+    vi.clearAllMocks()
+    patternOk.mockResolvedValueOnce(false)
+    await sendWithdrawalOnChain({ ...wd, id: 'pattern' })
+    blocked.add(wd.toAddress)
+    await sendWithdrawalOnChain({ ...wd, id: 'blocked' })
+    blocked.clear()
+    expect(broadcast).not.toHaveBeenCalled()
+    expect(dbMock.withdrawal.updateMany).toHaveBeenCalledTimes(2)
+    expect(blockedUsed).toHaveBeenCalledTimes(1)
   })
 
   it('sends nothing when the switch cannot be read', async () => {
