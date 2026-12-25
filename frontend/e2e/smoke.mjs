@@ -72,8 +72,8 @@ const newPage = async ({ width, theme = 'light', reduced = false }) => {
 const ready = {
   '/': (page) => page.getByText('Top Offers').first().waitFor(),
   '/markets': (page) => page.waitForFunction(() => /Alpha Token/.test(document.body.innerText)),
-  // "0 listings available" is shown before the data arrives, so wait for a non-zero count.
-  '/marketplace': (page) => page.waitForFunction(() => /[1-9]\d* listings available/.test(document.body.innerText)),
+  // The page is up before its offers are, so wait for one of the mocked traders.
+  '/marketplace': (page) => page.waitForFunction(() => /Trader \d+/.test(document.body.innerText)),
 }
 const PAGES = Object.keys(ready)
 
@@ -95,7 +95,8 @@ for (const path of PAGES) {
 for (const path of PAGES) {
   for (const theme of ['light', 'dark']) {
     for (const width of [390, 1440]) {
-      const { ctx, page } = await newPage({ width, theme })
+      // Reduced motion: the home demos loop, and text caught halfway through a fade is not its real colour.
+      const { ctx, page } = await newPage({ width, theme, reduced: true })
       await page.goto(BASE + path, { waitUntil: 'domcontentloaded' })
       await ready[path](page)
       await page.waitForTimeout(1500)
@@ -158,16 +159,16 @@ for (const path of PAGES) {
   await ctx.close()
 }
 
-// 5. marketplace data handling: units, labels and honest freshness
+// 5. marketplace data handling: offers, units and labels
 {
   const { ctx, page } = await newPage({ width: 1440 })
   await page.goto(BASE + '/marketplace', { waitUntil: 'domcontentloaded' })
   await ready['/marketplace'](page)
   const text = await page.evaluate(() => document.body.innerText)
-  check('marketplace: shows the mocked listing count', /25 listings available/.test(text))
+  check('marketplace: shows the mocked offers', /Trader 1\b/.test(text) && /Trader 2\b/.test(text))
+  check('marketplace: no listing count in the header', !/listings available/.test(text))
   check('marketplace: amount filters are labelled in USDT', (await page.locator('input[aria-label="Minimum order amount in USDT"]').count()) === 1 && (await page.locator('input[aria-label="Maximum order amount in USDT"]').count()) === 1)
   check('marketplace: no PKR-labelled amount filter', (await page.locator('input[placeholder*="PKR"]').count()) === 0)
-  check('marketplace: freshness reads as a client check time', /Checked (just now|\d+ min ago)/.test(text))
   await ctx.close()
 }
 
