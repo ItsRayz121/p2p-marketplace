@@ -20,11 +20,8 @@ import { fetchDisplayRates, fetchOverviewForArticle } from '@/lib/marketsFetch'
 import { CATEGORY } from '@/lib/blogTaxonomy'
 
 // ISR, not force-dynamic — see lib/blogFetch.ts for why. A cached `notFound()`
-// can now linger for up to 60s after publishing rather than never; that bound
-// was already being imposed at the Cloudflare edge regardless of what this
-// page did, so this brings Vercel's own cache into agreement with it instead
-// of the two fighting each other.
-export const revalidate = 60
+// can linger for a few minutes after publishing rather than never.
+export const revalidate = 300
 
 // Required for `revalidate` above to do anything on a dynamic segment. Without
 // generateStaticParams (even an empty one), Next.js 15 renders every request
@@ -34,7 +31,7 @@ export const revalidate = 60
 // [] pre-generates nothing at build time (correct — the backend isn't
 // reachable during the Vercel build), but leaves `dynamicParams` at its
 // default of true, so the FIRST visit to any slug still renders live and every
-// visit after that within the 60s window is served from the page cache
+// visit after that within the revalidate window is served from the page cache
 // instead of re-invoking the function.
 export async function generateStaticParams() {
   return []

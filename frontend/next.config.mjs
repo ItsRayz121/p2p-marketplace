@@ -103,6 +103,8 @@ const nextConfig = {
   },
 
   images: {
+    // Logos do not change under the same address, and each re-optimisation counts against the free monthly allowance.
+    minimumCacheTTL: 2678400, // 31 days
     remotePatterns: [
       { protocol: 'https', hostname: '*.amazonaws.com' },
       { protocol: 'https', hostname: 'assets.coingecko.com' },

@@ -2,6 +2,7 @@
 // metadata) and the sitemap. Plain fetch against the backend, no client-only
 // imports (same reasoning as blogFetch.ts: this runs on the server, and
 // api.ts pulls in a zustand auth store that must never touch SSR).
+import { isBuilding, isMissing, publicRevalidate } from './publicCache'
 import type { CtmPriceHistory, DisplayRates, MarketsOverview, MarketActivity, ReferenceItem } from './api'
 
 function normaliseOrigin(raw: string): string {
@@ -27,11 +28,11 @@ async function unwrap<T>(res: Response): Promise<T | null> {
   }
 }
 
-/** Prices move constantly — never cache beyond the backend's own 45s Redis TTL. */
-export async function fetchMarketsOverview(): Promise<MarketsOverview | null> {
+/** First paint and SEO only: the /markets list re-reads live prices from the browser every 45s. */
+export async function fetchMarketsOverview(revalidate = publicRevalidate()): Promise<MarketsOverview | null> {
   const url = `${API}/api/v1/markets/overview`
   try {
-    const res = await fetch(url, { next: { revalidate: 30 } })
+    const res = await fetch(url, { next: { revalidate }, signal: AbortSignal.timeout(8_000) })
     if (!res.ok) console.error(`[marketsFetch] overview ${res.status} from ${url}`)
     return await unwrap<MarketsOverview>(res)
   } catch (err) {
@@ -62,24 +63,23 @@ export interface CtmTokenDetail {
   _count?: { listings: number; requests: number }
 }
 
-/** `no-store`: a token that just got approved (or delisted) must show up/disappear immediately. */
+/**
+ * null only when the backend says the token does not exist. Any other failure throws, so the cached page
+ * keeps its last good copy instead of turning into a cached "not found".
+ */
 export async function fetchCtmTokenBySlug(slug: string): Promise<CtmTokenDetail | null> {
   const url = `${API}/api/v1/ctm/tokens/${encodeURIComponent(slug)}`
-  try {
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) return null
-    return await unwrap<CtmTokenDetail>(res)
-  } catch (err) {
-    console.error(`[marketsFetch] token threw for ${url}:`, err)
-    return null
-  }
+  const res = await fetch(url, { next: { revalidate: publicRevalidate() }, signal: AbortSignal.timeout(8_000) })
+  if (isMissing(res.status)) return null
+  if (!res.ok) throw new Error(`[marketsFetch] token ${res.status} from ${url}`)
+  return await unwrap<CtmTokenDetail>(res)
 }
 
 /** Order-book snapshot + 24h high/low/volume + recent trades for one token's detail page. */
 export async function fetchMarketActivity(slug: string): Promise<MarketActivity | null> {
   const url = `${API}/api/v1/markets/${encodeURIComponent(slug)}/activity`
   try {
-    const res = await fetch(url, { next: { revalidate: 20 } })
+    const res = await fetch(url, { next: { revalidate: publicRevalidate() }, signal: AbortSignal.timeout(8_000) })
     if (!res.ok) return null
     return await unwrap<MarketActivity>(res)
   } catch (err) {
@@ -88,10 +88,13 @@ export async function fetchMarketActivity(slug: string): Promise<MarketActivity 
   }
 }
 
-/** Token slugs for the /markets/[slug] sitemap entries. */
+/** Token slugs for the /markets/[slug] sitemap entries. Hourly, and throws on failure for the same reasons as fetchPublishedForSitemap. */
 export async function fetchMarketSlugsForSitemap(): Promise<{ slug: string; lastModified: Date }[]> {
-  const overview = await fetchMarketsOverview()
-  if (!overview) return []
+  const overview = await fetchMarketsOverview(isBuilding() ? 300 : 3600)
+  if (!overview) {
+    if (isBuilding()) return []
+    throw new Error('markets overview unavailable')
+  }
   const now = new Date()
   return overview.rows.map((r) => ({
     slug: r.slug,

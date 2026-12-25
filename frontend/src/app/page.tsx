@@ -9,18 +9,19 @@
 // reap it. Cached HTML is therefore not only a speed fix, it is the main
 // defence against the blank "site can't be reached" page.
 //
-// 60s of staleness on homepage marketing numbers is acceptable — nothing a user
+// 5 minutes of staleness on homepage marketing numbers is acceptable — nothing a user
 // acts on (trade rooms, orders, balances, chat) is rendered here.
 //
 // Still safe at build time: getHomeData uses Promise.allSettled and yields
 // nulls when the backend is unreachable, so a prerender during the Vercel build
 // degrades to an empty-state homepage rather than failing — which was the
 // original reason this page was pinned to force-dynamic.
-export const revalidate = 60
+export const revalidate = 300
 export const metadata: Metadata = { alternates: { canonical: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com' } }
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { isBuilding, publicRevalidate } from '@/lib/publicCache'
 import { SERVER_API_ORIGIN } from '@/lib/serverApiOrigin'
 import type { LucideIcon } from 'lucide-react'
 import { ArrowLeftRight, Fuel, FileText, Coins, ShieldCheck, Lock, Headphones, BadgeCheck, ArrowRight, ArrowUpRight } from 'lucide-react'
@@ -100,13 +101,13 @@ async function getHomeData(): Promise<HomeData> {
   // path, and immune to Cloudflare bot rules blocking Vercel datacenter IPs.
   const api = SERVER_API_ORIGIN
 
-  // Each read is revalidated on the same 60s clock as the page, and capped by
+  // Each read is revalidated on the same clock as the page (lib/publicCache.ts), and capped by
   // an 8s deadline. The cap matters: ISR regeneration happens in the
   // background while visitors are still served the previous HTML, so a slow or
   // waking Railway/Neon must never be able to hold a render open indefinitely.
   // A timed-out read resolves to null and the section falls back to its empty
   // state — exactly as it already does when the backend returns an error.
-  const opts = { next: { revalidate: 60 }, signal: AbortSignal.timeout(8_000) }
+  const opts = { next: { revalidate: publicRevalidate() }, signal: AbortSignal.timeout(8_000) }
 
   const [statsRes, topAdsRes, configRes, topCtmRes, gasRes] = await Promise.allSettled([
     fetch(`${api}/api/v1/marketplace/stats`,   opts),
@@ -115,6 +116,11 @@ async function getHomeData(): Promise<HomeData> {
     fetch(`${api}/api/v1/ctm/listings?limit=6&side=sell&status=active`, opts),
     fetch(`${api}/api/v1/gas-fee/chains`, opts),
   ])
+
+  // Backend fully down: fail, so visitors keep the last good homepage instead of a cached empty one.
+  if (!isBuilding() && [statsRes, topAdsRes, configRes, topCtmRes, gasRes].every((r) => r.status === 'rejected' || !r.value.ok)) {
+    throw new Error('homepage data unavailable')
+  }
 
   // All backend routes wrap responses in { success: true, data: ... } — unwrap here.
   async function json<T>(r: PromiseSettledResult<Response>): Promise<T | null> {

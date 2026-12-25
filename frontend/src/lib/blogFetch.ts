@@ -4,6 +4,7 @@ import type { BlogPost, BlogPostSummary } from './api'
 
 // Server-side origin selection lives in one place — see lib/serverApiOrigin.
 // The homepage SSR reads the same constant, so the two can never drift.
+import { isBuilding, isMissing, publicRevalidate } from './publicCache'
 import { SERVER_API_ORIGIN, USING_ORIGIN_OVERRIDE } from './serverApiOrigin'
 
 const API = SERVER_API_ORIGIN
@@ -28,27 +29,13 @@ export interface BlogList {
   pageSize: number
 }
 
-// Both reads below are cached on the same 60s clock as their pages (see
-// `revalidate` in page.tsx / [slug]/page.tsx) instead of `no-store`, and capped
-// by an 8s deadline for the same reason as the homepage: ISR regeneration runs
-// in the background while visitors still get the previous page, so a slow or
-// waking backend must never be able to hold that regeneration open. A
-// timed-out read resolves through the same empty-state fallback as a genuine
-// backend error.
-//
-// This used to be `no-store`, specifically on fetchBlogPost, to stop a 404
-// visited before publish from being cached for the whole revalidate window.
-// That protection is moot now regardless of what happens here: the Cloudflare
-// Cache Rule in front of Vercel matches `/blog*` and is configured to IGNORE
-// origin cache-control and force its own 60s edge TTL — so a pre-publish 404
-// was already being frozen at the edge for up to 60s no matter what this file
-// sent. Matching Vercel's own cache to that same 60s window, instead of
-// fighting it with no-store, means the two layers agree and a stale response
-// self-heals on the same schedule everywhere. See
-// memory/project_connection_reset_edge_caching.md.
+// Both reads below are cached on the same clock as their pages and capped by an 8s deadline: ISR regeneration
+// runs in the background while visitors still get the previous page, so a slow or waking backend must never be
+// able to hold that regeneration open. A post that is opened before it is published can stay "not found" for
+// those few minutes.
 // A function, not a constant: a timeout signal starts counting when it is created, so a shared
 // one aborts every read made more than 8s after the server started (published posts became 404s).
-const readOpts = () => ({ next: { revalidate: 60 }, signal: AbortSignal.timeout(8_000) })
+const readOpts = () => ({ next: { revalidate: publicRevalidate() }, signal: AbortSignal.timeout(8_000) })
 
 export async function fetchBlogList(params: { page?: number; category?: string; tag?: string; q?: string } = {}): Promise<BlogList> {
   const qs = new URLSearchParams()
@@ -67,16 +54,13 @@ export async function fetchBlogList(params: { page?: number; category?: string; 
   }
 }
 
+/** null only when the post does not exist. Other failures throw, so a cached article stays up through a backend outage. */
 export async function fetchBlogPost(slug: string): Promise<BlogPost | null> {
   const url = `${API}/api/v1/blog/post/${encodeURIComponent(slug)}`
-  try {
-    const res = await fetch(url, readOpts())
-    if (!res.ok) console.error(`[blogFetch] post ${res.status} from ${url} (originOverride=${USING_ORIGIN_OVERRIDE})`)
-    return await unwrap<BlogPost>(res)
-  } catch (err) {
-    console.error(`[blogFetch] post threw for ${url} (originOverride=${USING_ORIGIN_OVERRIDE}):`, err)
-    return null
-  }
+  const res = await fetch(url, readOpts())
+  if (isMissing(res.status)) return null
+  if (!res.ok) throw new Error(`[blogFetch] post ${res.status} from ${url} (originOverride=${USING_ORIGIN_OVERRIDE})`)
+  return await unwrap<BlogPost>(res)
 }
 
 /**
@@ -86,7 +70,7 @@ export async function fetchBlogPost(slug: string): Promise<BlogPost | null> {
  * without articles. A build has no last copy, so it starts empty and looks again after 5 minutes.
  */
 export async function fetchPublishedForSitemap(): Promise<BlogPostSummary[]> {
-  const building = process.env.NEXT_PHASE === 'phase-production-build'
+  const building = isBuilding()
   try {
     const res = await fetch(`${API}/api/v1/blog?pageSize=50`, { next: { revalidate: building ? 300 : 3600 }, signal: AbortSignal.timeout(8_000) })
     const data = await unwrap<BlogList>(res)

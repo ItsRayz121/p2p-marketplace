@@ -100,8 +100,24 @@ export function middleware(request: NextRequest) {
   return NextResponse.next()
 }
 
+// Each middleware run costs CPU on the frontend host's small monthly allowance, so it runs only where the
+// function above can change the outcome: gated pages for visitors without the sign-in cookie, guest-only pages
+// for visitors with it, and "/" for staff. Public pages, feeds and crawlers never start it.
+// Next.js reads these at build time, so they must stay literals. A new gated section has to be added both here
+// and to AUTH_REQUIRED; tests/ui/middleware.test.ts checks that the two agree.
 export const config = {
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico|manifest.json|offline.html|sw.js|icons|.*\\.png$).*)',
+    { source: '/', has: [{ type: 'cookie', key: 'rupchain_auth', value: 'admin' }] },
+    {
+      source: '/:section(dashboard|trade|wallet|profile|settings|setup-username|kyc|orders|payment-methods|my-ads|create-ad|notifications|referral|points|maker|admin)/:path*',
+      missing: [{ type: 'cookie', key: 'rupchain_auth' }],
+    },
+    { source: '/gas/orders/:path*', missing: [{ type: 'cookie', key: 'rupchain_auth' }] },
+    // Everything under /ctm except the pages in CTM_PUBLIC.
+    {
+      source: '/ctm/((?!tokens(?:/|$)|listings/?$|listings/(?!create)|requests/?$).+)',
+      missing: [{ type: 'cookie', key: 'rupchain_auth' }],
+    },
+    { source: '/:page(login|register|forgot-password|verify-email)/:path*', has: [{ type: 'cookie', key: 'rupchain_auth' }] },
   ],
 }

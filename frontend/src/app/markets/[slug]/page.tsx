@@ -15,6 +15,11 @@ import { MarketplacePriceChart } from '@/components/marketplace/MarketplacePrice
 import { RelatedTokens } from '@/components/markets/RelatedTokens'
 import { fmtMarketPkr as fmtPkr, fmtMarketUsdt as fmtUsdt } from '@/lib/marketsFmt'
 
+// Cached pages. generateStaticParams is what makes `revalidate` apply to a dynamic segment: without it every
+// visit, crawlers included, renders the page again. Nothing is built ahead; the first visit creates the page.
+export const revalidate = 300
+export function generateStaticParams() { return [] }
+
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com'
 
 const RISK_COLORS: Record<string, string> = {
@@ -91,9 +96,11 @@ export default async function MarketTokenPage({ params }: { params: Promise<{ sl
     fetchMarketActivity(lower),
     lower === 'usdt' ? Promise.resolve({} as Record<string, ReferenceItem>) : fetchReferencePrices([lower]),
   ])
+  // Never cache a page without prices: failing here keeps the last good copy up.
+  if (!overview) throw new Error('markets overview unavailable')
   const ref = reference[lower] ?? null
-  const row = overview?.rows.find((r) => r.slug.toLowerCase() === lower) ?? null
-  const otherRows = overview?.rows.filter((r) => r.slug.toLowerCase() !== lower) ?? []
+  const row = overview.rows.find((r) => r.slug.toLowerCase() === lower) ?? null
+  const otherRows = overview.rows.filter((r) => r.slug.toLowerCase() !== lower)
 
   if (lower === 'usdt') {
     return <UsdtDetail fx={await fetchDisplayRates()} row={row} activity={activity} otherRows={otherRows} />

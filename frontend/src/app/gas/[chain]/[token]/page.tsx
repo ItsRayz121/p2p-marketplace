@@ -5,13 +5,17 @@ import { GasFlowClient } from '../../_components/GasFlowClient'
 
 const RESERVED = new Set(['orders', 'giveaway', 'referral'])
 
+// Only the chain's name comes from the server; prices load in the browser. Cached, so crawlers do not cost a render each.
+export const revalidate = 3600
+export function generateStaticParams() { return [] }
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? ''
 
 async function chainName(slug: string): Promise<string | null> {
   try {
     const res = await fetch(`${API_URL}/gas-fee/chains/${slug}/tokens`, {
       headers: { accept: 'application/json' },
-      next: { revalidate: 300 },
+      next: { revalidate: 3600 },
     })
     if (!res.ok) return null
     const json = (await res.json()) as { data?: { chain?: { name?: string } } }

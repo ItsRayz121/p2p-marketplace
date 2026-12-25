@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { fetchBlogList, fetchBlogPost, fetchPublishedForSitemap } from '@/lib/blogFetch'
+import { fetchCtmTokenBySlug, fetchMarketSlugsForSitemap } from '@/lib/marketsFetch'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -21,4 +22,14 @@ it('fails loudly for the sitemap and feeds, so the last good copy stays up, exce
   vi.stubEnv('NEXT_PHASE', 'phase-production-build')
   await expect(fetchPublishedForSitemap()).resolves.toEqual([])
   vi.unstubAllEnvs()
+})
+
+it('says "not found" only when the backend does, so an outage never turns a cached page into a 404', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
+  await expect(fetchBlogPost('a')).resolves.toBeNull()
+  await expect(fetchCtmTokenBySlug('a')).resolves.toBeNull()
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
+  await expect(fetchBlogPost('a')).rejects.toThrow('502')
+  await expect(fetchCtmTokenBySlug('a')).rejects.toThrow('502')
+  await expect(fetchMarketSlugsForSitemap()).rejects.toThrow('unavailable')
 })

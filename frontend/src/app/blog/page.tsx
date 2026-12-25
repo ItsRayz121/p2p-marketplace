@@ -16,10 +16,8 @@ export const metadata: Metadata = { ...meta, alternates: { ...meta.alternates, t
 
 // ISR, not force-dynamic — see lib/blogFetch.ts for why. This used to render
 // on every request so a new post would appear immediately; a new post can now
-// take up to 60s to appear, the same bound already forced by the Cloudflare
-// Cache Rule sitting in front of this page, and the same tradeoff already
-// accepted on the homepage.
-export const revalidate = 60
+// take a few minutes to appear (see lib/publicCache.ts).
+export const revalidate = 300
 
 function fmtDate(d: string | null): string {
   if (!d) return ''

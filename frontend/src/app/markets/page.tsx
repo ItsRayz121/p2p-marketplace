@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { buildMeta } from '@/lib/metadata'
 import { Hint } from '@/components/ui/Hint'
+import { isBuilding } from '@/lib/publicCache'
 import { fetchMarketsOverview } from '@/lib/marketsFetch'
 import { MarketsTable } from '@/components/markets/MarketsTable'
 
@@ -15,6 +16,8 @@ export const metadata: Metadata = buildMeta(
 
 export default async function MarketsPage() {
   const overview = await fetchMarketsOverview()
+  // Failing here keeps the last good page up instead of caching an empty one. A build has no earlier page.
+  if (!overview && !isBuilding()) throw new Error('markets overview unavailable')
 
   const jsonLd = overview ? [
     {
