@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og'
 
 export const runtime = 'edge'
-export const alt = 'RupChain — P2P Crypto Marketplace'
+export const alt = 'RupChain — Community Tokens, Gas Fees & USDT'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
@@ -63,7 +63,7 @@ export default function OgImage() {
           {/* Headline */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
             <div style={{ fontSize: 72, fontWeight: 900, color: 'white', textAlign: 'center', lineHeight: 1.1 }}>
-              Buy &amp; Sell Crypto
+              Community Tokens
             </div>
             <div
               style={{
@@ -76,13 +76,13 @@ export default function OgImage() {
                 color: 'transparent',
               }}
             >
-              Peer to Peer
+              &amp; Crypto Gas Fees
             </div>
           </div>
 
           {/* Subtext */}
           <div style={{ fontSize: 24, color: 'rgba(203,213,225,0.9)', textAlign: 'center', maxWidth: 700 }}>
-            Direct P2P trading · Community tokens · Gas top-ups
+            Buy and sell RUBI, SIDRA and more with USDT
           </div>
 
           {/* Feature pills */}

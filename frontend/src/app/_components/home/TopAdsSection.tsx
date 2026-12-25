@@ -280,7 +280,7 @@ function LoadingSkeleton() {
 type MainTab = 'usdt' | 'ctm' | 'gas'
 
 export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | null; topCtm?: CtmTopListing[] | null; topGas?: GasChainSummary[] | null }) {
-  const [activeTab, setActiveTab] = useState<MainTab>('usdt')
+  const [activeTab, setActiveTab] = useState<MainTab>('ctm')
 
   // Seed from the server-rendered props for instant paint, but keep the data in
   // state so we can self-heal: when the Vercel SSR fetch to the backend fails
@@ -324,9 +324,9 @@ export function TopAdsSection({ topAds, topCtm, topGas }: { topAds: TopAds | nul
   // Always expose all three surfaces so the tabs never silently disappear; each
   // tab renders its own empty/CTA state when it has no data.
   const tabs: { key: MainTab; label: string; short: string }[] = [
-    { key: 'usdt', label: 'USDT Marketplace', short: 'USDT' },
     { key: 'ctm', label: 'Community Tokens', short: 'Tokens' },
     { key: 'gas', label: 'Crypto Gas Fees', short: 'Gas' },
+    { key: 'usdt', label: 'USDT Marketplace', short: 'USDT' },
   ]
 
   const viewAllHref = activeTab === 'ctm' ? '/ctm/listings' : activeTab === 'gas' ? '/gas' : '/marketplace'

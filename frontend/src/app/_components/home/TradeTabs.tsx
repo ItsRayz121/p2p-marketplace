@@ -6,6 +6,7 @@
    button words. Names and amounts are an example. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BadgeCheck, Check, RotateCcw, ShieldCheck } from 'lucide-react'
+import { Portrait } from '@/app/(auth)/_components/DemoArt'
 
 const DURATION = 9000
 
@@ -48,7 +49,7 @@ const on = (b: boolean, base: string) => `${base}${b ? ' on' : ''}`
 function RoomTop({ status, tone }: { status: string; tone?: 'teal' | 'warn' }) {
   return (
     <div className="room__top">
-      <span className="room__av" aria-hidden>B</span>
+      <Portrait who="Bilal" size={32} />
       <div className="room__who">
         <p>Bilal.trades</p>
         <p>100 USDT · Rs 29,200</p>
@@ -97,7 +98,7 @@ function SceneProof() {
       <RoomTop status={b >= 6 ? 'Paid' : 'Waiting for payment'} tone={b >= 6 ? 'teal' : undefined} />
       <div className="room__chat">
         <span className="bub bub--sys turn">Trade opened · 100 USDT for Rs 29,200</span>
-        <span className={on(b >= 1, 'bub turn fade-in')}>Send to my JazzCash 0300•••4521, Bilal A.</span>
+        <span className={on(b >= 1, 'bub turn fade-in')}>Send to my<img className="sq" src="/logos/payment/jazzcash.svg" alt="" />JazzCash 0300•••4521, Bilal A.</span>
         <span className={on(b >= 2, 'bub bub--me turn fade-in')}>Sending now</span>
         <div className={on(b >= 3, 'proof fade-in')}>
           <img src="/logos/payment/jazzcash.svg" alt="" />
@@ -121,9 +122,9 @@ function SceneChain() {
     <div className="card room">
       <RoomTop status={b >= 6 ? 'Completed' : b >= 2 ? 'Payment confirmed' : 'Paid'} tone={b >= 2 ? 'teal' : undefined} />
       <div className="room__chat">
-        <span className="bub bub--me turn">Paid Rs 29,200 · proof uploaded</span>
+        <span className="bub bub--me turn"><img className="sq" src="/logos/payment/jazzcash.svg" alt="" />Paid Rs 29,200 · proof uploaded</span>
         <span className={on(b >= 2, 'bub bub--sys turn fade-in')}><Check strokeWidth={2} aria-hidden />Seller confirmed payment received</span>
-        <span className={on(b >= 3, 'bub turn fade-in')}>Sent 100 USDT on BEP20</span>
+        <span className={on(b >= 3, 'bub turn fade-in')}>Sent 100 USDT on<img src="/logos/chain/bsc.svg" alt="" />BEP20</span>
         <div className={on(b >= 3, 'hashrow fade-in')}>
           <span>Tx <code>{hash.shown}{hash.typing && <i className="caret" />}</code></span>
           <span className={b >= 4 ? 'tag tag--teal' : 'tag'}>{b >= 4 ? <><ShieldCheck strokeWidth={1.75} aria-hidden />On-chain verified</> : 'Checking…'}</span>
@@ -146,7 +147,7 @@ function SceneDispute() {
       <RoomTop status={b >= 6 ? 'Dispute in progress' : 'Paid'} tone={b >= 6 ? 'warn' : undefined} />
       {b < 2 ? (
         <div className="room__chat">
-          <span className="bub bub--me turn">Paid Rs 29,200 · proof uploaded</span>
+          <span className="bub bub--me turn"><img className="sq" src="/logos/payment/jazzcash.svg" alt="" />Paid Rs 29,200 · proof uploaded</span>
           <span className="bub bub--me">Still waiting for the USDT</span>
           <div className={`act act--soft${b === 1 ? ' is-down' : ''}`}>Open Dispute</div>
         </div>

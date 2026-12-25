@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { channelsApi, type MyChannel, type DirectoryChannel } from '@/lib/channels'
+import { channelsApi, type MyChannel, type DirectoryChannel, type SuggestedChannel } from '@/lib/channels'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { fmtDateTime } from '@/lib/fmt'
@@ -10,11 +10,16 @@ import { toast } from '@/lib/toast'
 import { CreateChannelModal } from './CreateChannelModal'
 import { Radio, Search, Plus, Users, Lock } from 'lucide-react'
 
-function ChannelRow({ channel, badge }: { channel: MyChannel | DirectoryChannel; badge?: React.ReactNode }) {
+/** Post text on one line, without the **bold**, __underline__ and > quote marks. */
+const plainText = (body: string) => body.replace(/\*\*|__|^>\s?/gm, '').replace(/\s+/g, ' ').trim()
+
+/** `showOwner` names who runs it, so a copied channel name can be told from the real one. */
+function ChannelRow({ channel, badge, showOwner, flat }: { channel: MyChannel | DirectoryChannel; badge?: React.ReactNode; showOwner?: boolean; flat?: boolean }) {
+  const owner = channel.owner.username ? `@${channel.owner.username}` : channel.owner.fullName
   return (
     <Link
       href={`/messages/channels/${channel.id}`}
-      className="flex items-center gap-3 p-3 rounded-lg bg-surface border border-border hover:border-primary/40 transition-colors"
+      className={`flex items-center gap-3 p-3 transition-colors ${flat ? 'hover:bg-surface-alt' : 'rounded-lg bg-surface border border-border hover:border-primary/40'}`}
     >
       <UserAvatar name={channel.name} avatarUrl={channel.avatarUrl} size="md" />
       <div className="min-w-0 flex-1">
@@ -24,7 +29,7 @@ function ChannelRow({ channel, badge }: { channel: MyChannel | DirectoryChannel;
         </div>
         <p className="text-xs text-text-muted truncate mt-0.5 flex items-center gap-1">
           <Users className="w-3 h-3 flex-shrink-0" /> {channel.memberCount.toLocaleString()} member{channel.memberCount === 1 ? '' : 's'}
-          {channel.description ? ` · ${channel.description}` : ''}
+          {showOwner ? (owner ? ` · ${owner}` : '') : channel.description ? ` · ${channel.description}` : ''}
         </p>
       </div>
       {badge}
@@ -41,22 +46,29 @@ function ChannelRow({ channel, badge }: { channel: MyChannel | DirectoryChannel;
 export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMine: () => void }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
-  const [directory, setDirectory] = useState<DirectoryChannel[] | null>(null)
-  const [searching, setSearching] = useState(false)
+  const [results, setResults] = useState<DirectoryChannel[] | null>(null)
+  const [suggested, setSuggested] = useState<SuggestedChannel[]>([])
   const [joining, setJoining] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
 
   useEffect(() => {
-    setSearching(true)
+    // Optional extra: if it fails the tab simply shows the user's own channels.
+    channelsApi.suggested().then(setSuggested).catch(() => {})
+  }, [])
+
+  const q = query.trim()
+  useEffect(() => {
+    setResults(null)
+    if (q.length < 3) return
+    let stale = false
     const id = setTimeout(() => {
-      channelsApi.directory(query.trim())
-        .then(setDirectory)
-        .catch(() => setDirectory([]))
-        .finally(() => setSearching(false))
+      channelsApi.findByName(q)
+        .then((r) => { if (!stale) setResults(r) })
+        .catch(() => { if (!stale) setResults([]) })
     }, 300)
-    return () => clearTimeout(id)
-  }, [query])
+    return () => { stale = true; clearTimeout(id) }
+  }, [q])
 
   async function join(channel: DirectoryChannel) {
     setJoining(channel.id)
@@ -72,7 +84,16 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
   }
 
   const myIds = new Set(mine.map((c) => c.id))
-  const discoverable = (directory ?? []).filter((c) => !myIds.has(c.id))
+  const offers = suggested.filter((c) => !myIds.has(c.id))
+  const joinButton = (c: DirectoryChannel) => (
+    <button
+      onClick={(e) => { e.preventDefault(); void join(c) }}
+      disabled={joining === c.id}
+      className="min-h-9 flex-shrink-0 px-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+    >
+      {joining === c.id ? 'Joining…' : 'Join'}
+    </button>
+  )
 
   return (
     <div>
@@ -106,9 +127,25 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search public channels…"
+              placeholder="Exact channel name"
+              aria-label="Exact channel name"
               className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-primary"
             />
+          </div>
+        )}
+        {showSearch && q.length >= 3 && (
+          <div className="mb-5">
+            {!results ? (
+              <p className="text-xs text-text-muted px-1 py-2">Searching…</p>
+            ) : results.length === 0 ? (
+              <p className="text-xs text-text-muted px-1 py-2">No channel with this exact name</p>
+            ) : (
+              <ul className="space-y-2">
+                {results.map((c) => (
+                  <li key={c.id}><ChannelRow channel={c} showOwner badge={myIds.has(c.id) ? undefined : joinButton(c)} /></li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
       </div>
@@ -131,37 +168,32 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
         </div>
       )}
 
-      <div>
-        <h2 className="text-xs font-semibold text-text-muted mb-2">Discover</h2>
-        {searching && !directory ? (
-          <p className="text-xs text-text-muted px-1 py-2">Loading…</p>
-        ) : discoverable.length === 0 ? (
-          <EmptyState
-            icon={Radio}
-            title={query.trim() ? 'No channels found' : 'No public channels yet'}
-            description={query.trim() ? 'Try a different search.' : 'Be the first to create one.'}
-          />
-        ) : (
+      {offers.length > 0 && (
+        <div>
+          <h2 className="text-xs font-semibold text-text-muted mb-2">Suggested for you</h2>
           <ul className="space-y-2">
-            {discoverable.map((c) => (
-              <li key={c.id}>
-                <ChannelRow
-                  channel={c}
-                  badge={
-                    <button
-                      onClick={(e) => { e.preventDefault(); void join(c) }}
-                      disabled={joining === c.id}
-                      className="text-xs font-semibold text-primary hover:underline flex-shrink-0 disabled:opacity-50"
-                    >
-                      {joining === c.id ? 'Joining…' : 'Join'}
-                    </button>
-                  }
-                />
+            {offers.map((c) => (
+              <li key={c.id} className="overflow-hidden rounded-lg border border-border bg-surface">
+                <ChannelRow channel={c} showOwner flat badge={joinButton(c)} />
+                {c.recentPosts.length > 0 && (
+                  <ul className="space-y-1.5 border-t border-border px-3 py-2.5">
+                    {c.recentPosts.map((p) => (
+                      <li key={p.id} className="flex items-baseline justify-between gap-3 text-xs">
+                        <span className="min-w-0 truncate text-text-secondary">{plainText(p.body)}</span>
+                        <span className="flex-shrink-0 text-[10px] text-text-muted">{new Date(p.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
+
+      {mine.length === 0 && offers.length === 0 && !showSearch && (
+        <EmptyState icon={Radio} title="No channels yet" description="Channels you join or create appear here." />
+      )}
 
       <CreateChannelModal
         isOpen={createOpen}

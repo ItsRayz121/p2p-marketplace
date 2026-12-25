@@ -33,7 +33,19 @@ describe('rateFreshness', () => {
   })
 })
 
+// The calculator opens on community tokens; these tests use the USDT tab.
+const openUsdt = () => fireEvent.click(screen.getByRole('button', { name: /USDT Marketplace/ }))
+
 describe('RateCalculator', () => {
+  it('opens on community tokens, then gas, then USDT', () => {
+    get.mockReturnValue(new Promise(() => {}))
+    render(<RateCalculator />)
+    const tabs = screen.getByRole('group', { name: 'Calculator type' }).querySelectorAll('button')
+    expect([...tabs].map((t) => t.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    expect(tabs[0]).toHaveTextContent('Community Tokens')
+    expect(tabs[2]).toHaveTextContent('USDT Marketplace')
+  })
+
   beforeEach(() => {
     get.mockReset()
     vi.spyOn(Date, 'now').mockReturnValue(NOW)
@@ -43,6 +55,7 @@ describe('RateCalculator', () => {
   it('shows the server timestamp, links labels to inputs and exposes pressed state', async () => {
     get.mockResolvedValue(summary(new Date(NOW - 20_000).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     expect(await screen.findByText(/Rates as of/)).toBeInTheDocument()
     expect(screen.getByText(/just now/)).toBeInTheDocument()
     expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
@@ -58,12 +71,14 @@ describe('RateCalculator', () => {
   it('warns when the snapshot is old instead of implying it is live', async () => {
     get.mockResolvedValue(summary(new Date(NOW - 10 * 60_000).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     expect(await screen.findByText(/may be out of date/)).toBeInTheDocument()
   })
 
   it('does not fabricate a time when the API timestamp is invalid', async () => {
     get.mockResolvedValue(summary('garbage'))
     render(<RateCalculator />)
+    openUsdt()
     expect(await screen.findByText(/Rate time unavailable/)).toBeInTheDocument()
     expect(screen.queryByText(/Rates as of/)).not.toBeInTheDocument()
   })
@@ -71,6 +86,7 @@ describe('RateCalculator', () => {
   it('refresh keeps what the user typed and shows the new snapshot', async () => {
     get.mockResolvedValueOnce(summary(new Date(NOW - 10 * 60_000).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     const input = (await screen.findByLabelText('You enter')) as HTMLInputElement
     fireEvent.change(input, { target: { value: '100' } })
     expect(screen.getByText('PKR 28,400')).toBeInTheDocument()
@@ -85,6 +101,7 @@ describe('RateCalculator', () => {
   it('a failed refresh keeps the last rates, flags them stale and announces the failure', async () => {
     get.mockResolvedValueOnce(summary(new Date(NOW).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     await screen.findByLabelText('You enter')
     get.mockRejectedValueOnce(new Error('offline'))
     await act(async () => {
@@ -101,6 +118,7 @@ describe('RateCalculator', () => {
     get.mockImplementationOnce(() => new Promise((r) => { resolveOld = r }))
     get.mockResolvedValueOnce({ ...summary(new Date(NOW).toISOString()), usdt: { buyRatePkr: 290, sellRatePkr: 300, buyListingCount: 1, sellListingCount: 1 } })
     render(<StrictMode><RateCalculator /></StrictMode>)
+    openUsdt()
     const input = (await screen.findByLabelText('You enter')) as HTMLInputElement
     fireEvent.change(input, { target: { value: '100' } })
     expect(screen.getByText('PKR 30,000')).toBeInTheDocument()
@@ -116,6 +134,7 @@ describe('RateCalculator', () => {
     try {
       get.mockResolvedValue(summary(new Date(NOW - 4 * 60_000).toISOString()))
       render(<RateCalculator />)
+      openUsdt()
       await screen.findByLabelText('You enter')
       expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
       ;(Date.now as unknown as ReturnType<typeof vi.fn>).mockReturnValue(NOW + 2 * 60_000)
@@ -130,12 +149,14 @@ describe('RateCalculator', () => {
   it('treats a far-future timestamp as just now rather than showing a negative age', async () => {
     get.mockResolvedValue(summary(new Date(NOW + 3 * 3_600_000).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     expect(await screen.findByText(/just now/)).toBeInTheDocument()
   })
 
   it('announces a typed estimate once after the user pauses, not on every keystroke', async () => {
     get.mockResolvedValue(summary(new Date(NOW).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     const input = await screen.findByLabelText('You enter')
     const live = () => document.querySelector('p[role=status].sr-only') as HTMLElement
     for (const v of ['1', '15', '150']) fireEvent.change(input, { target: { value: v } })
@@ -147,6 +168,7 @@ describe('RateCalculator', () => {
   it('keeps keyboard focus on Refresh while loading and sends only one request for repeated activation', async () => {
     get.mockResolvedValueOnce(summary(new Date(NOW).toISOString()))
     render(<RateCalculator />)
+    openUsdt()
     await screen.findByLabelText('You enter')
     let resolve!: (v: unknown) => void
     get.mockImplementationOnce(() => new Promise((r) => { resolve = r }))
@@ -165,6 +187,7 @@ describe('RateCalculator', () => {
   it('shows an alert with a working Retry when the first load fails', async () => {
     get.mockRejectedValueOnce(new Error('boom'))
     render(<RateCalculator />)
+    openUsdt()
     expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn.t load live rates/)
     get.mockResolvedValueOnce(summary(new Date(NOW).toISOString()))
     fireEvent.click(screen.getByRole('button', { name: /Retry/ }))

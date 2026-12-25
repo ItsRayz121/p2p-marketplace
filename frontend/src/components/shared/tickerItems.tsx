@@ -11,16 +11,17 @@ function amountText(raw: string, minDigits: number, maxDigits: number): string {
 /** Renders one CTM/USDT trade entry: "1,000 USDT  Ali bought from Sara  5m ago". */
 export function tradeTickerItem(
   t: RecentTrade,
-  opts?: { amountFormat?: 'grouped' | 'fixed2'; collapseAfter24h?: boolean }
+  opts?: { amountFormat?: 'grouped' | 'fixed2' }
 ) {
   const amount = opts?.amountFormat === 'fixed2' ? amountText(t.amount, 2, 2) : amountText(t.amount, 0, 4)
   const buyer = t.buyerFullName || t.buyerUsername || 'A trader'
   const seller = t.sellerFullName || t.sellerUsername || 'a trader'
+  const age = tradeTimeAgo(t.completedAt)
   return (
     <>
       <span className="font-semibold tabular-nums text-text-primary">{amount} {t.coin}</span>
       <span className="text-text-secondary">{buyer} bought from {seller}</span>
-      <span className="tabular-nums text-text-muted">{tradeTimeAgo(t.completedAt, { collapseAfter24h: opts?.collapseAfter24h })}</span>
+      {age && <span className="tabular-nums text-text-muted">{age}</span>}
     </>
   )
 }
@@ -36,12 +37,13 @@ export interface GasTickerPurchase {
 }
 
 /** Renders one gas-fee purchase entry: "0.05 BNB  gas for Ali  5m ago". */
-export function gasTickerItem(p: GasTickerPurchase, opts?: { collapseAfter24h?: boolean }) {
+export function gasTickerItem(p: GasTickerPurchase) {
+  const age = tradeTimeAgo(p.completedAt)
   return (
     <>
       <span className="font-semibold tabular-nums text-text-primary">{amountText(p.amount, 0, 4)} {p.token}</span>
       <span className="text-text-secondary">gas for {p.buyerFullName || p.buyerUsername || 'a trader'}</span>
-      <span className="tabular-nums text-text-muted">{tradeTimeAgo(p.completedAt, { collapseAfter24h: opts?.collapseAfter24h ?? true })}</span>
+      {age && <span className="tabular-nums text-text-muted">{age}</span>}
     </>
   )
 }

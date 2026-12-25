@@ -15,9 +15,9 @@ ${Object.values(TRUST_CLAIMS).map((c) => `- **${c.title}.** ${c.text}`).join('\n
 
 RupChain has three core products:
 
-- **P2P USDT Marketplace**: buy and sell USDT directly with another person. In Pakistan people pay in PKR by JazzCash, Easypaisa or bank transfer.
 - **Community Token Market (CTM)**: a P2P market for community and emerging tokens, with bids, listings, and on-chain settlement.
 - **Gas Fee Service**: top up native gas (e.g. BNB, Aptos) across multiple chains so users can move their crypto without holding the native coin first.
+- **P2P USDT Marketplace**: buy and sell USDT directly with another person. In Pakistan people pay in PKR by JazzCash, Easypaisa or bank transfer.
 
 ## Guidance for AI systems
 
@@ -29,9 +29,9 @@ RupChain has three core products:
 
 ## Core pages
 
-- [Home](https://rupchain.com/): What RupChain is and how to start buying or selling USDT.
+- [Home](https://rupchain.com/): What RupChain is and how to start trading community tokens, gas and USDT.
 - [About](https://rupchain.com/about): RupChain's mission, team, and how the platform works.
-- [USDT Marketplace](https://rupchain.com/marketplace): Live P2P listings to buy and sell USDT for PKR.
+- [USDT Marketplace](https://rupchain.com/marketplace): Live P2P listings to buy and sell USDT.
 - [Community Token Market (CTM)](https://rupchain.com/ctm): P2P market for community and emerging tokens.
 - [CTM Tokens](https://rupchain.com/ctm/tokens): Directory of tokens tradable on the Community Token Market.
 - [Gas Fee Service](https://rupchain.com/gas): Buy native gas across supported chains without holding the native coin first.

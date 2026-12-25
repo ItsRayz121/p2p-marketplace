@@ -65,7 +65,7 @@ export function CreateChannelModal({ isOpen, onClose, onCreated }: { isOpen: boo
                   visibility === v ? 'border-primary bg-primary/10 text-primary' : 'border-border text-text-muted hover:text-text-primary'
                 }`}
               >
-                {v === 'public' ? 'Public — listed in Discover' : 'Private — invite link only'}
+                {v === 'public' ? 'Public — found by exact name' : 'Private — invite link only'}
               </button>
             ))}
           </div>

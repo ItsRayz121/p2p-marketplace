@@ -482,7 +482,10 @@ function MarketplaceStatsStrip({ stats }: { stats: MarketStats }) {
             // completed" check icon in the right mobile column (icons in a column).
             <span className="col-start-2 flex items-center gap-1 text-text-secondary sm:col-auto sm:ml-1">
               <History size={11} className="text-text-secondary flex-shrink-0" />
-              {RATE_SOURCE_LABEL[stats.rateSource]}
+              {stats.rateSource === 'fx_spot'
+                // The bank rate is the last fallback; its free source requires this link where it is shown.
+                ? <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="hover:underline">Rates By Exchange Rate API</a>
+                : RATE_SOURCE_LABEL[stats.rateSource]}
             </span>
           )}
         </>
@@ -697,35 +700,26 @@ export default function MarketplacePage() {
   const hasMore = ads.length < total
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl mx-auto px-4 pt-4 pb-8">
 
       {/* Page header — title on top, full-width Create Listing below on mobile
           (mirrors the CTM market header). Price alerts moved to Settings →
           Notifications. */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-text-primary">USDT Marketplace</h1>
-            {/* Search toggle — find a trusted seller/buyer by name */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search by seller name"
-              aria-expanded={searchOpen}
-              className={`w-11 h-11 sm:w-8 sm:h-8 flex items-center justify-center rounded-lg border transition-colors ${
-                searchOpen || filters.seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              <Search size={16} />
-            </button>
-          </div>
-          <p className="text-text-secondary text-sm">
-            {total} {plural(total, 'listing')} available
-            {/* Clock text only after mount: the page is server-rendered, so a time here would mismatch on hydrate. */}
-            {now !== null && lastOkAt !== null && live.ago && <span> · Checked {live.ago}</span>}
-          </p>
-        </div>
-        <Link href="/create-ad" className="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
+        <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-bold text-text-primary">USDT Marketplace</h1>
+        {/* Search toggle — find a trusted seller/buyer by name */}
+        <button
+          type="button"
+          onClick={() => setSearchOpen((v) => !v)}
+          aria-label="Search by seller name"
+          aria-expanded={searchOpen}
+          className={`w-11 h-11 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
+            searchOpen || filters.seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-secondary hover:text-text-primary'
+          }`}
+        >
+          <Search size={16} />
+        </button>
+        <Link href="/create-ad" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
           <Plus size={16} strokeWidth={2} aria-hidden />Create listing
         </Link>
       </div>

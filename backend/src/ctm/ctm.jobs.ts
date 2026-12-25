@@ -13,8 +13,8 @@ import { ctmStepFromStatus, ctmFlowSteps, type CtmFlowAction } from '../services
 
 /** What each pending action means in a missed-deadline message. */
 const MISSED_ACTION_TEXT: Record<CtmFlowAction, string> = {
-  send_fiat: 'send the PKR payment and upload proof',
-  confirm_fiat: 'confirm the PKR payment was received',
+  send_fiat: 'send the payment and upload proof',
+  confirm_fiat: 'confirm the payment was received',
   start_crypto: 'start sending the tokens',
   prove_crypto: 'submit the token transfer proof',
   confirm_crypto: 'confirm the tokens were received',

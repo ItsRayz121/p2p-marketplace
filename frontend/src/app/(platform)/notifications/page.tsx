@@ -262,7 +262,7 @@ export default function NotificationsPage() {
 
       {/* Push notification opt-in banner */}
       <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3 py-1.5">
-        <p className="flex items-center gap-1 text-xs font-medium text-text-muted">
+        <p className="flex flex-shrink-0 items-center gap-1 whitespace-nowrap text-xs font-medium text-text-muted">
           Device alerts
           <Hint title="Push notifications">Get trade and security alerts on this device even when RupChain is closed.</Hint>
         </p>

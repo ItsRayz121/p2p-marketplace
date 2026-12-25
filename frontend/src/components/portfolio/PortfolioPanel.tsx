@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isNetworkError, portfolioApi, type PortfolioAssetDto } from '@/lib/api'
 import type { PortfolioApiLike } from '@/lib/portfolio/apiTypes'
+import { withUsdtIdentity } from '@/lib/portfolio/usdtIdentity'
 import type { CustomAssetValue } from '@/lib/portfolio/customAsset'
 import { claimCacheOwner, loadSnapshot, saveSnapshot } from '@/lib/portfolio/offline/cache'
 import { useOfflineSync } from '@/lib/portfolio/offline/useOfflineSync'
@@ -131,6 +132,7 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
   const add = async (v: CustomAssetValue) => {
     const created = await apiRef.current.addAsset(v)
     setAssets((prev) => [...prev, created])
+    return created
   }
   // Metadata only: the server updates display fields and nothing else, so no recalculation is needed.
   const edit = async (id: string, v: CustomAssetValue) => {
@@ -210,6 +212,8 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
     await refreshSummary()
   }
 
+  const shownAssets = useMemo(() => assets.map(withUsdtIdentity), [assets])
+
   return (
     <PortfolioTab
       walletSection={walletSection}
@@ -219,7 +223,7 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
           onSync={() => { void sync.syncNow() }} onRetryFailed={() => { void sync.retryFailed() }} onDiscard={(id) => { void sync.discard(id) }}
         />
       ) : undefined}
-      assets={assets}
+      assets={shownAssets}
       summary={summary}
       currency={currency}
       onCurrencyChange={changeCurrency}
@@ -229,8 +233,6 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
       onAddAsset={add}
       onEditAsset={edit}
       loadEvents={(id) => apiRef.current.listEvents(id)}
-      loadEarlier={apiRef.current.archive ? (id) => apiRef.current.listEvents(id, 'archived') : undefined}
-      loadArchive={apiRef.current.archive ? (c) => apiRef.current.archive!(c) : undefined}
       onRecordEvent={record}
       onDeleteEvent={remove}
       onSetPrice={setPrice}

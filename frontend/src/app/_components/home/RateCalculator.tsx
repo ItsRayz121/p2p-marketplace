@@ -463,15 +463,15 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 const TABS: { key: TabKey; label: string; short: string; Icon: typeof ArrowLeftRight }[] = [
-  { key: 'usdt', label: 'USDT Marketplace', short: 'USDT', Icon: ArrowLeftRight },
   { key: 'ctm', label: 'Community Tokens', short: 'Tokens', Icon: Coins },
   { key: 'gas', label: 'Crypto Gas Fees', short: 'Gas', Icon: Fuel },
+  { key: 'usdt', label: 'USDT Marketplace', short: 'USDT', Icon: ArrowLeftRight },
 ]
 
 // ─── Main component ────────────────────────────────────────────────────────────────
 
 export function RateCalculator() {
-  const [tab, setTab] = useState<TabKey>('usdt')
+  const [tab, setTab] = useState<TabKey>('ctm')
   const [data, setData] = useState<MarketRatesSummary | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   // A refresh keeps the current snapshot (and what the user typed) on screen

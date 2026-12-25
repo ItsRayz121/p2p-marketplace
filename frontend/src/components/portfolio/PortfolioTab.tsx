@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
-  ArchiveResponse, BatchReport, BatchSelection, Currency, EventListQuery, EventRevision, EventsPage, ExcludedTradesPage, ImportReport, PerformanceResponse, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioSummaryResponse,
+  BatchReport, BatchSelection, Currency, EventListQuery, EventRevision, EventsPage, ExcludedTradesPage, ImportReport, PerformanceResponse, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioSummaryResponse,
 } from '@/lib/portfolio/types'
 import type { CustomAssetValue } from '@/lib/portfolio/customAsset'
 import type { ExportData } from '@/lib/portfolio/exportFile'
@@ -16,8 +16,7 @@ import { InfoTip } from './InfoTip'
 import { PerformanceSection } from './PerformanceSection'
 import { PortfolioHeadline } from './PortfolioHeadline'
 import { AllocationBar } from './AllocationBar'
-import { ArchiveNote } from './ArchiveNote'
-import { ReviewCenter, buildReview, reviewCount, reviewNotes } from './ReviewCenter'
+import { QuickRecord } from './QuickRecord'
 import { TokenCard } from './TokenCard'
 import { TokenDetail, type StartWith } from './TokenDetail'
 import { TransactionHistory } from './TransactionHistory'
@@ -29,7 +28,6 @@ type View =
   | { name: 'history' }
   | { name: 'edit'; assetId: string }
   | { name: 'excluded' }
-  | { name: 'review' }
 
 interface Props {
   /** Existing custody wallet UI (spendable balance, deposit/withdraw, history). Rendered unchanged. */
@@ -45,13 +43,9 @@ interface Props {
   loading?: boolean
   error?: string | null
   onRetry?: () => void
-  onAddAsset?: (value: CustomAssetValue) => Promise<void> | void
+  onAddAsset?: (value: CustomAssetValue) => Promise<PortfolioAsset | void> | void
   onEditAsset?: (id: string, value: CustomAssetValue) => Promise<void> | void
   loadEvents?: (assetId: string) => Promise<PortfolioEvent[]>
-  /** Earlier history kept from before tracking started (signed-in accounts with a tracking period). */
-  loadEarlier?: (assetId: string) => Promise<PortfolioEvent[]>
-  /** What tracking started from and the earlier results (signed-in accounts with a tracking period). */
-  loadArchive?: (currency: Currency) => Promise<ArchiveResponse>
   onRecordEvent?: (assetId: string, input: PortfolioEventInput) => Promise<void>
   onDeleteEvent?: (assetId: string, eventId: string) => Promise<void>
   onUpdateEvent?: (assetId: string, eventId: string, input: PortfolioEventInput) => Promise<void>
@@ -92,7 +86,7 @@ const noop = async () => {}
  */
 export function PortfolioTab({
   notice, walletSection, assets = [], summary = null, currency = 'PKR', onCurrencyChange, loading = false, error = null, onRetry,
-  onAddAsset, onEditAsset, loadEvents = noEvents, loadEarlier, loadArchive, onRecordEvent = noop, onDeleteEvent = noop, onUpdateEvent, loadHistory, onSetPrice = noop, onArchive, onUnarchive, onDeleteAsset, loadPerformance,
+  onAddAsset, onEditAsset, loadEvents = noEvents, onRecordEvent = noop, onDeleteEvent = noop, onUpdateEvent, loadHistory, onSetPrice = noop, onArchive, onUnarchive, onDeleteAsset, loadPerformance,
   importReport = null, importBusy = false, importError = null, onImportTrades, onDismissImport, loadExport, loadExcluded, onRecordExcluded, onRecordBatch, loadAllEvents,
   onSuggestListing, onWithdrawListing, backupImportApi, onBackupImported, showBackupDownload = true,
 }: Props) {
@@ -104,12 +98,13 @@ export function PortfolioTab({
   const rowRefs = useRef<Record<string, HTMLButtonElement | null>>({})
   const first = useRef(true)
   const [showBackupImport, setShowBackupImport] = useState(false)
+  const [quick, setQuick] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
 
   // Move focus into a view when it opens, and back to where the user came from when it closes.
   useEffect(() => {
     if (first.current) { first.current = false; return }
-    if (view.name === 'token' || view.name === 'excluded' || view.name === 'history' || view.name === 'review') backRef.current?.focus()
+    if (view.name === 'token' || view.name === 'excluded' || view.name === 'history') backRef.current?.focus()
     else if (view.name === 'add' || view.name === 'edit') headingRef.current?.focus()
     else if (lastRowRef.current) rowRefs.current[lastRowRef.current]?.focus()
     else addBtnRef.current?.focus()
@@ -128,20 +123,9 @@ export function PortfolioTab({
   const trackedHeld = summary?.assetsHeld ?? activeAssets.filter((a) => isHeld(a.id)).length
   const heldList = useMemo(() => listed.filter((a) => isHeld(a.id)), [listed, positions]) // eslint-disable-line react-hooks/exhaustive-deps
   const notHeldList = useMemo(() => listed.filter((a) => !isHeld(a.id)), [listed, positions]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The first active token that lacks a price / a recorded cost, so an empty chart can offer a way to fix it.
-  const firstToFix = useMemo(() => {
-    const activeIds = new Set(activeAssets.map((x) => x.id))
-    const first = (ids: string[] | undefined) => ids?.find((id) => activeIds.has(id))
-    return { price: first(summary?.summary.unpricedAssets), cost: first(summary?.summary.unknownBasisAssets) }
-  }, [summary, activeAssets])
   const canReviewTrades = Boolean(loadExcluded && onRecordExcluded)
-  const reviewSections = useMemo(
-    () => (summary ? buildReview(summary, assets, importReport, canReviewTrades) : []),
-    [summary, assets, importReport, canReviewTrades],
-  )
-  const toReview = reviewCount(reviewSections)
-  const reviewInfo = useMemo(() => (summary ? reviewNotes(summary, assets) : []), [summary, assets])
-  const waitingTrades = importReport?.attention.find((a) => a.reason === 'in_progress')?.count ?? 0
+  // RupChain trades that were left out of automatic tracking (one still in progress is not missed).
+  const missedTrades = importReport?.attention.filter((a) => a.reason !== 'in_progress').reduce((n, a) => n + a.count, 0) ?? 0
   // Labels follow the data on screen, not the switch: right after a click the numbers are still in the previous currency until the reply arrives.
   const shown: Currency = summary?.currency ?? currency
   const current = view.name === 'token' || view.name === 'edit' ? assets.find((a) => a.id === view.assetId) : undefined
@@ -169,20 +153,7 @@ export function PortfolioTab({
             onRecordBatch={onRecordBatch}
             currency={shown}
             backRef={backRef}
-            onBack={() => { lastRowRef.current = null; setView({ name: 'review' }) }}
-          />
-        )}
-
-        {view.name === 'review' && (
-          <ReviewCenter
-            sections={reviewSections}
-            notes={reviewInfo}
-            waiting={waitingTrades}
-            tokens={activeAssets.map((a) => ({ id: a.id, name: a.name }))}
-            backRef={backRef}
             onBack={() => { lastRowRef.current = null; setView({ name: 'overview' }) }}
-            onOpenToken={(assetId, action) => { lastRowRef.current = assetId; setView({ name: 'token', assetId, start: action }) }}
-            onReviewTrades={canReviewTrades ? () => setView({ name: 'excluded' }) : undefined}
           />
         )}
 
@@ -225,7 +196,6 @@ export function PortfolioTab({
               onBack={() => setView({ name: 'overview' })}
               onEdit={onEditAsset && !current.linkedToRupChainToken ? () => setView({ name: 'edit', assetId: current.id }) : undefined}
               loadEvents={loadEvents}
-              loadEarlier={summary?.tracking ? loadEarlier : undefined}
               onRecordEvent={onRecordEvent}
               onDeleteEvent={onDeleteEvent}
               onUpdateEvent={onUpdateEvent}
@@ -253,20 +223,14 @@ export function PortfolioTab({
                 <InfoTip text="A tracked estimate from the transactions you record. Separate from your RupChain wallet balance below; the two are never added together." />
               </span>
               <span className="inline-flex flex-wrap items-center gap-2">
-                {summary && (
-                  <button type="button" onClick={() => setView({ name: 'review' })} className="relative inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-text-primary hover:bg-surface-hover">
-                    Review
-                    {toReview > 0 && <span aria-label={`${toReview} to review`} className="rounded-full bg-amber-500 px-1.5 text-[11px] font-bold leading-4 text-white">{toReview}</span>}
-                  </button>
-                )}
                 {loadAllEvents && assets.length > 0 && (
                   <button type="button" onClick={() => setView({ name: 'history' })} className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-text-primary hover:bg-surface-hover whitespace-nowrap">
                     Transactions
                   </button>
                 )}
                 {onAddAsset && (
-                  <button ref={addBtnRef} type="button" onClick={() => setView({ name: 'add' })} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 whitespace-nowrap">
-                    Add asset
+                  <button ref={addBtnRef} type="button" onClick={() => setQuick(true)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 whitespace-nowrap">
+                    + Add record
                   </button>
                 )}
               </span>
@@ -299,8 +263,6 @@ export function PortfolioTab({
                     currency={shown}
                     load={loadPerformance}
                     refreshKey={summary.asOf}
-                    onAddPrice={firstToFix.price ? () => { lastRowRef.current = firstToFix.price!; setView({ name: 'token', assetId: firstToFix.price!, start: 'price' }) } : undefined}
-                    onFixCost={firstToFix.cost ? () => { lastRowRef.current = firstToFix.cost!; setView({ name: 'token', assetId: firstToFix.cost!, start: 'history' }) } : undefined}
                   />
                 )}
                 <AllocationBar positions={summary.summary.positions} assets={activeAssets} currency={shown} />
@@ -321,7 +283,7 @@ export function PortfolioTab({
               </div>
             ) : assets.length === 0 ? (
               <div className="bg-surface shadow-card rounded-xl border border-border p-5 text-sm text-text-muted">
-                No tracked tokens yet.
+                No records yet. Add what you bought or sold anywhere, and your profit or loss is worked out here.
               </div>
             ) : listed.length === 0 ? (
               <div className="bg-surface shadow-card rounded-xl border border-border p-5 text-sm text-text-muted">
@@ -347,8 +309,7 @@ export function PortfolioTab({
                 )}
                 {notHeldList.length > 0 && (
                   <div className={heldList.length > 0 ? 'mt-5' : ''}>
-                    <h3 className="text-sm font-semibold text-text-primary">Not currently held</h3>
-                    <p className="mb-2 text-xs text-text-muted">Your records show no units of these. They are not counted in Assets Held or in the portfolio value.</p>
+                    <h3 className="mb-2 text-sm font-semibold text-text-primary">Not currently held</h3>
                     <ul className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5">
                       {notHeldList.map((a) => (
                         <TokenCard
@@ -367,8 +328,11 @@ export function PortfolioTab({
                 )}
               </>
             )}
-            {!loading && !error && summary?.tracking && loadArchive && (
-              <ArchiveNote currency={shown} load={loadArchive} onOpenHistory={loadAllEvents ? () => setView({ name: 'history' }) : undefined} />
+            {!loading && !error && onAddAsset && (
+              <button type="button" onClick={() => setView({ name: 'add' })} className="mt-3 block text-xs font-medium text-primary hover:underline">Add custom token</button>
+            )}
+            {!loading && !error && canReviewTrades && missedTrades > 0 && (
+              <button type="button" onClick={() => setView({ name: 'excluded' })} className="mt-3 block text-xs font-medium text-primary hover:underline">Add missed RupChain trades</button>
             )}
             {!loading && !error && loadExport && assets.length > 0 && (
               <div className="mt-3"><ExportMenu load={loadExport} includeBackup={showBackupDownload} /></div>
@@ -393,6 +357,19 @@ export function PortfolioTab({
           </>
         )}
       </section>
+
+      {onAddAsset && quick && (
+        <QuickRecord
+          assets={activeAssets}
+          archived={archivedAssets}
+          positions={positions}
+          currency={shown}
+          usdtPkr={summary?.fx.usdtPkr ?? null}
+          onAddAsset={onAddAsset}
+          onRecordEvent={onRecordEvent}
+          onClose={() => setQuick(false)}
+        />
+      )}
 
       {walletSection}
     </div>

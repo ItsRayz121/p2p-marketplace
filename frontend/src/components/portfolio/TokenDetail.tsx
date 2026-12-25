@@ -16,7 +16,7 @@ import { EventForm } from './EventForm'
 import { InfoTip } from './InfoTip'
 import { ListingInterestBlock } from './ListingInterestBlock'
 import { TokenMonogram } from './TokenMonogram'
-import { ResponsiveTable, useView } from '@/components/ui/ResponsiveTable'
+import { useView } from '@/components/ui/ResponsiveTable'
 
 export type StartWith = 'price' | 'buy' | 'sell' | 'opening' | 'history'
 
@@ -36,8 +36,6 @@ export interface TokenDetailProps {
   onBack: () => void
   onEdit?: () => void
   loadEvents: (assetId: string) => Promise<PortfolioEvent[]>
-  /** Signed-in only, when tracking has started: the earlier history kept from before it (read-only). */
-  loadEarlier?: (assetId: string) => Promise<PortfolioEvent[]>
   onRecordEvent: (assetId: string, input: PortfolioEventInput) => Promise<void>
   onDeleteEvent: (assetId: string, eventId: string) => Promise<void>
   /** Correct one of your own manual entries (signed-in and local trackers). */
@@ -64,7 +62,7 @@ type Mode =
 const TYPE_LABEL: Record<PortfolioEventType, string> = { BUY: 'Buy', SELL: 'Sell', OPENING: 'Previous holding' }
 /** What an entry is called in the table: the opening holdings tracking started with get their own name. */
 const typeName = (ev: PortfolioEvent) => (ev.source === 'baseline' ? 'Opening holdings' : TYPE_LABEL[ev.type])
-const originName = (ev: PortfolioEvent) => (ev.source === 'baseline' ? 'when tracking started' : ev.source !== 'manual' ? 'RupChain trade' : 'manual')
+const originName = (ev: PortfolioEvent) => (ev.source !== 'manual' ? 'RupChain trade' : 'manual')
 
 /** One line describing an earlier version of an entry. */
 function describeBefore(b: EventRevision['before']): string {
@@ -169,62 +167,9 @@ function PriceForm({ assetName, defaultCurrency, onSubmit, onCancel }: { assetNa
 }
 
 /** Newest entry first for display. The list itself stays oldest-first because the oversold checks depend on that order. */
-/**
- * Entries from before tracking started. They are kept for the record, read-only, and are not part of the current
- * numbers (the opening holdings line in the history above carries them forward). Loaded only when opened.
- */
-function EarlierHistory({ assetId, assetName, load }: { assetId: string; assetName: string; load: (assetId: string) => Promise<PortfolioEvent[]> }) {
-  const [open, setOpen] = useState(false)
-  const [rows, setRows] = useState<PortfolioEvent[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
-    if (!open || rows !== null) return
-    let live = true
-    load(assetId).then((r) => { if (live) setRows(r) }).catch((e) => { if (live) setError(e instanceof Error ? e.message : 'Could not load the earlier history.') })
-    return () => { live = false }
-  }, [open, rows, load, assetId])
-  return (
-    <section aria-labelledby={`earlier-heading-${assetId}`}>
-      <button
-        type="button" id={`earlier-heading-${assetId}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="text-sm font-medium text-primary hover:underline"
-      >
-        {open ? 'Hide earlier history' : 'Show earlier history (before tracking started)'}
-      </button>
-      {open && (
-        <div className="mt-2 space-y-2">
-          <p className="text-xs text-text-muted">Kept for the record. These entries are read-only and are not part of your current numbers; what you held when tracking started is carried forward by the opening holdings line above.</p>
-          {error ? <p role="alert" className="text-sm text-danger">{error}</p>
-            : rows === null ? <p role="status" className="text-sm text-text-muted">Loading…</p>
-            : rows.length === 0 ? <p className="text-sm text-text-muted">No earlier entries.</p>
-            : (
-              <ResponsiveTable
-                className="rounded-xl border border-border bg-surface shadow-card max-md:border-0 max-md:bg-transparent max-md:shadow-none"
-                caption={`Earlier entries for ${assetName}`}
-                rows={[...rows].reverse()}
-                rowKey={(ev) => ev.id}
-                columns={[
-                  { key: 'date', header: 'Date', className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{new Date(ev.occurredAt).toLocaleString()}</span> },
-                  { key: 'type', header: 'Type', primary: true, className: 'whitespace-nowrap', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{TYPE_LABEL[ev.type]} <span className="text-xs text-text-muted">· {originName(ev)}</span></span> },
-                  { key: 'qty', header: 'Quantity', align: 'right', cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{formatQuantity(ev.quantity)}</span> },
-                  {
-                    key: 'amount', header: 'Amount', align: 'right',
-                    cell: (ev) => <span className={ev.voided ? 'text-text-muted' : ''}>{ev.type === 'OPENING' ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded') : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}</span>,
-                  },
-                ]}
-              />
-            )}
-        </div>
-      )}
-    </section>
-  )
-}
-
 function newestFirst(events: PortfolioEvent[]): PortfolioEvent[] {
   return [...events].sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) || (a.id < b.id ? -1 : 1))
 }
-
-interface Issue { key: string; text: string; action?: { label: string; run: () => void } }
 
 export function TokenDetail(p: TokenDetailProps) {
   const { asset, position, price, currency } = p
@@ -246,7 +191,6 @@ export function TokenDetail(p: TokenDetailProps) {
   const [actionError, setActionError] = useState<string | null>(null)
   const [assetError, setAssetError] = useState<string | null>(null)
   const [infoOpen, setInfoOpen] = useState(false)
-  const [reviewOpen, setReviewOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
@@ -273,29 +217,7 @@ export function TokenDetail(p: TokenDetailProps) {
     return Number.isFinite(first) ? new Date(first - 60_000) : undefined
   }, [events])
 
-  // What needs the user's attention, each with the exact step that fixes it.
   const age = price && price.price !== null ? priceAge(price.observedAt) : null
-  const issues: Issue[] = []
-  if (position) {
-    if (!archived && !price) issues.push({ key: 'price', text: 'No current price, so the value is unknown.', action: { label: 'Add price', run: () => setMode({ name: 'price' }) } })
-    else if (!archived && price && price.price === null) issues.push({ key: 'price-fx', text: `The price was entered in ${price.quote} and no USDT/PKR rate is available to convert it.` })
-    else if (!archived && age?.stale) issues.push({ key: 'stale', text: `The price was recorded ${age.label} and may be out of date.`, action: { label: 'Update price', run: () => setMode({ name: 'price' }) } })
-    if (position.unresolvedSales.length > 0) {
-      issues.push({
-        key: 'oversold',
-        text: `You sold more than your history shows (${position.unresolvedSales.map((u) => formatQuantity(u.quantity)).join(', ')} units), so no profit is counted for the excess.`,
-        action: archived ? undefined : { label: 'Add previous holdings', run: () => setMode({ name: 'record', type: 'OPENING' }) },
-      })
-    } else if (!position.basisComplete || !position.realizedComplete) {
-      issues.push({
-        key: 'cost',
-        text: p.fxUnavailable
-          ? `Some entries have no recorded USDT/PKR rate, so their cost is unknown in ${currency}. Switch the currency to see their profit.`
-          : 'Some units have no recorded cost, so profit is not complete.',
-        action: archived || p.fxUnavailable ? undefined : { label: 'Fix history', run: () => rootRef.current?.querySelector('#history-heading')?.scrollIntoView?.({ block: 'start' }) },
-      })
-    }
-  }
 
   const archive = async () => {
     setAssetError(null); setBusy(true)
@@ -325,7 +247,7 @@ export function TokenDetail(p: TokenDetailProps) {
   // One renderer per cell, shared by the table (tablets and up) and the phone cards.
   const typeCell = (ev: PortfolioEvent) => (
     <>
-      {typeName(ev)} <span className="text-xs text-text-muted no-underline">· {originName(ev)}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
+      {typeName(ev)} <span className="text-xs text-text-muted no-underline">{ev.source === 'baseline' ? '' : `· ${originName(ev)}`}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
       {ev.voided && (
         <span className="block text-xs text-amber-800 no-underline" style={{ textDecoration: 'none' }}>
           Not counted: {VOID_TEXT[ev.voidReason ?? ''] ?? 'it no longer qualifies'}
@@ -500,40 +422,18 @@ export function TokenDetail(p: TokenDetailProps) {
             <Tile label="Quantity" value={formatQuantity(position.quantity)} />
             <Tile
               label={`Profit / loss (${currency})`}
-              value={position.unrealized === null ? <span className="font-medium text-text-muted">Not known</span> : formatSigned(position.unrealized)}
+              value={position.unrealized === null ? <span className="font-medium text-text-muted">—</span> : formatSigned(position.unrealized)}
               tone={position.unrealized === null ? undefined : /^-/.test(position.unrealized) && /[1-9]/.test(position.unrealized) ? 'bad' : 'good'}
             />
           </dl>
-          {issues.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-              <button
-                type="button" aria-expanded={reviewOpen} onClick={() => setReviewOpen((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-400"
-              >
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                Needs review{issues.length > 1 ? ` · ${issues.length}` : ''}
-              </button>
-          </div>
-          )}
-          {reviewOpen && issues.length > 0 && (
-            <ul className="space-y-2 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-3">
-              {issues.map((i) => (
-                <li key={i.key} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-text-secondary">
-                  <span className="min-w-0 flex-1">{i.text}</span>
-                  {i.action && <button type="button" onClick={() => { setReviewOpen(false); i.action!.run() }} className="flex-shrink-0 font-semibold text-primary hover:underline">{i.action.label}</button>}
-                </li>
-              ))}
-            </ul>
-          )}
           <details className="group rounded-2xl border border-border bg-surface px-4 py-2.5">
             <summary className="cursor-pointer select-none text-xs font-medium text-primary">Accounting details</summary>
             <dl className="mt-3 grid grid-cols-2 gap-4">
               <Detail
                 label="Average cost"
-                value={(() => { const avg = averageCost(position); return avg === null ? 'Not known yet' : `${currency} ${avg}` })()}
-                note={position.basisComplete ? undefined : 'Some units have no recorded cost'}
+                value={(() => { const avg = averageCost(position); return avg === null ? '—' : `${currency} ${avg}` })()}
               />
-              <Detail label={`Remaining cost (${currency})`} value={position.basisComplete ? formatDecimal(position.knownRemainingBasis) : 'Not known yet'} note={position.basisComplete ? 'FIFO' : undefined} />
+              <Detail label={`Remaining cost (${currency})`} value={position.basisComplete ? formatDecimal(position.knownRemainingBasis) : '—'} />
               <Detail
                 label={`Current price (${currency})`}
                 value={price && price.price !== null ? formatDecimal(price.price, 8).replace(/\.?0+$/, '') : 'No price'}
@@ -547,8 +447,7 @@ export function TokenDetail(p: TokenDetailProps) {
               />
               <Detail
                 label="Profit from sales"
-                value={!position.realizedComplete && /^-?0+(\.0+)?$/.test(position.realizedKnown) ? 'Not known yet' : `${currency} ${formatSigned(position.realizedKnown)}`}
-                note={position.realizedComplete ? undefined : 'Leaves out sales whose cost is not recorded'}
+                value={!position.realizedComplete && /^-?0+(\.0+)?$/.test(position.realizedKnown) ? '—' : `${currency} ${formatSigned(position.realizedKnown)}`}
               />
             </dl>
           </details>
@@ -564,14 +463,14 @@ export function TokenDetail(p: TokenDetailProps) {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <button type="button" data-trigger="record" onClick={() => setMode({ name: 'record', type: 'BUY' })} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">Record Transaction</button>
+          <button type="button" data-trigger="record" onClick={() => setMode({ name: 'record', type: 'BUY' })} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90">+ Add record</button>
           <button type="button" data-trigger="price" onClick={() => setMode({ name: 'price' })} className="rounded-lg border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text-primary hover:bg-surface-hover">Update price</button>
         </div>
       )}
 
       <Modal
         isOpen={mode.name === 'record'} onClose={closeModal} size="md"
-        title={mode.name === 'record' && mode.type === 'OPENING' ? 'Add previous holdings' : 'Record transaction'}
+        title={mode.name === 'record' && mode.type === 'OPENING' ? 'Add previous holdings' : 'Add record'}
       >
         {mode.name === 'record' && (
           <EventForm
@@ -720,8 +619,6 @@ export function TokenDetail(p: TokenDetailProps) {
         )}
         {hasRecords && <p className="sr-only">A token with records can be archived but not deleted, so your history is never lost.</p>}
       </section>
-
-      {p.loadEarlier && <EarlierHistory assetId={asset.id} assetName={asset.name} load={p.loadEarlier} />}
     </div>
   )
 }

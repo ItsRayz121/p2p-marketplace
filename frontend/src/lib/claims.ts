@@ -43,8 +43,8 @@ export const TRUST_CLAIMS = {
 
 /** One-line summary for meta descriptions and social cards. */
 export const SITE_DESCRIPTION =
-  'Trade USDT and community tokens directly with KYC-verified traders. Pay in USDT from any country, or in PKR in Pakistan. RupChain never holds your money.'
+  'Buy and sell community tokens like RUBI and SIDRA with USDT, and top up crypto gas fees. KYC-verified traders. RupChain never holds your money.'
 
 /** Shorter variant where the full one is too long (Twitter card, OG). */
 export const SITE_DESCRIPTION_SHORT =
-  'P2P crypto marketplace. Trade USDT directly with KYC-verified traders. RupChain never holds your money.'
+  'Buy and sell community tokens with USDT and top up crypto gas fees. RupChain never holds your money.'

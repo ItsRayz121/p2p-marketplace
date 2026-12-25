@@ -32,6 +32,7 @@ import { HomeActivityFeed } from './_components/home/HomeActivityFeed'
 import { FaqAccordion } from './_components/home/FaqAccordion'
 import { TradeSatellite } from './_components/home/TradeSatellite'
 import { TradeTabs } from './_components/home/TradeTabs'
+import { Portrait } from './(auth)/_components/DemoArt'
 import { Reveal } from './_components/home/Reveal'
 import { RiseTitle } from './_components/home/RiseTitle'
 import './_components/home/home.css'
@@ -188,10 +189,17 @@ const PROTECTIONS: { Icon: LucideIcon; title: string; text: string }[] = [
 ]
 
 const PRODUCTS: { href: string; Icon: LucideIcon; name: string; title: string; text: string; action: string }[] = [
-  { href: '/marketplace', Icon: ArrowLeftRight, name: 'USDT marketplace', title: 'Buy and sell USDT with local payment methods', text: 'Offers from verified traders, paid with JazzCash, Easypaisa or bank transfer.', action: 'Browse offers' },
-  { href: '/ctm', Icon: Coins, name: 'Community tokens', title: 'Trade community tokens with other holders', text: 'Trade community tokens like BKR, SIDRA and more.', action: 'See tokens' },
-  { href: '/gas', Icon: Fuel, name: 'Gas top-ups', title: 'Gas on any chain, when your wallet runs dry', text: 'Top up the gas you need to move your tokens, on the chain you use.', action: 'Top up gas' },
+  { href: '/ctm', Icon: Coins, name: 'Community tokens', title: 'Buy and sell community tokens with USDT', text: 'RUBI, SIDRA and more, traded directly with other holders.', action: 'See tokens' },
+  { href: '/gas', Icon: Fuel, name: 'Crypto gas fees', title: 'Gas on any chain, when your wallet runs dry', text: 'Top up the gas you need to move your tokens, on the chain you use.', action: 'Top up gas' },
+  { href: '/marketplace', Icon: ArrowLeftRight, name: 'USDT marketplace', title: 'Buy and sell USDT at the rate you see', text: 'Offers from verified traders, with local payment methods.', action: 'Browse offers' },
   { href: '/fees', Icon: FileText, name: 'Fee schedule', title: 'No platform fee on P2P trades', text: 'The fees for every kind of transaction, in one place.', action: 'See all fees' },
+]
+
+const PAY_WITH = [
+  { name: 'USDT', src: '/logos/token/usdt.svg' },
+  { name: 'JazzCash', src: '/logos/payment/jazzcash.svg' },
+  { name: 'Easypaisa', src: '/logos/payment/easypaisa.svg' },
+  { name: 'Bank', src: '/logos/bank/_generic.svg' },
 ]
 
 const CHAT_RISKS = [
@@ -289,11 +297,11 @@ export default async function HomePage() {
           <div className="hero-grid">
             <div className="hero-text max-w-xl">
               <h1 {...rise(0)}>
-                Buy and sell USDT with JazzCash, Easypaisa or bank&nbsp;transfer
+                Buy and sell RUBI, SIDRA and other community tokens with&nbsp;USDT
               </h1>
               <p {...rise(1)} className="mt-5 text-lg leading-relaxed text-white/75 [text-wrap:pretty]">
-                Trade directly with identity-verified people at the rates they post.
-                RupChain never holds your money, and real people handle&nbsp;disputes.
+                Out of gas? Top up crypto gas fees on the chain you use. Trade directly with
+                identity-verified people. RupChain never holds your&nbsp;money.
               </p>
               <div {...rise(2)} className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link
@@ -304,12 +312,27 @@ export default async function HomePage() {
                   Create free account
                 </Link>
                 <Link
-                  href="/marketplace"
+                  href="/ctm"
                   className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/20 px-6 text-base font-medium text-white transition-colors duration-150 hover:border-white/40 hover:bg-white/5 focus-visible:outline-white"
                 >
-                  Browse offers
+                  Browse tokens
+                </Link>
+                <Link
+                  href="/gas"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-white/20 px-6 text-base font-medium text-white transition-colors duration-150 hover:border-white/40 hover:bg-white/5 focus-visible:outline-white"
+                >
+                  Top up gas
                 </Link>
               </div>
+              <ul {...rise(3)} aria-label="Ways to pay" className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-white/70">
+                {PAY_WITH.map(({ name, src }) => (
+                  <li key={name} className="inline-flex items-center gap-1.5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" width={20} height={20} className="h-5 w-5 rounded" />
+                    {name}
+                  </li>
+                ))}
+              </ul>
             </div>
 
             {/* Market calculator — client island, lit from its top edge (ref-566 #2) */}
@@ -390,7 +413,7 @@ export default async function HomePage() {
               <div className="colonne colonne-nous apparait depuis-droite" data-delai="240">
                 <Phone dark label="A RupChain trade room: the seller is KYC verified, the payment proof is in the chat, the seller confirms the payment, the USDT transfer is verified on chain, and the trade is completed.">
                   <div className="troom">
-                    <div className="troom__bar"><span className="g">B</span><div><p>Bilal.trades</p><p>KYC Verified</p></div></div>
+                    <div className="troom__bar"><Portrait who="Bilal" size={28} /><div><p>Bilal.trades</p><p>KYC Verified</p></div></div>
                     <div className="troom__steps"><span /><span /><span /><span /></div>
                     <div className="troom__labels"><span>Paid</span><span>Confirmed</span><span>On chain</span><span>Completed</span></div>
                     <div className="troom__body">
@@ -420,8 +443,8 @@ export default async function HomePage() {
             <RiseTitle text="What is RupChain?" />
             <div>
               <p className="text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
-                RupChain is a peer-to-peer crypto marketplace. Buy and sell USDT and community tokens with
-                local payment methods or crypto, and top up blockchain gas fees on any chain. Sign up free with
+                RupChain is a peer-to-peer crypto marketplace. Buy and sell community tokens and USDT,
+                and top up crypto gas fees on any chain, from any country. Sign up free with
                 email, Google or Telegram and trade directly with other&nbsp;users.
               </p>
               <p className="mt-4 text-base leading-relaxed text-text-secondary sm:text-lg [text-wrap:pretty]">
@@ -478,7 +501,7 @@ export default async function HomePage() {
             <p className="lead">Sign up with email, Google or Telegram. There is nothing to deposit.</p>
             <div className="cta__act">
               <Link href="/register" className="btn btn--primary">Create free account<ArrowUpRight strokeWidth={2} aria-hidden /></Link>
-              <Link href="/marketplace" className="btn btn--secondary">Browse offers</Link>
+              <Link href="/ctm" className="btn btn--secondary">Browse tokens</Link>
             </div>
           </div>
         </div>

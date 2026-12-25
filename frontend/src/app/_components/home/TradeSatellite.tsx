@@ -6,17 +6,21 @@
    teal). The words are the trade room's own (app/(platform)/trade/[id]). The
    values are an example and the card says so. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowRight, BadgeCheck, Check, RotateCcw } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Check, Pause, Play } from 'lucide-react'
+import { Portrait } from '@/app/(auth)/_components/DemoArt'
 
 const NAMES = ['Paid', 'Confirmed', 'On chain', 'Completed']
 const LINES = [
   <>Waiting for your payment · <b>Rs 29,200</b></>,
   <><img src="/logos/payment/jazzcash.svg" alt="" /> <span><b>You paid Rs 29,200</b> by JazzCash · proof shared</span></>,
-  <><span><b>Bilal.trades</b> sent 100 USDT · BEP20</span></>,
+  <><span><b>Bilal.trades</b> sent 100 USDT</span> <img src="/logos/chain/bsc.svg" alt="" className="round" /> <span>BEP20</span></>,
   <><span><b>Completed</b> · 100 USDT in your wallet</span></>,
 ]
 const THUMB = 48
 const INSET = 3
+
+/** How long the finished trade stays before the example starts over. */
+const REST_MS = 5000
 
 type Slide = 'idle' | 'busy' | 'done'
 
@@ -71,6 +75,11 @@ export function TradeSatellite() {
   const touched = useRef(false)
   const barL = useRef(0)
   const reduced = useRef(false)
+  const [paused, setPaused] = useState(false)
+  const [looped, setLooped] = useState(false)
+  const pausedRef = useRef(false)
+  const visible = useRef(false)
+  const waiting = useRef(true) // a run is due as soon as the card is on screen
 
   const later = (ms: number, fn: () => void) => { const id = window.setTimeout(() => { timers.current.delete(id); fn() }, ms); timers.current.add(id) }
   const clearAll = () => { timers.current.forEach(clearTimeout); timers.current.clear(); stops.current.forEach((s) => s()); stops.current.clear() }
@@ -126,6 +135,22 @@ export function TradeSatellite() {
     later(200 * d, () => { goPhase(2); showLine(2) })
     later(1000 * d, () => goPhase(3))
     later(2000 * d, () => { goPhase(4); showLine(3) })
+    if (d) later(2000 + REST_MS, again)
+  }
+
+  // The example keeps playing for as long as the visitor can see it, and rests when they cannot.
+  const again = () => {
+    if (pausedRef.current) return
+    if (!visible.current || document.hidden) { waiting.current = true; return }
+    waiting.current = false
+    setLooped(true)
+    play()
+  }
+  const toggle = () => {
+    const next = !pausedRef.current
+    pausedRef.current = next; setPaused(next)
+    waiting.current = false // a run that is due must not restart one the visitor started
+    if (next) clearAll(); else play()
   }
 
   const play = useCallback(() => {
@@ -146,7 +171,7 @@ export function TradeSatellite() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paint])
 
-  // Reduced motion: the trade is shown at rest, completed. Otherwise it plays once when seen.
+  // Reduced motion: the trade is shown at rest, completed. Otherwise it plays while seen, over and over.
   useEffect(() => {
     reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduced.current) {
@@ -157,11 +182,17 @@ export function TradeSatellite() {
     }
     const el = root.current
     if (!el) return
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); play() } }, { threshold: 0.4 })
+    const resume = () => {
+      if (!visible.current || document.hidden || !waiting.current || pausedRef.current) return
+      waiting.current = false
+      play()
+    }
+    const io = new IntersectionObserver((es) => { visible.current = es[es.length - 1]!.isIntersecting; resume() }, { threshold: 0.4 })
     io.observe(el)
+    document.addEventListener('visibilitychange', resume)
     const onResize = () => { if (slideRef.current !== 'idle') { xRef.current = travel(); paint() } }
     window.addEventListener('resize', onResize)
-    return () => { io.disconnect(); window.removeEventListener('resize', onResize); clearAll() }
+    return () => { io.disconnect(); document.removeEventListener('visibilitychange', resume); window.removeEventListener('resize', onResize); clearAll() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -190,6 +221,7 @@ export function TradeSatellite() {
   }
   const onUp = () => {
     const d = drag.current; drag.current = null; if (!d) return
+    later(REST_MS, () => { if (slideRef.current === 'idle' && !drag.current) again() }) // let go halfway: carry on by itself
     const end = travel(), x = xRef.current
     if (!d.moved) {
       // a tap shows the direction: a 28 px nudge, then home
@@ -212,13 +244,13 @@ export function TradeSatellite() {
   return (
     <figure ref={root} className="sat" aria-label="An example trade on RupChain, step by step">
       <div className="sat__head">
-        <span className="sat__av" aria-hidden>B</span>
+        <Portrait who="Bilal" size={32} />
         <div className="sat__who">
           <p>Bilal.trades <span className="pill"><BadgeCheck strokeWidth={1.75} aria-hidden />KYC Verified</span></p>
           <p>Example · 100 USDT at Rs 292.00</p>
         </div>
-        <button type="button" className="replay" onClick={play} hidden={phase < 4 || reduced.current} aria-label="Replay the example trade">
-          <RotateCcw strokeWidth={1.75} aria-hidden />Replay
+        <button type="button" className="replay" onClick={toggle} hidden={reduced.current} aria-label={paused ? 'Play the example trade' : 'Pause the example trade'}>
+          {paused ? <><Play strokeWidth={1.75} aria-hidden /><span className="max-sm:hidden">Play</span></> : <><Pause strokeWidth={1.75} aria-hidden /><span className="max-sm:hidden">Pause</span></>}
         </button>
       </div>
 
@@ -250,7 +282,7 @@ export function TradeSatellite() {
         </div>
       </div>
 
-      <div className="sat__line" aria-live="polite">
+      <div className="sat__line" aria-live={looped ? 'off' : 'polite'}>
         {prevLine !== null && prevLine !== line && <p key={`o${prevLine}`} className="out" aria-hidden>{LINES[prevLine]}</p>}
         <LineIn key={line}>{LINES[line]}</LineIn>
       </div>

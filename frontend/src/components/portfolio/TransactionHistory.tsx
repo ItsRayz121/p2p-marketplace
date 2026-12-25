@@ -135,14 +135,11 @@ export function TransactionHistory({
                   </>
                 ),
               },
-              {
+              // Only shown when something on the page is not counted.
+              ...(page.items.some((e) => e.voided) ? [{
                 key: 'status', header: 'Status', className: 'text-xs',
-                cell: (e) => e.voided
-                  ? <span className="text-amber-800">Not counted: {VOID_TEXT[e.voidReason ?? ''] ?? 'it no longer qualifies'}</span>
-                  : e.archived
-                    ? <span className="text-text-secondary" title="From before tracking started. Kept for the record; what you held then is carried forward as your opening holdings.">Earlier history</span>
-                    : <span className="text-text-secondary">Counted</span>,
-              },
+                cell: (e: (typeof page.items)[number]) => (e.voided ? <span className="text-amber-800">Not counted: {VOID_TEXT[e.voidReason ?? ''] ?? 'it no longer qualifies'}</span> : null),
+              }] : []),
             ]}
           />
           <Pager offset={offset} pageSize={HISTORY_PAGE_SIZE} total={page.total} onChange={setOffset} />

@@ -35,6 +35,10 @@ export interface DirectoryChannel extends ChannelCard {
   isMember: boolean
 }
 
+export interface SuggestedChannel extends DirectoryChannel {
+  recentPosts: { id: string; body: string; createdAt: string }[]
+}
+
 export interface ChannelDetail extends ChannelCard {
   myRole: 'owner' | 'subscriber' | null
   isMember: boolean
@@ -67,7 +71,10 @@ export interface ChannelMember {
 
 export const channelsApi = {
   listMine: () => apiRequest<MyChannel[]>('/channels'),
-  directory: (q: string) => apiRequest<DirectoryChannel[]>(`/channels/directory${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  /** Exact channel name or link name only; there is no browsing. */
+  findByName: (q: string) => apiRequest<DirectoryChannel[]>(`/channels/directory?q=${encodeURIComponent(q)}`),
+  /** Channels of people the user trades with, or the platform owner's if there are none. */
+  suggested: () => apiRequest<SuggestedChannel[]>('/channels/suggested'),
   create: (input: { name: string; description?: string; visibility: 'public' | 'private' }) =>
     apiRequest<{ id: string; slug: string }>('/channels', { method: 'POST', body: JSON.stringify(input) }),
   get: (idOrSlug: string) => apiRequest<ChannelDetail>(`/channels/${idOrSlug}`),

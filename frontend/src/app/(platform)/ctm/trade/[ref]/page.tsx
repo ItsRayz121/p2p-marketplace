@@ -535,7 +535,11 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
   const doAction = async (fn: () => Promise<unknown>) => {
     setError(''); setActionLoading(true)
     try { await fn(); await fetchTrade() }
-    catch (e: unknown) { setError((e as Error).message ?? 'Action failed') }
+    catch (e: unknown) {
+      setError((e as Error).message ?? 'Action failed')
+      // The page may be behind the trade (the step already went through): show where it really is.
+      await Promise.resolve(fetchTrade()).catch(() => {})
+    }
     finally { setActionLoading(false) }
   }
 
@@ -680,9 +684,10 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
       return (
         <div className="bg-surface rounded-xl p-3 space-y-1.5 text-sm">
           <Row label="Pay in" value="USDT" icon={<EntityLogo type="token" slug="USDT" size="xs" />} />
-          {method && <Row label="Method" value={`USDT ${method}`} icon={methodLogo(method)} />}
+          {method && <Row label="Method" value={method === 'Other' ? 'Other exchange' : `USDT ${method}`} icon={methodLogo(method)} />}
           <Row label="Amount" value={usdtAmountLabel} copyable />
-          {address && <Row label={isWallet ? 'Send to address' : 'Send to UID / account'} value={address} mono breakAll copyable />}
+          {address && <Row label={isBuyerView ? (isWallet ? 'Seller’s address' : 'Seller’s UID') : (isWallet ? 'Your address' : 'Your UID')} value={address} mono breakAll copyable />}
+          {method === 'Other' && isBuyerView && <p className="text-xs text-amber-700 dark:text-amber-300">Ask the seller which exchange this UID is on before you send.</p>}
         </div>
       )
     }

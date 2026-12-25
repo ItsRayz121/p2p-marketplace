@@ -16,13 +16,13 @@ const data = (positions: unknown[], o: Record<string, unknown> = {}, root: Recor
 }) as never
 
 describe('headline never prints 0 for something that is not known', () => {
-  it('held but unpriced and unknown cost: Unavailable, and no PKR 0.00 anywhere', () => {
+  it('held but unpriced and unknown cost: a dash, and no PKR 0.00 anywhere', () => {
     render(<PortfolioHeadline
       data={data([pos('a', { quantity: '10', basisComplete: false, realizedComplete: false, soldCount: 1, soldIncompleteCount: 1 })], { partial: true, unpricedAssets: ['a'], unknownBasisAssets: ['a'] })}
       trackedHeld={1}
     />)
     // Portfolio value, total profit/loss, profit from sales and holding profit/loss.
-    expect(screen.getAllByText('Unavailable')).toHaveLength(4)
+    expect(screen.getAllByText('—')).toHaveLength(4)
     expect(screen.queryByText(/PKR [+-]?0\.00/)).toBeNull()
   })
 
@@ -31,10 +31,10 @@ describe('headline never prints 0 for something that is not known', () => {
     expect(screen.getAllByText('PKR 0.00').length).toBeGreaterThan(0)
     expect(screen.getByText('Assets Held')).toBeInTheDocument()
     expect(screen.getByText('0')).toBeInTheDocument()
-    expect(screen.queryByText('Unavailable')).toBeNull()
+    expect(screen.queryByText('—')).toBeNull()
   })
 
-  it('a partly priced portfolio shows the sum with a Partial chip', () => {
+  it('a partly priced portfolio shows the sum, with the caveat only in the tip', () => {
     render(<PortfolioHeadline
       data={data(
         [pos('a', { quantity: '10', value: '100', unrealized: '20' }), pos('b', { quantity: '5' })],
@@ -43,8 +43,8 @@ describe('headline never prints 0 for something that is not known', () => {
       trackedHeld={2}
     />)
     expect(screen.getByText('PKR 100.00')).toBeInTheDocument()
-    // Value, total profit/loss and holding profit/loss each cover 1 of 2 tokens.
-    expect(screen.getAllByText(/Partial · 1\/2/).length).toBe(3)
+    expect(screen.queryByText(/Partial/)).toBeNull()
+    expect(screen.getByRole('img', { name: /for tokens that have a price/ })).toBeInTheDocument()
   })
 
   it('a token whose cost has no exchange rate stays counted: its value shows, its profit is not invented', () => {
@@ -53,7 +53,7 @@ describe('headline never prints 0 for something that is not known', () => {
       trackedHeld={1}
     />)
     expect(screen.getByText('PKR 100.00')).toBeInTheDocument()
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('—').length).toBeGreaterThan(0)
     expect(screen.queryByText('Value unavailable')).toBeNull()
   })
 

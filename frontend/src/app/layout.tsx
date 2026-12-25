@@ -38,14 +38,13 @@ const API_ORIGIN = (() => {
 export const metadata: Metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
-    default: 'RupChain — P2P Crypto Marketplace',
+    default: 'RupChain — Community Tokens, Gas Fees & USDT',
     template: '%s | RupChain',
   },
   description: SITE_DESCRIPTION,
   keywords: [
-    'buy USDT', 'sell USDT', 'P2P crypto marketplace',
-    'JazzCash crypto', 'Easypaisa USDT', 'community tokens', 'crypto gas fees',
-    'rupchain', 'P2P USDT PKR',
+    'community tokens', 'buy RUBI', 'sell SIDRA', 'crypto gas fees', 'gas top up',
+    'buy USDT', 'sell USDT', 'P2P crypto marketplace', 'rupchain',
   ],
   authors: [{ name: 'RupChain' }],
   creator: 'RupChain',
@@ -70,20 +69,20 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: BASE_URL,
     siteName: 'RupChain',
-    title: 'RupChain — P2P Crypto Marketplace',
+    title: 'RupChain — Community Tokens, Gas Fees & USDT',
     description: SITE_DESCRIPTION_SHORT,
     images: [
       {
         url: '/opengraph-image',
         width: 1200,
         height: 630,
-        alt: 'RupChain — P2P Crypto Marketplace',
+        alt: 'RupChain — Community Tokens, Gas Fees & USDT',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'RupChain — P2P Crypto Marketplace',
+    title: 'RupChain — Community Tokens, Gas Fees & USDT',
     description: SITE_DESCRIPTION_SHORT,
     images: ['/opengraph-image'],
   },

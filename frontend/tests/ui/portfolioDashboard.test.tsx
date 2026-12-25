@@ -46,104 +46,115 @@ beforeEach(() => {
   api.summary.mockResolvedValue(sum([]))
 })
 
-describe('Review center', () => {
-  const needy = () => sum(
-    [pos('MEC', { quantity: '10', basisComplete: false, realizedComplete: false }), pos('SDA', { quantity: '5', unresolvedSales: [{ eventId: 'x', quantity: '2' }] })],
-    {},
-    { partial: true, unpricedAssets: ['MEC', 'SDA'], unknownBasisAssets: ['MEC', 'SDA'], unresolvedAssets: ['SDA'] },
-  )
-
-  it('lists what is missing with a direct action each, and says nothing is counted as zero', async () => {
-    api.summary.mockResolvedValue(needy())
+describe('the overview stays plain', () => {
+  it('has no Review button, chips or notes about what is missing', async () => {
+    api.summary.mockResolvedValue(sum(
+      [pos('MEC', { quantity: '10', basisComplete: false, realizedComplete: false }), pos('SDA', { quantity: '5', price: '2', value: '10', unresolvedSales: [{ eventId: 'x', quantity: '2' }] })],
+      {},
+      { partial: true, pricedValue: '10', unpricedAssets: ['MEC'], unknownBasisAssets: ['MEC', 'SDA'], unresolvedAssets: ['SDA'] },
+    ))
     const user = userEvent.setup()
     render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.getByText('Prices needing attention')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add price: Meta Earth' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add price: Sidra' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add previous holdings: Sidra' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'View transactions: Meta Earth' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/never counted as zero/)).toBeInTheDocument()
+    const card = await screen.findByRole('button', { name: /^Meta Earth/ })
+    expect(screen.queryByRole('button', { name: /Review/ })).toBeNull()
+    expect(screen.queryByText(/Partial|Unavailable|Earlier history/)).toBeNull()
+    await user.click(card)
+    expect(await screen.findByRole('button', { name: 'Update price' })).toBeInTheDocument()
+    expect(screen.queryByText(/Needs review|earlier history/)).toBeNull()
   })
 
-  it('the overview carries only a Review button with a count, not the explanations', async () => {
-    api.summary.mockResolvedValue(needy())
-    render(<PortfolioPanel />)
-    const btn = await screen.findByRole('button', { name: /^Review/ })
-    expect(btn).toHaveTextContent('4')
-    expect(screen.queryByText(/need a current price/)).toBeNull()
-    expect(screen.queryByText(/larger than your recorded purchases/)).toBeNull()
+  it('offers trades that were left out as one small link; unfinished ones do not count', async () => {
+    api.importCtm.mockResolvedValue({ ...noImport, attention: [{ reason: 'in_progress', count: 2 }] })
+    const { unmount } = render(<PortfolioPanel />)
+    await screen.findByRole('button', { name: /^Meta Earth/ })
+    await vi.waitFor(() => expect(api.importCtm).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'Add missed RupChain trades' })).toBeNull()
+    unmount()
   })
 
-  it('Add price opens that token straight on the price form, without creating anything', async () => {
-    api.summary.mockResolvedValue(needy())
+  it('shows USDT as USDT with its logo, never as Tether, and leaves look-alikes alone', async () => {
+    api.listAssets.mockResolvedValue([asset('U', 'Tether', { symbol: 'USDT', logoUrl: 'https://example.com/wrong.png' }), asset('G', 'Tether Gold', { symbol: 'XAUT' })])
+    const { container } = render(<PortfolioPanel />)
+    expect(await screen.findByRole('button', { name: 'USDT' })).toBeInTheDocument()
+    expect(container.querySelector('img[src="/logos/token/usdt.svg"]')).not.toBeNull()
+    expect(screen.queryByText('Tether')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Tether Gold (XAUT)' })).toBeInTheDocument()
+  })
+})
+
+describe('quick record from the overview', () => {
+  async function open() {
     const user = userEvent.setup()
     render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    await user.click(await screen.findByRole('button', { name: 'Add price: Meta Earth' }))
-    expect(await screen.findByLabelText(/Price per unit/)).toBeInTheDocument()
-    expect(api.setPrice).not.toHaveBeenCalled()
+    await screen.findByRole('button', { name: /^Meta Earth/ })
+    await user.click(screen.getByRole('button', { name: '+ Add record' }))
+    await screen.findByRole('dialog', { name: 'Add record' })
+    return user
+  }
+
+  it('token, amount, rate and day are enough: the total is worked out', async () => {
+    api.addEvent.mockResolvedValue({})
+    const user = await open()
+    await user.selectOptions(screen.getByLabelText('Token'), 'SDA')
+    await user.type(screen.getByLabelText('Quantity'), '20')
+    await user.type(screen.getByLabelText('Rate per token'), '5.5')
+    expect(screen.getByLabelText('Amount paid (PKR)')).toHaveValue('110')
+    await user.clear(screen.getByLabelText('Quantity'))
+    await user.type(screen.getByLabelText('Quantity'), '40')
+    expect(screen.getByLabelText('Amount paid (PKR)')).toHaveValue('220')
+    await user.click(screen.getByRole('radio', { name: 'Yesterday' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(api.addEvent).toHaveBeenCalledTimes(1))
+    const [id, input] = api.addEvent.mock.calls[0]!
+    expect(id).toBe('SDA')
+    expect(input).toMatchObject({ type: 'BUY', quantity: '40', consideration: '220', quote: 'PKR' })
+    expect(Math.round((Date.now() - Date.parse(input.occurredAt)) / 3_600_000)).toBe(24)
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('a token that is not in the list is added by name, once, even if the first save fails', async () => {
+    api.addAsset.mockResolvedValue(asset('NEW', 'Rubi'))
+    api.addEvent.mockRejectedValueOnce(new Error('Server is busy')).mockResolvedValue({})
+    const user = await open()
+    await user.selectOptions(screen.getByLabelText('Token'), 'new')
+    await user.type(screen.getByLabelText('Quantity'), '1')
+    await user.type(screen.getByLabelText('Rate per token'), '9')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Enter the token name.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Token name'), 'Rubi')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Server is busy')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(api.addEvent).toHaveBeenCalledTimes(2))
+    expect(api.addAsset).toHaveBeenCalledTimes(1)
+    expect(api.addEvent.mock.calls[1]![0]).toBe('NEW')
+  })
+
+  it('typing the name of a token already in the list uses that token', async () => {
+    api.addEvent.mockResolvedValue({})
+    const user = await open()
+    await user.selectOptions(screen.getByLabelText('Token'), 'new')
+    await user.type(screen.getByLabelText('Token name'), 'sidra')
+    await user.type(screen.getByLabelText('Quantity'), '1')
+    await user.type(screen.getByLabelText('Rate per token'), '9')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => expect(api.addEvent).toHaveBeenCalledTimes(1))
+    expect(api.addAsset).not.toHaveBeenCalled()
+    expect(api.addEvent.mock.calls[0]![0]).toBe('SDA')
+  })
+
+  it('selling more than was recorded asks for the buy first, but can still be saved', async () => {
+    api.summary.mockResolvedValue(sum([pos('MEC', { quantity: '5', price: '1', value: '5' })]))
+    api.addEvent.mockResolvedValue({})
+    const user = await open()
+    await user.click(screen.getByRole('radio', { name: 'Sell' }))
+    await user.type(screen.getByLabelText('Quantity'), '8')
+    await user.type(screen.getByLabelText('Amount received (PKR)'), '80')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(/Your records show 5 held/)).toBeInTheDocument()
     expect(api.addEvent).not.toHaveBeenCalled()
-  })
-
-  it('Add opening holdings opens the opening-holding form', async () => {
-    api.summary.mockResolvedValue(needy())
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    await user.click(await screen.findByRole('button', { name: 'Add previous holdings: Sidra' }))
-    expect(await screen.findByRole('dialog', { name: 'Add previous holdings' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/Total cost/)).toBeInTheDocument()
-    expect(screen.queryByRole('radio', { name: 'Buy' })).toBeNull() // a previous holding is not a buy or a sell
-  })
-
-  it('a price from the latest RupChain trade that is old is a note, not a task: it updates by itself', async () => {
-    api.summary.mockResolvedValue(sum(
-      [pos('MEC', { quantity: '10', price: '12', value: '120' })],
-      { MEC: { price: '12', original: '12', quote: 'PKR', observedAt: iso(20), source: 'platform' } },
-    ))
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.queryByRole('button', { name: /Update price/ })).toBeNull()
-    expect(screen.getByText(/Meta Earth is valued at the latest RupChain trade price, which was a while ago/)).toBeInTheDocument()
-    expect(screen.getByText(/Nothing needs your attention/)).toBeInTheDocument()
-  })
-
-  it('flags a price you entered more than a week ago and asks for an update', async () => {
-    api.summary.mockResolvedValue(sum(
-      [pos('MEC', { quantity: '10', price: '12', value: '120' })],
-      { MEC: { price: '12', original: '12', quote: 'PKR', observedAt: iso(20) } },
-    ))
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.getByText(/Your price was entered 20 days ago/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Update price: Meta Earth' })).toBeInTheDocument()
-  })
-
-  it('counts RupChain trades left out and opens their review; unfinished ones only inform', async () => {
-    api.summary.mockResolvedValue(sum([pos('MEC', { quantity: '1', price: '1', value: '1' })], { MEC: { price: '1', original: '1', quote: 'PKR', observedAt: iso(0) } }))
-    api.importCtm.mockResolvedValue({ ...noImport, attention: [{ reason: 'disputed', count: 21 }, { reason: 'auto_completed', count: 5 }, { reason: 'in_progress', count: 2 }] })
-    api.listExcluded.mockResolvedValue({ total: 0, items: [] })
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.getByText('26 RupChain trades were not added')).toBeInTheDocument()
-    expect(screen.getByText('2 RupChain trades are still in progress and will be added once confirmed.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /in progress/ })).toBeNull()
-  })
-
-  it('archived tokens are not nagged about, and a complete portfolio shows no count', async () => {
-    api.listAssets.mockResolvedValue([asset('MEC', 'Meta Earth', { archivedAt: '2026-10-01T00:00:00Z' }), asset('SDA', 'Sidra')])
-    api.summary.mockResolvedValue(sum(
-      [pos('MEC', { quantity: '10' }), pos('SDA', { quantity: '5', price: '2', value: '10' })],
-      { SDA: { price: '2', original: '2', quote: 'PKR', observedAt: iso(0) } },
-      { partial: true, unpricedAssets: ['MEC'] },
-    ))
-    render(<PortfolioPanel />)
-    await screen.findByRole('button', { name: /^Sidra/ })
-    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument() // no count badge
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }))
+    await vi.waitFor(() => expect(api.addEvent).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -168,7 +179,7 @@ describe('token cards', () => {
     render(<PortfolioPanel />)
     await screen.findByRole('button', { name: /^Meta Earth/ })
     expect(screen.queryByRole('group', { name: /Actions for/ })).toBeNull()
-    for (const name of ['Record Transaction', 'Record buy', 'Record sell', 'Add previous holdings', 'History', 'Update price', 'Add price']) {
+    for (const name of ['Record buy', 'Record sell', 'Add previous holdings', 'History', 'Update price', 'Add price']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
   })
@@ -179,13 +190,13 @@ describe('token cards', () => {
     expect(await screen.findByRole('img', { name: /Price 15 days ago; it may be out of date/ })).toBeInTheDocument()
   })
 
-  it('the token page has one Record Transaction form with a Buy / Sell switch', async () => {
+  it('the token page has one Add record form with a Buy / Sell switch', async () => {
     api.summary.mockResolvedValue(priced(iso(0)))
     const user = userEvent.setup()
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: /^Meta Earth/ }))
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
-    expect(await screen.findByRole('dialog', { name: 'Record transaction' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
+    expect(await screen.findByRole('dialog', { name: 'Add record' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Buy' })).toHaveAttribute('aria-checked', 'true')
     await user.click(screen.getByRole('radio', { name: 'Sell' }))
     expect(screen.getByRole('radio', { name: 'Sell' })).toHaveAttribute('aria-checked', 'true')
@@ -221,16 +232,16 @@ describe('Price used: RupChain price or the price I got', () => {
     const user = userEvent.setup()
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: /^Meta Earth/ }))
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     await screen.findByRole('dialog')
     return user
   }
 
-  it('defaults to the RupChain price: the amount follows the quantity and is sent as a platform price', async () => {
+  it('one tap uses the RupChain price: the amount follows the quantity and is sent as a platform price', async () => {
     api.summary.mockResolvedValue(withPlatform())
     api.addEvent.mockResolvedValue({})
     const user = await openBuy()
-    expect(screen.getByRole('radio', { name: /^RupChain price/ })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: /^Use RupChain price \(PKR 12\)/ }))
     expect(screen.queryByLabelText('Amount paid (PKR)')).toBeNull()
     expect(screen.getByTestId('platform-total')).toHaveTextContent('Enter a quantity')
     await user.type(screen.getByLabelText('Quantity'), '100')
@@ -240,14 +251,13 @@ describe('Price used: RupChain price or the price I got', () => {
     expect(api.addEvent.mock.calls[0]![1]).toMatchObject({ type: 'BUY', quantity: '100', consideration: '1200', priceBasis: 'platform' })
   })
 
-  it('"My actual price" lets the user enter their own amount and shows the price per token it implies', async () => {
+  it('starts on the user’s own price and shows the price per token it implies', async () => {
     api.summary.mockResolvedValue(withPlatform())
     api.addEvent.mockResolvedValue({})
     const user = await openBuy()
-    await user.click(screen.getByRole('radio', { name: /^My actual price/ }))
     await user.type(screen.getByLabelText('Quantity'), '100')
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '1300')
-    expect(screen.getByText(/PKR 13 per token, before the fee/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Rate per token')).toHaveValue('13')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await vi.waitFor(() => expect(api.addEvent).toHaveBeenCalledTimes(1))
     expect(api.addEvent.mock.calls[0]![1]).toMatchObject({ consideration: '1300', priceBasis: 'own' })
@@ -256,14 +266,14 @@ describe('Price used: RupChain price or the price I got', () => {
   it('the RupChain price is only offered for an entry dated now, in the currency it is quoted in', async () => {
     api.summary.mockResolvedValue(withPlatform())
     const user = await openBuy()
-    expect(screen.getByRole('radio', { name: /^RupChain price/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Use RupChain price/ })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'USDT' }))
-    expect(screen.queryByRole('radio', { name: /^RupChain price/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Use RupChain price/ })).toBeNull()
     await user.click(screen.getByRole('radio', { name: 'PKR' }))
-    expect(screen.getByRole('radio', { name: /^RupChain price/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Different date' }))
+    expect(screen.getByRole('button', { name: /^Use RupChain price/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: 'Other date' }))
     fireEvent.change(screen.getByLabelText('Date and time'), { target: { value: '2026-01-01T10:00' } })
-    expect(screen.queryByRole('radio', { name: /^RupChain price/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Use RupChain price/ })).toBeNull()
     expect(screen.getByLabelText('Amount paid (PKR)')).toBeInTheDocument()
   })
 
@@ -275,7 +285,7 @@ describe('Price used: RupChain price or the price I got', () => {
     ))
     const user = await openBuy()
     expect(screen.getByRole('radio', { name: 'USDT' })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.getByRole('radio', { name: /^RupChain price/ })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: /^Use RupChain price/ }))
     expect(screen.getByText(/USDT 0.04 per token/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Quantity'), '100')
     expect(screen.getByTestId('platform-total')).toHaveTextContent('4.00 USDT')
@@ -291,7 +301,7 @@ describe('Price used: RupChain price or the price I got', () => {
     ))
     api.addEvent.mockResolvedValue({})
     const user = await openBuy()
-    expect(screen.queryByRole('radio', { name: /RupChain price|My actual price/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /RupChain price/ })).toBeNull()
     await user.type(screen.getByLabelText('Quantity'), '5')
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '70')
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -307,7 +317,7 @@ describe('Price used: RupChain price or the price I got', () => {
     await user.click(await screen.findByRole('button', { name: 'More actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Add previous holdings' }))
     await screen.findByRole('dialog', { name: 'Add previous holdings' })
-    expect(screen.queryByRole('radio', { name: /RupChain price|My actual price/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /RupChain price/ })).toBeNull()
   })
 })
 
@@ -327,18 +337,17 @@ describe('All transactions', () => {
     api.listAllEvents.mockResolvedValue({ total: 2, items: [row(), row({ id: 'e2', type: 'SELL', quantity: '40', consideration: '52000', fee: '0', source: 'ctm', priceBasis: 'platform' })] })
   })
 
-  it('shows date, token, type, quantity, unit price, fee, total, source and status', async () => {
+  it('shows date, token, type, quantity, unit price, fee, total and source', async () => {
     await open()
     const table = await screen.findByRole('table')
     const cols = within(table).getAllByRole('columnheader').map((h) => h.textContent)
-    expect(cols).toEqual(['Date', 'Token', 'Type', 'Quantity', 'Unit price', 'Fee', 'Total', 'Source', 'Status'])
+    expect(cols).toEqual(['Date', 'Token', 'Type', 'Quantity', 'Unit price', 'Fee', 'Total', 'Source'])
     const buy = within(table).getAllByRole('row')[1]!
     expect(buy).toHaveTextContent('Buy')
     expect(buy).toHaveTextContent('1,000 PKR') // unit price
     expect(buy).toHaveTextContent('1,000.00 PKR') // fee
     expect(buy).toHaveTextContent('101,000.00 PKR') // total = amount + fee
     expect(buy).toHaveTextContent('Entered by me')
-    expect(buy).toHaveTextContent('Counted')
     const sell = within(table).getAllByRole('row')[2]!
     expect(sell).toHaveTextContent('1,300 PKR')
     expect(sell).toHaveTextContent('RupChain trade')

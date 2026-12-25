@@ -28,17 +28,17 @@ export function HomeActivityFeed() {
     const combined: CombinedItem[] = []
     if (ctmRes.status === 'fulfilled') {
       for (const t of ctmRes.value) {
-        combined.push({ id: `ctm-${t.id}`, completedAt: t.completedAt, node: tradeTickerItem(t, { amountFormat: 'grouped', collapseAfter24h: true }) })
+        combined.push({ id: `ctm-${t.id}`, completedAt: t.completedAt, node: tradeTickerItem(t, { amountFormat: 'grouped' }) })
       }
     }
     if (usdtRes.status === 'fulfilled') {
       for (const t of usdtRes.value) {
-        combined.push({ id: `usdt-${t.id}`, completedAt: t.completedAt, node: tradeTickerItem(t, { amountFormat: 'fixed2', collapseAfter24h: true }) })
+        combined.push({ id: `usdt-${t.id}`, completedAt: t.completedAt, node: tradeTickerItem(t, { amountFormat: 'fixed2' }) })
       }
     }
     if (gasRes.status === 'fulfilled') {
       for (const p of gasRes.value) {
-        combined.push({ id: `gas-${p.id}`, completedAt: p.completedAt, node: gasTickerItem(p, { collapseAfter24h: true }) })
+        combined.push({ id: `gas-${p.id}`, completedAt: p.completedAt, node: gasTickerItem(p) })
       }
     }
     combined.sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime())

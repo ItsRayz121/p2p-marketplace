@@ -3,7 +3,7 @@
 // (they use services/platformRate.service.ts, which also replaces PKR on /markets/fx).
 //
 // Source: the same provider's keyless daily endpoint as usdPkrRate.ts. It must be credited
-// wherever the numbers show ("Rates By Exchange Rate API").
+// wherever the numbers show ("Rates By Exchange Rate API", see LocalPriceTable.tsx).
 
 import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'

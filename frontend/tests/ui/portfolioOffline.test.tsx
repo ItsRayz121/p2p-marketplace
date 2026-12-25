@@ -52,7 +52,7 @@ afterEach(() => vi.restoreAllMocks())
 
 async function recordBuy(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('button', { name: /^Meta Earth/ }))
-  await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+  await user.click(await screen.findByRole('button', { name: '+ Add record' }))
   await user.type(screen.getByLabelText('Quantity'), '10')
   await user.type(screen.getByLabelText('Amount paid (PKR)'), '1000')
   await user.click(screen.getByRole('button', { name: 'Save' }))

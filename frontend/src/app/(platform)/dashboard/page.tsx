@@ -23,6 +23,7 @@ import {
   Bell,
   BookUser,
 } from 'lucide-react'
+import { AddPhotoPrompt } from '@/components/ui/AddPhotoPrompt'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 
 // Tints use the `/10` opacity pattern (same as the navbar dropdown) so each
@@ -222,6 +223,7 @@ export default function DashboardPage() {
             </div>
           </div>
         )}
+        <AddPhotoPrompt />
       </div>
 
       {/* ── 3. Quick Actions ── */}

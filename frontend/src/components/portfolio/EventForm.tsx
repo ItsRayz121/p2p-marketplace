@@ -73,9 +73,11 @@ interface Props {
   warn?: (input: PortfolioEventInput) => string | null
   /** The moment a new entry starts from instead of "now" (for example just before the earliest record, for a previous holding). */
   defaultWhen?: Date
+  /** Shown above the first question (for example the token picker of a quick record). */
+  top?: ReactNode
 }
 
-export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'PKR', onSubmit, onCancel, initial, warn, prefill, lockType, extraNotice, platformPrices, usdtPkr, defaultWhen }: Props) {
+export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'PKR', onSubmit, onCancel, initial, warn, prefill, lockType, extraNotice, platformPrices, usdtPkr, defaultWhen, top }: Props) {
   const uid = useId()
   const id = (k: string) => `${uid}-${k}`
   const requestId = useRef(newRequestId())
@@ -90,17 +92,20 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
   const [when, setWhen] = useState(seedAt ? initialWhen : defaultWhen ? localValue(defaultWhen) : nowLocal)
   const [quantity, setQuantity] = useState(initial?.quantity ?? prefill?.quantity ?? '')
   const [consideration, setConsideration] = useState(initial?.consideration ?? prefill?.consideration ?? '')
+  // Rate and total describe the same thing: typing one works out the other. `null` = the total was typed.
+  const [rate, setRate] = useState<string | null>(null)
   const [fee, setFee] = useState(initial?.fee && !isZeroAmount(initial.fee) ? initial.fee : '')
   const [basis, setBasis] = useState(initial && !initial.zeroCost ? (initial.basis ?? '') : '')
   const [zeroCost, setZeroCost] = useState(initial?.zeroCost ?? false)
   const [note, setNote] = useState(initial?.note ?? '')
   const [warning, setWarning] = useState<string | null>(null)
-  const [basisChoice, setBasisChoice] = useState<PriceBasis>(platformPrices && !initial && !prefill ? 'platform' : 'own')
+  const [basisChoice, setBasisChoice] = useState<PriceBasis>('own')
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // The date is "now" unless the user asks otherwise. Existing entries, trades being recorded and previous holdings show it.
   const [showWhen, setShowWhen] = useState(Boolean(seedAt) || defaultType === 'OPENING' || Boolean(defaultWhen))
+  const [day, setDay] = useState(0)
   const [moreOpen, setMoreOpen] = useState(Boolean(initial?.fee && !isZeroAmount(initial.fee)) || Boolean(initial?.note) || Boolean(prefill))
 
   const trade = type !== 'OPENING'
@@ -126,6 +131,11 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
     : converted !== null ? `About ${otherQuote} ${formatDecimal(converted, otherQuote === 'USDT' ? 4 : 2)} at today's RupChain rate (${formatDecimal(usdtPkr!)} PKR per USDT).`
     : !nowish && !prefill ? `No exchange rate is stored for past dates, so this entry will be shown in ${quote} only.`
     : null
+  const totalFor = (q: string, r: string) => (AMOUNT_OK(q.trim()) && AMOUNT_RE.test(r.trim()) ? new D(q.trim()).times(r.trim()).toDecimalPlaces(8).toFixed() : '')
+  const changeQuantity = (q: string) => { setQuantity(q); if (rate !== null) setConsideration(totalFor(q, rate)) }
+  const changeRate = (r: string) => { setRate(r); setConsideration(totalFor(quantity, r)) }
+  const changeTotal = (v: string) => { setRate(null); setConsideration(v) }
+  const pickDay = (daysAgo: number) => { setShowWhen(false); setDay(daysAgo); setWhen(localValue(new Date(Date.now() - daysAgo * 86_400_000))) }
   const amountLabel = type === 'BUY' ? `Amount paid (${quote})` : `Amount received (${quote})`
 
   async function submit(e: FormEvent) {
@@ -222,6 +232,8 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
         <p className="text-xs text-text-muted">{[initial ? 'The earlier version of this entry is kept in its history.' : '', extraNotice ?? ''].filter(Boolean).join(' ')}</p>
       )}
 
+      {top}
+
       {type === 'OPENING' || lockType ? (
         <p className="text-sm font-semibold text-text-primary">
           {TYPE_LABEL[type]}
@@ -236,23 +248,11 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
       )}
 
       <Row id={id('quantity')} label="Quantity" error={errors.quantity}>
-        <input id={id('quantity')} type="text" inputMode="decimal" autoComplete="off" value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputCls(!!errors.quantity)} {...d('quantity', false)} />
+        <input id={id('quantity')} type="text" inputMode="decimal" autoComplete="off" value={quantity} onChange={(e) => changeQuantity(e.target.value)} className={inputCls(!!errors.quantity)} {...d('quantity', false)} />
       </Row>
 
       {trade ? (
         <>
-          {offerPlatform && platformPrice !== undefined && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium text-text-primary" id={id('basis-label')}>
-                Price
-                <InfoTip text={`RupChain price is the latest community-market trade price (${quote} ${formatQuantity(platformPrice)} per token). It is a platform reference, not an on-chain price. Choose My actual price to enter what you really paid or received.`} />
-              </span>
-              <div role="radiogroup" aria-labelledby={id('basis-label')} className="flex overflow-hidden rounded-lg border border-border">
-                <button type="button" role="radio" aria-checked={basisChoice === 'platform'} onClick={() => setBasisChoice('platform')} className={segCls(basisChoice === 'platform')}>RupChain price</button>
-                <button type="button" role="radio" aria-checked={basisChoice === 'own'} onClick={() => setBasisChoice('own')} className={segCls(basisChoice === 'own')}>My actual price</button>
-              </div>
-            </div>
-          )}
           {usePlatform ? (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
@@ -268,15 +268,28 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
           ) : (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor={id('consideration')} className="text-sm font-medium text-text-primary">{amountLabel}</label>
+                <span className="text-sm font-medium text-text-primary">Price</span>
                 {currencyToggle}
               </div>
-              <input id={id('consideration')} type="text" inputMode="decimal" autoComplete="off" value={consideration} onChange={(e) => setConsideration(e.target.value)} className={inputCls(!!errors.consideration)} {...d('consideration')} />
-              <p id={`${id('consideration')}-help`} className="text-xs text-text-muted">{ownUnit ? `${quote} ${ownUnit} per token, before the fee.` : 'Total for the whole quantity, before the fee.'}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor={id('rate')} className="text-xs text-text-muted">Rate per token</label>
+                  <input id={id('rate')} type="text" inputMode="decimal" autoComplete="off" value={rate ?? ownUnit ?? ''} onChange={(e) => changeRate(e.target.value)} className={inputCls(!!errors.consideration)} />
+                </div>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <label htmlFor={id('consideration')} className="text-xs text-text-muted">{amountLabel}</label>
+                  <input id={id('consideration')} type="text" inputMode="decimal" autoComplete="off" value={consideration} onChange={(e) => changeTotal(e.target.value)} className={inputCls(!!errors.consideration)} {...d('consideration', false)} />
+                </div>
+              </div>
               {errors.consideration && <p id={`${id('consideration')}-error`} role="alert" className="text-sm text-danger">{errors.consideration}</p>}
             </div>
           )}
-          {conversionNote && <p data-testid="conversion-note" className="-mt-2 text-xs text-text-secondary">{conversionNote}</p>}
+          {offerPlatform && platformPrice !== undefined && (
+            <button type="button" onClick={() => setBasisChoice(usePlatform ? 'own' : 'platform')} className="-mt-2 self-start text-xs font-medium text-primary hover:underline">
+              {usePlatform ? 'Enter my own rate' : `Use RupChain price (${quote} ${formatQuantity(platformPrice)})`}
+            </button>
+          )}
+          {conversionNote && <p data-testid="conversion-note" className="text-xs text-text-secondary">{conversionNote}</p>}
         </>
       ) : (
         <>
@@ -296,15 +309,20 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
         </>
       )}
 
-      {showWhen ? (
+      {trade && !seedAt && !defaultWhen && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-text-primary">Date</span>
+          <div role="radiogroup" aria-label="Date" className="flex overflow-hidden rounded-lg border border-border">
+            <button type="button" role="radio" aria-checked={!showWhen && day === 0} onClick={() => pickDay(0)} className={segCls(!showWhen && day === 0)}>Today</button>
+            <button type="button" role="radio" aria-checked={!showWhen && day === 1} onClick={() => pickDay(1)} className={segCls(!showWhen && day === 1)}>Yesterday</button>
+            <button type="button" role="radio" aria-checked={showWhen} onClick={() => setShowWhen(true)} className={segCls(showWhen)}>Other date</button>
+          </div>
+        </div>
+      )}
+      {showWhen && (
         <Row id={id('occurredAt')} label={type === 'OPENING' ? 'Held since (before your first record)' : 'Date and time'} error={errors.occurredAt}>
           <input id={id('occurredAt')} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={inputCls(!!errors.occurredAt)} {...d('occurredAt', false)} />
         </Row>
-      ) : (
-        <p className="text-sm text-text-secondary">
-          Now{' · '}
-          <button type="button" onClick={() => setShowWhen(true)} className="font-medium text-primary hover:underline">Different date</button>
-        </p>
       )}
 
       {trade && (

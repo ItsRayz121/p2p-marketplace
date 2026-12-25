@@ -27,7 +27,6 @@ export const CTM_USDT_METHODS = [
   { value: 'Bitget', kind: 'exchange' as const, label: 'Bitget UID' },
   { value: 'Gate', kind: 'exchange' as const, label: 'Gate UID' },
   { value: 'MEXC', kind: 'exchange' as const, label: 'MEXC UID' },
-  { value: 'Other', kind: 'exchange' as const, label: 'Other UID' },
 ] as const
 
 export const CTM_USDT_METHOD_VALUES = CTM_USDT_METHODS.map((m) => m.value)

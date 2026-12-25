@@ -250,7 +250,7 @@ export default function Navbar() {
                     <DropdownMenu.Content
                       align="end"
                       sideOffset={8}
-                      className="z-50 w-56 bg-surface rounded-xl border border-border shadow-card-lg py-1 animate-fade-in"
+                      className="z-50 w-64 bg-surface rounded-xl border border-border shadow-card-lg py-1 animate-fade-in"
                     >
                       {/* User info header */}
                       <div className="px-3 py-2 border-b border-border">
@@ -276,7 +276,7 @@ export default function Navbar() {
                           <DropdownMenu.Item asChild>
                             <Link href={href} className={dropdownItemCls}>
                               <Icon className="w-4 h-4 flex-shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden />
-                              {label}
+                              <span className="whitespace-nowrap">{label}</span>
                               {badge > 0 && (
                                 <span className="ml-auto inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-white text-[10px] font-bold">
                                   {badge > 99 ? '99+' : badge}

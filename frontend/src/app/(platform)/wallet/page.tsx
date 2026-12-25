@@ -976,20 +976,20 @@ function PaymentMethodsSection() {
   return (
     <section>
       <div className="mb-3">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="flex items-center gap-1.5 text-base font-semibold text-text-primary">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1 whitespace-nowrap text-[15px] font-semibold text-text-primary sm:gap-1.5 sm:text-base">
             PKR Payment Methods
             <Hint title="PKR payment methods">Saved accounts that buyers pay into when you sell in a trade.</Hint>
           </h2>
           {!showForm && (
-            <div className="flex flex-shrink-0 items-center gap-2">
+            <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
               {methods.length > 0 && (
-                <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setShareOpen(true)}>
-                  <Share2 size={14} className="mr-1.5" aria-hidden /> Share
+                <Button size="sm" variant="secondary" className="px-2.5" aria-label="Share payment methods" title="Share" onClick={() => setShareOpen(true)}>
+                  <Share2 size={16} aria-hidden />
                 </Button>
               )}
               <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={() => setShowForm(true)}>
-                + Add Method
+                + Method
               </Button>
             </div>
           )}

@@ -70,7 +70,7 @@ describe('archive and restore', () => {
     await user.click(await screen.findByRole('button', { name: 'Show archived tokens (1)' }))
     await user.click(screen.getByRole('button', { name: /^Alpha/ }))
     expect(await screen.findByText(/still counts in your totals/)).toBeInTheDocument()
-    for (const name of ['Record Transaction', 'Update price']) {
+    for (const name of ['+ Add record', 'Update price']) {
       expect(screen.queryByRole('button', { name })).toBeNull()
     }
     await user.click(screen.getByRole('button', { name: 'More actions' }))
@@ -79,7 +79,7 @@ describe('archive and restore', () => {
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Restore' }))
     expect(api.unarchiveAsset).toHaveBeenCalledWith('a1')
-    expect(await screen.findByRole('button', { name: 'Record Transaction' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '+ Add record' })).toBeInTheDocument()
     expect(screen.queryByText(/still counts in your totals/)).toBeNull()
   })
   it('shows a clear message when every token is archived', async () => {

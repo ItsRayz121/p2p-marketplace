@@ -4,7 +4,7 @@ import { authenticate } from '../middleware/auth.middleware'
 import { AppError } from '../lib/errors'
 import { FLAGS, isFlagEnabled } from '../services/platformFlags.service'
 import {
-  listMyChannels, searchChannelDirectory, createChannel, getChannel, listChannelMessages,
+  listMyChannels, searchChannelDirectory, suggestedChannels, createChannel, getChannel, listChannelMessages,
   joinChannel, leaveChannel, updateChannel, regenerateInvite, deleteChannel, kickMember,
   listMembers, postChannelMessage, deleteChannelMessage, editChannelMessage, reactToChannelMessage,
 } from '../services/channel.service'
@@ -54,6 +54,12 @@ export async function channelRoutes(app: FastifyInstance) {
     await assertEnabled()
     const q = (req.query as { q?: string }).q ?? ''
     const data = await searchChannelDirectory(req.user!.id, q)
+    return reply.send({ success: true, data })
+  })
+
+  app.get('/channels/suggested', { preHandler: [authenticate] }, async (req, reply) => {
+    await assertEnabled()
+    const data = await suggestedChannels(req.user!.id)
     return reply.send({ success: true, data })
   })
 

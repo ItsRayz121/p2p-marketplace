@@ -1278,7 +1278,7 @@ export default function ConfigPage() {
               <p className="text-sm font-medium text-text-primary">
                 Channels tab <Badge variant="success" size="sm">default ON</Badge>
                 <Hint className="ml-1.5" title="Channels tab">
-                  <p>Telegram-style broadcast Channels alongside Messages — users create text-only channels, discover public ones, or join private ones via invite link. Turn OFF to hide the tab and reject writes (existing channels/messages are kept, not deleted).</p>
+                  <p>Telegram-style broadcast Channels alongside Messages — users create text-only channels, join channels of people they trade with, find public ones by exact name, or join private ones via invite link. Turn OFF to hide the tab and reject writes (existing channels/messages are kept, not deleted).</p>
                   <p className="font-mono text-xs text-text-muted">Setting: channels_enabled</p>
                 </Hint>
               </p>

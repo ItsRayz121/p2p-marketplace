@@ -27,7 +27,6 @@ export const CTM_USDT_METHODS: CtmUsdtMethod[] = [
   { value: 'Bitget',  label: 'Bitget UID',  kind: 'exchange', placeholder: 'Your Bitget UID' },
   { value: 'Gate',    label: 'Gate UID',    kind: 'exchange', placeholder: 'Your Gate.io UID' },
   { value: 'MEXC',    label: 'MEXC UID',    kind: 'exchange', placeholder: 'Your MEXC UID' },
-  { value: 'Other',   label: 'Other UID',   kind: 'exchange', placeholder: 'Your account ID / UID' },
 ]
 
 /** The two method groups, in display order. */
@@ -38,6 +37,14 @@ export const CTM_USDT_METHOD_KINDS: { key: UsdtMethodKind; label: string }[] = [
 
 export function ctmUsdtMethod(value: string): CtmUsdtMethod | undefined {
   return CTM_USDT_METHODS.find((m) => m.value === value)
+}
+
+/**
+ * The methods of a listing that can still be picked. Older listings may carry "Other", which never said
+ * which exchange the UID belongs to, so it is no longer offered.
+ */
+export function pickableUsdtMethods(values: string[] | null | undefined): string[] {
+  return (values ?? []).filter((v) => ctmUsdtMethod(v))
 }
 
 /** Group a method value belongs to; unknown values fall back to exchange. */

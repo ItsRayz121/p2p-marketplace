@@ -10,7 +10,7 @@ import { traderDisplayName } from '@/lib/traderName'
 import { BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { ALL_PAYMENT_METHODS, getPaymentMethodColor, PK_MOBILE_METHODS, cleanPaymentLabels } from '@/lib/pkPaymentMethods'
-import { ctmUsdtMethodLabel, ctmUsdtMethodLogo } from '@/lib/ctmUsdtMethods'
+import { ctmUsdtMethodLabel, ctmUsdtMethodLogo, pickableUsdtMethods } from '@/lib/ctmUsdtMethods'
 import { MerchantProfileModal } from '@/components/ctm/MerchantProfileModal'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
@@ -199,7 +199,7 @@ function ListingRow({
       : (listing.paymentMethods ?? []).map((pm) => ({ id: pm, type: 'other', label: pm })),
   )
   // USDT rails a listing may also accept (shown as chips alongside PKR methods).
-  const usdtMethods = listing.usdtPaymentMethods ?? []
+  const usdtMethods = pickableUsdtMethods(listing.usdtPaymentMethods)
 
   const isSell    = listing.side === 'sell'
   const accentCls = isSell ? 'border-l-emerald-500' : 'border-l-blue-500'
@@ -687,29 +687,24 @@ export default function CtmHomePage() {
   const hasMore = listings.length < total
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-5xl mx-auto px-4 pt-4 pb-8">
 
       {/* Page header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Community Token Market</h1>
-            {/* Search toggle — find a trusted seller/buyer by name */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search by seller name"
-              aria-expanded={searchOpen}
-              className={`w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
-                searchOpen || seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
-              }`}
-            >
-              <Search size={16} />
-            </button>
-          </div>
-          <p className="text-text-muted text-sm">{total} {plural(total, 'listing')} available</p>
-        </div>
-        <Link href="/ctm/listings/create" className="inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
+        <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-bold text-text-primary">Community Token Market</h1>
+        {/* Search toggle — find a trusted seller/buyer by name */}
+        <button
+          type="button"
+          onClick={() => setSearchOpen((v) => !v)}
+          aria-label="Search by seller name"
+          aria-expanded={searchOpen}
+          className={`w-11 h-11 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
+            searchOpen || seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
+          }`}
+        >
+          <Search size={16} />
+        </button>
+        <Link href="/ctm/listings/create" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
           <Plus size={16} strokeWidth={2} aria-hidden />Create listing
         </Link>
       </div>

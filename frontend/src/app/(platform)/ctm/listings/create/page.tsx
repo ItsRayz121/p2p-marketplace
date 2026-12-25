@@ -9,7 +9,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
-import { CTM_USDT_METHODS, CTM_USDT_METHOD_KINDS, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
+import { CTM_USDT_METHODS, CTM_USDT_METHOD_KINDS, pickableUsdtMethods, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
 
 interface CtmToken { id: string; name: string; symbol: string; logoUrl?: string; settlementType: string; addressExample?: string; addressRegex?: string }
 
@@ -148,7 +148,7 @@ function CreateListingInner() {
             terms: l.terms ?? '',
             settlementMethod: l.settlementMethod ?? '',
           }))
-          const methods = Array.isArray(l.usdtPaymentMethods) ? l.usdtPaymentMethods : []
+          const methods = pickableUsdtMethods(l.usdtPaymentMethods)
           setUsdtMethods(methods)
           const dests = Array.isArray(l.usdtSettlementDestinations) ? l.usdtSettlementDestinations : []
           const destMap: Record<string, string> = {}

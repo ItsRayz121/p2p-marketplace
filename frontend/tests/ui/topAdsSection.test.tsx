@@ -30,7 +30,10 @@ function ad(over: Record<string, unknown> = {}, seller: Record<string, unknown> 
 }
 
 function renderAds(ads: unknown[]) {
-  return render(<TopAdsSection topAds={{ buys: [], sells: [], usdt: ads as never }} topCtm={[]} topGas={[]} />)
+  const view = render(<TopAdsSection topAds={{ buys: [], sells: [], usdt: ads as never }} topCtm={[]} topGas={[]} />)
+  // The section opens on community tokens, so switch to the USDT offers.
+  fireEvent.click(screen.getByRole('button', { name: /USDT/ }))
+  return view
 }
 
 describe('USDT offer card', () => {

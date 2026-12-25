@@ -55,6 +55,9 @@ export interface PlatformUsdtRate {
   sampleSize: number
 }
 
+/** The platform owner's own trader account. */
+export const getReferenceUserId = () => getStringConfig(REFERENCE_USER_KEY, DEFAULT_REFERENCE_USER)
+
 const round2 = (n: number) => parseFloat(n.toFixed(2))
 
 function median(xs: number[]): number {
@@ -110,7 +113,7 @@ export async function getListedUsdtRate(): Promise<ListedUsdtRate | null> {
       take: SAMPLE,
       select: { userId: true, side: true, price: true },
     }),
-    getStringConfig(REFERENCE_USER_KEY, DEFAULT_REFERENCE_USER),
+    getReferenceUserId(),
     redis.get(FX_USD_PKR_KEY),
   ])
   return rateFromAds(ads.map((a) => ({ userId: a.userId, side: a.side, price: Number(a.price) })), referenceUserId, positive(fxRaw))

@@ -13,7 +13,7 @@ import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuth } from '@/hooks/useAuth'
 import { PK_MOBILE_METHODS } from '@/lib/pkPaymentMethods'
-import { CTM_USDT_METHOD_KINDS, ctmUsdtMethod, ctmUsdtMethodKind, ctmUsdtMethodLabel, ctmUsdtMethodLogo, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
+import { CTM_USDT_METHOD_KINDS, ctmUsdtMethod, ctmUsdtMethodKind, ctmUsdtMethodLabel, ctmUsdtMethodLogo, pickableUsdtMethods, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
 import { Star, Plus, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { WizardStepHeader } from '@/components/ui/WizardStep'
 
@@ -427,7 +427,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
 
   const isMine = user?.id === listing.merchantProfile.user.id
   const isBuyListing = listing.side === 'buy'
-  const usdtOffered = listing.usdtPaymentMethods ?? []
+  const usdtOffered = pickableUsdtMethods(listing.usdtPaymentMethods)
   const resolvedMethods = listing.resolvedPaymentMethods ?? listing.paymentMethods.map((m) => ({
     id: m,
     type: PK_MOBILE_METHODS.includes(m) ? m : 'bank_transfer',

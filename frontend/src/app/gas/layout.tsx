@@ -4,7 +4,7 @@ import GasChrome from './_components/GasChrome'
 
 export const metadata: Metadata = buildMeta(
   'Crypto Gas Fees — Top Up Any Blockchain',
-  'Buy gas fees for TRON, BNB Chain, Ethereum, Solana, and 10+ blockchains. Pay with JazzCash, Easypaisa, or USDT.',
+  'Buy gas fees for TRON, BNB Chain, Ethereum, Solana, and 10+ blockchains. Pay with USDT or local payment methods.',
   '/gas',
 )
 

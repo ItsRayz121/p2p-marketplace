@@ -60,14 +60,9 @@ export function PushToggle({ compact = false }: { compact?: boolean } = {}) {
 
   if (state === 'loading') return null
   if (state === 'unsupported') return (
-    <p className="text-sm text-text-muted">
-      {isTelegramMiniApp()
-        // Telegram's in-app WebView doesn't expose the Web Push API on every
-        // platform (most consistently on iOS) — this is a Telegram/OS limit,
-        // not an account setting. The bot DM already covers trade/security
-        // alerts for linked accounts, so nothing is missed while this is off.
-        ? "Browser push isn't available inside Telegram's app view on this device — you're still covered by alerts from this bot's DM. Open rupchain.com in your phone's regular browser to also enable browser push there."
-        : 'Push notifications are not supported in this browser.'}
+    <p className={compact ? 'whitespace-nowrap text-xs text-text-muted' : 'text-sm text-text-muted'}>
+      {/* Telegram's in-app view has no Web Push on some platforms (mostly iOS). */}
+      {isTelegramMiniApp() ? 'Off in Telegram, inbox alerts work' : 'Not supported in this browser'}
     </p>
   )
   if (state === 'denied') return (

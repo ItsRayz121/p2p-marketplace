@@ -12,6 +12,7 @@ import {
 } from './platformFlags.service'
 import { resolveSharedAdPreviews, resolveSharedGasPreviews, assertSharedGasChainAvailable, summarizeReactions, REACTION_EMOJIS, type Market } from './chatThread.service'
 import { slugify as baseSlugify } from './blog.service'
+import { getReferenceUserId } from './platformRate.service'
 import { logger } from '../lib/logger'
 
 /**
@@ -26,7 +27,7 @@ const MESSAGE_MAX_LEN = 4000
 // Static path segments registered under /channels/:idOrSlug in channel.routes.ts
 // (e.g. GET /channels/directory) always win over the parametric route, so a
 // channel slug equal to one of these would be permanently unreachable by slug.
-const RESERVED_SLUGS = new Set(['directory'])
+const RESERVED_SLUGS = new Set(['directory', 'suggested'])
 
 /** Base slug + a short random suffix, retried on the rare collision. Reuses
  *  blog.service.ts's slugify (diacritic-stripping etc.) rather than a second,
@@ -66,26 +67,89 @@ export async function listMyChannels(userId: string) {
   return memberships.map((m) => ({ ...m.channel, myRole: m.role as 'owner' | 'subscriber' }))
 }
 
-/** Public directory search — never surfaces private (invite-link-only) channels. */
+/**
+ * Find a public channel by its exact name (any letter case) or link name. There is
+ * deliberately no browsing or partial match: strangers' channels could be scams, so a
+ * user has to already know which one they want.
+ */
 export async function searchChannelDirectory(userId: string, rawQuery: string) {
   const q = rawQuery.trim()
+  if (q.length < 3) return []
   const channels = await db.channel.findMany({
     where: {
       visibility: 'public',
-      ...(q.length >= 2 ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+      owner: { isBanned: false, isSuspended: false },
+      OR: [{ name: { equals: q, mode: 'insensitive' as const } }, { slug: q.toLowerCase() }],
     },
     select: CHANNEL_CARD_SELECT,
-    orderBy: q.length >= 2 ? { memberCount: 'desc' } : { lastMessageAt: 'desc' },
-    take: 50,
+    orderBy: { memberCount: 'desc' },
+    take: 10,
   })
-  // Batch-check membership so the directory can show "Joined" vs "Join" without
-  // an extra round trip per row.
   const memberships = await db.channelMember.findMany({
     where: { userId, channelId: { in: channels.map((c) => c.id) } },
     select: { channelId: true },
   })
   const joined = new Set(memberships.map((m) => m.channelId))
   return channels.map((c) => ({ ...c, isMember: joined.has(c.id) }))
+}
+
+const SUGGESTED_MAX = 5
+const SUGGESTED_POSTS = 2
+
+/**
+ * Channels to offer a user: public ones owned by people they trade with (cancelled and
+ * expired trades don't count, so opening a trade and dropping it earns no exposure). If
+ * none of those exist, the platform owner's own channel. Never anyone else's.
+ */
+export async function suggestedChannels(userId: string) {
+  const mine = { OR: [{ buyerId: userId }, { sellerId: userId }] }
+  const recent = { orderBy: { createdAt: 'desc' as const }, take: 100, select: { buyerId: true, sellerId: true } }
+  const [usdt, ctm, blocks, referenceUserId] = await Promise.all([
+    db.trade.findMany({ where: { ...mine, status: { not: 'cancelled' } }, ...recent }),
+    db.ctmTrade.findMany({ where: { ...mine, status: { notIn: ['cancelled', 'expired'] } }, ...recent }),
+    db.blockedUser.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+      select: { blockerId: true, blockedId: true },
+    }),
+    getReferenceUserId(),
+  ])
+  const hidden = new Set([userId, ...blocks.flatMap((b) => [b.blockerId, b.blockedId])])
+  const partners = [...new Set([...usdt, ...ctm].map((t) => (t.buyerId === userId ? t.sellerId : t.buyerId)))]
+
+  const ownedBy = (ownerIds: string[]) => {
+    const ids = ownerIds.filter((id) => !hidden.has(id))
+    if (ids.length === 0) return Promise.resolve([])
+    return db.channel.findMany({
+      where: {
+        ownerId: { in: ids },
+        visibility: 'public',
+        owner: { isBanned: false, isSuspended: false },
+      },
+      orderBy: { lastMessageAt: 'desc' },
+      take: 20,
+      select: {
+        ...CHANNEL_CARD_SELECT,
+        members: { where: { userId }, select: { id: true } },
+        messages: {
+          where: { deletedAt: null, isSystem: false, body: { not: '' } },
+          orderBy: { createdAt: 'desc' },
+          take: SUGGESTED_POSTS,
+          select: { id: true, body: true, createdAt: true },
+        },
+      },
+    })
+  }
+  let found = await ownedBy(partners)
+  // Checked before joined ones are dropped: someone who already follows their partner's channel needs no fallback.
+  if (found.length === 0) found = await ownedBy([referenceUserId])
+  return found
+    .filter((c) => c.members.length === 0)
+    .slice(0, SUGGESTED_MAX)
+    .map(({ members: _members, messages, ...c }) => ({
+      ...c,
+      isMember: false,
+      recentPosts: messages.map((p) => ({ ...p, body: p.body.slice(0, 160) })),
+    }))
 }
 
 export async function createChannel(userId: string, input: { name: string; description?: string | undefined; visibility: 'public' | 'private' }): Promise<{ id: string; slug: string }> {
@@ -242,7 +306,7 @@ export async function listChannelMessages(userId: string, channelId: string) {
 }
 
 /**
- * Join by id (public channels — freely discoverable via the directory) OR by
+ * Join by id (public channels) OR by
  * slug (required for a private channel: knowing only its id, e.g. from having
  * been a member before, must NOT be enough — otherwise a kicked member could
  * just rejoin, and kickMember would provide no real ban).

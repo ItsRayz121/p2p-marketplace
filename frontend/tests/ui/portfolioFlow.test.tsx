@@ -95,19 +95,6 @@ describe('overview numbers', () => {
     expect(screen.getByLabelText(/not verified ownership/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/Method: FIFO/)).toBeInTheDocument()
   })
-  it('flags partial data by token name and says nothing was counted as zero', async () => {
-    api.summary.mockResolvedValue(sum(
-      { partial: true, unpricedAssets: ['SDA'], unknownBasisAssets: ['MEC'], unresolvedAssets: ['SDA'] },
-      [pos('MEC'), pos('SDA')],
-    ))
-    render(<PortfolioPanel />)
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.getByRole('button', { name: 'Add price: Sidra' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add previous holdings: Sidra' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'View transactions: Meta Earth' })).toBeInTheDocument()
-    expect(screen.getByText('Cost of some units is not recorded')).toBeInTheDocument()
-  })
   it('rows show quantity, value or "No price", and signed profit/loss', async () => {
     api.summary.mockResolvedValue(sum({}, [pos('MEC', { quantity: '60', value: '72000', unrealized: '11400' }), pos('SDA', { quantity: '5' })]))
     render(<PortfolioPanel />)
@@ -149,19 +136,12 @@ describe('token detail', () => {
     expect(screen.getByText('+11,400.00')).toBeInTheDocument()
     expect(screen.getAllByText('PKR +11,200.00').length).toBeGreaterThan(0)
   })
-  it('unknown cost and missing price read as Not known yet / Unavailable, never zero', async () => {
+  it('unknown cost and missing price read as a dash / No price, never zero', async () => {
     api.summary.mockResolvedValue(sum({}, [pos('MEC', { quantity: '10', basisComplete: false, realizedComplete: false })]))
     await openMec()
-    expect((await screen.findAllByText('Not known yet', { selector: 'dd' })).length).toBe(3) // average cost, remaining cost, profit from sales
-    expect(screen.getByText('Not known')).toBeInTheDocument() // profit / loss tile
+    expect((await screen.findAllByText('—', { selector: 'dd' })).length).toBe(3) // average cost, remaining cost, profit from sales
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4) // and the profit / loss tile
     expect(screen.getAllByText('No price').length).toBe(2) // value tile and current price
-  })
-  it('explains an oversold history instead of showing imaginary profit', async () => {
-    api.summary.mockResolvedValue(sum({}, [pos('MEC', { unresolvedSales: [{ eventId: 'x', quantity: '5' }] })]))
-    const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: /Needs review/ }))
-    expect(await screen.findByText(/no profit is counted for the excess/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add previous holdings' })).toBeInTheDocument()
   })
   it('renders history in a semantic table and shows hostile notes as plain text', async () => {
     api.listEvents.mockResolvedValue([ev({ note: '<img src=x onerror=alert(1)>' }), ev({ id: 'e2', type: 'OPENING', consideration: null, fee: null, basis: null })])
@@ -179,7 +159,7 @@ describe('token detail', () => {
   it('records a buy with exact decimal strings, then refreshes totals and history', async () => {
     api.addEvent.mockResolvedValue(ev())
     const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     expect(screen.getByRole('radio', { name: 'Buy' })).toHaveAttribute('aria-checked', 'true')
     await user.type(screen.getByLabelText('Quantity'), '100')
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '100000')
@@ -197,12 +177,12 @@ describe('token detail', () => {
     await vi.waitFor(() => expect(api.summary.mock.calls.length).toBe(summaryCalls + 1))
     expect(api.listEvents.mock.calls.length).toBe(listCalls + 1)
     await vi.waitFor(() => expect(screen.queryByRole('form')).toBeNull())
-    expect(screen.getByRole('button', { name: 'Record Transaction' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '+ Add record' })).toBeInTheDocument()
   })
   it('a sell is labelled "Amount received" and a failed save can be retried with the same request id', async () => {
     api.addEvent.mockRejectedValueOnce(new Error('Network down')).mockResolvedValueOnce(ev({ type: 'SELL' }))
     const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     await user.click(screen.getByRole('radio', { name: 'Sell' }))
     await user.type(screen.getByLabelText('Quantity'), '40')
     await user.type(screen.getByLabelText('Amount received (PKR)'), '52000')
@@ -218,7 +198,7 @@ describe('token detail', () => {
     ['comma decimal', 'Quantity', '1,5'], ['negative', 'Quantity', '-2'],
   ])('rejects %s without calling the API', async (_l, label, bad) => {
     const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     await user.type(screen.getByLabelText(label), bad)
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '10')
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -228,13 +208,13 @@ describe('token detail', () => {
   })
   it('requires an amount for a buy and rejects a future date', async () => {
     const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     expect(screen.queryByLabelText('Date and time')).toBeNull() // defaults to now, no big date field
     await user.type(screen.getByLabelText('Quantity'), '1')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/Enter the amount as a plain number/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '10')
-    await user.click(screen.getByRole('button', { name: 'Different date' }))
+    await user.click(screen.getByRole('radio', { name: 'Other date' }))
     const when = screen.getByLabelText('Date and time')
     await user.clear(when)
     await user.type(when, '2999-01-01T10:00')
@@ -310,19 +290,17 @@ describe('price source and age', () => {
     await openMec()
     expect(await screen.findByText(/Latest RupChain trade/)).toBeInTheDocument()
   })
-  it('flags a price older than a week as possibly out of date, and a fresh one is not flagged', async () => {
+  it('a price older than a week carries only the small clock', async () => {
     api.summary.mockResolvedValue(priced(ageIso(12)))
-    const user = await openMec()
-    await user.click(await screen.findByRole('button', { name: /Needs review/ }))
-    expect(await screen.findByText(/recorded 12 days ago and may be out of date/)).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: 'Update price' }).length).toBe(2) // the fix in the review list and the page button
+    await openMec()
+    expect(await screen.findByRole('img', { name: /Price 12 days ago; it may be out of date/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Needs review/)).toBeNull()
   })
   it('a fresh price only states its age', async () => {
     api.summary.mockResolvedValue(priced(ageIso(0)))
     await openMec()
     expect(await screen.findByText('Quantity')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Needs review/ })).toBeNull()
-    expect(screen.queryByText(/may be out of date/)).toBeNull()
+    expect(screen.queryByRole('img', { name: /out of date/ })).toBeNull()
   })
   it('the price form sends the chosen source', async () => {
     api.setPrice.mockResolvedValue({ price: '13', quote: 'PKR', observedAt: '2026-10-16T10:00:00Z' })
@@ -391,15 +369,11 @@ describe('PKR / USDT switch', () => {
     expect((await screen.findAllByText('USDT 450.00')).length).toBeGreaterThan(0)
     expect(screen.queryByText('PKR 207,000.00')).toBeNull()
   })
-  it('lists tokens that have no rate for the chosen currency and never shows them as zero', async () => {
+  it('a token with no rate for the chosen currency is never shown as zero', async () => {
     api.summary.mockResolvedValue(usdtSummary({ fxUnavailableAssets: ['SDA'], summary: { ...usdtSummary().summary, partial: true } }))
     const user = userEvent.setup()
     render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(screen.getByText('Cost of some entries is unknown in USDT')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'View transactions: Sidra' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '← Back to portfolio' }))
-    expect(screen.getByRole('button', { name: /^Sidra/ })).toHaveTextContent('No entries yet')
+    expect(await screen.findByRole('button', { name: /^Sidra/ })).toHaveTextContent('No entries yet')
     await user.click(screen.getByRole('button', { name: /^Sidra/ }))
     expect(await screen.findByText(/No entries yet. Record a transaction/)).toBeInTheDocument()
   })
@@ -435,7 +409,7 @@ describe('PKR / USDT switch', () => {
   }
   it('the entry form starts in the currency being viewed and sends the currency without a typed rate', async () => {
     api.addEvent.mockResolvedValue(ev())
-    const user = await openRecord('Record Transaction')
+    const user = await openRecord('+ Add record')
     expect(screen.getByRole('radio', { name: 'USDT' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByLabelText('Amount paid (USDT)')).toBeInTheDocument()
     expect(screen.queryByLabelText(/USDT\/PKR rate for this date/)).not.toBeInTheDocument()

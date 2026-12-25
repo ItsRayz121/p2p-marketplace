@@ -39,13 +39,12 @@ beforeEach(() => {
 async function openReview() {
   const user = userEvent.setup()
   render(<PortfolioPanel />)
-  await user.click(await screen.findByRole('button', { name: /^Review/ }))
-  await user.click(await screen.findByRole('button', { name: 'Review trades' }))
+  await user.click(await screen.findByRole('button', { name: 'Add missed RupChain trades' }))
   return user
 }
 
 describe('reviewing trades that were left out', () => {
-  it('is offered from the notice about trades that were not added, and shows each trade with its reason', async () => {
+  it('is offered from a small link when trades were left out, and shows each trade with its reason', async () => {
     await openReview()
     const table = await screen.findByRole('table')
     expect(within(table).getByText('CTM-1001')).toBeInTheDocument()
@@ -54,16 +53,6 @@ describe('reviewing trades that were left out', () => {
     expect(within(table).getByText('125,000.00 PKR')).toBeInTheDocument()
     expect(within(table).getByText('in or after a dispute')).toBeInTheDocument()
     expect(api.listExcluded).toHaveBeenCalledWith(EXCLUDED_PAGE_SIZE, 0)
-  })
-
-  it('the Review center lists trades left out, with each reason, and offers the review only when the tracker can list them', async () => {
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(await screen.findByText(/26 RupChain trades were not added/)).toBeInTheDocument()
-    expect(screen.getByText(/21 trades: in or after a dispute/)).toBeInTheDocument()
-    expect(screen.getByText(/5 trades: closed automatically/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Review trades' })).toBeInTheDocument()
   })
 
   it('opening the record form scrolls it into view, focuses a field, and confirms after saving', async () => {

@@ -157,7 +157,7 @@ beforeEach(() => {
 describe('PerformanceSection inside the Portfolio tab', () => {
   it('loads "all time" by default in the shown currency and renders results and both charts', async () => {
     render(<PortfolioPanel />)
-    expect(await screen.findByText('Buy Costs + Fees')).toBeInTheDocument()
+    expect(await screen.findByText('Bought')).toBeInTheDocument()
     const first = api.performance.mock.calls[0]![0]
     expect(first.currency).toBe('PKR')
     expect(first.from).toBeUndefined()
@@ -168,10 +168,11 @@ describe('PerformanceSection inside the Portfolio tab', () => {
     expect(screen.getByRole('img', { name: 'Cost and Realized Profit Over Time' })).toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Portfolio Value Over Time' })).toBeInTheDocument()
   })
-  it('never shows a percentage or a gain when they are unavailable, and says why', async () => {
+  it('never shows a percentage or a gain when they are unavailable', async () => {
     render(<PortfolioPanel />)
-    expect(await screen.findByText(/A price is missing at the start or the end/)).toBeInTheDocument()
-    expect(screen.getByText('Return unavailable')).toBeInTheDocument()
+    await screen.findByText('Bought')
+    expect(screen.queryByText('Change')).toBeNull()
+    expect(screen.queryByText('Return')).toBeNull()
     expect(screen.queryByText(/\d%$/)).toBeNull()
   })
   it('shows the Modified Dietz percentage only when the server provides one, labelled as an approximation', async () => {
@@ -184,7 +185,7 @@ describe('PerformanceSection inside the Portfolio tab', () => {
   it('choosing a period reloads with a start date; "All time" has none', async () => {
     const user = userEvent.setup()
     render(<PortfolioPanel />)
-    await screen.findByText('Buy Costs + Fees')
+    await screen.findByText('Bought')
     await user.click(screen.getByRole('radio', { name: '30D' }))
     await vi.waitFor(() => expect(api.performance.mock.calls.length).toBeGreaterThan(1))
     const last = api.performance.mock.calls.at(-1)![0]
@@ -196,7 +197,7 @@ describe('PerformanceSection inside the Portfolio tab', () => {
   it('custom period asks for dates, validates them, then loads', async () => {
     const user = userEvent.setup()
     render(<PortfolioPanel />)
-    await screen.findByText('Buy Costs + Fees')
+    await screen.findByText('Bought')
     const before = api.performance.mock.calls.length
     await user.click(screen.getByRole('radio', { name: 'Custom' }))
     expect(await screen.findByText('Choose a start and an end date.')).toBeInTheDocument()
@@ -214,7 +215,7 @@ describe('PerformanceSection inside the Portfolio tab', () => {
     api.summary.mockImplementation(async (c: string) => ({ ...summary, currency: c, asOf: c === 'USDT' ? '2026-10-16T11:00:00Z' : summary.asOf }))
     api.performance.mockImplementation(async ({ currency }: { currency: string }) => ({ ...perf(), currency }))
     render(<PortfolioPanel />)
-    await screen.findByText('Buy Costs + Fees')
+    await screen.findByText('Bought')
     await user.click(screen.getByRole('radio', { name: 'USDT' }))
     await vi.waitFor(() => expect(api.performance.mock.calls.some((c) => c[0].currency === 'USDT')).toBe(true))
   })

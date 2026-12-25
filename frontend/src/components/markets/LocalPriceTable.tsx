@@ -39,6 +39,7 @@ export function LocalPriceTable({ row, fx }: { row: MarketRow; fx: DisplayRates 
       </table>
       <p className="border-t border-border px-4 py-3 text-xs text-text-muted">
         {SOURCE[row.dataSource]}{row.dataSource === 'completed_trades' && `${row.lastTradedAt ? `, ${new Date(row.lastTradedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : ''}.`} Local prices are estimates; USDT can cost more or less than the bank rate where you live.{' '}
+        {/* The free rate source requires this link wherever its rates are shown; a paid key removes the need. */}
         {fx && <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates By Exchange Rate API</a>}
       </p>
     </div>

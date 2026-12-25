@@ -56,7 +56,7 @@ async function openDialog() {
 describe('availability', () => {
   it('is not offered in the account tracker: platform trades import automatically, so no file upload is needed', async () => {
     render(<PortfolioPanel />)
-    await screen.findByText('No tracked tokens yet.')
+    await screen.findByText(/^No records yet\./)
     expect(screen.queryByRole('button', { name: 'Import from a backup file' })).toBeNull()
   })
 })

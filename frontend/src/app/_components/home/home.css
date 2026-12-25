@@ -108,6 +108,9 @@
 .scope-sat .sat__line p.out { opacity: 0; translate: 0 -8px; filter: blur(2px); }
 .scope-sat .sat__line p.in { opacity: 0; translate: 0 8px; filter: blur(2px); }
 .scope-sat .sat__line img { width: 18px; height: 18px; border-radius: 4px; flex: none; }
+.scope-sat .sat__line img.round, .bub img { border-radius: 50%; }
+.bub img { display: inline-block; width: 16px; height: 16px; margin: 0 4px; vertical-align: -3px; }
+.bub img.sq { border-radius: 4px; }
 .scope-sat .ok { display: inline-flex; align-items: center; gap: 4px; color: var(--teal); font-weight: 500; }
 .scope-sat .ok svg { width: 14px; height: 14px; }
 

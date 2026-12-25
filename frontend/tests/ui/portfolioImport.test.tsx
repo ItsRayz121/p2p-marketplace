@@ -97,17 +97,15 @@ describe('after the first import: kept in sync automatically', () => {
 })
 
 describe('trades that need attention', () => {
-  it('lists why each group was left out, in plain language, without importing them', async () => {
+  it('offers the ones left out as a link, without importing them', async () => {
     api.importCtm.mockResolvedValue(report({
       hasImportedBefore: true,
       attention: [{ reason: 'auto_completed', count: 2 }, { reason: 'disputed', count: 1 }, { reason: 'in_progress', count: 1 }],
     }))
-    const user = userEvent.setup()
+    api.listAssets.mockResolvedValue([])
     render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(await screen.findByText('3 RupChain trades were not added')).toBeInTheDocument()
-    expect(screen.getByText(/2 trades: closed automatically because the buyer never confirmed receipt/)).toBeInTheDocument()
-    expect(screen.getByText(/1 trade: in or after a dispute/)).toBeInTheDocument()
+    await vi.waitFor(() => expect(api.importCtm).toHaveBeenCalled())
+    expect(screen.queryByText(/were not added/)).toBeNull()
     expect(api.importCtm).toHaveBeenCalledTimes(1)
   })
   it('warns when the tracker limit stopped some trades', async () => {

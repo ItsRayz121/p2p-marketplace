@@ -19,6 +19,7 @@ import { alertOnCancellation, alertOnDisputeOpened } from '../services/riskAlert
 import { maybeSendTrustpilotReviewNudge } from '../services/trustpilotReview.service'
 import { assertCanOpenTrade, isTradeLimitBypassed } from '../services/tradeConcurrency.service'
 import { isTakerFirstForMarket } from '../services/settlementMode.service'
+import { CTM_USDT_METHOD_VALUES } from './ctm.usdtPayment'
 import { ctmStepForAction, ctmDisputeLock, ctmResumeDeadline, ctmStepFromStatus } from '../services/ctmSettlementFlow'
 import {
   ladderStatus, advanceTo, claimRung, restoreAfterNoFaultClose,
@@ -48,6 +49,14 @@ function refLabel(displayRef: string | null | undefined): string {
   return displayRef ?? 'your CTM trade'
 }
 
+/** What the buyer pays with on this trade. Never call a USDT payment a PKR one. */
+function payCurrency(trade: { paymentCurrency?: string | null }): 'USDT' | 'PKR' {
+  return trade.paymentCurrency === 'USDT' ? 'USDT' : 'PKR'
+}
+
+/** Shown when a step is pressed that is not open on this trade right now. */
+const STEP_NOT_OPEN = 'This step is not open right now. Check the trade for the current step.'
+
 /**
  * Opening system message posted into a freshly-created CTM trade chat — mirrors
  * the USDT marketplace's "Trade created…" message and adds the off-platform
@@ -61,13 +70,13 @@ function refLabel(displayRef: string | null | undefined): string {
  * `takerFirst` defaults to false since only createTradeFromListing's direct-fill
  * path currently sets it; bid/request-accepted trades are always classic-order.
  */
-export async function postCtmOpeningMessages(tradeId: string, senderId: string, terms?: string | null, takerFirst = false, termsAuthorId = senderId) {
+export async function postCtmOpeningMessages(tradeId: string, senderId: string, terms?: string | null, takerFirst = false, termsAuthorId = senderId, pay: 'USDT' | 'PKR' = 'PKR') {
   await postCtmSystemMessage(
     tradeId,
     senderId,
     takerFirst
-      ? 'Trade started. Seller: send the tokens first and upload transfer proof within the trade window. Buyer: only confirm once the tokens have actually arrived, then send the PKR payment and upload proof. Keep all communication in this chat.'
-      : 'Trade started. Buyer: send the PKR payment to the seller’s account from your OWN account, then upload payment proof within the trade window. Seller: only confirm after the payment has actually arrived, then send the tokens. Keep all communication in this chat.',
+      ? `Trade started. Seller: send the tokens first and upload transfer proof within the trade window. Buyer: only confirm once the tokens have actually arrived, then send the ${pay} payment and upload proof. Keep all communication in this chat.`
+      : `Trade started. Buyer: send the ${pay} payment to the seller’s account from your OWN account, then upload payment proof within the trade window. Seller: only confirm after the payment has actually arrived, then send the tokens. Keep all communication in this chat.`,
   )
   const t = terms?.trim()
   if (t) await postCtmSystemMessage(tradeId, termsAuthorId, `My trade terms:\n${t}`)
@@ -183,7 +192,9 @@ export async function confirmPayment(tradeRef: string, sellerId: string) {
   // fiat, after the taker's crypto already settled first). Classic behavior is
   // byte-identical until readiness flips.
   const step = ctmStepForAction(trade.takerFirst, 'confirm_fiat')
-  if (ladderStatus(trade) !== step.from) throw new AppError('CONFLICT', `Cannot confirm payment in status: ${ladderStatus(trade)}`, 409)
+  // A second press (or a retry after a lost reply) of a step that already went through is not an error.
+  if (ladderStatus(trade) === step.to) return
+  if (ladderStatus(trade) !== step.from) throw new AppError('CONFLICT', STEP_NOT_OPEN, 409)
   assertPartySettleable(trade, trade.dispute)
 
   // Taker-first: this is terminal — the seller (taker) confirms the maker's fiat
@@ -486,7 +497,9 @@ export async function confirmReceipt(tradeRef: string, buyerId: string) {
   // acknowledgement (the maker confirms the taker's crypto arrived, then pays fiat).
   // Classic byte-identical until a market's taker-first readiness flips.
   const step = ctmStepForAction(trade.takerFirst, 'confirm_crypto')
-  if (ladderStatus(trade) !== step.from) throw new AppError('CONFLICT', `Cannot confirm receipt in status: ${ladderStatus(trade)}`, 409)
+  // A second press (or a retry after a lost reply) of a step that already went through is not an error.
+  if (ladderStatus(trade) === step.to) return
+  if (ladderStatus(trade) !== step.from) throw new AppError('CONFLICT', STEP_NOT_OPEN, 409)
   assertPartySettleable(trade, trade.dispute)
 
   // Verification gate — rides the confirm_crypto action in BOTH flows (the token
@@ -520,11 +533,12 @@ export async function confirmReceipt(tradeRef: string, buyerId: string) {
     const payDeadlineAt = new Date(Date.now() + 60 * 60 * 1000) // maker has 1h to pay + upload proof
     const advanced = await db.ctmTrade.updateMany({
       where: { id: trade.id, ...claimRung(trade, step.from) },
-      data: { ...advanceTo(trade, step.to), proofDeadlineAt: payDeadlineAt },
+      // The "confirm by" timer is done with: leaving it set kept an expired countdown on the page.
+      data: { ...advanceTo(trade, step.to), proofDeadlineAt: payDeadlineAt, confirmDeadlineAt: null },
     })
-    if (advanced.count === 0) throw new AppError('CONFLICT', `Cannot confirm receipt in status: ${ladderStatus(trade)}`, 409)
-    await postCtmSystemMessage(trade.id, buyerId, 'Buyer confirmed the tokens were received. Buyer: now send the PKR payment and upload proof within the trade window.')
-    notify(trade.sellerId, 'CTM_CRYPTO_CONFIRMED', 'Tokens confirmed received', 'The buyer confirmed your tokens arrived and will now send the PKR payment.', { tradeRef })
+    if (advanced.count === 0) throw new AppError('CONFLICT', 'Trade status changed — reload and try again.', 409)
+    await postCtmSystemMessage(trade.id, buyerId, `Buyer confirmed the tokens were received. Buyer: now send the ${payCurrency(trade)} payment and upload proof within 1 hour.`)
+    notify(trade.sellerId, 'CTM_CRYPTO_CONFIRMED', 'Tokens confirmed received', `The buyer confirmed your tokens arrived and will now send the ${payCurrency(trade)} payment.`, { tradeRef })
     return
   }
 
@@ -1165,6 +1179,10 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
     if (!method || !offered.includes(method)) {
       throw new AppError('CONFLICT', 'USDT payment method not supported by this listing', 409)
     }
+    // "Other" never says WHICH exchange, so the payer cannot know where to send. Old listings may still carry it.
+    if (!CTM_USDT_METHOD_VALUES.includes(method as never)) {
+      throw new AppError('CONFLICT', 'This USDT method is no longer available. Pick another one.', 409)
+    }
     usdtMethod = method
     if (isBuyListing) {
       // Maker PAYS USDT → the taker (seller) supplies their receiving address/UID.
@@ -1435,9 +1453,9 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
       'New CTM trade opened',
       isBuyListing
         ? (usesTakerFirstFlow
-            ? `A seller filled your ${sym} buy listing. Trade ${lbl} is open — the seller will send the tokens first${trade.buyerSettlementId ? ` to ${trade.buyerSettlementId}. If that is not your address any more, change it in your address book now, or cancel the trade` : ''}. Confirm once they arrive, then send the PKR payment.`
-            : `A seller filled your ${sym} buy listing. Trade ${lbl} is open — send the PKR payment and upload proof within the trade window.`)
-        : `A buyer started a trade on your ${sym} listing. Trade ${lbl} is open — the buyer will send the PKR payment and upload proof. Confirm once it arrives, then send the tokens.`,
+            ? `A seller filled your ${sym} buy listing. Trade ${lbl} is open — the seller will send the tokens first${trade.buyerSettlementId ? ` to ${trade.buyerSettlementId}. If that is not your address any more, change it in your address book now, or cancel the trade` : ''}. Confirm once they arrive, then send the ${payCurrency(trade)} payment.`
+            : `A seller filled your ${sym} buy listing. Trade ${lbl} is open — send the ${payCurrency(trade)} payment and upload proof within the trade window.`)
+        : `A buyer started a trade on your ${sym} listing. Trade ${lbl} is open — the buyer will send the ${payCurrency(trade)} payment and upload proof. Confirm once it arrives, then send the tokens.`,
       { tradeRef: trade.tradeRef, displayRef: trade.displayRef },
     )
 
@@ -1452,7 +1470,7 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await postCtmOpeningMessages(created.id, created.buyerId, (listing as any).terms, usesTakerFirstFlow, makerId)
+  await postCtmOpeningMessages(created.id, created.buyerId, (listing as any).terms, usesTakerFirstFlow, makerId, isUsdtTrade ? 'USDT' : 'PKR')
 
   // Persistent messaging (Phase 4): open the pair's episode. Best-effort, flag-gated.
   void openEpisode({ market: 'ctm', tradeId: created.id, tradeRef: created.displayRef ?? created.tradeRef, buyerId: created.buyerId, sellerId: created.sellerId, fiatAmount: created.fiatAmount })

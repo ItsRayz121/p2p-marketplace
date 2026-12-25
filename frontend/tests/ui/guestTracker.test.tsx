@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 async function addToken(user: ReturnType<typeof userEvent.setup>, name: string) {
-  await user.click(await screen.findByRole('button', { name: 'Add asset' }))
+  await user.click(await screen.findByRole('button', { name: 'Add custom token' }))
   await user.type(screen.getByLabelText('Token name'), name)
   await user.click(screen.getByRole('button', { name: 'Add token' }))
   await screen.findByRole('button', { name: new RegExp(name) })
@@ -51,7 +51,7 @@ describe('the page', () => {
     render(<GuestTracker />)
     await addToken(user, 'Alpha')
     await user.click(screen.getByRole('button', { name: /^Alpha/ }))
-    await user.click(await screen.findByRole('button', { name: 'Record Transaction' }))
+    await user.click(await screen.findByRole('button', { name: '+ Add record' }))
     await user.type(screen.getByLabelText('Quantity'), '10')
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '1000')
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -192,7 +192,7 @@ describe('backup, restore and erase', () => {
     expect(await screen.findByText('Everything on this device was erased.')).toBeInTheDocument()
     view.unmount()
     render(<GuestTracker />)
-    await screen.findByText('No tracked tokens yet.')
+    await screen.findByText(/^No records yet\./)
     expect(within(document.body).queryByText('Alpha')).toBeNull()
   })
   it('no backup, restore or erase action touches the network', async () => {

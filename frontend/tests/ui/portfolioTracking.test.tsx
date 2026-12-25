@@ -66,7 +66,7 @@ describe('assets held follows one rule: a positive balance', () => {
     expect(within(notHeld).getByText('Not held')).toBeInTheDocument()
     expect(within(notHeld).queryByText(/PKR 0\.00/)).toBeNull() // no "PKR 0.00" for something not held
     // the six held ones are in the main list
-    const cards = screen.getAllByRole('button', { name: /Sidra Chain|InterLink Token|RUBI|VeryChat|Deltix Network|Tether USDT/ })
+    const cards = screen.getAllByRole('button', { name: /Sidra Chain|InterLink Token|RUBI|VeryChat|Deltix Network|USDT/ }).filter((b) => b.getAttribute('role') !== 'radio')
     expect(cards).toHaveLength(6)
   })
   it('the count is the same in PKR and USDT, and so are the quantities', async () => {
@@ -90,26 +90,27 @@ describe('assets held follows one rule: a positive balance', () => {
 })
 
 describe('the chart after tracking started', () => {
-  it('shows the title, a single clear observation with "Tracking started today", and no table control', async () => {
+  it('shows the title, a single clear observation, and no table control', async () => {
     render(<PortfolioPanel />)
     expect((await screen.findAllByText('Portfolio Value Over Time')).length).toBeGreaterThan(0)
-    expect(screen.getByText(/Tracking started today/)).toBeInTheDocument()
+    expect(screen.getByText(/The chart fills in as new values are recorded/)).toBeInTheDocument()
     expect(screen.queryByText('View the data as a table')).toBeNull()
     expect(screen.getByRole('radio', { name: 'Since start' })).toBeInTheDocument()
-    expect(screen.getAllByRole('img', { name: /Tracking began/ }).length).toBeGreaterThan(0)
-    expect(screen.getByText('Change Since Start')).toBeInTheDocument()
+    expect(screen.getByText('Change since start')).toBeInTheDocument()
     expect(screen.getAllByRole('img', { name: /tracking since/i }).length).toBeGreaterThan(0)
   })
-  it('an unknown gain says why instead of showing a number', async () => {
+  it('an unknown gain is left out instead of showing a number', async () => {
     api.performance.mockResolvedValue(perf({ period: { realized: '0', realizedComplete: true, moneyIn: '0', moneyOut: '0', openingsAdded: 0, valueStart: null, valueEnd: '1', gain: null, gainUnavailableReason: 'A valid price was missing for at least one token on the day tracking started, so the starting value is not known.', returnPct: null, returnMethod: 'MODIFIED_DIETZ' } }))
     render(<PortfolioPanel />)
-    expect(await screen.findByText(/missing for at least one token on the day tracking started/)).toBeInTheDocument()
-    expect(screen.getAllByText('Unavailable').length).toBeGreaterThanOrEqual(2)
+    await screen.findAllByText('Portfolio Value Over Time')
+    expect(screen.queryByText(/Change since start|Unavailable/)).toBeNull()
   })
-  it('a range with no observations is a message, not an error', async () => {
+  it('a range with no observations draws no chart and is not an error', async () => {
     api.performance.mockResolvedValue(perf({ points: [] }))
     render(<PortfolioPanel />)
-    expect(await screen.findByText(/No values were recorded in this range/)).toBeInTheDocument()
+    await screen.findByText('Change since start')
+    expect(screen.queryByText('Portfolio Value Over Time')).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
   it('the chart still works in the old way for a portfolio with no tracking period yet', async () => {
     api.summary.mockResolvedValue(sum('PKR', { tracking: null }))
@@ -117,32 +118,16 @@ describe('the chart after tracking started', () => {
     render(<PortfolioPanel />)
     expect((await screen.findAllByText('Portfolio Value Over Time')).length).toBeGreaterThan(0)
     expect(screen.getByRole('radio', { name: 'All time' })).toBeInTheDocument()
-    expect(screen.queryByText('Change Since Start')).toBeNull()
+    expect(screen.queryByText('Change since start')).toBeNull()
   })
 })
 
-describe('earlier history is kept, read-only', () => {
-  it('shows what could not be reconciled in plain facts and the earlier results as partial', async () => {
-    api.archive.mockResolvedValue({
-      period: { version: 1, startedAt: '2026-10-18T06:00:00Z', timezone: 'Asia/Karachi', reason: 'cutover' }, archivedEntries: 224,
-      discrepancies: [{ kind: 'oversold_history', assetId: 'MEC', detail: 'MEC (Meta Earth): 4 sale(s) were larger than the purchases on record by 3.26 in total. The records show nothing held beyond what was bought; no units were added to cover the difference.' }],
-      lifetime: { currency: 'PKR', knownRealized: '2228.06', sales: 141, salesWithUnknownResult: 82, partial: true },
-    })
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /Earlier history/ }))
-    expect(await screen.findByText(/224 earlier entries are kept as read-only history/)).toBeInTheDocument()
-    expect(screen.getByText(/59 of 141 sales/)).toBeInTheDocument()
-    expect(screen.getByText(/no units were added to cover the difference/)).toBeInTheDocument()
-  })
-  it("a token's history starts with the read-only opening holdings and can show the earlier entries", async () => {
-    const base = {
+describe('a token carried into tracking', () => {
+  it('starts with read-only opening holdings and says nothing about earlier history', async () => {
+    api.listEvents.mockResolvedValue([{
       id: 'open:h1', assetId: 'SDA', type: 'OPENING', occurredAt: '2026-10-18T06:00:00Z', quantity: '199', consideration: null, fee: null, basis: '2200', zeroCost: false,
-      quote: 'PKR', fxRate: null, fxSource: null, note: 'Holdings when tracking started (from your earlier records)', source: 'baseline', voided: false, voidReason: null, archived: false,
-    }
-    api.listEvents.mockImplementation(async (_id: string, scope?: string) => (scope === 'archived'
-      ? [{ ...base, id: 'old1', type: 'BUY', source: 'manual', occurredAt: '2026-09-01T00:00:00Z', quantity: '209', consideration: '2400', archived: true, note: null }]
-      : [base]))
+      quote: 'PKR', fxRate: null, fxSource: null, note: null, source: 'baseline', voided: false, voidReason: null, archived: false,
+    }])
     const user = userEvent.setup()
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: 'Sidra Chain' }))
@@ -150,29 +135,6 @@ describe('earlier history is kept, read-only', () => {
     const row = screen.getByText('Opening holdings').closest('tr')!
     expect(within(row).getByText('Read-only')).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: /Edit|Remove/ })).toBeNull()
-    await user.click(screen.getByRole('button', { name: /Show earlier history/ }))
-    expect(await screen.findByText(/Kept for the record/)).toBeInTheDocument()
-    expect(api.listEvents).toHaveBeenCalledWith('SDA', 'archived')
-    expect(screen.getByText('2,400.00 PKR')).toBeInTheDocument()
-  })
-})
-
-describe('Review no longer nags about things the app does itself', () => {
-  it('a current period with no problems says so, and old-trade prices are a note', async () => {
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(await screen.findByText(/Nothing needs your attention/)).toBeInTheDocument()
-    expect(screen.queryByText('Sales larger than your records')).toBeNull()
-  })
-  it('a sale larger than the records is one concise line per token, not a list of raw quantities', async () => {
-    api.summary.mockResolvedValue(sum('PKR', {
-      summary: { ...sum().summary, unresolvedAssets: ['MEC'], partial: true, positions: IDS.map((id, i) => (id === 'MEC' ? pos('MEC', { unresolvedSales: [{ eventId: 'a', quantity: '2' }, { eventId: 'b', quantity: '1' }, { eventId: 'c', quantity: '0.18011547' }] }) : held(id, i))) },
-    }))
-    const user = userEvent.setup()
-    render(<PortfolioPanel />)
-    await user.click(await screen.findByRole('button', { name: /^Review/ }))
-    expect(await screen.findByText('3.18011547 sold beyond your records (3 sales)')).toBeInTheDocument()
-    expect(screen.queryByText(/Sold 2, 1, 0\.18/)).toBeNull()
+    expect(screen.queryByText(/earlier history|tracking started/i)).toBeNull()
   })
 })
