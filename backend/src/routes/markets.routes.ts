@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { getMarketsOverview, getMarketActivityBySlug } from '../services/markets.service'
+import { getUsdtPkr } from '../services/platformRate.service'
 import { getDisplayRates } from '../services/displayRates.service'
 import { getReferencePrices } from '../services/referencePrices.service'
 
@@ -27,7 +28,9 @@ export async function marketsRoutes(app: FastifyInstance) {
   // GET /markets/fx — USD rates for the local-currency estimates on token pages and articles.
   // Display only: nothing that moves money reads this.
   app.get('/markets/fx', async (_req, reply) => {
-    const data = await getDisplayRates()
+    const [fx, usdtPkr] = await Promise.all([getDisplayRates(), getUsdtPkr().catch(() => 0)])
+    // PKR is the platform's own USDT rate, as everywhere else; the bank rate is several rupees lower.
+    const data = fx && usdtPkr > 0 ? { ...fx, rates: { ...fx.rates, PKR: usdtPkr } } : fx
     reply.header('Cache-Control', data ? 'public, max-age=600, s-maxage=3600, stale-while-revalidate=86400' : 'no-store')
     // Not a 200: the site caches a 200 for an hour, which would hide local prices that long.
     if (!data) return reply.code(503).send({ success: false, error: { code: 'RATES_UNAVAILABLE', message: 'Exchange rates are unavailable right now' } })

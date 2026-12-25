@@ -52,6 +52,7 @@ import { createAdminNotif } from '../services/adminNotification.service'
 import { env } from '../lib/env'
 import { coingeckoAuth } from '../lib/coingeckoApi'
 import { resolveUsdPkr } from './usdPkrRate'
+import { publishPlatformUsdtRate } from '../services/platformRate.service'
 
 const COINGECKO_IDS: Record<string, string> = {
   BTC:  'bitcoin',
@@ -639,9 +640,11 @@ export async function updateRates(): Promise<void> {
       logger.warn({ err: dbErr }, '[rateUpdater] DB coin map fetch failed — falling back to hardcoded COINGECKO_IDS only')
     }
 
-    // 1. USD/PKR rate (fetched at most hourly; failures are never silent and the
-    //    hardcoded fallback is never cached as real — see usdPkrRate.ts).
-    const { usdPkr, usingHardcodedPkr, source: fxSource } = await resolveUsdPkr()
+    // 1. USDT/PKR: what USDT trades for on RupChain (services/platformRate.service.ts).
+    //    The bank rate (fetched at most hourly, see usdPkrRate.ts) is only its fallback.
+    const { usdPkr: fxUsdPkr, usingHardcodedPkr: fxIsHardcoded, source: fxSource } = await resolveUsdPkr()
+    const { rate: usdPkr, source: usdtRateSource } = await publishPlatformUsdtRate(fxUsdPkr)
+    const usingHardcodedPkr = fxIsHardcoded && usdtRateSource === 'fx_spot'
     if (usingHardcodedPkr) {
       logger.warn({ usdPkr }, 'Rate cycle proceeding with hardcoded USD/PKR — prices may be inaccurate')
     }
@@ -713,7 +716,7 @@ export async function updateRates(): Promise<void> {
     const updates: Array<{ key: string; value: string }> = []
 
     updates.push({ key: 'rate_USDT_PKR', value: String(usdPkr.toFixed(2)) })
-    await redis.set('rate:USDT', JSON.stringify({ rate: usdPkr, usdPrice: 1.0, updatedAt: now, source: priceSource }), 'EX', 3600)
+    await redis.set('rate:USDT', JSON.stringify({ rate: usdPkr, usdPrice: 1.0, updatedAt: now, source: usdtRateSource }), 'EX', 3600)
 
     const skippedCoins: string[] = []
     const ttlExtendedCoins: string[] = []
@@ -730,7 +733,9 @@ export async function updateRates(): Promise<void> {
         if (existing) {
           const parsedExisting = JSON.parse(existing) as { usdPrice?: number }
           if (parsedExisting.usdPrice !== undefined && parsedExisting.usdPrice > 0) {
-            await redis.set(`rate:${coin}`, existing, 'EX', 3600)
+            // Same USD price and age, but PKR at the current rate, so no coin lags behind.
+            const kept = { ...parsedExisting, rate: parseFloat((parsedExisting.usdPrice * usdPkr).toFixed(2)) }
+            await redis.set(`rate:${coin}`, JSON.stringify(kept), 'EX', 3600)
             ttlExtendedCoins.push(coin)
           } else {
             legacyDroppedCoins.push(coin)
@@ -761,8 +766,7 @@ export async function updateRates(): Promise<void> {
       logger.warn({ skippedCoins, source: priceSource }, 'Some coins missing from priceMap AND no cached value — Redis keys NOT written')
     }
 
-    // Don't cache the hardcoded fallback — writing 278.5 would silence future alerts
-    // by making the next failure look like a cache hit.
+    // Never publish the hardcoded fallback: PKR gas checkout stops instead of charging it.
     if (!usingHardcodedPkr) {
       await redis.set('rate:USD_PKR', String(usdPkr), 'EX', 3600)
       logger.debug({ key: 'rate:USD_PKR', usdPkr }, 'Redis SET rate:USD_PKR confirmed')
@@ -784,7 +788,7 @@ export async function updateRates(): Promise<void> {
     await redis.del('rate_update_fail_count')
 
     logger.info(
-      { coinsUpdated: updates.length, skippedCoins, legacyDroppedCoins, usdPkr, fxSource, bulkSource: priceSource, coinSources },
+      { coinsUpdated: updates.length, skippedCoins, legacyDroppedCoins, usdPkr, usdtRateSource, fxUsdPkr, fxSource, bulkSource: priceSource, coinSources },
       'Rates updated successfully',
     )
   } catch (err) {

@@ -51,7 +51,7 @@ function RoomTop({ status, tone }: { status: string; tone?: 'teal' | 'warn' }) {
       <span className="room__av" aria-hidden>B</span>
       <div className="room__who">
         <p>Bilal.trades</p>
-        <p>100 USDT · Rs 28,450</p>
+        <p>100 USDT · Rs 29,200</p>
       </div>
       <span className={`tag${tone === 'teal' ? ' tag--teal' : tone === 'warn' ? ' tag--warn' : ''}`}>{status}</span>
     </div>
@@ -60,11 +60,11 @@ function RoomTop({ status, tone }: { status: string; tone?: 'teal' | 'warn' }) {
 
 function SceneOffers() {
   const b = useBeats([600, 1300, 2000, 3500, 4400, 4700])
-  const amount = useTyped('28,450', 2400, 110)
+  const amount = useTyped('29,200', 2400, 110)
   const rows = [
-    { n: 'Usman.exchange', r: '3,017 trades · 99.6%', p: '285.40', rails: ['payment/jazzcash', 'bank/_generic'] },
-    { n: 'Bilal.trades', r: '1,284 trades · 99.1%', p: '284.50', rails: ['payment/jazzcash', 'payment/easypaisa'] },
-    { n: 'Sana_PK', r: '642 trades · 98.4%', p: '285.10', rails: ['payment/easypaisa', 'bank/_generic'] },
+    { n: 'Usman.exchange', r: '3,017 trades · 99.6%', p: '292.90', rails: ['payment/jazzcash', 'bank/_generic'] },
+    { n: 'Bilal.trades', r: '1,284 trades · 99.1%', p: '292.00', rails: ['payment/jazzcash', 'payment/easypaisa'] },
+    { n: 'Sana_PK', r: '642 trades · 98.4%', p: '292.60', rails: ['payment/easypaisa', 'bank/_generic'] },
   ]
   const hover = b >= 2 ? 1 : b >= 1 ? 0 : -1
   return (
@@ -96,7 +96,7 @@ function SceneProof() {
     <div className="card room">
       <RoomTop status={b >= 6 ? 'Paid' : 'Waiting for payment'} tone={b >= 6 ? 'teal' : undefined} />
       <div className="room__chat">
-        <span className="bub bub--sys turn">Trade opened · 100 USDT for Rs 28,450</span>
+        <span className="bub bub--sys turn">Trade opened · 100 USDT for Rs 29,200</span>
         <span className={on(b >= 1, 'bub turn fade-in')}>Send to my JazzCash 0300•••4521, Bilal A.</span>
         <span className={on(b >= 2, 'bub bub--me turn fade-in')}>Sending now</span>
         <div className={on(b >= 3, 'proof fade-in')}>
@@ -121,7 +121,7 @@ function SceneChain() {
     <div className="card room">
       <RoomTop status={b >= 6 ? 'Completed' : b >= 2 ? 'Payment confirmed' : 'Paid'} tone={b >= 2 ? 'teal' : undefined} />
       <div className="room__chat">
-        <span className="bub bub--me turn">Paid Rs 28,450 · proof uploaded</span>
+        <span className="bub bub--me turn">Paid Rs 29,200 · proof uploaded</span>
         <span className={on(b >= 2, 'bub bub--sys turn fade-in')}><Check strokeWidth={2} aria-hidden />Seller confirmed payment received</span>
         <span className={on(b >= 3, 'bub turn fade-in')}>Sent 100 USDT on BEP20</span>
         <div className={on(b >= 3, 'hashrow fade-in')}>
@@ -146,7 +146,7 @@ function SceneDispute() {
       <RoomTop status={b >= 6 ? 'Dispute in progress' : 'Paid'} tone={b >= 6 ? 'warn' : undefined} />
       {b < 2 ? (
         <div className="room__chat">
-          <span className="bub bub--me turn">Paid Rs 28,450 · proof uploaded</span>
+          <span className="bub bub--me turn">Paid Rs 29,200 · proof uploaded</span>
           <span className="bub bub--me">Still waiting for the USDT</span>
           <div className={`act act--soft${b === 1 ? ' is-down' : ''}`}>Open Dispute</div>
         </div>

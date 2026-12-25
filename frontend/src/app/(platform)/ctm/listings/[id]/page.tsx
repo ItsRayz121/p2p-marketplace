@@ -169,10 +169,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   // BEP20, …). A Binance internal transfer can only come from a Binance account,
   // so the sending account must always match the method.
   const [usdtFromAddress, setUsdtFromAddress] = useState('')
-  // Platform USDT buy/sell rate (PKR per USDT) — buy and sell carry a real
-  // spread, so this listing's own price is converted with the rate matching
-  // its own side, not a blended average (see ctm/page.tsx listing cards).
-  const [usdtRates, setUsdtRates] = useState<{ buyRatePkr: number | null; sellRatePkr: number | null }>({ buyRatePkr: null, sellRatePkr: null })
+  // Platform USDT rate (PKR per USDT): the same one the trade is charged at.
+  const [usdtPkr, setUsdtPkr] = useState<number | null>(null)
   const [bidPrice, setBidPrice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -305,7 +303,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   useEffect(() => {
     if (!listing) return
     marketplaceApi.getMarketRatesSummary().then((res) => {
-      setUsdtRates({ buyRatePkr: res.usdt.buyRatePkr, sellRatePkr: res.usdt.sellRatePkr })
+      setUsdtPkr(res.usdt.ratePkr ?? res.usdt.sellRatePkr)
     }).catch(() => {})
   }, [listing?.token.symbol]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -444,10 +442,8 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   const usdtWallet = usdtOffered.filter((m) => ctmUsdtMethodKind(m) === 'wallet')
   const usdtExchange = usdtOffered.filter((m) => ctmUsdtMethodKind(m) === 'exchange')
   // Per-token USDT estimate for the price header — this listing's own PKR
-  // price divided by the platform rate matching its own side (see ctm/page.tsx
-  // listing cards for the same direction-matching rule).
-  const matchingUsdtRatePkr = listing.side === 'sell' ? usdtRates.sellRatePkr : usdtRates.buyRatePkr
-  const usdtPerToken = matchingUsdtRatePkr ? Number(listing.pricePerUnit) / matchingUsdtRatePkr : null
+  // price at the platform rate.
+  const usdtPerToken = usdtPkr ? Number(listing.pricePerUnit) / usdtPkr : null
 
   // BUY listings (lister=BUYER, taker=SELLER):
   //   taker picks their own payment receiving account (buyer will send PKR here)

@@ -6,6 +6,7 @@ import { authenticate } from '../middleware/auth.middleware'
 import { merchantAuth } from '../middleware/merchantAuth.middleware'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
+import { getUsdtPkr } from '../services/platformRate.service'
 import { AppError, Errors } from '../lib/errors'
 import { generateOrderRef } from '../lib/hash'
 import { GAS_CHAINS, SUPPORTED_GAS_CHAINS, type GasChainId, toDbChain } from '../lib/gas/gas.chains'
@@ -35,19 +36,11 @@ async function getChainFee(chain: GasChainId): Promise<{ platformFeeUsdt: number
 }
 
 async function getNativeUsdRate(chain: GasChainId): Promise<number> {
-  const coin = RATE_COIN[chain]
-  const usdPkrStr = await redis.get('rate:USD_PKR')
-  const usdPkrRate = usdPkrStr ? parseFloat(usdPkrStr) : 0
-
-  if (chain === 'TRON') {
-    const trxJson = await redis.get('rate:TRX')
-    const trxPkr = trxJson ? (JSON.parse(trxJson) as { rate: number }).rate : 0
-    return trxPkr > 0 && usdPkrRate > 0 ? trxPkr / usdPkrRate : 0
-  }
-
-  const raw = await redis.get(`rate:${coin}`)
-  const pkrRate = raw ? (JSON.parse(raw) as { rate: number }).rate : 0
-  return pkrRate > 0 && usdPkrRate > 0 ? pkrRate / usdPkrRate : 0
+  // usdPrice is the raw market price. Never work it back from the PKR rate: the two can be
+  // from different moments.
+  const raw = await redis.get(`rate:${RATE_COIN[chain]}`)
+  const usdPrice = raw ? (JSON.parse(raw) as { usdPrice?: number }).usdPrice : undefined
+  return usdPrice && usdPrice > 0 ? usdPrice : 0
 }
 
 // ── Key creation helper ───────────────────────────────────────────────────────
@@ -183,8 +176,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     const { platformFeeUsdt, isActive } = await getChainFee(chain as GasChainId)
     if (isActive === false) throw new AppError('CHAIN_NOT_SUPPORTED', `${chain} gas is not currently active`, 400)
 
-    const usdPkrStr = await redis.get('rate:USD_PKR')
-    const usdPkrRate = usdPkrStr ? parseFloat(usdPkrStr) : 280
+    const usdPkrRate = await getUsdtPkr()
     const nativeUsdRate = await getNativeUsdRate(chain as GasChainId)
 
     const tiers = Object.entries(chainConfig.nativeTierAmounts).map(([name, nativeAmount]) => {

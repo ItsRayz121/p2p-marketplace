@@ -10,8 +10,8 @@ import { ArrowRight, BadgeCheck, Check, RotateCcw } from 'lucide-react'
 
 const NAMES = ['Paid', 'Confirmed', 'On chain', 'Completed']
 const LINES = [
-  <>Waiting for your payment · <b>Rs 28,450</b></>,
-  <><img src="/logos/payment/jazzcash.svg" alt="" /> <span><b>You paid Rs 28,450</b> by JazzCash · proof shared</span></>,
+  <>Waiting for your payment · <b>Rs 29,200</b></>,
+  <><img src="/logos/payment/jazzcash.svg" alt="" /> <span><b>You paid Rs 29,200</b> by JazzCash · proof shared</span></>,
   <><span><b>Bilal.trades</b> sent 100 USDT · BEP20</span></>,
   <><span><b>Completed</b> · 100 USDT in your wallet</span></>,
 ]
@@ -215,7 +215,7 @@ export function TradeSatellite() {
         <span className="sat__av" aria-hidden>B</span>
         <div className="sat__who">
           <p>Bilal.trades <span className="pill"><BadgeCheck strokeWidth={1.75} aria-hidden />KYC Verified</span></p>
-          <p>Example · 100 USDT at Rs 284.50</p>
+          <p>Example · 100 USDT at Rs 292.00</p>
         </div>
         <button type="button" className="replay" onClick={play} hidden={phase < 4 || reduced.current} aria-label="Replay the example trade">
           <RotateCcw strokeWidth={1.75} aria-hidden />Replay

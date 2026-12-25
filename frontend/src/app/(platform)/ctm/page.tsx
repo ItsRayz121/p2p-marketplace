@@ -163,12 +163,12 @@ function CtmStatsStrip({ stats, total }: { stats: CtmStats; total: number }) {
 function ListingRow({
   listing,
   marketRate,
-  usdtRates,
+  usdtPkr,
   onViewMerchant,
 }: {
   listing: Listing
   marketRate?: MarketRateToken
-  usdtRates: { buyRatePkr: number | null; sellRatePkr: number | null }
+  usdtPkr: number | null
   onViewMerchant: (id: string) => void
 }) {
   const mp = listing.merchantProfile
@@ -210,12 +210,9 @@ function ListingRow({
   const minTok = Number(listing.minOrderTokens)
   const maxTok = Number(listing.maxOrderTokens)
 
-  // This listing's OWN PKR price converted with the platform rate matching its
-  // OWN side (buy vs. sell carry a real spread) — not a token-wide blended
-  // average, so two listings of the same token at different prices no longer
-  // show an identical "≈ X USDT" figure.
-  const matchingUsdtRatePkr = isSell ? usdtRates.sellRatePkr : usdtRates.buyRatePkr
-  const usdtRate = matchingUsdtRatePkr ? price / matchingUsdtRatePkr : null
+  // This listing's OWN PKR price at the platform USDT rate, the rate a USDT-paid
+  // trade is charged at. Not a token-wide average: each listing has its own price.
+  const usdtRate = usdtPkr ? price / usdtPkr : null
   const pkrRate  = isSell ? marketRate?.sellPricePkr ?? null : marketRate?.buyPricePkr ?? null
 
   const openProfile = () => onViewMerchant(user.id)
@@ -581,9 +578,8 @@ export default function CtmHomePage() {
   const [ctmStats, setCtmStats] = useState<CtmStats | null>(null)
   const [tokens, setTokens] = useState<CtmToken[]>([])
   const [rateMap, setRateMap] = useState<Record<string, MarketRateToken>>({})
-  // Platform USDT buy/sell rate (PKR per USDT) — needed to convert each
-  // listing's own PKR price into its matching-direction USDT estimate.
-  const [usdtRates, setUsdtRates] = useState<{ buyRatePkr: number | null; sellRatePkr: number | null }>({ buyRatePkr: null, sellRatePkr: null })
+  // Platform USDT rate (PKR per USDT), for each listing's USDT estimate.
+  const [usdtPkr, setUsdtPkr] = useState<number | null>(null)
   const [profileUserId, setProfileUserId] = useState<string | null>(null)
 
   const fetchListings = useCallback(async (p = 1, append = false) => {
@@ -652,7 +648,7 @@ export default function CtmHomePage() {
         const map: Record<string, MarketRateToken> = {}
         for (const t of ratesRes.value.communityTokens) map[t.symbol] = t
         setRateMap(map)
-        setUsdtRates({ buyRatePkr: ratesRes.value.usdt.buyRatePkr, sellRatePkr: ratesRes.value.usdt.sellRatePkr })
+        setUsdtPkr(ratesRes.value.usdt.ratePkr ?? ratesRes.value.usdt.sellRatePkr)
         // Evaluate any CTM price alerts the user set in Settings against each
         // token's current PKR rate (mirrors the USDT alert check on the
         // marketplace page — fires while the user is browsing the CTM market).
@@ -860,7 +856,7 @@ export default function CtmHomePage() {
       ) : (
         <div className="space-y-2">
           {listings.map((l) => (
-            <ListingRow key={l.id} listing={l} marketRate={rateMap[l.token.symbol]} usdtRates={usdtRates} onViewMerchant={setProfileUserId} />
+            <ListingRow key={l.id} listing={l} marketRate={rateMap[l.token.symbol]} usdtPkr={usdtPkr} onViewMerchant={setProfileUserId} />
           ))}
         </div>
       )}

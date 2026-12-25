@@ -18,7 +18,7 @@ export default function MarketsChrome({ children }: { children: React.ReactNode 
           <a href="https://www.coingecko.com/?utm_source=rupchain&utm_medium=referral" target="_blank" rel="noopener noreferrer" className="underline hover:text-text-primary">
             CoinGecko
           </a>
-          . USD/PKR exchange rate:{' '}
+          . Bank exchange rates:{' '}
           <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-text-primary">
             Rates By Exchange Rate API
           </a>

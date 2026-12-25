@@ -1,4 +1,6 @@
-// USD → PKR exchange rate for the rate updater.
+// Bank USD → PKR rate for the rate updater. It is NOT what users are charged: prices use the
+// platform's own USDT rate (services/platformRate.service.ts). This one is that rate's sanity
+// check and last fallback, and is stored under its own key so the two never mix.
 //
 // Source: exchangerate-api.com. With EXCHANGERATE_API_KEY set it uses the keyed v6 API;
 // without one it uses the same provider's free keyless endpoint (open.er-api.com), which
@@ -17,13 +19,14 @@ import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
 import { createAdminNotif } from '../services/adminNotification.service'
+import { FX_USD_PKR_KEY } from '../services/platformRate.service'
 
 export const HARDCODED_USD_PKR = 278.5
 
-const CACHE_KEY = 'rate:USD_PKR'            // plain number, read by gas routes too
-const FRESH_KEY = 'rate:USD_PKR:fresh'      // present = no need to fetch again yet
-const LAST_OK_KEY = 'rate:USD_PKR:lastOk'   // ISO time of the last successful fetch
-const ALERT_KEY = 'rate:USD_PKR:alerted'    // de-dupes admin alerts
+const CACHE_KEY = FX_USD_PKR_KEY            // plain number
+const FRESH_KEY = 'fx:USD_PKR:fresh'        // present = no need to fetch again yet
+const LAST_OK_KEY = 'fx:USD_PKR:lastOk'     // ISO time of the last successful fetch
+const ALERT_KEY = 'fx:USD_PKR:alerted'      // de-dupes admin alerts
 
 const FRESH_SECONDS = 3600                  // fetch at most hourly when healthy
 const BACKOFF_SECONDS = 900                 // after a failure with a usable cache, retry in 15 min
@@ -36,7 +39,7 @@ const MAX_SANE = 1000
 
 export type UsdPkrResult = {
   usdPkr: number
-  /** true only when the hardcoded fallback is in use; callers must not cache it. */
+  /** true only when the hardcoded fallback is in use; it is never cached. */
   usingHardcodedPkr: boolean
   source: 'cache' | 'exchangerate-api' | 'open.er-api' | 'stale-cache' | 'hardcoded'
 }
@@ -79,6 +82,7 @@ export async function resolveUsdPkr(): Promise<UsdPkrResult> {
 
   try {
     const { value, source } = await fetchUsdPkr()
+    await redis.set(CACHE_KEY, String(value))
     await redis.set(FRESH_KEY, '1', 'EX', FRESH_SECONDS)
     await redis.set(LAST_OK_KEY, new Date().toISOString())
     logger.info({ usdPkr: value, source }, 'USD/PKR rate fetched')
@@ -95,7 +99,7 @@ export async function resolveUsdPkr(): Promise<UsdPkrResult> {
         logger.error({ usdPkr: cached, lastOk, reason }, 'USD/PKR fetch failing and cached rate is old or unverified')
         await alertOnce(
           'USD/PKR Rate: Fetch Failing',
-          `The USD/PKR rate could not be fetched (${reason}). Prices are using the last cached rate ` +
+          `The USD/PKR rate could not be fetched (${reason}). Prices use the USDT listings, so they are only affected while there are none; the backup is the last cached rate ` +
             `${cached} PKR/USD, last confirmed ${lastOk ?? 'never'}. Check the exchange-rate source.`,
         )
       }
@@ -106,7 +110,7 @@ export async function resolveUsdPkr(): Promise<UsdPkrResult> {
     await alertOnce(
       'USD/PKR Rate: Using Hardcoded Fallback',
       `The USD/PKR rate could not be fetched (${reason}) and no cached rate exists.\n\n` +
-        `All gas fee prices and trade rate calculations are using the hardcoded fallback of ` +
+        `Prices use the USDT listings. If there are none, gas and trade prices fall back to ` +
         `${HARDCODED_USD_PKR} PKR/USD, which is wrong if the real rate has moved.`,
     )
     return { usdPkr: HARDCODED_USD_PKR, usingHardcodedPkr: true, source: 'hardcoded' }

@@ -79,7 +79,7 @@ export default function Footer() {
             RupChain does not provide financial advice.
           </p>
           <p className="mt-2 text-xs text-text-muted">
-            USD/PKR exchange rate:{' '}
+            Bank exchange rates:{' '}
             <a
               href="https://www.exchangerate-api.com"
               target="_blank"

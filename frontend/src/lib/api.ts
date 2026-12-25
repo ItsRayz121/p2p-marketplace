@@ -1028,7 +1028,7 @@ export interface MarketRateToken {
 }
 
 export interface MarketRatesSummary {
-  usdt: { buyRatePkr: number | null; sellRatePkr: number | null; buyListingCount: number; sellListingCount: number }
+  usdt: { ratePkr?: number | null; buyRatePkr: number | null; sellRatePkr: number | null; buyListingCount: number; sellListingCount: number }
   communityTokens: MarketRateToken[]
   gasFees: MarketRateToken[]
   updatedAt: string
@@ -1229,7 +1229,7 @@ export const marketplaceApi = {
   getUsdtInsight: () =>
     apiRequest<{ avg: number | null; buyAvg: number | null; sellAvg: number | null; sampleSize: number; lowData: boolean; dataSource: string; marginPct: number }>('/marketplace/rates/usdt-insight'),
   getUsdtReferenceRate: () =>
-    apiRequest<{ rate: number | null; source: 'recent_trades' | 'active_listings' | 'fx_spot' | 'none'; sampleSize: number }>('/marketplace/rates/usdt-reference'),
+    apiRequest<{ rate: number | null; source: 'recent_trades' | 'active_listings' | 'last_known' | 'fx_spot' | 'none'; sampleSize: number }>('/marketplace/rates/usdt-reference'),
   getUsdtPriceHistory: (range: CtmPriceRange) =>
     apiRequest<UsdtPriceHistory>('/marketplace/rates/usdt-history' + buildQs({ range })),
   getAds: (params?: Record<string, string | number | undefined>) => {

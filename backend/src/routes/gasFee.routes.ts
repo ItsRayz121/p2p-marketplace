@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { authenticate, optionalAuth, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
+import { getUsdtPkr } from '../services/platformRate.service'
 import { AppError, Errors } from '../lib/errors'
 import { generateOrderRef, generateTrackingToken } from '../lib/hash'
 import { timingSafeEqual } from 'node:crypto'
@@ -626,8 +627,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       throw new AppError('CHAIN_NOT_SUPPORTED', `Chain '${rawChain}' is not supported`, 400)
     }
 
-    const usdPkrStr = await redis.get('rate:USD_PKR')
-    const usdPkrRate = usdPkrStr ? parseFloat(usdPkrStr) : 280
+    const usdPkrRate = await getUsdtPkr()
     const priceSymbol = chainCfg?.tokens[0]?.priceSymbol ?? (legacyId === 'ETHEREUM' ? 'ETH' : legacyId === 'BSC' ? 'BNB' : 'TRX')
     const nativeUsdRate = await getNativeUsdRate(priceSymbol)
     const nativePkrRate = nativeUsdRate * usdPkrRate

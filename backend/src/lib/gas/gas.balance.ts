@@ -2,6 +2,7 @@ import type { Chain } from 'viem'
 import { createPublicClient, http, formatUnits } from 'viem'
 import { arbitrum, avalanche, base, bsc, mainnet, opBNB, optimism, polygon } from 'viem/chains'
 import { redis } from '../redis'
+import { getUsdtPkr } from '../../services/platformRate.service'
 import { env } from '../env'
 import { logger } from '../logger'
 import type { GasChainId } from './gas.chains'
@@ -148,8 +149,7 @@ export async function getNativeUsdPrice(chain: GasChainId): Promise<number> {
         const data = (await res.json()) as Record<string, { usd?: number }>
         const price = data[geckoId]?.usd
         if (price && price > 0) {
-          const usdPkrStr = await redis.get('rate:USD_PKR')
-          const usdPkr = usdPkrStr ? parseFloat(usdPkrStr) : 278.5
+          const usdPkr = await getUsdtPkr()
           const pkrRate = price * usdPkr
           const now = new Date().toISOString()
           const val = JSON.stringify({ rate: pkrRate, usdPrice: price, updatedAt: now, source: 'gas-balance-live' })
@@ -178,8 +178,7 @@ export async function getNativeUsdPrice(chain: GasChainId): Promise<number> {
         const data = (await res.json()) as { quotes?: { USD?: { price?: number } } }
         const price = data.quotes?.USD?.price
         if (price && price > 0) {
-          const usdPkrStr = await redis.get('rate:USD_PKR')
-          const usdPkr = usdPkrStr ? parseFloat(usdPkrStr) : 278.5
+          const usdPkr = await getUsdtPkr()
           const pkrRate = price * usdPkr
           const now = new Date().toISOString()
           const val = JSON.stringify({ rate: pkrRate, usdPrice: price, updatedAt: now, source: 'gas-balance-coinpaprika' })

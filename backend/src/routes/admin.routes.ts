@@ -9,6 +9,7 @@ import { authenticate, requireRole, requireAdminStepUp, requireFreshTotp } from 
 import { db } from '../lib/prisma'
 import { buildGasOrderWhere } from '../lib/gas/gas.orderQuery'
 import { redis } from '../lib/redis'
+import { getUsdtPkr } from '../services/platformRate.service'
 import { env } from '../lib/env'
 import { AppError, Errors } from '../lib/errors'
 import { sendWithdrawalEmail } from '../services/email.service'
@@ -4003,12 +4004,14 @@ export async function adminRoutes(app: FastifyInstance) {
     }
 
     const userGrowth = buckets.map((date) => ({ date, newUsers: userGrowthMap[date] ?? 0 }))
+    // PKR volume in USDT at the platform rate.
+    const usdtPkrNow = await getUsdtPkr()
+    const toUsdt = (pkr: number) => (usdtPkrNow > 0 ? pkr / usdtPkrNow : 0).toFixed(2)
     const tradeVolume = Object.entries(tradeVolumeMap)
       .map(([date, { count, volume }]) => ({
         date,
         count,
-        // Convert PKR volume to approximate USD (rough 1 USD ≈ 280 PKR)
-        volume: (volume / 280).toFixed(2),
+        volume: toUsdt(volume),
       }))
       .sort((a, b) => a.date.localeCompare(b.date))
 
@@ -4040,7 +4043,7 @@ export async function adminRoutes(app: FastifyInstance) {
           userId: t.userId,
           username: t.user.username,
           badge: t.badge || 'new',
-          volume: t.totalVolumePKR ? (parseFloat(t.totalVolumePKR.toString()) / 280).toFixed(2) : '0',
+          volume: t.totalVolumePKR ? toUsdt(Number(t.totalVolumePKR)) : '0',
           tradeCount: totalCompleted,
           completionRate,
         }
@@ -4856,8 +4859,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const { getHotWalletBalance, getNativeUsdPrice } = await import('../lib/gas/gas.balance')
     const { fromDbChain } = await import('../lib/gas/gas.chains')
 
-    const usdtRaw = await redis.get('rate:USDT').catch(() => null)
-    const usdPkr = usdtRaw ? (() => { try { return (JSON.parse(usdtRaw) as { rate?: number }).rate ?? 278.5 } catch { return 278.5 } })() : 278.5
+    const usdPkr = await getUsdtPkr()
 
     const activeWallets = await db.gasHotWallet.findMany({ where: { isActive: true }, select: { chain: true, address: true }, orderBy: { chain: 'asc' } })
 
@@ -5164,24 +5166,19 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ── Financial aggregation helper ─────────────────────────────────────────────
   async function gasFinancialAgg(from?: Date, to?: Date) {
-    const { redis: redisForFinancials } = await import('../lib/redis')
     const dateFilter = from || to
       ? { createdAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
       : {}
     const deliveredFilter = { ...dateFilter, status: 'delivered' as const }
     const refundedFilter  = { ...dateFilter, status: { in: ['refunded', 'refund_pending'] as ('refunded' | 'refund_pending')[] } }
 
-    const [totalOrders, paymentAgg, gasAgg, refundAgg, usdtPkrRaw] = await Promise.all([
+    const [totalOrders, paymentAgg, gasAgg, refundAgg, usdPkr] = await Promise.all([
       db.gasFeeOrder.count({ where: dateFilter }),
       db.gasFeeOrder.aggregate({ where: deliveredFilter, _sum: { paymentAmount: true } }),
       db.gasFeeOrder.aggregate({ where: deliveredFilter, _sum: { gasAmountUSD: true } }),
       db.gasFeeOrder.aggregate({ where: refundedFilter, _sum: { refundAmount: true } }),
-      redisForFinancials.get('rate:USDT'),
+      getUsdtPkr(),
     ])
-
-    const usdPkr = usdtPkrRaw
-      ? (() => { try { return (JSON.parse(usdtPkrRaw) as { rate?: number }).rate ?? 278.5 } catch { return 278.5 } })()
-      : 278.5
 
     const paymentReceivedUsdt = Number(paymentAgg._sum.paymentAmount ?? 0)
     const gasSpentUsdt        = Number(gasAgg._sum.gasAmountUSD ?? 0)

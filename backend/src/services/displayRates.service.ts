@@ -1,6 +1,6 @@
 // USD → local currency rates for "about how much is this in my money" estimates on the
 // public token pages and articles. DISPLAY ONLY: trades, gas and wallets never read these
-// (they use the platform's own USDT/PKR rate and jobs/usdPkrRate.ts).
+// (they use services/platformRate.service.ts, which also replaces PKR on /markets/fx).
 //
 // Source: the same provider's keyless daily endpoint as usdPkrRate.ts. It must be credited
 // wherever the numbers show ("Rates By Exchange Rate API").

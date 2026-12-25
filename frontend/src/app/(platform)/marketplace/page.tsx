@@ -440,12 +440,13 @@ interface MarketStats {
   totalListings: number
   totalTrades: number
   usdtRate: number | null
-  rateSource?: 'recent_trades' | 'active_listings' | 'fx_spot' | 'none'
+  rateSource?: 'recent_trades' | 'active_listings' | 'last_known' | 'fx_spot' | 'none'
 }
 
 const RATE_SOURCE_LABEL: Record<NonNullable<MarketStats['rateSource']>, string> = {
   recent_trades: 'based on recent trades',
   active_listings: 'based on active listings',
+  last_known: 'last listed rate',
   fx_spot: 'spot rate',
   none: '',
 }

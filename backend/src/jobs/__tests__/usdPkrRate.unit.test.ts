@@ -22,6 +22,7 @@ vi.mock('../../lib/redis', () => ({
 }))
 vi.mock('../../lib/env', () => ({ env: m.env }))
 vi.mock('../../lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
+vi.mock('../../services/platformRate.service', () => ({ FX_USD_PKR_KEY: 'fx:USD_PKR' }))
 vi.mock('../../services/adminNotification.service', () => ({ createAdminNotif: m.notif }))
 
 import { resolveUsdPkr, HARDCODED_USD_PKR } from '../usdPkrRate'
@@ -45,8 +46,9 @@ describe('resolveUsdPkr', () => {
     const r = await resolveUsdPkr()
     expect(r).toEqual({ usdPkr: 276.55, usingHardcodedPkr: false, source: 'open.er-api' })
     expect(fetchMock.mock.calls[0][0]).toBe('https://open.er-api.com/v6/latest/USD')
-    expect(m.store.get('rate:USD_PKR:fresh')).toBe('1')
-    expect(m.store.get('rate:USD_PKR:lastOk')).toBeTruthy()
+    expect(m.store.get('fx:USD_PKR')).toBe('276.55')
+    expect(m.store.get('fx:USD_PKR:fresh')).toBe('1')
+    expect(m.store.get('fx:USD_PKR:lastOk')).toBeTruthy()
   })
 
   it('uses the keyed API when a key is set', async () => {
@@ -59,8 +61,8 @@ describe('resolveUsdPkr', () => {
   })
 
   it('does not call the API again while the cached rate is fresh', async () => {
-    m.store.set('rate:USD_PKR', '276.55')
-    m.store.set('rate:USD_PKR:fresh', '1')
+    m.store.set('fx:USD_PKR', '276.55')
+    m.store.set('fx:USD_PKR:fresh', '1')
     const r = await resolveUsdPkr()
     expect(r).toEqual({ usdPkr: 276.55, usingHardcodedPkr: false, source: 'cache' })
     expect(fetchMock).not.toHaveBeenCalled()
@@ -79,17 +81,17 @@ describe('resolveUsdPkr', () => {
   })
 
   it('falls back to a recently confirmed cached rate without alerting, and backs off', async () => {
-    m.store.set('rate:USD_PKR', '276.55')
-    m.store.set('rate:USD_PKR:lastOk', new Date(Date.now() - 3600_000).toISOString())
+    m.store.set('fx:USD_PKR', '276.55')
+    m.store.set('fx:USD_PKR:lastOk', new Date(Date.now() - 3600_000).toISOString())
     fetchMock.mockRejectedValue(new Error('network down'))
     const r = await resolveUsdPkr()
     expect(r).toEqual({ usdPkr: 276.55, usingHardcodedPkr: false, source: 'stale-cache' })
     expect(m.notif).not.toHaveBeenCalled()
-    expect(m.store.get('rate:USD_PKR:fresh')).toBe('1') // 15-min backoff marker
+    expect(m.store.get('fx:USD_PKR:fresh')).toBe('1') // 15-min backoff marker
   })
 
   it('alerts when the cached rate was never confirmed (e.g. the old cached 278.5)', async () => {
-    m.store.set('rate:USD_PKR', '278.5')
+    m.store.set('fx:USD_PKR', '278.5')
     fetchMock.mockResolvedValue(http(403, { result: 'error', 'error-type': 'invalid-key' }))
     const r = await resolveUsdPkr()
     expect(r.source).toBe('stale-cache')

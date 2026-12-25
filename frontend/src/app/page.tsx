@@ -394,7 +394,7 @@ export default async function HomePage() {
                     <div className="troom__steps"><span /><span /><span /><span /></div>
                     <div className="troom__labels"><span>Paid</span><span>Confirmed</span><span>On chain</span><span>Completed</span></div>
                     <div className="troom__body">
-                      <span className="me">Paid Rs 28,450 · proof uploaded</span>
+                      <span className="me">Paid Rs 29,200 · proof uploaded</span>
                       <span className="card2"><b>Payment proof</b><small>JazzCash · TID 11638294017</small></span>
                       <span className="sys"><BadgeCheck strokeWidth={2} />Seller confirmed payment received</span>
                       <span className="card2"><b>Tx 0x7a3f…c91e</b><small><span className="v"><ShieldCheck strokeWidth={2} />On-chain verified</span></small></span>
