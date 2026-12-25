@@ -11,7 +11,7 @@ export const wrongNetwork: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'How-To Guides',
   bodyHtml: `
-<p>You can get it back if someone who controls the receiving address is able and willing to move it. If that someone is you, recovery is often easy. If it is an exchange, you have to ask them. If nobody controls the address, the money is gone.</p>
+<p>USDT sent to the wrong network can come back if someone who controls the receiving address is able and willing to move it. If that someone is you, recovery is often easy. If it is an exchange, you have to ask them. If nobody controls the address, the money is gone.</p>
 <h2>What should I do first?</h2>
 <ol>
 <li>Stop. Don't send a second payment to "push" the first one through.</li>

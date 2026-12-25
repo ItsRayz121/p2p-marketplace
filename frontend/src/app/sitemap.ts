@@ -7,17 +7,15 @@ const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com'
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
 
-  let blogEntries: MetadataRoute.Sitemap = []
-  try {
-    const posts = await fetchPublishedForSitemap()
-    blogEntries = posts.map((p) => ({
-      url: `${BASE_URL}/blog/${p.slug}`,
-      lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-      ...(p.coverImageUrl ? { images: [p.coverImageUrl.replace(/&/g, '&amp;')] } : {}),
-    }))
-  } catch { /* sitemap must never throw — degrade to static routes */ }
+  // Throws when the backend is down, so the last good sitemap stays up instead of one without articles.
+  const posts = await fetchPublishedForSitemap()
+  const blogEntries: MetadataRoute.Sitemap = posts.map((p) => ({
+    url: `${BASE_URL}/blog/${p.slug}`,
+    lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
+    changeFrequency: 'weekly' as const,
+    priority: 0.6,
+    ...(p.coverImageUrl ? { images: [p.coverImageUrl.replace(/&/g, '&amp;')] } : {}),
+  }))
 
   let marketEntries: MetadataRoute.Sitemap = []
   try {

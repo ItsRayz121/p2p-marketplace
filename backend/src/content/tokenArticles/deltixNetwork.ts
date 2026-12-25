@@ -10,7 +10,7 @@ export const deltixNetwork: TokenArticle = {
   focusKeyword: 'DLTX value',
   tags: ['Deltix Network', 'DLTX', 'Community Tokens', 'Crypto Safety'],
   bodyHtml: `
-<p>Read this before you pay for DLTX. Deltix, the company that makes the token, says in its <a href="https://deltixllc.com/privacy">privacy policy</a> that DLTX has no monetary value, "cannot be purchased, and cannot be exchanged for money or anything of value."</p>
+<p>Read this before you pay for DLTX. On DLTX value, the company that makes the token is clear. Its <a href="https://deltixllc.com/privacy">privacy policy</a> says DLTX has no monetary value, "cannot be purchased, and cannot be exchanged for money or anything of value."</p>
 <p>Some people trade it with each other anyway. If you do, the company has already told you it won't stand behind any price.</p>
 <h2>What have people paid for DLTX?</h2>
 <p>[[price:deltix-network]]</p>
@@ -30,6 +30,7 @@ export const deltixNetwork: TokenArticle = {
 <h2>What if I still want to trade it?</h2>
 <p>Keep it to an amount you would not miss. The <a href="https://rupchain.com/ctm/tokens/deltix-network">DLTX page</a> on RupChain shows the open offers and marks the token as high risk. Check the trader's history, use only the chat in the trade room, and look for the tokens or the payment in your own account before you confirm.</p>
 <p>Never share your Deltix login. A buyer only needs you to send tokens, and does not need your account.</p>
+<p>Read next: <a href="https://rupchain.com/blog/fake-usdt-flash-usdt-how-to-check">how to check for fake USDT</a> and <a href="https://rupchain.com/blog/address-poisoning-scam-how-to-avoid">how address poisoning works</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Is DLTX worth real money?</h3>
 <p>Officially, no. Deltix gives it no monetary value. The figures above are private deals between users.</p>

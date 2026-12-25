@@ -253,13 +253,23 @@ export async function listPublic(opts: { page?: number | undefined; pageSize?: n
   return { posts, total, page, pageSize }
 }
 
+const BLOG_LINK = /<a\b[^>]*\bhref="(?:https:\/\/(?:www\.)?rupchain\.com)?\/blog\/([a-z0-9-]+)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi
+
+/** Keep the words but drop the link when it points to an article that is not published, so readers never land on a 404. */
+async function unlinkUnpublished(html: string): Promise<string> {
+  const slugs = [...new Set([...html.matchAll(BLOG_LINK)].map((m) => m[1]!))]
+  if (slugs.length === 0) return html
+  const live = new Set((await db.blogPost.findMany({ where: { slug: { in: slugs }, status: 'published' }, select: { slug: true } })).map((p) => p.slug))
+  return html.replace(BLOG_LINK, (link: string, slug: string, words: string) => (live.has(slug) ? link : words))
+}
+
 export async function getPublicBySlug(slug: string) {
   const post = await db.blogPost.findUnique({ where: { slug } })
   if (!post || post.status !== 'published') throw new AppError('NOT_FOUND', 'Post not found', 404)
   // NB: view counting lives in recordView(), pinged from the browser on each
   // visit. Incrementing here would only fire once per ISR revalidation window
   // (the public page is cached), badly under-counting real traffic.
-  return { ...post, bodyHtml: stripImageSlots(post.bodyHtml) }
+  return { ...post, bodyHtml: await unlinkUnpublished(stripImageSlots(post.bodyHtml)) }
 }
 
 /**

@@ -11,7 +11,7 @@ export const sidraContractAddress: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'Security & Scam Safety',
   bodyHtml: `
-<p>Sidra Chain's coin, SDA, has no contract address. It is the native coin of its own blockchain, the way BNB is on BNB Chain. If someone gives you a "Sidra contract address" to paste into your wallet, they are giving you a different token.</p>
+<p>There is no Sidra Chain contract address for the real coin, SDA. It is the native coin of its own blockchain, the way BNB is on BNB Chain. If someone gives you a "Sidra contract address" to paste into your wallet, they are giving you a different token.</p>
 <h2>What are the correct Sidra Chain network details?</h2>
 <p>We checked these on 24 December 2026. The chain ID came back the same from the project's own node and from <a href="https://chainid.network">chainid.network</a>, a public list of blockchains.</p>
 <table>
@@ -55,6 +55,7 @@ export const sidraContractAddress: Guide = {
 <p>The price of a copy tells you nothing about SDA. A price page for "SIDRA" on another network is tracking that other token. This table uses completed SDA trades on RupChain:</p>
 <p>[[price:sidra-chain]]</p>
 <p>Trades are infrequent, so check the date of the last one. The <a href="https://rupchain.com/markets/sidra-chain">SDA market page</a> has the history, and open offers are on the <a href="https://rupchain.com/ctm/tokens/sidra-chain">SDA trading page</a>. RupChain never holds your coins. You and the other trader pay each other directly, so do the wallet check above before you confirm a trade.</p>
+<p>Read next: <a href="https://rupchain.com/blog/sidra-chain-sda-price-buy-sell">the Sidra Chain price and how to sell SDA</a> and <a href="https://rupchain.com/blog/fake-usdt-flash-usdt-how-to-check">how to check for fake USDT</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Can I add SDA to MetaMask or Trust Wallet?</h3>
 <p>You can add Sidra Chain as a custom network in a wallet that supports them, such as MetaMask, using the details in the table above. SDA then appears as the network's coin. There is no token to import.</p>

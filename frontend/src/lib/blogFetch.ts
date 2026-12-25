@@ -79,13 +79,21 @@ export async function fetchBlogPost(slug: string): Promise<BlogPost | null> {
   }
 }
 
-/** Recent published posts for sitemap generation. */
+/**
+ * Recent published posts for the sitemap, llms.txt and the RSS feed. Hourly: crawlers read these all day.
+ *
+ * Throws when the backend fails, so Next.js keeps serving the last good copy instead of caching a list
+ * without articles. A build has no last copy, so it starts empty and looks again after 5 minutes.
+ */
 export async function fetchPublishedForSitemap(): Promise<BlogPostSummary[]> {
+  const building = process.env.NEXT_PHASE === 'phase-production-build'
   try {
-    const res = await fetch(`${API}/api/v1/blog?pageSize=50`, { next: { revalidate: 300 } })
+    const res = await fetch(`${API}/api/v1/blog?pageSize=50`, { next: { revalidate: building ? 300 : 3600 }, signal: AbortSignal.timeout(8_000) })
     const data = await unwrap<BlogList>(res)
-    return data?.posts ?? []
-  } catch {
-    return []
+    if (!data) throw new Error(`blog list ${res.status}`)
+    return data.posts
+  } catch (err) {
+    if (building) return []
+    throw err
   }
 }

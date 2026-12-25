@@ -10,7 +10,7 @@ export const rubi: TokenArticle = {
   focusKeyword: 'RUBI price',
   tags: ['RUBI', 'RBL', 'Rubi Network', 'Community Tokens', 'Mining Tokens'],
   bodyHtml: `
-<p>Most failed Rubi sales start with the same mix-up. The seller counts one balance, the buyer expects another, and nobody notices until it is time to send. Check which one you hold before you talk about price.</p>
+<p>Before you look at the RUBI price, check which balance you hold. Most failed Rubi sales start with that mix-up. The seller counts one balance, the buyer expects another, and nobody notices until it is time to send.</p>
 <h2>What is the difference between RBP and RBL?</h2>
 <table>
 <thead><tr><th>Balance</th><th>What it is</th><th>Can you send it to a buyer?</th></tr></thead>
@@ -40,6 +40,7 @@ export const rubi: TokenArticle = {
 <li>Send RBL inside the Rubi app to the address in the trade room, then upload your proof.</li>
 <li>Confirm only after you see the payment in your own account.</li>
 </ol>
+<p>Read next: <a href="https://rupchain.com/blog/how-to-sell-usdt-safely">how to sell USDT safely</a> and <a href="https://rupchain.com/blog/fake-usdt-flash-usdt-how-to-check">how to check for fake USDT</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Can I sell my RBP points?</h3>
 <p>No. Migrate them to RBL first. Anyone offering to buy RBP is asking for something you cannot transfer, and may be after your login.</p>

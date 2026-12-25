@@ -11,7 +11,7 @@ export const sellUsdtSafely: Guide = {
   category: 'USDT Marketplace',
   subcategory: 'Selling USDT',
   bodyHtml: `
-<p>To sell USDT, you find a buyer, they pay your bank or mobile wallet, you check the money is really there, and then you send the USDT. Sending before you have checked is the mistake that costs sellers most, because a USDT transfer cannot be undone.</p>
+<p>Here is how to sell USDT safely: find a buyer, wait for them to pay your bank or mobile wallet, check the money is really there, and only then send the USDT. Sending before you have checked is the mistake that costs sellers most, because a USDT transfer cannot be undone.</p>
 <h2>What are the ways to sell USDT?</h2>
 <table>
 <thead><tr><th>Method</th><th>Good for</th><th>Watch out for</th></tr></thead>

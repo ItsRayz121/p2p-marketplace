@@ -6,12 +6,12 @@ export const accountFrozen: Guide = {
   excerpt: 'Why banks freeze accounts after P2P crypto trades, the steps to take in the first days, what courts have said, and how to lower the risk.',
   metaTitle: 'Bank Account Frozen After P2P Trade: What to Do',
   metaDescription: 'Bank account frozen after a P2P crypto trade? Learn why it happens, what to ask the bank for, which records help, and how to lower the risk next time.',
-  focusKeyword: 'P2P bank account freeze',
+  focusKeyword: 'bank account frozen',
   tags: ['P2P', 'Bank Freeze', 'USDT', 'Trade Safety'],
   category: 'USDT Marketplace',
   subcategory: 'Trade Safety',
   bodyHtml: `
-<p>Many of these freezes start with someone else's crime. A scam victim reports a payment, investigators follow the money, and one stop on the way was the account of a person who had sold some USDT. If that is you, get the reason in writing, collect your trade records, and speak to a lawyer early.</p>
+<p>If your bank account is frozen after a P2P trade, get the reason in writing, collect your trade records, and speak to a lawyer early. Many of these freezes start with someone else's crime. A scam victim reports a payment, investigators follow the money, and one stop on the way was the account of a person who had sold some USDT.</p>
 <p>This is general information. It isn't legal advice, and the rules depend on your country.</p>
 <h2>Why did the bank freeze my account?</h2>
 <ul>

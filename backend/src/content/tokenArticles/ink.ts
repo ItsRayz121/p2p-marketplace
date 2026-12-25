@@ -10,7 +10,7 @@ export const ink: TokenArticle = {
   focusKeyword: 'cPen INK price',
   tags: ['INK', 'cPen Network', 'BNB Smart Chain', 'Community Tokens', 'USDT'],
   bodyHtml: `
-<p>cPen Network pays out mined INK in three parts, so many people hold only some of theirs. The last part is due on March 5, 2027. If a payout is missing, a wrong wallet address is the first thing to check, and you still have time to fix it.</p>
+<p>The cPen INK price only applies to INK you have received. cPen Network pays out mined INK in three parts, so many people hold only some of theirs. The last part is due on March 5, 2027. If a payout is missing, a wrong wallet address is the first thing to check, and you still have time to fix it.</p>
 <h2>When does cPen pay out INK?</h2>
 <table>
 <thead><tr><th>Phase</th><th>Date</th><th>Share</th></tr></thead>
@@ -42,6 +42,7 @@ export const ink: TokenArticle = {
 <li>Send the INK, then paste the transaction hash so both sides can look it up.</li>
 <li>Confirm the trade when the payment shows in your own account.</li>
 </ol>
+<p>Read next: <a href="https://rupchain.com/blog/fake-usdt-flash-usdt-how-to-check">how to check for fake USDT</a> and <a href="https://rupchain.com/blog/not-enough-bnb-for-gas-fees">what to do when you have no BNB for gas</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Do I have to pay to release my INK?</h3>
 <p>No. cPen deducts its 5% from the tokens. A message that asks you to send money or connect your wallet to "claim" INK is a scam.</p>

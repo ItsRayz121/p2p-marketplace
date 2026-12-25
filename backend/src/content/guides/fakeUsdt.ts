@@ -11,7 +11,7 @@ export const fakeUsdt: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'Security & Scam Safety',
   bodyHtml: `
-<p>Anyone can create a token, name it "USDT" and give it the green logo. Your wallet may show it beside the real one. The contract address is the only thing that proves which is which, because it can't be copied.</p>
+<p>Fake USDT is easy to make. Anyone can create a token, name it "USDT" and give it the green logo. Your wallet may show it beside the real one. The contract address is the only thing that proves which is which, because it can't be copied.</p>
 <h2>What are the real USDT contract addresses?</h2>
 <table>
 <thead><tr><th>Network</th><th>Contract address</th></tr></thead>

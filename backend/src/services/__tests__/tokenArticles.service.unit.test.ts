@@ -51,9 +51,9 @@ describe('guides', () => {
     // Every tag we wrote is still there after cleaning (links only gain a rel).
     expect(sanitizeHtml(g.bodyHtml).replace(/ rel="[^"]*"/g, '')).toBe(g.bodyHtml)
   })
-  it('only links to guides that exist', () => {
-    const slugs = new Set(GUIDES.map((g) => g.slug))
-    expect(slugs.size).toBe(GUIDES.length)
+  it('only links to articles that exist', () => {
+    const slugs = new Set([...GUIDES, ...TOKEN_ARTICLES].map((g) => g.slug))
+    expect(slugs.size).toBe(GUIDES.length + TOKEN_ARTICLES.length)
     for (const g of GUIDES) for (const m of g.bodyHtml.matchAll(/rupchain\.com\/blog\/([a-z0-9-]+)/g)) expect(slugs).toContain(m[1])
   })
 })

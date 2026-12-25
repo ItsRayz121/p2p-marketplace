@@ -11,7 +11,7 @@ export const notEnoughBnb: Guide = {
   category: 'Crypto Gas',
   subcategory: 'BNB Smart Chain',
   bodyHtml: `
-<p>Your wallet holds USDT, you press send, and it says you don't have enough BNB for the network fee. Your USDT is safe. You need a very small amount of BNB in the same wallet, usually worth a few cents.</p>
+<p>"Not enough BNB for gas fees" means your wallet can't pay the network fee, even though it holds USDT. Your USDT is safe. You need a very small amount of BNB in the same wallet, usually worth a few cents.</p>
 <h2>Why do I need BNB to send USDT?</h2>
 <p>Every transaction on BNB Smart Chain pays a fee to the computers that process it, and that fee is paid in BNB. USDT is a token running on top of the chain, so a normal transfer can't use it for the fee. Other chains work the same way with their own coins:</p>
 <table>

@@ -7,11 +7,12 @@ import { BlogSearchBox } from '@/components/blog/BlogSearchBox'
 import { buildMeta } from '@/lib/metadata'
 import { fetchBlogList } from '@/lib/blogFetch'
 
-export const metadata: Metadata = buildMeta(
+const meta = buildMeta(
   'Blog — RupChain',
   'Guides and updates on buying and selling crypto — USDT, community tokens, gas fees, security, and staying safe in P2P trading.',
   '/blog',
 )
+export const metadata: Metadata = { ...meta, alternates: { ...meta.alternates, types: { 'application/rss+xml': '/feed.xml' } } }
 
 // ISR, not force-dynamic — see lib/blogFetch.ts for why. This used to render
 // on every request so a new post would appear immediately; a new post can now

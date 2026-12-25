@@ -11,7 +11,7 @@ export const trc20VsBep20: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'Beginner Basics',
   bodyHtml: `
-<p>Use the network your receiver asks for. If they accept both, BEP20 is much cheaper to send on, while TRC20 is accepted almost everywhere USDT is. Sending on a network the receiver doesn't support can lose the money, so that check comes before the fee.</p>
+<p>When you choose TRC20 vs BEP20 for USDT, use the network your receiver asks for. If they accept both, BEP20 is much cheaper to send on, while TRC20 is accepted almost everywhere USDT is. Sending on a network the receiver doesn't support can lose the money, so that check comes before the fee.</p>
 <h2>What do TRC20 and BEP20 mean?</h2>
 <p>They are token standards on two separate blockchains. TRC20 tokens live on TRON. BEP20 tokens live on BNB Smart Chain. The app shows "USDT" for both, but coins on one chain can't be seen on the other.</p>
 <h2>TRC20 vs BEP20 vs ERC20: how do they compare?</h2>

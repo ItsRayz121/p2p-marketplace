@@ -41,6 +41,7 @@ export const sidraChain: TokenArticle = {
 <li>Open your own wallet or bank app and see the money before you confirm. Screenshots are easy to fake.</li>
 </ol>
 <p>If no offer suits you, post your own and set your price. You need to pass an identity check before posting.</p>
+<p>Read next: <a href="https://rupchain.com/blog/sidra-chain-contract-address-real-sda-vs-fake">how to tell real SDA from fake tokens</a> and <a href="https://rupchain.com/blog/how-to-sell-usdt-safely">how to sell USDT safely</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>How much is 100 SDA worth?</h3>
 <p>Multiply the USDT price in the table above by 100. That is an estimate, because the final price is whatever you and the other trader agree.</p>

@@ -10,7 +10,7 @@ export const metaEarth: TokenArticle = {
   focusKeyword: 'Meta Earth MEC price',
   tags: ['Meta Earth', 'MEC', 'Community Tokens', 'Staking', 'USDT'],
   bodyHtml: `
-<p>New Meta Earth users often see 1 MEC in their account and look for the sell button. There isn't one, because that first token is locked for good. What you can sell is the MEC you earn from it, or buy, after that.</p>
+<p>The Meta Earth (MEC) price only matters for MEC you can move. New users often see 1 MEC in their account and look for the sell button. There isn't one, because that first token is locked for good. What you can sell is the MEC you earn from it, or buy, after that.</p>
 <h2>What is the MEC price today?</h2>
 <p>[[price:meta-earth]]</p>
 <h2>How has the MEC price moved?</h2>
@@ -41,6 +41,7 @@ export const metaEarth: TokenArticle = {
 <li>If you are selling, check the first and last characters of the buyer's address before you send. A blockchain transfer can't be reversed.</li>
 <li>Look up the transfer on the <a href="https://explorer.mec.me">Meta Earth explorer</a>, then confirm in the trade room.</li>
 </ol>
+<p>Read next: <a href="https://rupchain.com/blog/how-to-sell-usdt-safely">how to sell USDT safely</a> and <a href="https://rupchain.com/blog/fake-usdt-flash-usdt-how-to-check">how to check for fake USDT</a>.</p>
 <h2>Frequently asked questions</h2>
 <h3>Can I sell the free 1 MEC from my ME ID?</h3>
 <p>No. It stays staked for as long as the account exists. You keep the rewards it pays.</p>

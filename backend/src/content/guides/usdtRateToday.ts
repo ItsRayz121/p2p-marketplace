@@ -11,7 +11,7 @@ export const usdtRateToday: Guide = {
   category: 'USDT Marketplace',
   subcategory: 'Buying USDT',
   bodyHtml: `
-<p>One USDT is meant to be worth one US dollar. So the USDT rate should match the dollar rate you see on Google, and it often doesn't. The table below shows the current rate. After it, we explain the gap and how to work out what lands in your account.</p>
+<p>The USDT rate today should match the dollar rate you see on Google, because one USDT is meant to be worth one US dollar. It often doesn't. The table below shows the current rate. After it, we explain the gap and how to work out what lands in your account.</p>
 <h2>What is the USDT rate today?</h2>
 <p>[[price:usdt]]</p>
 <p>Treat the local figures as a reference. The rate you get is the one written in the offer you accept.</p>

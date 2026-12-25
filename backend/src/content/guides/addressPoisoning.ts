@@ -11,7 +11,7 @@ export const addressPoisoning: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'Security & Scam Safety',
   bodyHtml: `
-<p>In December 2025 someone copied a wallet address from their own transaction history and sent it 49,999,950 USDT. The address belonged to a thief. <a href="https://cointelegraph.com/news/address-poisoning-copy-paste-mistake-50m-usdt-loss">Cointelegraph reported</a> that the first three and last four characters matched the real one.</p>
+<p>Address poisoning is a scam that puts a look-alike wallet address in your transaction history and waits for you to copy it. In December 2025 someone did, and sent 49,999,950 USDT to a thief. <a href="https://cointelegraph.com/news/address-poisoning-copy-paste-mistake-50m-usdt-loss">Cointelegraph reported</a> that the first three and last four characters matched the real one.</p>
 <p>No password was stolen and no wallet was hacked. The victim was tricked into choosing the wrong line in a list.</p>
 <h2>What is address poisoning?</h2>
 <p>A scammer watches the blockchain and sees who you send to. They generate an address with the same beginning and end, then make a tiny or zero-value transfer that places it in your history. The next time you want to pay the same person, you open your history and copy the most recent line. It is theirs.</p>

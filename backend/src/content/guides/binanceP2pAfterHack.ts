@@ -11,7 +11,7 @@ export const binanceP2pAfterHack: Guide = {
   category: 'Learn & Tutorials',
   subcategory: 'Security & Scam Safety',
   bodyHtml: `
-<p>Binance P2P works, and Binance says it covered the whole loss from the October 2026 hack with its own money. The hack did show that coins left on any exchange depend on that exchange. The other P2P risk, a dishonest trader, is the same as it was before.</p>
+<p>Is Binance P2P safe? It works, and Binance says it covered the whole loss from the October 2026 hack with its own money. The hack did show that coins left on any exchange depend on that exchange. The other P2P risk, a dishonest trader, is the same as it was before.</p>
 <p>RupChain is also a P2P marketplace, so we compete with Binance P2P. The sources are linked so you can check them yourself. This is general information, not financial advice.</p>
 <h2>What happened in the Binance hack?</h2>
 <table>

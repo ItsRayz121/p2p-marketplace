@@ -11,6 +11,7 @@ import { logger } from '../lib/logger'
 import { withImageSlots } from '../lib/imageSlots'
 import { TOKEN_ARTICLES, type TokenArticle } from '../content/tokenArticles'
 import { GUIDES } from '../content/guides'
+import { ARTICLE_EDITS } from '../content/articleEdits'
 import { createPost, sanitizeHtml, updatePost } from './blog.service'
 import { createAdminNotif } from './adminNotification.service'
 
@@ -117,18 +118,30 @@ function isUntouchedStarter(post: StoredText, s: TokenArticle): boolean {
 
 export interface TokenArticleSync { created: string[]; upgraded: string[]; unchanged: string[]; images: string[] }
 
-/** Add image placeholders to our articles that have no image yet. Readers never see them, so published posts get them too. */
-async function addImageSlots(): Promise<string[]> {
+/** Bring drafts made from an older version of our text up to date. See content/articleEdits.ts. */
+export function withTextEdits(html: string, slug: string): string {
+  return ARTICLE_EDITS.filter((e) => e.slug === slug).reduce((out, e) => {
+    const [from, to] = [sanitizeHtml(e.from), sanitizeHtml(e.to)] // the stored article went through the same cleaning
+    return out.includes(to) || !out.includes(from) ? out : out.replace(from, () => to)
+  }, html)
+}
+
+/**
+ * Add image placeholders to our articles that have no image yet, and text updates to drafts.
+ * Readers never see a placeholder, so published posts get those too.
+ */
+async function refreshArticles(): Promise<string[]> {
   const articles = [...GUIDES, ...TOKEN_ARTICLES]
   const posts = await db.blogPost.findMany({
     where: { OR: [{ slug: { in: articles.map((a) => a.slug) } }, { title: { in: articles.map((a) => a.title) } }] },
-    select: { id: true, slug: true, title: true, bodyHtml: true, coverImageUrl: true },
+    select: { id: true, slug: true, title: true, status: true, bodyHtml: true, coverImageUrl: true },
   })
   const done: string[] = []
   for (const p of posts) {
     const article = articles.find((a) => a.slug === p.slug || a.title === p.title)
     if (!article) continue
-    const bodyHtml = withImageSlots(p.bodyHtml, article.slug, !!p.coverImageUrl)
+    const text = p.status === 'draft' ? withTextEdits(p.bodyHtml, article.slug) : p.bodyHtml
+    const bodyHtml = withImageSlots(text, article.slug, !!p.coverImageUrl)
     if (bodyHtml === p.bodyHtml) continue
     await updatePost(p.id, { bodyHtml })
     done.push(p.title)
@@ -173,6 +186,6 @@ export async function syncTokenArticles(adminId?: string): Promise<TokenArticleS
     }
   }
   out.created.push(...await syncGuides(adminId))
-  out.images = await addImageSlots()
+  out.images = await refreshArticles()
   return out
 }
