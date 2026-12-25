@@ -2,12 +2,13 @@ import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
 import { assertTokenAddressFormat } from '../ctm/ctm.address'
 import { AppError } from '../lib/errors'
+import { planTradeAddressChanges, type TradeAddressChange } from './tradeAddressChange.service'
 
 /**
  * Listings and open bids hold their own copy of the owner's receiving address. When a saved address changes,
  * this finds every copy of the old one so it can be replaced together with the saved address.
  *
- * Trades are never touched: the other person may already have sent to the address the trade was opened with.
+ * Open trades are handled by tradeAddressChange.service: they follow the new address until sending starts.
  */
 
 const CTM = 'CTM' // network key of community token addresses in the address book
@@ -56,13 +57,14 @@ async function replacedAddresses(userId: string, slot: AddressSlot, next: string
   return { own, inferred }
 }
 
-/** Database writes that move the owner's live listings and open bids to `next`. Run them with the saved-address write. */
+/** Database writes that move the owner's live listings and open bids to `next`, and the open trades it affects. Run them with the saved-address write. */
 export async function planAddressSync(userId: string, slot: AddressSlot, next: string) {
   const { own, inferred } = await replacedAddresses(userId, slot, next)
   const writes: Prisma.PrismaPromise<unknown>[] = []
   let listings = 0
   let bids = 0
-  if (own.size === 0 && inferred.size === 0) return { writes, listings, bids }
+  let trades: TradeAddressChange[] = []
+  if (own.size === 0 && inferred.size === 0) return { writes, listings, bids, trades }
 
   const isOld = (a: string | null | undefined) => !!a && (own.has(norm(a)) || inferred.has(norm(a)))
   const swap = (dests: unknown, matches: (d: Destination) => boolean) => {
@@ -120,7 +122,8 @@ export async function planAddressSync(userId: string, slot: AddressSlot, next: s
       writes.push(db.ctmListingBid.update({ where: { id: b.id }, data: { buyerSettlementId: next } }))
       bids++
     }
-    return { writes, listings, bids }
+    trades = await planTradeAddressChanges(userId, slot, next, isOld, fits)
+    return { writes, listings, bids, trades }
   }
 
   // USDT receiving accounts: the saved `network` is a chain (BEP20, Aptos) or an exchange (Binance, OKX, …).
@@ -158,5 +161,53 @@ export async function planAddressSync(userId: string, slot: AddressSlot, next: s
     writes.push(db.ctmListing.update({ where: { id: l.id }, data: { usdtSettlementDestinations: out as unknown as Prisma.InputJsonValue } }))
     listings++
   }
-  return { writes, listings, bids }
+  trades = await planTradeAddressChanges(userId, slot, next, isOld, () => true)
+  return { writes, listings, bids, trades }
+}
+
+/**
+ * The address a community-token buy listing should use for a new trade. If its owner has since replaced the
+ * address it carries, the listing is corrected here, so a trade can never open on an address its owner changed.
+ */
+export async function currentListingAddress(ownerId: string, listing: { id: string; settlementMethod: string; token: { symbol: string } }) {
+  const held = norm(listing.settlementMethod)
+  const saved = await db.savedAddress.findMany({ where: { userId: ownerId, network: CTM }, select: { id: true, coin: true, address: true } })
+  const mine = saved.filter((s) => same(s.coin, listing.token.symbol.trim()))
+  if (!held || mine.length === 0 || mine.some((s) => norm(s.address) === held)) return listing.settlementMethod
+  const logs = await db.auditLog.findMany({
+    where: { actorId: ownerId, targetType: 'SavedAddress', action: 'SAVED_ADDRESS_EDITED', targetId: { in: mine.map((s) => s.id) } },
+    select: { targetId: true, metadata: true },
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+  })
+  const log = logs.find((l) => {
+    const old = (l.metadata as { before?: { address?: string } } | null)?.before?.address
+    return !!old && norm(old) === held
+  })
+  const next = mine.find((s) => s.id === log?.targetId)?.address
+  if (!next || next.length > CTM_ADDRESS_MAX) return listing.settlementMethod
+  await db.ctmListing.updateMany({ where: { id: listing.id, settlementMethod: listing.settlementMethod }, data: { settlementMethod: next } })
+  return next
+}
+
+/** Removing an address does not stop money going to it. Refuse while a live listing or an unsent trade still pays there. */
+export async function assertAddressNotReceiving(userId: string, addr: { id: string; coin: string; network: string; address: string }) {
+  const siblings = await db.savedAddress.findMany({ where: { userId, coin: addr.coin, network: addr.network }, select: { id: true, address: true } })
+  if (siblings.some((s) => s.id !== addr.id && norm(s.address) === norm(addr.address))) return
+  const isIt = (a: string | null | undefined) => !!a && norm(a) === norm(addr.address)
+  const trades = await planTradeAddressChanges(userId, addr, addr.address, isIt, () => true)
+  if (trades.length > 0) throw new AppError('ADDRESS_IN_USE', `Trade ${trades[0]!.label} is still being paid to this address. To use a different one, edit this address instead of removing it.`, 409)
+
+  const live = addr.network === CTM
+    ? (await db.ctmListing.findMany({
+        where: { side: 'buy', status: 'active', merchantProfile: { userId }, token: { symbol: { equals: addr.coin, mode: 'insensitive' } } },
+        select: { settlementMethod: true },
+      })).some((l) => isIt(l.settlementMethod))
+    : (await db.ad.findMany({ where: { userId, side: 'buy', status: 'active' }, select: { network: true, settlementMethod: true, settlementDestinations: true } }))
+        .some((ad) => {
+          const dests = Array.isArray(ad.settlementDestinations) ? (ad.settlementDestinations as unknown as Destination[]) : []
+          if (dests.length === 0) return isIt(ad.settlementMethod) && same(ad.network, addr.network)
+          return dests.some((d) => isIt(d.address) && same(d.method === 'wallet_blockchain' ? d.network : d.method, addr.network))
+        })
+  if (live) throw new AppError('ADDRESS_IN_USE', 'Your live buy listing still receives to this address. To use a different one, edit this address instead of removing it, or pause the listing first.', 409)
 }

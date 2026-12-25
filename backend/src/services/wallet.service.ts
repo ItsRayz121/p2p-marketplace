@@ -1,5 +1,5 @@
 import { db } from '../lib/prisma'
-import { Prisma } from '@prisma/client'
+import { Prisma, type SavedAddress } from '@prisma/client'
 import { redis } from '../lib/redis'
 import { AppError } from '../lib/errors'
 import { idempotencyKeyFor, normalizeIdempotencyKey, withInFlightLock } from '../lib/idempotency'
@@ -13,7 +13,8 @@ import { assertAddressAllowed } from '../lib/blockedAddresses'
 import { logger } from '../lib/logger'
 import { assertPayoutsOpen, checkWithdrawalPattern } from '../lib/payoutGuard'
 import { getNumberConfig } from './platformFlags.service'
-import { planAddressSync } from './savedAddressSync.service'
+import { assertAddressNotReceiving, planAddressSync } from './savedAddressSync.service'
+import { announceTradeAddressChange, tradeAddressAudit } from './tradeAddressChange.service'
 import { assessWithdrawalRisk, getWithdrawalTierConfig } from './withdrawal-risk.service'
 import { sendWithdrawalEmail, sendWithdrawalConfirmationEmail } from './email.service'
 import { env } from '../lib/env'
@@ -1067,6 +1068,27 @@ export async function getSavedAddresses(userId: string, opts?: { includeHidden?:
   })
 }
 
+/** Save the address with everything that follows it, then tell the other side of each open trade it affects. */
+async function saveWithSync(
+  userId: string,
+  next: string,
+  save: Prisma.PrismaPromise<SavedAddress>,
+  sync: Awaited<ReturnType<typeof planAddressSync>>,
+) {
+  const moves = sync.trades.flatMap((t) => (t.move ? [t.move] : []))
+  const [saved, ...rest] = await db.$transaction([save, ...moves, ...sync.writes, ...tradeAddressAudit(userId, next, sync.trades)])
+  const moved = rest.slice(0, moves.length) as Prisma.BatchPayload[]
+  let i = 0
+  let updatedTrades = 0
+  for (const t of sync.trades) {
+    // A count of 0 means the sender pressed "sending" in the same moment: treat it as already being sent.
+    const didMove = !!t.move && moved[i++]!.count > 0
+    if (didMove) updatedTrades++
+    await announceTradeAddressChange(userId, next, t, didMove)
+  }
+  return { saved: saved as SavedAddress, updatedTrades, warnedTrades: sync.trades.length - updatedTrades }
+}
+
 // Edit a saved delivery address (label / address). The owner's live listings and open bids that use the old
 // address move to the new one in the same transaction. Audited.
 export async function updateSavedAddress(
@@ -1087,14 +1109,14 @@ export async function updateSavedAddress(
     if (!check.valid) throw new AppError('VALIDATION_ERROR', check.reason ?? 'Invalid address for this network', 400)
   }
   const sync = await planAddressSync(userId, addr, next.address)
-  const [updated] = await db.$transaction([db.savedAddress.update({ where: { id }, data: next }), ...sync.writes])
+  const { saved: updated, updatedTrades, warnedTrades } = await saveWithSync(userId, next.address, db.savedAddress.update({ where: { id }, data: next }), sync)
   void recordAuditLog(userId, 'SAVED_ADDRESS_EDITED', 'SavedAddress', id, {
     coin: addr.coin, network: addr.network,
     before: { label: addr.label, address: addr.address },
     after: next,
-    updatedListings: sync.listings, updatedBids: sync.bids,
+    updatedListings: sync.listings, updatedBids: sync.bids, updatedTrades, warnedTrades,
   })
-  return { ...updated, updatedListings: sync.listings, updatedBids: sync.bids }
+  return { ...updated, updatedListings: sync.listings, updatedBids: sync.bids, updatedTrades, warnedTrades }
 }
 
 export async function setSavedAddressHidden(userId: string, id: string, hidden: boolean) {
@@ -1112,18 +1134,19 @@ export async function addSavedAddress(
   data: { coin: string; network: string; address: string; label: string },
 ) {
   const sync = await planAddressSync(userId, data, data.address)
-  const [saved] = await db.$transaction([db.savedAddress.create({ data: { userId, ...data } }), ...sync.writes])
+  const { saved, updatedTrades, warnedTrades } = await saveWithSync(userId, data.address, db.savedAddress.create({ data: { userId, ...data } }), sync)
   // Audit trail: keep a record of every delivery-address change for admin history.
   void recordAuditLog(userId, 'SAVED_ADDRESS_ADDED', 'SavedAddress', saved.id, {
     coin: saved.coin, network: saved.network, label: saved.label, address: saved.address,
-    updatedListings: sync.listings, updatedBids: sync.bids,
+    updatedListings: sync.listings, updatedBids: sync.bids, updatedTrades, warnedTrades,
   })
-  return { ...saved, updatedListings: sync.listings, updatedBids: sync.bids }
+  return { ...saved, updatedListings: sync.listings, updatedBids: sync.bids, updatedTrades, warnedTrades }
 }
 
 export async function deleteSavedAddress(userId: string, id: string) {
   const addr = await db.savedAddress.findFirst({ where: { id, userId } })
   if (!addr) throw new AppError('NOT_FOUND', 'Address not found', 404)
+  await assertAddressNotReceiving(userId, addr)
   // Capture the address details before the hard delete so the change history
   // survives in the audit log even though the row itself is removed.
   void recordAuditLog(userId, 'SAVED_ADDRESS_REMOVED', 'SavedAddress', id, {

@@ -34,6 +34,7 @@ import { logger } from '../lib/logger'
 import { validateAddressForNetwork } from '../lib/addressValidation'
 import { getUserAvailability } from '../lib/activeHours'
 import { incrementTradeStreak, getTradeStreak } from './tradeStreak.service'
+import { verifyAnyTradeAddress } from './tradeAddressChange.service'
 import { awardTradePointsTx } from './airdrop.service'
 
 // Final-confirmation window: how long the pending confirmer has, once a trade
@@ -670,7 +671,7 @@ export async function createTrade(initiatorId: string, adId: string, data: Creat
       'trade',
       'A seller filled your buy listing',
       usesTakerFirstFlow
-        ? `Trade ${trade.orderRef} is open — the seller will send the crypto first. Confirm once it arrives, then send the PKR payment.`
+        ? `Trade ${trade.orderRef} is open — the seller will send the crypto first${trade.buyerDeliveryAddress ? ` to ${trade.buyerDeliveryAddress}. If that is not your address any more, change it in your address book now, or cancel the trade` : ''}. Confirm once it arrives, then send the PKR payment.`
         : `Trade ${trade.orderRef} is open — send the PKR payment and upload proof within the trade window.`,
       { tradeId: trade.id },
       trade.id,
@@ -1091,13 +1092,8 @@ export async function markCryptoSent(
       'markCryptoSent: non-wallet delivery — skipping on-chain receiver verification',
     )
   } else {
-    verificationResult = await verifyTradeTx(
-      txHashNorm,
-      tradeForVerify.coin,
-      tradeForVerify.network,
-      tradeForVerify.amount,
-      buyerWallet,
-    )
+    verificationResult = await verifyAnyTradeAddress('Trade', tradeId, buyerWallet, (address) =>
+      verifyTradeTx(txHashNorm, tradeForVerify.coin, tradeForVerify.network, tradeForVerify.amount, address))
   }
 
   logger.info(

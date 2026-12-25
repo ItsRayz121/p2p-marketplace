@@ -187,7 +187,10 @@ export async function ctmTradeRoutes(app: FastifyInstance) {
   // POST /ctm/trades/:ref/seller-transferring — seller marks token transfer started
   app.post('/ctm/trades/:ref/seller-transferring', { preHandler: [authenticate] }, async (req, reply) => {
     const { ref } = req.params as { ref: string }
-    await markSellerTransferring(ref, req.user!.id)
+    // The address the seller's screen shows (older app versions don't send it).
+    const parsed = z.object({ address: z.string().max(500).optional() }).safeParse(req.body ?? {})
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Invalid input', 400)
+    await markSellerTransferring(ref, req.user!.id, parsed.data.address)
     db.ctmMerchantProfile.updateMany({ where: { userId: req.user!.id }, data: { lastActiveAt: new Date() } }).catch(() => {})
     return reply.send({ success: true })
   })

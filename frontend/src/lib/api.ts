@@ -1804,6 +1804,9 @@ export interface SavedDeliveryAddress {
   /** Only in the reply to an add or edit: live listings and open bids moved to this address. */
   updatedListings?: number
   updatedBids?: number
+  /** Open trades moved to this address, and trades where the other person had already started sending to the old one. */
+  updatedTrades?: number
+  warnedTrades?: number
 }
 
 export const kycApi = {
@@ -3977,7 +3980,8 @@ export const ctmApi = {
   confirmPayment: (ref: string) => apiRequest<void>(`/ctm/trades/${ref}/confirm-payment`, { method: 'POST' }),
   rejectPayment: (ref: string, data: { reason: string; detail: string }) =>
     apiRequest<{ outcome: 'bounced' | 'disputed'; rejectionCount: number; remaining?: number }>(`/ctm/trades/${ref}/reject-payment`, { method: 'POST', body: JSON.stringify(data) }),
-  markTransferring: (ref: string) => apiRequest<void>(`/ctm/trades/${ref}/seller-transferring`, { method: 'POST' }),
+  /** `address` is the one on the seller's screen: the server refuses if the buyer has changed it since. */
+  markTransferring: (ref: string, address?: string) => apiRequest<void>(`/ctm/trades/${ref}/seller-transferring`, { method: 'POST', body: JSON.stringify({ address }) }),
   uploadTokenProof: (ref: string, data: object | FormData) =>
     apiRequest<{ fileUrl?: string }>(`/ctm/trades/${ref}/token-proof`, { method: 'POST', body: data instanceof FormData ? data : JSON.stringify(data) }),
   confirmReceipt: (ref: string) => apiRequest<void>(`/ctm/trades/${ref}/confirm-receipt`, { method: 'POST' }),

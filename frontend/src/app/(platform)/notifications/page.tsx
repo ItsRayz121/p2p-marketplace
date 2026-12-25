@@ -107,7 +107,7 @@ function getNavTarget(notif: Notification): string | null {
   // CTM trade room (all other CTM_ types that carry a tradeRef)
   const ctmTradeTypes = new Set([
     'ctm_trade_created',
-    'CTM_PAYMENT_UPLOADED', 'CTM_PAYMENT_CONFIRMED', 'CTM_SELLER_TRANSFERRING',
+    'CTM_PAYMENT_UPLOADED', 'CTM_PAYMENT_CONFIRMED', 'CTM_SELLER_TRANSFERRING', 'CTM_ADDRESS_CHANGED',
     'CTM_TOKEN_PROOF_SUBMITTED', 'CTM_TRADE_COMPLETED', 'CTM_TRADE_CANCELLED',
     'CTM_AUTO_COMPLETED', 'CTM_ESCROW_CONFIRMED', 'CTM_TRADE_EXPIRED',
     'CTM_TRADE_READY', 'CTM_PAYMENT_REJECTED', 'CTM_CRYPTO_CONFIRMED',

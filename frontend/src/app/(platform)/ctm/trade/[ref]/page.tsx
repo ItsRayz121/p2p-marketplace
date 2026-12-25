@@ -21,6 +21,7 @@ import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
 import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubble'
 import { presentTradeMessage } from '@/lib/tradeChat'
+import Link from 'next/link'
 import { Hint } from '@/components/ui/Hint'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { Clock, MessageCircle, Star } from 'lucide-react'
@@ -1255,7 +1256,12 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   </div>
                 )}
                 {!myTurn && isAction('start_crypto') && (
-                  <WaitLine>Waiting for seller to send {trade.token.symbol}</WaitLine>
+                  <>
+                    <WaitLine>Waiting for seller to send {trade.token.symbol}</WaitLine>
+                    <p className="text-xs text-text-muted">
+                      Not your address any more? <Link href="/address-book" className="font-semibold text-primary hover:underline">Change it now</Link> before the seller sends, or cancel this trade.
+                    </p>
+                  </>
                 )}
                 {/* Buyer/maker may cancel while waiting for a taker-first seller's very
                     first move — nothing has moved yet at this rung, same free-cancel
@@ -1473,7 +1479,10 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                   </div>
                 )}
                 {myTurn && isAction('start_crypto') && (
-                  <button onClick={() => doAction(() => ctmApi.markTransferring(ref))} disabled={actionLoading}
+                  <button onClick={() => doAction(async () => {
+                    // On refusal (buyer changed the address) reload first, so the new address is on screen.
+                    try { await ctmApi.markTransferring(ref, trade.buyerSettlementId ?? undefined) } catch (e) { await fetchTrade(); throw e }
+                  })} disabled={actionLoading}
                     className="w-full bg-primary text-white py-2.5 rounded-xl text-sm font-semibold disabled:opacity-60">
                     {actionLoading ? '…' : 'I Have Started Sending Tokens'}
                   </button>

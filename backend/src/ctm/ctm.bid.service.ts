@@ -11,6 +11,7 @@ import { postCtmOpeningMessages } from './ctm.trade.service'
 import { checkPriceMargin } from '../lib/priceGuardrail'
 import { getNumberConfig } from '../services/platformFlags.service'
 import { isTakerFirstForMarket } from '../services/settlementMode.service'
+import { currentListingAddress } from '../services/savedAddressSync.service'
 
 // CTM bid notifications deep-link the web-push into the CTM trade room when a
 // trade ref is present (falls back to the notifications list otherwise).
@@ -246,6 +247,7 @@ export async function acceptListingBid(merchantUserId: string, bidId: string) {
     else if (buyerPms.length > 1) buyerPaymentSnapshot = { accounts: buyerPms.map(buildAccountSnapshot) }
   }
 
+  if (isBuyListing) listing.settlementMethod = await currentListingAddress(actualBuyerId, listing)
   const actualBuyerSettlementId = isBuyListing
     ? (listing.settlementMethod ?? null)
     : (bid.buyerSettlementId ?? null)
@@ -483,6 +485,7 @@ export async function confirmBidDetails(
     else if (buyerPms.length > 1) buyerPaymentSnapshot = { accounts: buyerPms.map(buildAccountSnapshot) }
   }
 
+  if (isBuyListing) listing.settlementMethod = await currentListingAddress(actualBuyerId, listing)
   const actualBuyerSettlementId = isBuyListing
     ? (listing.settlementMethod ?? null)
     : (data.buyerSettlementId ?? null)

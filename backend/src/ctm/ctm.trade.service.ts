@@ -28,6 +28,8 @@ import { openEpisode, closeEpisode, reopenEpisode, bumpThreadForTradeMessage, bu
 import { incrementTradeStreak, getTradeStreak } from '../services/tradeStreak.service'
 import { awardTradePointsTx, clawbackTradePoints } from '../services/airdrop.service'
 import { getUserAvailability } from '../lib/activeHours'
+import { currentListingAddress } from '../services/savedAddressSync.service'
+import { verifyAnyTradeAddress } from '../services/tradeAddressChange.service'
 
 type JsonValue = Prisma.InputJsonValue
 type Tx = Prisma.TransactionClient
@@ -324,7 +326,7 @@ export async function rejectPaymentProof(
   return { outcome: 'bounced' as const, rejectionCount: newCount, remaining }
 }
 
-export async function markSellerTransferring(tradeRef: string, sellerId: string) {
+export async function markSellerTransferring(tradeRef: string, sellerId: string, shownAddress?: string) {
   const trade = await db.ctmTrade.findUnique({ where: { tradeRef }, include: { dispute: { select: { status: true } } } })
   if (!trade) throw new AppError('NOT_FOUND', 'Trade not found', 404)
   if (trade.sellerId !== sellerId) throw new AppError('FORBIDDEN', 'Only seller can mark transfer started', 403)
@@ -336,10 +338,16 @@ export async function markSellerTransferring(tradeRef: string, sellerId: string)
   if (ladderStatus(trade) !== step.from) throw new AppError('CONFLICT', `Cannot mark transferring in status: ${ladderStatus(trade)}`, 409)
   assertPartySettleable(trade, trade.dispute)
 
+  // The seller's screen may be older than the buyer's last address change. Stop here, before anything is sent.
+  const address = trade.buyerSettlementId
+  if (shownAddress && address && shownAddress.trim() !== address.trim()) {
+    throw new AppError('ADDRESS_CHANGED', 'The buyer changed their receiving address. Check the new address on this page before you send, then press the button again.', 409)
+  }
+
   const proofDeadlineAt = new Date(Date.now() + 2 * 60 * 60 * 1000) // 2h to submit token proof
 
   const advanced = await db.ctmTrade.updateMany({
-    where: { id: trade.id, ...claimRung(trade, step.from) },
+    where: { id: trade.id, buyerSettlementId: address, ...claimRung(trade, step.from) },
     data: { ...advanceTo(trade, step.to), proofDeadlineAt },
   })
   if (advanced.count === 0) throw new AppError('CONFLICT', 'Trade status changed — reload and try again.', 409)
@@ -401,13 +409,9 @@ export async function uploadTokenProof(tradeRef: string, sellerId: string, proof
 
     if (buyerWallet) {
       try {
-        const result = await verifyTradeTx(
-          txHashNorm,
-          trade.token.symbol,
-          trade.token.network,
-          trade.tokenAmount,
-          buyerWallet,
-        )
+        const network = trade.token.network
+        const result = await verifyAnyTradeAddress('CtmTrade', trade.id, buyerWallet, (address) =>
+          verifyTradeTx(txHashNorm, trade.token.symbol, network, trade.tokenAmount, address))
         txVerificationStatus = result.status
         txVerificationDetails = result.details
 
@@ -1305,6 +1309,7 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
   // Buyer's token receiving address:
   // For SELL listings: provided by trade taker (buyer) at trade start.
   // For BUY listings: already stored on the listing (listing creator's address).
+  if (isBuyListing) listing.settlementMethod = await currentListingAddress(actualBuyerId, listing)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const actualBuyerSettlementId = isBuyListing ? ((listing as any).settlementMethod ?? null) : (data.buyerSettlementId ?? null)
 
@@ -1429,7 +1434,7 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
       'New CTM trade opened',
       isBuyListing
         ? (usesTakerFirstFlow
-            ? `A seller filled your ${sym} buy listing. Trade ${lbl} is open — the seller will send the tokens first. Confirm once they arrive, then send the PKR payment.`
+            ? `A seller filled your ${sym} buy listing. Trade ${lbl} is open — the seller will send the tokens first${trade.buyerSettlementId ? ` to ${trade.buyerSettlementId}. If that is not your address any more, change it in your address book now, or cancel the trade` : ''}. Confirm once they arrive, then send the PKR payment.`
             : `A seller filled your ${sym} buy listing. Trade ${lbl} is open — send the PKR payment and upload proof within the trade window.`)
         : `A buyer started a trade on your ${sym} listing. Trade ${lbl} is open — the buyer will send the PKR payment and upload proof. Confirm once it arrives, then send the tokens.`,
       { tradeRef: trade.tradeRef, displayRef: trade.displayRef },
