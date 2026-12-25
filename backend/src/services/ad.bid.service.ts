@@ -1,5 +1,6 @@
 import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/tradingHold'
 import { db } from '../lib/prisma'
+import { pageTrades, parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
 import { publicAd } from '../lib/privateListing'
 import { Prisma } from '@prisma/client'
@@ -318,7 +319,7 @@ export async function cancelAdBid(bidderId: string, bidId: string) {
   await db.adBid.update({ where: { id: bidId }, data: { status: 'cancelled' } })
 }
 
-export async function getAdActivity(adId: string, requestingUserId?: string) {
+export async function getAdActivity(adId: string, requestingUserId?: string, tradeLimit = parseTradeLimit(undefined)) {
   const ad = await db.ad.findUnique({ where: { id: adId }, select: { userId: true } })
   if (!ad) throw new AppError('NOT_FOUND', 'Listing not found', 404)
 
@@ -386,7 +387,7 @@ export async function getAdActivity(adId: string, requestingUserId?: string) {
       db.trade.findMany({
         where: { adId, status: { in: ['crypto_released', 'disputed'] as TradeStatusLiteral[] } },
         orderBy: { createdAt: 'desc' },
-        take: 30,
+        take: tradeLimit + 1,
         select: {
           orderRef: true, status: true, amount: true, price: true, fiatAmount: true,
           createdAt: true,
@@ -396,11 +397,12 @@ export async function getAdActivity(adId: string, requestingUserId?: string) {
       }),
     ])
 
+    const page = pageTrades(publicTrades, tradeLimit)
     return {
       ...base,
       myBid: myBid ?? null,
       bids: { ...base.bids, publicItems: publicBids },
-      trades: { ...base.trades, publicItems: publicTrades },
+      trades: { ...base.trades, publicItems: page.rows, hasMore: page.hasMore },
     }
   }
 
@@ -421,7 +423,7 @@ export async function getAdActivity(adId: string, requestingUserId?: string) {
     db.trade.findMany({
       where: { adId },
       orderBy: { createdAt: 'desc' },
-      take: 30,
+      take: tradeLimit + 1,
       select: {
         id: true, orderRef: true, status: true, amount: true,
         price: true, fiatAmount: true,
@@ -432,10 +434,11 @@ export async function getAdActivity(adId: string, requestingUserId?: string) {
     }),
   ])
 
+  const page = pageTrades(tradeItems, tradeLimit)
   return {
     ...base,
     bids: { ...base.bids, items: bidItems },
-    trades: { ...base.trades, items: tradeItems },
+    trades: { ...base.trades, items: page.rows, hasMore: page.hasMore },
   }
 }
 

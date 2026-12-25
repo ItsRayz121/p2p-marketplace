@@ -1,10 +1,11 @@
 'use client'
-import { useState, use, useEffect, useCallback } from 'react'
+import { useState, use, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ctmApi, apiRequest, ApiError, walletApi, marketplaceApi } from '@/lib/api'
 import type { SavedDeliveryAddress } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
+import { ListingActivityCard } from '@/components/marketplace/ListingActivityCard'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { MethodSelect } from '@/components/ui/MethodSelect'
 import { ShareListingButton } from '@/components/ui/ShareListingButton'
@@ -17,6 +18,8 @@ import { Star, Plus, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { WizardStepHeader } from '@/components/ui/WizardStep'
 
 const TIER_COLORS: Record<string, string> = { new: 'bg-surface-alt text-text-secondary', basic: 'bg-blue-500/15 text-blue-700 dark:text-blue-300', verified: 'bg-green-500/15 text-green-700 dark:text-green-300', elite: 'bg-primary/10 text-primary' }
+
+const TRADES_PER_PAGE = 10
 
 const METHOD_LABELS: Record<string, string> = {
   jazzcash: 'JazzCash',
@@ -74,7 +77,7 @@ interface MyActiveBid {
 interface ListingActivity {
   myBid?: MyActiveBid | null
   bids:   { pendingCount: number; minPrice: string | null; maxPrice: string | null; items?: ActivityBid[]; publicItems?: ActivityBid[] }
-  trades: { activeCount: number; completedCount: number; lastTradePrice: string | null; lastTradeAt: string | null; items?: ActivityTrade[]; publicItems?: ActivityTrade[] }
+  trades: { hasMore?: boolean; activeCount: number; completedCount: number; lastTradePrice: string | null; lastTradeAt: string | null; items?: ActivityTrade[]; publicItems?: ActivityTrade[] }
 }
 
 interface Listing {
@@ -180,7 +183,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   // Activity hub
   const [activity, setActivity] = useState<ListingActivity | null>(null)
   const [myActiveBid, setMyActiveBid] = useState<MyActiveBid | null>(null)
-  const [activeTab, setActiveTab] = useState<'bids' | 'trades'>('bids')
+  const tradeLimitRef = useRef(TRADES_PER_PAGE)
   const [bidActionId, setBidActionId] = useState<string | null>(null)
   // Confirm bid details modal (shown after merchant accepts bid with no payment info)
   const [showConfirmBidModal, setShowConfirmBidModal] = useState(false)
@@ -228,8 +231,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   usePolling(fetchListing, 30000)
 
   const fetchActivity = useCallback(async () => {
+    const limit = tradeLimitRef.current
     try {
-      const res = await ctmApi.getListingActivity(id)
+      const res = await ctmApi.getListingActivity(id, limit)
+      // "See more" was pressed meanwhile: its own, longer answer is on the way.
+      if (limit !== tradeLimitRef.current) return
       const act = res as ListingActivity
       setActivity(act)
       if (act.myBid) setMyActiveBid(act.myBid)
@@ -238,6 +244,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
   }, [id])
 
   usePolling(fetchActivity, 60000)
+
+  const showMoreTrades = async () => {
+    tradeLimitRef.current += TRADES_PER_PAGE
+    await fetchActivity()
+  }
 
   const handleAcceptBid = async (bidId: string) => {
     setBidActionId(bidId)
@@ -701,193 +712,85 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
         </div>
       )}
 
-      {/* Activity stats bar — public */}
+      {/* Listing activity: trades first, latest 10. Visitors get the privacy-filtered feed,
+          the owner gets their own bids and trades. */}
       {activity && (
-        <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <h2 className="font-semibold text-text-primary mb-3">Listing Activity</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-            <div>
-              <p className="text-lg font-bold text-text-primary">{activity.bids.pendingCount}</p>
-              <p className="text-xs text-text-muted">Pending Bids</p>
-            </div>
-            {activity.bids.pendingCount > 0 && activity.bids.minPrice && (
-              <div>
-                <p className="text-lg font-bold text-text-primary">
-                  PKR {Number(activity.bids.minPrice).toLocaleString()}–{Number(activity.bids.maxPrice!).toLocaleString()}
-                </p>
-                <p className="text-xs text-text-muted">Bid Price Range</p>
-              </div>
-            )}
-            <div>
-              <p className="text-lg font-bold text-text-primary">{activity.trades.activeCount}</p>
-              <p className="text-xs text-text-muted">Active Trades</p>
-            </div>
-            <div>
-              <p className="text-lg font-bold text-text-primary">{activity.trades.completedCount}</p>
-              <p className="text-xs text-text-muted">Completed</p>
-            </div>
-            {activity.trades.lastTradePrice && (
-              <div>
-                <p className="text-lg font-bold text-text-primary">PKR {Number(activity.trades.lastTradePrice).toLocaleString()}</p>
-                <p className="text-xs text-text-muted">Last Trade Price</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Owner management panel — tabbed bids + trades */}
-      {isMine && activity && (
-        <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 w-fit mb-4">
-            {(['bids', 'trades'] as const).map((t) => (
-              <button key={t} onClick={() => setActiveTab(t)}
-                className={`px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${activeTab === t ? 'bg-surface text-primary shadow-card' : 'text-text-muted hover:text-text-primary'}`}>
-                {t === 'bids'
-                  ? `Bids (${activity.bids.items?.length ?? activity.bids.pendingCount})`
-                  : `Trades (${activity.trades.activeCount + activity.trades.completedCount})`}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === 'bids' && (
-            !activity.bids.items || activity.bids.items.length === 0
-              ? <p className="text-sm text-text-muted text-center py-6">No bids yet.</p>
-              : <div className="space-y-3">
-                  {activity.bids.items.map((bid) => (
-                    <div key={bid.id} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-text-primary">PKR {Number(bid.pricePerUnit).toLocaleString()} / {listing.token.symbol}</p>
-                        <p className="text-xs text-text-muted mt-0.5">
-                          {bid.bidder.username} · {Number(bid.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(bid.fiatAmount).toLocaleString()} total
-                        </p>
-                        {bid.message && <p className="text-xs text-text-muted italic mt-0.5">&ldquo;{bid.message}&rdquo;</p>}
-                      </div>
-                      <div className="flex flex-col gap-1.5 flex-shrink-0 items-end">
-                        {bid.status === 'accepted_pending_buyer' ? (
-                          <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium">Awaiting buyer</span>
-                        ) : bid.status === 'accepted' ? (
-                          <>
-                            <span className="text-xs px-3 py-1.5 rounded-lg bg-green-500/15 text-green-700 dark:text-green-300 font-medium">Accepted ✓</span>
-                            {bid.trade?.tradeRef && (
-                              <a href={`/ctm/trade/${bid.trade.tradeRef}`} className="text-xs text-primary hover:underline">View trade →</a>
-                            )}
-                          </>
-                        ) : (
-                          <div className="flex gap-2">
-                            <button onClick={() => handleAcceptBid(bid.id)} disabled={bidActionId === bid.id}
-                              className="bg-green-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-60 transition-colors">
-                              {bidActionId === bid.id ? '…' : 'Accept'}
-                            </button>
-                            <button onClick={() => handleRejectBid(bid.id)} disabled={bidActionId === bid.id}
-                              className="border border-border text-xs px-3 py-1.5 rounded-lg font-medium hover:bg-surface disabled:opacity-60 transition-colors">
-                              Reject
-                            </button>
-                          </div>
+        <ListingActivityCard
+          key={isMine ? 'owner' : 'visitor'}
+          symbol={listing.token.symbol}
+          isOwner={isMine}
+          pendingBids={activity.bids.pendingCount}
+          bidRange={activity.bids.minPrice && activity.bids.maxPrice
+            ? `PKR ${Number(activity.bids.minPrice).toLocaleString()}–${Number(activity.bids.maxPrice).toLocaleString()}`
+            : null}
+          activeTrades={activity.trades.activeCount}
+          completedTrades={activity.trades.completedCount}
+          lastTradePrice={activity.trades.lastTradePrice}
+          trades={isMine
+            ? (activity.trades.items ?? []).map((t) => ({ ref: t.tradeRef, amount: t.tokenAmount, price: t.pricePerUnit, fiatAmount: t.fiatAmount, createdAt: t.createdAt, status: t.status, buyer: t.buyer.username, seller: t.seller.username, href: `/ctm/trade/${t.tradeRef}` }))
+            : (activity.trades.publicItems ?? []).map((t) => ({ ref: t.tradeRef, amount: t.tokenAmount, price: t.pricePerUnit, fiatAmount: t.fiatAmount, createdAt: t.createdAt, status: t.status, buyer: t.buyer.username, seller: t.seller.username }))}
+          hasMoreTrades={activity.trades.hasMore ?? false}
+          onShowMoreTrades={showMoreTrades}
+          bidCount={isMine ? (activity.bids.items?.length ?? 0) : (activity.bids.publicItems?.length ?? 0)}
+          bidList={isMine ? (
+            <div className="space-y-3">
+              {(activity.bids.items ?? []).map((bid) => (
+                <div key={bid.id} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-text-primary">PKR {Number(bid.pricePerUnit).toLocaleString()} / {listing.token.symbol}</p>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      {bid.bidder.username} · {Number(bid.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(bid.fiatAmount).toLocaleString()} total
+                    </p>
+                    {bid.message && <p className="text-xs text-text-muted italic mt-0.5">&ldquo;{bid.message}&rdquo;</p>}
+                  </div>
+                  <div className="flex flex-col gap-1.5 flex-shrink-0 items-end">
+                    {bid.status === 'accepted_pending_buyer' ? (
+                      <span className="text-xs px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-800 dark:text-amber-300 font-medium">Awaiting buyer</span>
+                    ) : bid.status === 'accepted' ? (
+                      <>
+                        <span className="text-xs px-3 py-1.5 rounded-lg bg-green-500/15 text-green-700 dark:text-green-300 font-medium">Accepted ✓</span>
+                        {bid.trade?.tradeRef && (
+                          <a href={`/ctm/trade/${bid.trade.tradeRef}`} className="text-xs text-primary hover:underline">View trade →</a>
                         )}
+                      </>
+                    ) : (
+                      <div className="flex gap-2">
+                        <button onClick={() => handleAcceptBid(bid.id)} disabled={bidActionId === bid.id}
+                          className="bg-green-600 text-white text-xs px-3 py-1.5 rounded-lg font-semibold hover:bg-green-700 disabled:opacity-60 transition-colors">
+                          {bidActionId === bid.id ? '…' : 'Accept'}
+                        </button>
+                        <button onClick={() => handleRejectBid(bid.id)} disabled={bidActionId === bid.id}
+                          className="border border-border text-xs px-3 py-1.5 rounded-lg font-medium hover:bg-surface disabled:opacity-60 transition-colors">
+                          Reject
+                        </button>
                       </div>
-                    </div>
-                  ))}
+                    )}
+                  </div>
                 </div>
-          )}
-
-          {activeTab === 'trades' && (
-            !activity.trades.items || activity.trades.items.length === 0
-              ? <p className="text-sm text-text-muted text-center py-6">No trades yet.</p>
-              : <div className="space-y-3">
-                  {activity.trades.items.map((t) => (
-                    <div key={t.tradeRef} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-text-primary">
-                          {Number(t.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(t.fiatAmount).toLocaleString()}
-                        </p>
-                        <p className="text-xs text-text-muted mt-0.5">
-                          {t.buyer.username} → {t.seller.username} · PKR {Number(t.pricePerUnit).toLocaleString()}/{listing.token.symbol}
-                        </p>
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          t.status === 'completed'  ? 'bg-green-500/15 text-green-700 dark:text-green-300' :
-                          t.status === 'cancelled'  ? 'bg-surface-alt text-text-secondary' :
-                          t.status === 'disputed'   ? 'bg-surface-alt text-text-secondary' :
-                          'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                        }`}>{t.status === 'disputed' ? 'under review' : t.status.replace(/_/g, ' ')}</span>
-                        <p className="text-xs text-text-muted mt-1">
-                          <a href={`/ctm/trade/${t.tradeRef}`} className="text-primary hover:underline">View →</a>
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {(activity.bids.publicItems ?? []).map((bid) => (
+                <div key={bid.id} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3 border border-border">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-text-primary">PKR {Number(bid.pricePerUnit).toLocaleString()} / {listing.token.symbol}</p>
+                    <p className="text-xs text-text-muted mt-0.5">
+                      {bid.bidder?.username
+                        ? <Link href={`/profile/${bid.bidder.username}`} className="text-primary hover:underline font-medium">{bid.bidder.username}</Link>
+                        : <span className="font-medium text-text-primary">Trader</span>}
+                      {' · '}{Number(bid.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(bid.fiatAmount).toLocaleString()} total
+                    </p>
+                    <p className="text-[11px] text-text-muted mt-0.5">{new Date(bid.createdAt).toLocaleString()}</p>
+                  </div>
+                  <div className="flex-shrink-0">
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-green-500/15 text-green-700 dark:text-green-300 font-medium">Accepted</span>
+                  </div>
                 </div>
+              ))}
+            </div>
           )}
-        </div>
-      )}
-
-      {/* Public activity feed (read-only, privacy-filtered) — visible to non-owners */}
-      {!isMine && activity && ((activity.bids.publicItems?.length ?? 0) > 0 || (activity.trades.publicItems?.length ?? 0) > 0) && (
-        <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 w-fit mb-4">
-            {(['bids', 'trades'] as const).map((t) => (
-              <button key={t} onClick={() => setActiveTab(t)}
-                className={`px-5 py-1.5 rounded-lg text-sm font-semibold transition-colors ${activeTab === t ? 'bg-surface text-primary shadow-card' : 'text-text-muted hover:text-text-primary'}`}>
-                {t === 'bids'
-                  ? `Bids (${activity.bids.publicItems?.length ?? 0})`
-                  : `Trades (${activity.trades.publicItems?.length ?? 0})`}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === 'bids' && (
-            !activity.bids.publicItems || activity.bids.publicItems.length === 0
-              ? <p className="text-sm text-text-muted text-center py-6">No accepted bids yet.</p>
-              : <div className="space-y-3">
-                  {activity.bids.publicItems.map((bid) => (
-                    <div key={bid.id} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3 border border-border">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-text-primary">PKR {Number(bid.pricePerUnit).toLocaleString()} / {listing.token.symbol}</p>
-                        <p className="text-xs text-text-muted mt-0.5">
-                          {bid.bidder?.username
-                            ? <Link href={`/profile/${bid.bidder.username}`} className="text-primary hover:underline font-medium">{bid.bidder.username}</Link>
-                            : <span className="font-medium text-text-primary">Trader</span>}
-                          {' · '}{Number(bid.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(bid.fiatAmount).toLocaleString()} total
-                        </p>
-                        <p className="text-[11px] text-text-muted mt-0.5">{new Date(bid.createdAt).toLocaleString()}</p>
-                      </div>
-                      <div className="flex-shrink-0">
-                        <span className="text-xs px-2.5 py-1 rounded-full bg-green-500/15 text-green-700 dark:text-green-300 font-medium">Accepted</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-          )}
-
-          {activeTab === 'trades' && (
-            !activity.trades.publicItems || activity.trades.publicItems.length === 0
-              ? <p className="text-sm text-text-muted text-center py-6">No completed trades yet.</p>
-              : <div className="space-y-3">
-                  {activity.trades.publicItems.map((t) => (
-                    <div key={t.tradeRef} className="flex items-start justify-between gap-3 bg-surface rounded-xl px-4 py-3 border border-border">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-text-primary">
-                          {Number(t.tokenAmount).toLocaleString()} {listing.token.symbol} · PKR {Number(t.fiatAmount).toLocaleString()}
-                        </p>
-                        <p className="text-xs text-text-muted mt-0.5">
-                          {t.buyer.username} → {t.seller.username} · PKR {Number(t.pricePerUnit).toLocaleString()}/{listing.token.symbol}
-                        </p>
-                        <p className="text-[11px] text-text-muted mt-0.5">{new Date(t.createdAt).toLocaleString()}</p>
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                          t.status === 'completed'
-                            ? 'bg-green-500/15 text-green-700 dark:text-green-300'
-                            : 'bg-surface-alt text-text-secondary'
-                        }`}>{t.status === 'completed' ? 'completed' : 'under review'}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-          )}
-        </div>
+        />
       )}
 
       {/* Complete Trade banner — ONLY while the completion window is still open.

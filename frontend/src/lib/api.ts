@@ -1503,7 +1503,7 @@ export interface AdBid {
 export interface AdActivity {
   myBid?: { id: string; status: string; expiresAt: string; pricePerUnit: string; usdtAmount: string; fiatAmount: string } | null
   bids: { pendingCount: number; totalCount?: number; minPrice: string | null; maxPrice: string | null; items?: AdBid[]; publicItems?: Array<{ id: string; pricePerUnit: string; usdtAmount: string; fiatAmount: string; status: string; createdAt: string; bidder?: { username: string; fullName?: string | null } | null }> }
-  trades: { activeCount: number; completedCount: number; lastTradePrice: string | null; lastTradeAt: string | null; items?: Array<{ id: string; orderRef: string; status: string; amount: string; price: string; fiatAmount: string; createdAt: string; buyer: { username: string; fullName?: string | null }; seller: { username: string; fullName?: string | null } }>; publicItems?: Array<{ orderRef: string; status: string; amount: string; price: string; fiatAmount: string; createdAt: string; buyer: { username: string }; seller: { username: string } }> }
+  trades: { hasMore?: boolean; activeCount: number; completedCount: number; lastTradePrice: string | null; lastTradeAt: string | null; items?: Array<{ id: string; orderRef: string; status: string; amount: string; price: string; fiatAmount: string; createdAt: string; buyer: { username: string; fullName?: string | null }; seller: { username: string; fullName?: string | null } }>; publicItems?: Array<{ orderRef: string; status: string; amount: string; price: string; fiatAmount: string; createdAt: string; buyer: { username: string }; seller: { username: string } }> }
 }
 
 export interface AdBoostPlan { key: string; label: string; hours: number; cost: number }
@@ -1540,8 +1540,8 @@ export const adsApi = {
     apiRequest<Ad>(`/ads/${id}/archive`, { method: 'POST' }),
   unarchiveAd: (id: string) =>
     apiRequest<Ad>(`/ads/${id}/unarchive`, { method: 'POST' }),
-  getAdActivity: (id: string) =>
-    apiRequest<AdActivity>(`/ads/${id}/activity`),
+  getAdActivity: (id: string, tradeLimit: number) =>
+    apiRequest<AdActivity>(`/ads/${id}/activity?tradeLimit=${tradeLimit}`),
   placeBid: (adId: string, data: { pricePerUnit: number; usdtAmount: number; message?: string }) =>
     apiRequest<AdBid>(`/ads/${adId}/bids`, { method: 'POST', body: JSON.stringify(data) }),
   acceptBid: (bidId: string) =>
@@ -3958,7 +3958,7 @@ export const ctmApi = {
   acceptListingBid: (bidId: string) => apiRequest<{ tradeRef?: string; status?: string; bidId?: string }>(`/ctm/bids/${bidId}/accept`, { method: 'POST' }),
   rejectListingBid: (bidId: string) => apiRequest<void>(`/ctm/bids/${bidId}/reject`, { method: 'POST' }),
   cancelListingBid: (bidId: string) => apiRequest<void>(`/ctm/bids/${bidId}`, { method: 'DELETE' }),
-  getListingActivity: (id: string) => apiRequest<unknown>(`/ctm/listings/${id}/activity`),
+  getListingActivity: (id: string, tradeLimit: number) => apiRequest<unknown>(`/ctm/listings/${id}/activity?tradeLimit=${tradeLimit}`),
 
   // Requests (bid/RFQ mode)
   getRequests: (params?: Record<string, string | number | undefined>) =>

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, optionalAuth } from '../middleware/auth.middleware'
+import { parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
 import {
   placeBid,
@@ -27,7 +28,7 @@ export async function adBidRoutes(app: FastifyInstance) {
   // GET /api/ads/:id/activity — public aggregate + owner-only bids/trades
   app.get('/ads/:id/activity', { preHandler: [optionalAuth] }, async (req, reply) => {
     const { id } = req.params as { id: string }
-    const data = await getAdActivity(id, req.user?.id)
+    const data = await getAdActivity(id, req.user?.id, parseTradeLimit((req.query as { tradeLimit?: string }).tradeLimit))
     return reply.send({ success: true, data })
   })
 

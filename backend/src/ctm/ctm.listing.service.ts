@@ -2,6 +2,7 @@ import { assertNotOnTradingHold, getDisputedUserIds } from '../lib/tradingHold'
 import { assertMakerEligible, decideInitialStatus } from '../lib/makerGate'
 import { db } from '../lib/prisma'
 import { awaySince, presentMaker } from './ctm.away'
+import { pageTrades, parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
 import { maskMethods, publicCtmListing } from '../lib/privateListing'
 import { assertTokenAddressFormat } from './ctm.address'
@@ -671,7 +672,7 @@ const ACTIVE_TRADE_STATUSES: CtmTradeStatus[] = [
   'seller_transferring', 'proof_submitted', 'buyer_confirming',
 ]
 
-export async function getListingActivity(listingId: string, requestingUserId?: string) {
+export async function getListingActivity(listingId: string, requestingUserId?: string, tradeLimit = parseTradeLimit(undefined)) {
   const listing = await db.ctmListing.findUnique({
     where: { id: listingId },
     include: { merchantProfile: { select: { userId: true } } },
@@ -750,7 +751,7 @@ export async function getListingActivity(listingId: string, requestingUserId?: s
       db.ctmTrade.findMany({
         where: { listingId, status: { in: ['completed', 'disputed'] } },
         orderBy: { createdAt: 'desc' },
-        take: 30,
+        take: tradeLimit + 1,
         select: {
           tradeRef: true, status: true, tokenAmount: true, pricePerUnit: true, fiatAmount: true,
           createdAt: true,
@@ -760,11 +761,12 @@ export async function getListingActivity(listingId: string, requestingUserId?: s
       }),
     ])
 
+    const page = pageTrades(publicTrades, tradeLimit)
     return {
       ...base,
       myBid: myBid ?? null,
       bids:   { ...base.bids,   publicItems: publicBids },
-      trades: { ...base.trades, publicItems: publicTrades },
+      trades: { ...base.trades, publicItems: page.rows, hasMore: page.hasMore },
     }
   }
 
@@ -785,7 +787,7 @@ export async function getListingActivity(listingId: string, requestingUserId?: s
     db.ctmTrade.findMany({
       where: { listingId },
       orderBy: { createdAt: 'desc' },
-      take: 30,
+      take: tradeLimit + 1,
       select: {
         tradeRef: true, status: true, tokenAmount: true,
         pricePerUnit: true, fiatAmount: true,
@@ -796,9 +798,10 @@ export async function getListingActivity(listingId: string, requestingUserId?: s
     }),
   ])
 
+  const page = pageTrades(tradeItems, tradeLimit)
   return {
     ...base,
     bids:   { ...base.bids,   items: bidItems },
-    trades: { ...base.trades, items: tradeItems },
+    trades: { ...base.trades, items: page.rows, hasMore: page.hasMore },
   }
 }
