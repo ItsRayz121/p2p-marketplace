@@ -67,7 +67,10 @@ vi.mock('../evmRpc', () => ({ EvmRpcError, getEvmGasPrice: async () => 70_000_00
 vi.mock('../gas/rpcFallback', () => ({ markRpcFailure: markFailure }))
 vi.mock('../hotWalletLock', () => ({ withHotWalletLock: async (_c: string, fn: () => unknown) => fn() }))
 vi.mock('../gas/gas.balance', () => ({ getHotWalletBalance: async () => 1, getNativeUsdPrice: async () => gas.usd }))
-vi.mock('../withdrawal.aptos.sender', () => ({ sendAptosWithdrawalOnChain: vi.fn() }))
+const aptosSend = vi.fn()
+const tierConfig = vi.fn(async () => ({ autoApproveEnabled: true }))
+vi.mock('../withdrawal.aptos.sender', () => ({ sendAptosWithdrawalOnChain: (...a: unknown[]) => aptosSend(...a), aptosWithdrawalClaimHeld: async () => false }))
+vi.mock('../../services/withdrawal-risk.service', () => ({ getWithdrawalTierConfig: () => tierConfig() }))
 vi.mock('../withdrawal.finalize', () => ({ finalizeWithdrawalSent: finalize }))
 
 const { sendWithdrawalOnChain, evmWithdrawalClaimHeld } = await import('../withdrawal.sender')
@@ -189,5 +192,24 @@ describe('sendWithdrawalOnChain (EVM)', () => {
     finalize.mockResolvedValueOnce(false)
     await sendWithdrawalOnChain(wd)
     expect(notif).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('already changed') }))
+  })
+})
+
+describe('automatic sending switched off', () => {
+  it.each(['BEP20', 'APTOS'])('never broadcasts on %s and hands the row back to an admin', async (network) => {
+    vi.clearAllMocks()
+    tierConfig.mockResolvedValueOnce({ autoApproveEnabled: false })
+    await sendWithdrawalOnChain({ ...wd, id: `off-${network}`, network })
+    expect(broadcast).not.toHaveBeenCalled()
+    expect(aptosSend).not.toHaveBeenCalled()
+    expect(dbMock.withdrawal.updateMany).toHaveBeenCalledWith({ where: { id: `off-${network}`, status: 'auto_approved', txHash: null }, data: { status: 'pending' } })
+    expect(notif).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing when the switch cannot be read', async () => {
+    vi.clearAllMocks()
+    tierConfig.mockRejectedValueOnce(new Error('db down'))
+    await expect(sendWithdrawalOnChain({ ...wd, id: 'off-err' })).rejects.toThrow('db down')
+    expect(broadcast).not.toHaveBeenCalled()
   })
 })

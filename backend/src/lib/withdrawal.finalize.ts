@@ -37,6 +37,7 @@ export interface FinalizeWithdrawalInput {
   network: string
   amount: number | string
   fee?: number | string
+  toAddress: string
 }
 
 /**
@@ -124,7 +125,7 @@ export async function finalizeWithdrawalSent(
   void createAdminNotif({
     category: 'WITHDRAWAL',
     title: `Withdrawal Sent: ${wd.amount} ${wd.coin}`,
-    body: `User ${userLabel} auto-withdrawal of ${wd.amount} ${wd.coin} (${wd.network}) sent on-chain. TX: ${txHash.slice(0, 18)}...`,
+    body: `User ${userLabel} auto-withdrawal of ${wd.amount} ${wd.coin} (${wd.network}) sent on-chain to ${wd.toAddress}. TX: ${txHash.slice(0, 18)}...`,
     href: '/admin/withdrawals?tab=sent',
     metadata: {
       withdrawalId: wd.id,

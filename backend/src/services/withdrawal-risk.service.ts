@@ -16,7 +16,7 @@ export interface TierConfig {
   tier1MaxUsd: number           // <$100 → instant auto-approve
   tier2MaxUsd: number           // $100+ → 1 admin approval
   tier3MaxUsd: number
-  autoApproveEnabled: boolean   // master switch: false forces all to tier 2
+  autoApproveEnabled: boolean   // master switch: false = nothing leaves the hot wallet without an admin
   firstWithdrawalReview: boolean
   newWalletReview: boolean
   velocityWindowMins: number
@@ -33,7 +33,9 @@ const DEFAULTS: TierConfig = {
   tier1MaxUsd: 100,
   tier2MaxUsd: 999999,
   tier3MaxUsd: 999999,
-  autoApproveEnabled: true,
+  // Off since 2026-12-25: a returning fraudster was probing automatic payouts. Every withdrawal waits
+  // for an admin until a super admin turns this on in the withdrawal tier settings.
+  autoApproveEnabled: false,
   firstWithdrawalReview: false,
   newWalletReview: false,
   velocityWindowMins: 60,

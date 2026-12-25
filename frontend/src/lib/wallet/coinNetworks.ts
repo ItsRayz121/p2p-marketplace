@@ -24,6 +24,12 @@ export const COIN_NETWORKS: Record<string, string[]> = {
   TRX:  ['TRC20'],
 }
 
+/**
+ * User deposits are off. The server refuses to issue addresses too, so turning them back on needs this
+ * AND PlatformConfig `user_deposits_enabled` = 'true'.
+ */
+export const DEPOSITS_ENABLED: boolean = false
+
 export function networksFor(coin: string): string[] {
   return COIN_NETWORKS[coin.toUpperCase()] ?? ['BEP20']
 }

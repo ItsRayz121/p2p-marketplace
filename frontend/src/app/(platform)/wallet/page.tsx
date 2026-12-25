@@ -28,7 +28,7 @@ const PortfolioPanel = dynamic(() => import('@/components/portfolio/PortfolioPan
   ssr: false,
   loading: () => <LoadingState message="Loading your portfolio..." />,
 })
-import { COIN_NETWORKS, networksFor } from '@/lib/wallet/coinNetworks'
+import { DEPOSITS_ENABLED, COIN_NETWORKS, networksFor } from '@/lib/wallet/coinNetworks'
 import { fmtPakDateTime } from '@/lib/fmt'
 import { PK_BANKS, getPaymentMethodColor, shortMethodLabel } from '@/lib/pkPaymentMethods'
 import { EntityLogo } from '@/components/ui/EntityLogo'
@@ -1798,9 +1798,9 @@ export default function WalletPage() {
     : null
 
   const hasFunds = balances.some((b) => parseFloat(b.available) > 0 || parseFloat(b.locked) > 0)
-  // Makers need a deposit to post ads, so they see the wallet section even at zero.
+  // While deposits are open, makers see the wallet section even at zero so they can add funds.
   // The Portfolio tab itself is always available; only the custody wallet section inside it is gated.
-  const showBalanceTab = hasFunds || isMaker
+  const showBalanceTab = hasFunds || (DEPOSITS_ENABLED && isMaker)
   // With the feature on, the second tab is Portfolio for everyone. With it off, the page goes back to
   // exactly how it was: the old balance tab, only for people who have funds (or are makers).
   const { secondTabVisible, tabs } = walletTabsFor({ portfolioOn, showBalanceTab })
@@ -1811,15 +1811,14 @@ export default function WalletPage() {
   const walletSectionEl = (
     <>
       {/* ── RupChain internal balances (custody wallet) ──
-          Deposits are switched off for new users: only accounts that already hold
+          Deposits are switched off (DEPOSITS_ENABLED): only accounts that already hold
           (or have collateral locked in) a balance see this, so nobody is locked out
-          of funds they already have. Nothing is deleted — drop the gate to
-          bring it back for everyone. Separate from tracked-portfolio data. */}
+          of funds they already have. Separate from tracked-portfolio data. */}
       {showBalanceTab && (
       <section>
         <h2 className="mb-3 flex items-center gap-1.5 text-base font-semibold text-text-primary">
           RupChain wallet
-          <Hint title="RupChain wallet">Held in your RupChain account and used for withdrawals, listings and merchant collateral. Small withdrawals send instantly; larger ones need an admin review.</Hint>
+          <Hint title="RupChain wallet">Held in your RupChain account and used for withdrawals, listings and merchant collateral. Every withdrawal is reviewed before it is sent.</Hint>
         </h2>
         {(() => {
           const displayBalances = balances.filter((b) => SUPPORTED_PLATFORM_NETWORKS.has(b.network ?? ''))
@@ -1864,14 +1863,16 @@ export default function WalletPage() {
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      fullWidth
-                      onClick={() => setDepositCoin(b.coin)}
-                    >
-                      Deposit
-                    </Button>
+                    {DEPOSITS_ENABLED && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        fullWidth
+                        onClick={() => setDepositCoin(b.coin)}
+                      >
+                        Deposit
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       fullWidth
@@ -1918,6 +1919,7 @@ export default function WalletPage() {
                 const explorerUrl = tx.txHash && explorerBase ? `${explorerBase}/${tx.txHash}` : null
                 const networkLabel = NETWORK_DISPLAY_NAMES[tx.network?.toUpperCase() ?? ''] ?? tx.network
                 const isDebit = tx.type === 'withdrawal' || tx.type === 'fee'
+                const sentTo = tx.type === 'withdrawal' && typeof tx.metadata?.toAddress === 'string' ? tx.metadata.toAddress : null
                 const statusIcon = tx.status === 'completed' ? '✓' : tx.status === 'failed' ? '✗' : '⏳'
                 const statusColor = tx.status === 'completed' ? 'text-success' : tx.status === 'failed' ? 'text-danger' : 'text-warning'
                 return (
@@ -1938,6 +1940,11 @@ export default function WalletPage() {
                       <span>{statusIcon}</span>
                       <span className="capitalize">{txStatusLabel(tx)} {fmtTxDateTime(tx.createdAt)}</span>
                     </div>
+                    {sentTo && (
+                      <p className="text-xs text-text-muted">
+                        To <span className="font-mono break-all text-text-secondary">{sentTo}</span>
+                      </p>
+                    )}
                     {explorerUrl && (
                       <div className="text-xs">
                         <a
@@ -1984,7 +1991,7 @@ export default function WalletPage() {
         title="Wallet & Payment Methods"
         hint={
           <Hint title="Wallet & Payment Methods">
-            The accounts and addresses you use in trades, to receive and to send PKR and crypto{portfolioOn ? ', plus your portfolio' : ''}{showBalanceTab ? ', balance and deposits' : ''}.
+            The accounts and addresses you use in trades, to receive and to send PKR and crypto{portfolioOn ? ', plus your portfolio' : ''}{showBalanceTab ? ', and your RupChain balance' : ''}.
           </Hint>
         }
       />
@@ -1998,7 +2005,7 @@ export default function WalletPage() {
           <div>
             <p className="text-sm font-semibold text-amber-800">Withdrawals Temporarily Locked</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              Due to a recent {user?.withdrawalLockReason ?? 'security change'}, withdrawals are locked until <strong>{wdLockUntil}</strong>. Deposits and trading are unaffected.
+              Due to a recent {user?.withdrawalLockReason ?? 'security change'}, withdrawals are locked until <strong>{wdLockUntil}</strong>. Trading is unaffected.
             </p>
           </div>
         </div>
@@ -2028,7 +2035,7 @@ export default function WalletPage() {
       )}
 
       {/* Deposit modal */}
-      {depositCoin && (
+      {DEPOSITS_ENABLED && depositCoin && (
         <DepositModal
           isOpen={!!depositCoin}
           onClose={() => setDepositCoin(null)}

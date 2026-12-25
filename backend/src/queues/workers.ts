@@ -28,7 +28,7 @@ import { runAdBidExpiry } from '../jobs/adBidExpiry.job'
 import { runGasPaymentPoller } from '../jobs/gasPaymentPoller.job'
 import { runAptosDepositPoller } from '../jobs/aptosDepositPoller.job'
 import { runAptosDepositSweepStragglers } from '../jobs/aptosDepositSweep.job'
-import { runEvmDepositPoller } from '../jobs/evmDepositPoller.job'
+import { EVM_DEPOSIT_POLL_INTERVAL_MS, runEvmDepositPoller } from '../jobs/evmDepositPoller.job'
 import { runHotWalletDepositPoller } from '../jobs/gasHotWalletDepositPoller.job'
 import { runWithdrawalConfirmationWatcher } from '../jobs/withdrawalConfirmationWatcher.job'
 import { runModerationExpiry } from '../jobs/moderationExpiry.job'
@@ -321,7 +321,7 @@ export function startWorkers() {
   // the same idempotent processDepositEvent pipeline the webhook uses, so a
   // paused/broken Moralis stream can no longer silently swallow deposits.
   // Plain-interval sweep — ran with BullMQ attempts:1.
-  scheduleSweep('evm-deposit-poller', runEvmDepositPoller, 2 * 60_000)
+  scheduleSweep('evm-deposit-poller', runEvmDepositPoller, EVM_DEPOSIT_POLL_INTERVAL_MS)
 
   // Hot-wallet deposit poller — runs every 2 minutes, detects direct balance
   // increases (top-ups) even when Moralis webhooks don't fire. Plain-interval

@@ -28,7 +28,8 @@ import { markRpcFailure } from './gas/rpcFallback'
 import { withHotWalletLock } from './hotWalletLock'
 import { getHotWalletBalance, getNativeUsdPrice } from './gas/gas.balance'
 import type { GasChainId } from './gas/gas.chains'
-import { sendAptosWithdrawalOnChain } from './withdrawal.aptos.sender'
+import { aptosWithdrawalClaimHeld, sendAptosWithdrawalOnChain } from './withdrawal.aptos.sender'
+import { getWithdrawalTierConfig } from '../services/withdrawal-risk.service'
 import { finalizeWithdrawalSent } from './withdrawal.finalize'
 
 // Claim key guarding the window between broadcast and DB finalize (same idea as the Aptos sender).
@@ -145,6 +146,13 @@ interface AutoWithdrawal {
 }
 
 export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
+  // Last gate before money moves, so no caller (request, retry job) can bypass the master switch.
+  // A failed read throws, which also means nothing is sent.
+  if (!(await getWithdrawalTierConfig(db)).autoApproveEnabled) {
+    await holdForApproval(wd)
+    return
+  }
+
   // Non-EVM dispatch — Aptos has its own sender (fungible-asset transfer, no viem).
   if (wd.network.toUpperCase() === 'APTOS') {
     return sendAptosWithdrawalOnChain(wd)
@@ -400,6 +408,24 @@ export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
   }
 }
 
+/** Automatic sending is off: hand an auto-approved row back to the admin queue. */
+async function holdForApproval(wd: AutoWithdrawal): Promise<void> {
+  // A send already in flight (or of unknown outcome) must not look like it is safe to pay again.
+  const held = wd.network.toUpperCase() === 'APTOS' ? await aptosWithdrawalClaimHeld(wd.id) : await evmWithdrawalClaimHeld(wd.id)
+  if (held) return
+  const moved = await db.withdrawal.updateMany({ where: { id: wd.id, status: 'auto_approved', txHash: null }, data: { status: 'pending' } })
+  if (moved.count === 0) return
+  log.warn({ withdrawalId: wd.id }, 'sendWithdrawalOnChain: automatic sending is off, moved to review')
+  await createAdminNotif({
+    category: 'WITHDRAWAL',
+    title:    'Withdrawal waiting for your approval',
+    repeatKey: `withdrawal-hold:${wd.id}`,
+    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) was not sent because automatic sending is off. Check the hot wallet on the block explorer before you send it by hand.`,
+    href:     '/admin/withdrawals',
+    metadata: { withdrawalId: wd.id },
+  })
+}
+
 /** Move a payout that costs more to send than it is worth into the normal review queue. */
 async function parkForReview(wd: AutoWithdrawal, costUsd: number): Promise<void> {
   if (await evmWithdrawalClaimHeld(wd.id)) return // a send is in flight or its outcome is unknown
@@ -410,7 +436,7 @@ async function parkForReview(wd: AutoWithdrawal, costUsd: number): Promise<void>
     category: 'WITHDRAWAL',
     title:    'Withdrawal needs review: network cost is too high for its size',
     repeatKey: `withdrawal-cost:${wd.id}`,
-    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network}) would cost about $${costUsd.toFixed(4)} to send, and the fee charged was ${Number(wd.fee ?? 0)} ${wd.coin}. It was not sent. Reject it to return the balance to the user, or approve it and send it by hand.`,
+    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) would cost about $${costUsd.toFixed(4)} to send, and the fee charged was ${Number(wd.fee ?? 0)} ${wd.coin}. It was not sent. Reject it to return the balance to the user, or approve it and send it by hand.`,
     href:     '/admin/withdrawals',
     metadata: { withdrawalId: wd.id, costUsd },
   })

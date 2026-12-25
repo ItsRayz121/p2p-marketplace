@@ -54,6 +54,7 @@ vi.mock('../email.service', () => ({ sendWithdrawalEmail: vi.fn(async () => {}),
 const tierCfg = {
   tier1MaxUsd: 100,
   coinPricesUsd: { USDT: 1 },
+  autoApproveEnabled: true,
   emailConfirmationEnabled: false,
   emailConfirmationTtlMins: 30,
   addressActivationHours: 24,

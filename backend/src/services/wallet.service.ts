@@ -41,6 +41,13 @@ export async function getUserWallets(userId: string) {
  * this" state.
  */
 export async function getDepositAddress(userId: string, coin: string, network: string) {
+  // Off unless PlatformConfig 'user_deposits_enabled' is exactly 'true'. This only stops handing out
+  // addresses: money sent to an address issued earlier is still detected and credited.
+  const depositsSwitch = await db.platformConfig.findUnique({ where: { key: 'user_deposits_enabled' } })
+  if (depositsSwitch?.value !== 'true') {
+    throw new AppError('DEPOSIT_DISABLED', 'Deposits are turned off. RupChain does not need one to trade or buy gas.', 403)
+  }
+
   if (await isEvmNetwork(network)) {
     const chain = await getChainByNetworkLabel(network)
     if (!chain) {
@@ -257,8 +264,11 @@ async function requestWithdrawalLocked(
   const amountUsd = coinPrice > 0 ? data.amount * coinPrice : 999999
   const isSmallAmount = coinPrice > 0 && amountUsd < cfg.tier1MaxUsd
 
-  // Sub-$100: skip email confirmation and auto-approve immediately
+  // Sub-$100: skip email confirmation. Sent immediately only when auto-approve is on; otherwise it
+  // waits for an admin like any other withdrawal.
   if (isSmallAmount) {
+    const autoSend = cfg.autoApproveEnabled
+    const tier = autoSend ? 1 : 2
     const totalDeduct = new Prisma.Decimal(data.amount).add(fee)
     const result = await db.$transaction(async (tx) => {
       const wallets = await tx.$queryRaw<
@@ -293,8 +303,8 @@ async function requestWithdrawalLocked(
           amount: data.amount,
           fee,
           toAddress: data.toAddress,
-          status: 'auto_approved',
-          tier: 1,
+          status: autoSend ? 'auto_approved' : 'pending',
+          tier,
           riskScore: 0,
           riskFlags: [],
           amountUsd,
@@ -314,7 +324,7 @@ async function requestWithdrawalLocked(
             toAddress: data.toAddress,
             network: data.network,
             coin: data.coin,
-            tier: 1,
+            tier,
           } as Prisma.InputJsonValue,
         },
       })
@@ -323,7 +333,7 @@ async function requestWithdrawalLocked(
     })
 
     await redis.set(idempKey, JSON.stringify(result), 'EX', 86400)
-    void recordAuditLog(userId, 'WITHDRAWAL_AUTO_APPROVED', 'Withdrawal', result.id, {
+    void recordAuditLog(userId, autoSend ? 'WITHDRAWAL_AUTO_APPROVED' : 'WITHDRAWAL_REQUESTED', 'Withdrawal', result.id, {
       coin: data.coin,
       network: data.network,
       amount: data.amount,
@@ -332,6 +342,15 @@ async function requestWithdrawalLocked(
       orderRef: result.orderRef,
       amountUsd,
     })
+    if (!autoSend) {
+      void db.user
+        .findUnique({ where: { id: userId }, select: { email: true } })
+        .then((u) => u?.email
+          ? sendWithdrawalEmail('requested', u.email, { amount: data.amount.toString(), coin: data.coin })
+          : undefined)
+        .catch(() => {})
+      return result
+    }
     // Fire-and-forget: broadcast the on-chain transaction from the hot wallet.
     // On failure the withdrawal stays auto_approved and an admin alert is sent.
     void sendWithdrawalOnChain({

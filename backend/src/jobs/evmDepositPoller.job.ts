@@ -47,13 +47,24 @@ const COLD_START_BLOCKS = 1000n
 const CURSOR_OVERLAP_BLOCKS = 60n
 // Cap the blocks covered per chain per tick so one tick stays bounded; if the
 // poller is further behind it catches up across subsequent ticks.
-const MAX_BLOCKS_PER_TICK = 1500n
+// Sized for EVM_DEPOSIT_POLL_INTERVAL_MS: the fastest chain adds ~1,200 blocks in 4 minutes, so this
+// leaves room to catch up after downtime. Raise both together.
+const MAX_BLOCKS_PER_TICK = 3000n
+
+/** How often the backstop runs. Moralis webhooks stay the fast path, so this does not delay normal deposits. */
+export const EVM_DEPOSIT_POLL_INTERVAL_MS = 4 * 60_000
+
+// Slowing the timer barely lowers getLogs use, because each run then covers more blocks. This cap is what
+// protects the shared key: 5,000 calls x 60 units x 31 days = ~9.3M of the 30M monthly allowance. Once it
+// is spent the scan waits at its cursor for a free endpoint, so no block is skipped.
+export const ALCHEMY_SCAN_CALLS_PER_DAY = 5_000
+const ALCHEMY_BUDGET_PREFIX = 'evm_deposit_poller_alchemy_calls:'
 
 // Public BSC "dataseed" nodes reject getLogs range queries — never scan with them.
 const GETLOGS_INCAPABLE_RE = /dataseed|ninicoin/i
 
 // Free getLogs-capable endpoints per chain, tried BEFORE any Alchemy URL. This scan runs around the
-// clock on six chains: ~33 getLogs every 2 minutes is ~44M Alchemy compute units a month against a
+// clock on six chains: at ~33 getLogs every 2 minutes it used ~44M Alchemy compute units a month against a
 // free allowance of 30M, which used to exhaust the key and break withdrawals with it.
 const FALLBACK_LOG_RPCS: Record<string, string[]> = {
   bsc: [
@@ -105,6 +116,18 @@ async function writeHeartbeat(perChain: Record<string, unknown>): Promise<void> 
   } catch { /* best-effort */ }
 }
 
+/** Counts one Alchemy call against today's cap; false once the cap is spent. */
+export async function claimAlchemyScanCall(now = new Date()): Promise<boolean> {
+  const key = ALCHEMY_BUDGET_PREFIX + now.toISOString().slice(0, 10)
+  try {
+    const used = await redis.incr(key)
+    if (used === 1) await redis.expire(key, 2 * 86_400)
+    return used <= ALCHEMY_SCAN_CALLS_PER_DAY
+  } catch {
+    return false // cannot count it, so do not spend the key withdrawals depend on
+  }
+}
+
 /** getLogs with endpoint fall-through — first candidate that answers wins. */
 async function getLogsWithFallback(
   chainId: string,
@@ -113,6 +136,10 @@ async function getLogsWithFallback(
 ): Promise<Awaited<ReturnType<typeof getLogs>> | null> {
   let lastError = ''
   for (const url of urls) {
+    if (isAlchemy(url) && !(await claimAlchemyScanCall())) {
+      lastError = 'free endpoints failed and the daily Alchemy scan cap is spent'
+      continue
+    }
     try {
       return await getLogs(url, chainId, params)
     } catch (err) {
@@ -173,7 +200,7 @@ async function scanChain(
   // last CONTIGUOUS successful chunk. On the first failure we stop — never
   // continue past a failed page (a deposit inside it would be skipped forever).
   // Partial progress is essential: with all-or-nothing advancement one flaky
-  // page per tick re-runs the whole cold-start window every 2 minutes, which
+  // page per tick re-runs the whole cold-start window every run, which
   // itself triggers free-RPC throttling (observed on BSC/Polygon in prod).
   let lastGoodBlock: bigint | null = null
   let failed = false

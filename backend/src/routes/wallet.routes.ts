@@ -306,9 +306,9 @@ export async function walletRoutes(app: FastifyInstance) {
       void createAdminNotif({
         category: 'WITHDRAWAL',
         title:    'Withdrawal Requested',
-        body:     `User ${userLabel} requested a withdrawal of ${parsed.data.amount} ${parsed.data.coin}`,
+        body:     `User ${userLabel} requested a withdrawal of ${parsed.data.amount} ${parsed.data.coin} on ${parsed.data.network} to ${parsed.data.toAddress}. Nothing is sent until you approve it and send it.`,
         href:     `/admin/withdrawals`,
-        metadata: { userId, amount: parsed.data.amount, coin: parsed.data.coin },
+        metadata: { userId, amount: parsed.data.amount, coin: parsed.data.coin, network: parsed.data.network, toAddress: parsed.data.toAddress },
       })
     }
     return reply.code(201).send({ success: true, data: result })
