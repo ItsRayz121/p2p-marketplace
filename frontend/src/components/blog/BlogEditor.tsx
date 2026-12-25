@@ -11,6 +11,7 @@ import type { Fragment, Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { marked } from 'marked'
 import { Iframe } from './iframeExtension'
 import { FigureImage } from './figureImageExtension'
+import { ImageSlot, type CoverImage } from './imageSlotExtension'
 import { useRef, useState } from 'react'
 import {
   Bold, Italic, Strikethrough, Heading2, Heading3, List, ListOrdered,
@@ -248,7 +249,7 @@ function Toolbar({ editor }: { editor: Editor }) {
   )
 }
 
-export function BlogEditor({ value, onChange }: { value: string; onChange: (html: string) => void }) {
+export function BlogEditor({ value, onChange, onCover }: { value: string; onChange: (html: string) => void; onCover: (image: CoverImage) => void }) {
   // Ref so the paste handler (captured once at init) can reach the live editor.
   const editorRef = useRef<Editor | null>(null)
 
@@ -261,6 +262,7 @@ export function BlogEditor({ value, onChange }: { value: string; onChange: (html
       // v3 bundles Link and Underline; we configure Link ourselves and never offered Underline
       StarterKit.configure({ link: false, underline: false }),
       FigureImage,
+      ImageSlot.configure({ onCover }),
       Link.configure({ openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener', target: '_blank' } }),
       Placeholder.configure({ placeholder: 'Write your article… use the toolbar for headings, images, and videos.' }),
       Youtube.configure({ width: 640, height: 360, HTMLAttributes: { class: 'blog-embed' } }),

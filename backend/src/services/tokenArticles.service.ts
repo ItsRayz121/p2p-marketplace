@@ -8,6 +8,7 @@
 import type { BlogPost, CtmToken } from '@prisma/client'
 import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
+import { withImageSlots } from '../lib/imageSlots'
 import { TOKEN_ARTICLES, type TokenArticle } from '../content/tokenArticles'
 import { GUIDES } from '../content/guides'
 import { createPost, sanitizeHtml, updatePost } from './blog.service'
@@ -114,7 +115,26 @@ function isUntouchedStarter(post: StoredText, s: TokenArticle): boolean {
     && post.tags.join('|') === s.tags.join('|')
 }
 
-export interface TokenArticleSync { created: string[]; upgraded: string[]; unchanged: string[] }
+export interface TokenArticleSync { created: string[]; upgraded: string[]; unchanged: string[]; images: string[] }
+
+/** Add image placeholders to our articles that have no image yet. Readers never see them, so published posts get them too. */
+async function addImageSlots(): Promise<string[]> {
+  const articles = [...GUIDES, ...TOKEN_ARTICLES]
+  const posts = await db.blogPost.findMany({
+    where: { OR: [{ slug: { in: articles.map((a) => a.slug) } }, { title: { in: articles.map((a) => a.title) } }] },
+    select: { id: true, slug: true, title: true, bodyHtml: true, coverImageUrl: true },
+  })
+  const done: string[] = []
+  for (const p of posts) {
+    const article = articles.find((a) => a.slug === p.slug || a.title === p.title)
+    if (!article) continue
+    const bodyHtml = withImageSlots(p.bodyHtml, article.slug, !!p.coverImageUrl)
+    if (bodyHtml === p.bodyHtml) continue
+    await updatePost(p.id, { bodyHtml })
+    done.push(p.title)
+  }
+  return done
+}
 
 /** Drafts for guides that are not in the blog yet. Matched by title too, in case an admin changed the slug. */
 async function syncGuides(adminId?: string): Promise<string[]> {
@@ -133,7 +153,7 @@ async function syncGuides(adminId?: string): Promise<string[]> {
  */
 export async function syncTokenArticles(adminId?: string): Promise<TokenArticleSync> {
   const tokens = await db.ctmToken.findMany({ where: { status: 'approved', isListingEnabled: true }, orderBy: { createdAt: 'asc' } })
-  const out: TokenArticleSync = { created: [], upgraded: [], unchanged: [] }
+  const out: TokenArticleSync = { created: [], upgraded: [], unchanged: [], images: [] }
   for (const t of tokens) {
     const existing = await db.blogPost.findMany({ where: postsFor(t) })
     const written = writtenFor(t.slug)
@@ -153,5 +173,6 @@ export async function syncTokenArticles(adminId?: string): Promise<TokenArticleS
     }
   }
   out.created.push(...await syncGuides(adminId))
+  out.images = await addImageSlots()
   return out
 }

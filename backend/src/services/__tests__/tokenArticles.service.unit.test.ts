@@ -89,7 +89,7 @@ describe('syncTokenArticles', () => {
   const starter = () => sanitizeHtml(buildStarterArticle(sda).bodyHtml)
   it('uses the written article for a token without a post', async () => {
     h.tokens.mockResolvedValue([sda])
-    expect(await syncTokenArticles('a')).toEqual({ created: ['SDA', ...GUIDES.map((g) => g.title)], upgraded: [], unchanged: [] })
+    expect(await syncTokenArticles('a')).toEqual({ created: ['SDA', ...GUIDES.map((g) => g.title)], upgraded: [], unchanged: [], images: [] })
     expect(h.create.mock.calls[0]![0].data).toMatchObject({ slug: 'sidra-chain-sda-price-buy-sell', status: 'draft' })
   })
   it('replaces only an untouched starter draft', async () => {
@@ -113,8 +113,12 @@ describe('syncTokenArticles', () => {
   })
   it('loads guides as drafts and skips one already in the blog, even with a new slug', async () => {
     h.tokens.mockResolvedValue([])
-    h.findMany.mockResolvedValue([{ slug: 'renamed', title: GUIDES[0]!.title }, { slug: GUIDES[1]!.slug, title: 'New title' }])
-    expect((await syncTokenArticles()).created).toEqual(GUIDES.slice(2).map((g) => g.title))
+    h.findMany.mockResolvedValue([{ id: 'g0', slug: 'renamed', title: GUIDES[0]!.title, bodyHtml: GUIDES[0]!.bodyHtml }, { id: 'g1', slug: GUIDES[1]!.slug, title: 'New title', bodyHtml: '<img src="https://x.example/a.png">' }])
+    const r = await syncTokenArticles()
+    expect(r.created).toEqual(GUIDES.slice(2).map((g) => g.title))
+    // Image prompts go to a renamed post too, but not to one that already has images. Only the body changes.
+    expect(r.images).toEqual([GUIDES[0]!.title])
+    expect(Object.keys(h.update.mock.calls[0]![0].data).sort()).toEqual(['bodyHtml', 'publishedAt', 'readingMinutes'].filter((k) => k in h.update.mock.calls[0]![0].data))
     expect(h.create.mock.calls.every((c) => c[0].data.status === 'draft')).toBe(true)
   })
 })

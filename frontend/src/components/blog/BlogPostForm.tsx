@@ -14,6 +14,7 @@ const BlogEditor = dynamic(() => import('./BlogEditor').then((m) => m.BlogEditor
 })
 import { SeoChecklist } from './SeoChecklist'
 import { cn } from '@/lib/utils'
+import { stripImageSlots } from '@/lib/blogImages'
 import { BLOG_CATEGORY_LABELS, CATEGORY, OTHER_OPTION, subcategoriesFor } from '@/lib/blogTaxonomy'
 import { BLOG_PREVIEW_CHANNEL, BLOG_PREVIEW_STORAGE_KEY, type BlogPreviewSnapshot } from './BlogArticlePreview'
 import { Eye } from 'lucide-react'
@@ -129,7 +130,7 @@ export function BlogPostForm({ initial }: { initial?: BlogPost }) {
     title,
     category: categoryValue,
     subcategory: subcategoryValue,
-    bodyHtml,
+    bodyHtml: stripImageSlots(bodyHtml),
     coverImageUrl,
     coverImageAlt,
     coverImageCaption,
@@ -226,7 +227,7 @@ export function BlogPostForm({ initial }: { initial?: BlogPost }) {
 
         <div>
           <label className={labelCls}>Article body</label>
-          <BlogEditor value={bodyHtml} onChange={setBodyHtml} />
+          <BlogEditor value={bodyHtml} onChange={setBodyHtml} onCover={(c) => { setCoverImageUrl(c.url); setCoverImageAlt(c.alt); setCoverImageCaption(c.caption) }} />
         </div>
       </div>
 
@@ -268,7 +269,7 @@ export function BlogPostForm({ initial }: { initial?: BlogPost }) {
             title={title}
             slug={slug}
             excerpt={excerpt}
-            bodyHtml={bodyHtml}
+            bodyHtml={stripImageSlots(bodyHtml)}
             metaTitle={metaTitle}
             metaDescription={metaDescription}
             focusKeyword={focusKeyword}

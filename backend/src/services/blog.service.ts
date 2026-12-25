@@ -1,6 +1,7 @@
 import sanitizeHtmlLib from 'sanitize-html'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
+import { stripImageSlots } from '../lib/imageSlots'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -30,7 +31,7 @@ async function uniqueSlug(base: string, ignoreId?: string): Promise<string> {
 
 /** Strip HTML tags and estimate reading time at ~200 wpm (min 1). */
 export function estimateReadingMinutes(html: string): number {
-  const text = html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  const text = stripImageSlots(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
   const words = text ? text.split(' ').length : 0
   return Math.max(1, Math.round(words / 200))
 }
@@ -258,7 +259,7 @@ export async function getPublicBySlug(slug: string) {
   // NB: view counting lives in recordView(), pinged from the browser on each
   // visit. Incrementing here would only fire once per ISR revalidation window
   // (the public page is cached), badly under-counting real traffic.
-  return post
+  return { ...post, bodyHtml: stripImageSlots(post.bodyHtml) }
 }
 
 /**

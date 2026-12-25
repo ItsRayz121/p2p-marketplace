@@ -43,7 +43,7 @@ export const FigureImage = Image.extend({
 
   renderHTML({ HTMLAttributes }) {
     const { caption, ...imgAttrs } = HTMLAttributes as Record<string, unknown>
-    const img: [string, Record<string, unknown>] = ['img', { ...imgAttrs, class: 'blog-img' }]
+    const img: [string, Record<string, unknown>] = ['img', { ...imgAttrs, class: 'blog-img', loading: 'lazy' }]
     const cap = typeof caption === 'string' ? caption.trim() : ''
     return cap
       ? ['figure', { class: 'blog-figure' }, img, ['figcaption', { class: 'blog-caption' }, cap]]

@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: p.publishedAt ? new Date(p.publishedAt) : now,
       changeFrequency: 'weekly' as const,
       priority: 0.6,
+      ...(p.coverImageUrl ? { images: [p.coverImageUrl.replace(/&/g, '&amp;')] } : {}),
     }))
   } catch { /* sitemap must never throw — degrade to static routes */ }
 

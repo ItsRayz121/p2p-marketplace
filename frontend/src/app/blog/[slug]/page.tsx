@@ -12,6 +12,7 @@ import { NewsletterSignup } from '@/components/blog/NewsletterSignup'
 import { BlogSearchBox } from '@/components/blog/BlogSearchBox'
 import { extractHeadings } from '@/lib/blogHeadings'
 import { fetchBlogPost } from '@/lib/blogFetch'
+import { bodyImageUrls } from '@/lib/blogImages'
 import { responsiveCover } from '@/lib/coverImage'
 import { ArticleLiveBlock } from '@/components/blog/ArticleLiveBlock'
 import { extractFaq, hasLiveBlocks, splitArticle, tokenRowFor, withDefaultBlocks } from '@/lib/articleBlocks'
@@ -103,7 +104,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       '@type': 'BlogPosting',
       headline: post.title,
       description,
-      image,
+      image: [image, ...bodyImageUrls(post.bodyHtml)],
       datePublished: post.publishedAt ?? post.createdAt,
       dateModified: post.updatedAt,
       author: { '@type': 'Organization', name: post.authorName || 'RupChain', url: BASE_URL },

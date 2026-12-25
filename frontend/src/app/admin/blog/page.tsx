@@ -36,7 +36,11 @@ export default function AdminBlogListPage() {
     try {
       const r = await blogApi.adminSyncTokenArticles()
       const made = [...r.created, ...r.upgraded]
-      setSyncNote(made.length ? `Drafts ready to review: ${made.join(' · ')}` : 'Nothing new: every listed token and guide is already in the blog.')
+      const notes = [
+        made.length ? `Drafts ready to review: ${made.join(' · ')}.` : '',
+        r.images.length ? `Image prompts added to: ${r.images.join(' · ')}.` : '',
+      ].filter(Boolean)
+      setSyncNote(notes.join(' ') || 'Nothing new: every listed token and guide is already in the blog.')
       await load()
     } catch (err) {
       setSyncNote(err instanceof ApiError ? err.message : 'Could not create the article drafts')
@@ -64,7 +68,7 @@ export default function AdminBlogListPage() {
         />
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => void syncTokenArticles()} disabled={syncing} className="px-4 py-2 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
-            {syncing ? 'Creating…' : 'Create article drafts'}
+            {syncing ? 'Creating…' : 'Create drafts and image prompts'}
           </button>
           <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
             + New Post

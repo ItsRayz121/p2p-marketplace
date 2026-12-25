@@ -3838,7 +3838,7 @@ export const blogApi = {
     apiRequest<{ id: string }>(`/blog/admin/${id}`, { method: 'DELETE' }),
   adminTopicIdeas: () => apiRequest<TopicIdeas>('/blog/admin/topic-ideas'),
   adminSyncTokenArticles: () =>
-    apiRequest<{ created: string[]; upgraded: string[]; unchanged: string[] }>('/blog/admin/token-articles/sync', { method: 'POST' }),
+    apiRequest<{ created: string[]; upgraded: string[]; unchanged: string[]; images: string[] }>('/blog/admin/token-articles/sync', { method: 'POST' }),
   adminSubscribers: (params?: Record<string, string | number | undefined>) =>
     apiRequest<{ subscribers: NewsletterSubscriber[]; total: number; page: number; pageSize: number }>('/blog/subscribers' + buildQs(params)),
 }
