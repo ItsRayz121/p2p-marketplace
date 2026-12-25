@@ -63,6 +63,7 @@ export function createWorker(queueName: string, processor: Processor<any, any, s
       void createAdminNotif({
         category: 'SYSTEM',
         title: `Background job failed permanently: ${queueName}/${job.id}`,
+        repeatKey: `job:${queueName}:${job.name}:${safeData.orderId}:${(err?.message ?? '').replace(/\d+/g, '#').slice(0, 120)}`,
         body: `Queue: ${queueName}\nJob ID: ${job.id}\nJob name: ${job.name}\nAttempts: ${job.attemptsMade}\nOrder ID: ${safeData.orderId}\nError: ${err?.message ?? 'Unknown error'}`,
         href: '/admin',
         telegram: true,

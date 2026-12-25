@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client'
 import { formatUnits } from 'viem'
 import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
-import { getAllChains, getRpcUrl } from './chainRegistry.service'
+import { getAllChains, getLiveRpcUrl } from './chainRegistry.service'
 import type { ChainConfig } from '../lib/chains'
 import { findUserByDepositAddress } from './depositAddress.service'
 import { getBlockNumber, getTransactionReceipt } from '../lib/evmRpc'
@@ -55,7 +55,7 @@ async function verifyEvmDepositOnChain(
   chainSlug: string,
   txHash: string,
 ): Promise<{ status: 'ok'; confirmations: number } | { status: 'reverted' } | { status: 'unavailable' }> {
-  const rpcUrl = getRpcUrl(chainSlug)
+  const rpcUrl = await getLiveRpcUrl(chainSlug)
   if (!rpcUrl) return { status: 'unavailable' }
   try {
     const [currentBlock, receipt] = await Promise.all([

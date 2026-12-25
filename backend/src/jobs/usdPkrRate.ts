@@ -65,7 +65,7 @@ async function fetchUsdPkr(): Promise<{ value: number; source: 'exchangerate-api
 async function alertOnce(title: string, body: string): Promise<void> {
   const first = await redis.set(ALERT_KEY, '1', 'EX', ALERT_EVERY_SECONDS, 'NX').catch(() => 'OK')
   if (!first) return
-  void createAdminNotif({ category: 'SYSTEM', title, body, href: '/admin', telegram: true })
+  void createAdminNotif({ category: 'SYSTEM', title, repeatKey: `usd-pkr:${title.replace(/\d+/g, '#')}`, body, href: '/admin', telegram: true })
 }
 
 export async function resolveUsdPkr(): Promise<UsdPkrResult> {

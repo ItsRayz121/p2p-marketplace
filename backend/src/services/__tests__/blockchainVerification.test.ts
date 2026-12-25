@@ -34,7 +34,7 @@ vi.mock('../../lib/evmRpc', () => ({
 
 vi.mock('../chainRegistry.service', () => ({
   getChainByNetworkLabel: vi.fn(),
-  getRpcUrl: vi.fn(),
+  getLiveRpcUrl: vi.fn(),
 }))
 
 vi.mock('../../lib/prisma', () => ({
@@ -57,7 +57,7 @@ const mockGetReceipt = vi.mocked(evmRpc.getTransactionReceiptWithLogs)
 const mockGetBlock = vi.mocked(evmRpc.getBlockNumber)
 const mockParseTransfers = vi.mocked(evmRpc.parseErc20Transfers)
 const mockGetChain = vi.mocked(chainRegistry.getChainByNetworkLabel)
-const mockGetRpcUrl = vi.mocked(chainRegistry.getRpcUrl)
+const mockGetRpcUrl = vi.mocked(chainRegistry.getLiveRpcUrl)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const mockTradeFindFirst = db.trade.findFirst as unknown as ReturnType<typeof vi.fn>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,7 +106,7 @@ const GOOD_TRANSFER = {
 beforeEach(() => {
   vi.clearAllMocks()
   mockGetChain.mockResolvedValue(BSC_CHAIN)
-  mockGetRpcUrl.mockReturnValue('https://bsc-dataseed.binance.org')
+  mockGetRpcUrl.mockResolvedValue('https://bsc-dataseed.binance.org')
   mockGetBlock.mockResolvedValue(CURRENT_BLOCK)
   // Default: no duplicates in either table
   mockTradeFindFirst.mockResolvedValue(null)
@@ -302,7 +302,7 @@ describe('verifyTradeTx', () => {
   })
 
   it('no RPC URL configured → skipped', async () => {
-    mockGetRpcUrl.mockReturnValue(undefined)
+    mockGetRpcUrl.mockResolvedValue(undefined)
 
     const result = await verifyTradeTx(TX_HASH, 'USDT', 'BEP20', TRADE_AMOUNT, BUYER_WALLET)
 

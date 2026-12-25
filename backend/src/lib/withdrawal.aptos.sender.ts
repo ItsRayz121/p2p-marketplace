@@ -84,10 +84,11 @@ async function alertAptosUsdtShortfall(p: {
   void createAdminNotif({
     category: 'WITHDRAWAL',
     title: 'Aptos hot wallet USDT liquidity shortfall — top-up required',
+    repeatKey: `withdrawal-shortfall:${p.withdrawalId}`,
     body:
       `Withdrawal ${p.withdrawalId} needs ${p.need} USDT on Aptos but the hot wallet holds only ${p.have.toFixed(6)} USDT ` +
       `${how} (short by ~${gap.toFixed(6)}). ${fix} — it retries automatically once funded — or Reject to refund the user.`,
-    href: '/admin/withdrawals',
+    href: '/admin/withdrawals?tab=auto',
     metadata: { withdrawalId: p.withdrawalId, haveUsdt: p.have, needUsdt: p.need, hotAddress: p.hotAddress, autoSweep: p.autoSweep },
     email: true,
   })
@@ -99,8 +100,9 @@ export async function sendAptosWithdrawalOnChain(wd: AutoWithdrawal): Promise<vo
     void createAdminNotif({
       category: 'WITHDRAWAL',
       title: 'Auto-withdrawal skipped — unsupported Aptos asset',
+      repeatKey: `withdrawal-send:${wd.id}`,
       body: `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on Aptos) cannot be auto-sent — only USDT is supported on Aptos. Send manually then Mark Sent, or Reject to refund.`,
-      href: '/admin/withdrawals',
+      href: '/admin/withdrawals?tab=auto',
       metadata: { withdrawalId: wd.id },
       email: true,
     })
@@ -113,8 +115,9 @@ export async function sendAptosWithdrawalOnChain(wd: AutoWithdrawal): Promise<vo
     void createAdminNotif({
       category: 'WITHDRAWAL',
       title: 'Auto-withdrawal skipped — Aptos hot wallet not configured',
+      repeatKey: `withdrawal-send:${wd.id}`,
       body: `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on Aptos) is auto-approved but the gas wallet seed is not configured. Send manually then Mark Sent (Manual Fallback), or Reject to refund.`,
-      href: '/admin/withdrawals',
+      href: '/admin/withdrawals?tab=auto',
       metadata: { withdrawalId: wd.id },
       email: true,
     })
@@ -135,8 +138,9 @@ export async function sendAptosWithdrawalOnChain(wd: AutoWithdrawal): Promise<vo
       void createAdminNotif({
         category: 'WITHDRAWAL',
         title: 'Auto-withdrawal skipped — Aptos hot wallet low on APT gas',
+        repeatKey: `withdrawal-gas:${wd.id}`,
         body: `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on Aptos) cannot be auto-sent: hot wallet has ${aptBalance.toFixed(6)} APT but needs at least ${env.GAS_APTOS_MIN_APT} APT for gas. Top up ${hotAddress}, then it retries automatically — or Reject to refund.`,
-        href: '/admin/withdrawals',
+        href: '/admin/withdrawals?tab=auto',
         metadata: { withdrawalId: wd.id, aptBalance, minApt: env.GAS_APTOS_MIN_APT },
       })
       return
@@ -243,8 +247,9 @@ export async function sendAptosWithdrawalOnChain(wd: AutoWithdrawal): Promise<vo
     void createAdminNotif({
       category: 'WITHDRAWAL',
       title: 'Auto-withdrawal send FAILED — manual action required',
+      repeatKey: `withdrawal-send:${wd.id}`,
       body: `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on Aptos) failed to send automatically: ${msg}. Send manually from the hot wallet, then Mark Sent (Manual Fallback). Or Reject to refund the user.`,
-      href: '/admin/withdrawals',
+      href: '/admin/withdrawals?tab=auto',
       metadata: { withdrawalId: wd.id, error: msg },
       email: true,
     })
@@ -279,7 +284,7 @@ export async function sendAptosWithdrawalOnChain(wd: AutoWithdrawal): Promise<vo
       category: 'WITHDRAWAL',
       title: 'Auto-withdrawal sent on-chain but DB update failed',
       body: `Withdrawal ${wd.id} txHash ${txHash} was broadcast on Aptos${salvaged ? ' and the status was salvaged to "sent"' : ' but the status could NOT be updated'}. ${salvaged ? 'Verify the Transaction row / fee ledger.' : "Set the withdrawal to 'sent' with this txHash manually — do NOT let it be resent."}`,
-      href: '/admin/withdrawals',
+      href: '/admin/withdrawals?tab=auto',
       metadata: { withdrawalId: wd.id, txHash, salvaged },
     })
   }

@@ -445,7 +445,7 @@ function TransactionsView() {
               </button>
             ))}
           </div>
-          {direction === 'in' ? <DepositsPanel /> : <WithdrawalsPanel />}
+          {direction === 'in' ? <DepositsPanel /> : <WithdrawalsPanel key={params.get('tab') ?? ''} initialTab={params.get('tab')} />}
         </div>
       )}
     </div>

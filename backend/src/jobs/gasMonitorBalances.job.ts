@@ -8,6 +8,7 @@ import { getAptosNativeBalance } from '../lib/gas/aptosRefund'
 import { logger } from '../lib/logger'
 import type { GasChainId } from '../lib/gas/gas.chains'
 import { createAdminNotif } from '../services/adminNotification.service'
+import { clearRepeat } from '../lib/notifRepeat'
 import { appendLedgerEntry } from '../lib/gas/gas.ledger'
 
 // Aptos is an inbound-only USDT rail (no GasHotWallet row), but its hot wallet
@@ -83,6 +84,7 @@ async function monitorAptosGasBalance(): Promise<void> {
       void createAdminNotif({
         category: 'GAS',
         title:    `WARNING: Aptos Hot Wallet Low on APT Gas`,
+        repeatKey: 'aptos-gas-low',
         body:     `APT balance ${apt.toFixed(4)} is below ${minApt} APT. Aptos USDT refunds need APT for gas — top up to avoid failures.\nTop up APT to: ${address}`,
         href:     '/admin/gas',
         metadata: { apt, minApt, address },
@@ -91,6 +93,7 @@ async function monitorAptosGasBalance(): Promise<void> {
   } else {
     // Recovered — clear the dedupe flag so a future dip alerts again.
     await redis.del(APT_LOW_ALERT_KEY)
+    await clearRepeat('aptos-gas-low')
   }
 }
 

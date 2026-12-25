@@ -75,6 +75,9 @@ const STATUS_TABS: { value: StatusFilter; label: string }[] = [
   { value: 'rejected,cancelled',           label: 'Rejected' },
 ]
 
+/** `?tab=` values used by alert links, so an alert opens the list that holds its withdrawal. */
+const TAB_PARAM: Record<string, StatusFilter> = { auto: 'auto_approved', sent: 'auto_approved,sent,completed' }
+
 // `auto_approved` means different things depending on whether the on-chain send
 // has actually happened: with a txHash it's a completed auto-send; without one
 // it's still in flight (or stuck). `hasTxHash` splits the two.
@@ -153,14 +156,14 @@ const explorerTxUrl = (network: string, txHash: string): string => {
 
 // ─── Component ─────────────────────────────────────────────────────────────────
 
-export default function WithdrawalsPanel() {
+export default function WithdrawalsPanel({ initialTab }: { initialTab?: string | null }) {
   const { user } = useAuthStore()
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(TAB_PARAM[initialTab ?? ''] ?? 'pending')
 
   // review modal
   const [selected, setSelected] = useState<Withdrawal | null>(null)

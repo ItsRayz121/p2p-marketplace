@@ -21,7 +21,7 @@
 import { Decimal } from '@prisma/client/runtime/library'
 import { AppError } from '../lib/errors'
 import { logger } from '../lib/logger'
-import { getChainByNetworkLabel, getRpcUrl } from './chainRegistry.service'
+import { getChainByNetworkLabel, getLiveRpcUrl } from './chainRegistry.service'
 import { env } from '../lib/env'
 import {
   getTransactionReceiptWithLogs,
@@ -128,7 +128,7 @@ async function verifyEvmTx(
   expectedAmount: Decimal,
   buyerWallet: string,
 ): Promise<TxVerificationResult> {
-  const rpcUrl = getRpcUrl(chain!.id)
+  const rpcUrl = await getLiveRpcUrl(chain!.id)
   if (!rpcUrl) {
     return {
       status: 'skipped',

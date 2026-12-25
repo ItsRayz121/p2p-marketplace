@@ -20,7 +20,7 @@ import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'
 import { getTransactionReceipt, getBlockNumber, EvmRpcError } from '../lib/evmRpc'
-import { getChainByNetworkLabel, getRpcUrl } from '../services/chainRegistry.service'
+import { getChainByNetworkLabel, getLiveRpcUrl } from '../services/chainRegistry.service'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { recordAuditLog } from '../lib/audit'
 import { isWellFormedEvmTxHash } from '../lib/txHash'
@@ -111,7 +111,7 @@ async function checkWithdrawal(
     return
   }
 
-  const rpcUrl = getRpcUrl(chain.id)
+  const rpcUrl = await getLiveRpcUrl(chain.id)
   if (!rpcUrl) {
     if (wd.updatedAt < staleCutoff) {
       await alertStaleWithdrawal(wd, `no RPC URL for chain ${chain.id}`)
@@ -324,8 +324,9 @@ async function alertStuckAutoApproved(wd: {
   await createAdminNotif({
     category: 'WITHDRAWAL',
     title: `Withdrawal Stuck in Sending — ${wd.orderRef}`,
-    body: `Withdrawal ${wd.orderRef} (${wd.amount} ${wd.coin} on ${wd.network}) has been auto-approved with the balance debited but no on-chain send for 15+ minutes. Auto-retry keeps failing. Check admin notifications for the cause, then Mark Sent (Manual Fallback) after sending — or Reject to refund.`,
-    href: `/admin/withdrawals`,
+    repeatKey: `withdrawal-stuck:${wd.id}`,
+    body: `Withdrawal ${wd.orderRef} (${wd.amount} ${wd.coin} on ${wd.network}) has been auto-approved with the balance debited but no on-chain send for 15+ minutes. Auto-retry keeps failing. Before sending or rejecting, check the hot wallet on the block explorer in case it already went out. Then Mark Sent (Manual Fallback) — or Reject to refund.`,
+    href: '/admin/withdrawals?tab=auto',
     metadata: { withdrawalId: wd.id, orderRef: wd.orderRef, network: wd.network },
   })
 }
@@ -351,6 +352,7 @@ async function alertStaleWithdrawal(
   await createAdminNotif({
     category: 'WITHDRAWAL',
     title: `Withdrawal Stuck — ${wd.orderRef}`,
+    repeatKey: `withdrawal-stale:${wd.id}`,
     body: `Withdrawal ${wd.orderRef} is in status=sent and needs attention${immediate ? '' : ' (2+ hours)'}. Reason: ${reason}. Tx: ${wd.txHash?.slice(0, 18)}… Network: ${wd.network}`,
     href: `/admin/withdrawals`,
     metadata: { withdrawalId: wd.id, txHash: wd.txHash, network: wd.network },

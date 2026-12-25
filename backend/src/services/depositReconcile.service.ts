@@ -1,7 +1,7 @@
 import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
-import { getAllChains, getRpcUrl } from './chainRegistry.service'
+import { getAllChains, getLiveRpcUrl } from './chainRegistry.service'
 import type { ChainConfig } from '../lib/chains'
 import { getBlockNumber, getTransactionReceipt, EvmRpcError } from '../lib/evmRpc'
 import { creditDetectedDeposit } from './depositWatcher.service'
@@ -66,7 +66,7 @@ export async function refreshDepositFromRpc(depositId: string): Promise<{
   const chain = chains.find((c) => c.id === deposit.chain)
   if (!chain || chain.family !== 'EVM') return { ok: false, reason: 'unsupported_chain' }
 
-  const rpcUrl = getRpcUrl(chain.id)
+  const rpcUrl = await getLiveRpcUrl(chain.id)
   if (!rpcUrl) return { ok: false, reason: 'no_rpc_url' }
 
   try {

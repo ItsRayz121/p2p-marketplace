@@ -52,6 +52,7 @@ export async function runAptosDepositSweepStragglers(): Promise<void> {
       void createAdminNotif({
         category: 'SYSTEM',
         title: 'Aptos deposit sweep — some addresses failed',
+        repeatKey: 'aptos-deposit-sweep',
         body: `The Aptos straggler sweep could not move USDT off ${summary.failed} deposit address(es) this run (scanned ${summary.scanned}, swept ${summary.swept}). Common causes: Aptos hot wallet low on APT gas, or a fullnode/indexer outage. Check /admin/gas balances and the APTOS_DEPOSIT_SWEEP heartbeat.`,
         href: '/admin/gas',
         metadata: { ...summary },

@@ -33,7 +33,7 @@ import { db } from '../lib/prisma'
 import { logger } from '../lib/logger'
 import { AppError } from '../lib/errors'
 import { deriveEvmDepositPrivateKeyHex, walletCustodyIsConfigured } from '../lib/walletCrypto'
-import { getAllChains, getRpcUrl } from './chainRegistry.service'
+import { getAllChains, getRpcUrl, getLiveRpcUrl } from './chainRegistry.service'
 import { decryptGasSeed, deriveEvmPrivateKeyHex, getEvmHotWalletAddress, HOT_WALLET_INDEX, gasWalletIsConfigured } from '../lib/gas/gasWalletService'
 import { withHotWalletLock } from '../lib/hotWalletLock'
 import { getTransactionCount } from '../lib/evmRpc'
@@ -77,7 +77,7 @@ export async function getDepositAddressBalances(address: string): Promise<ChainB
   )
   const results: ChainBalances[] = []
   for (const chain of chains) {
-    const rpc = getRpcUrl(chain.id)!
+    const rpc = (await getLiveRpcUrl(chain.id))!
     const client = createPublicClient({ chain: VIEM_CHAINS[chain.id]!, transport: http(rpc) })
     const entry: ChainBalances = {
       chain: chain.id,
@@ -152,7 +152,7 @@ export async function sweepDepositAddress(params: {
   if (!chain || chain.family !== 'EVM' || chain.chainId == null || !VIEM_CHAINS[chain.id]) {
     throw new AppError('UNSUPPORTED_CHAIN', `Chain ${params.chain} is not a sweepable EVM chain`, 400)
   }
-  const rpc = getRpcUrl(chain.id)
+  const rpc = await getLiveRpcUrl(chain.id)
   if (!rpc) throw new AppError('NO_RPC_URL', `No RPC URL configured for ${chain.id}`, 503)
 
   // Destination: explicit (route gates this to super_admin) or the gas hot wallet.

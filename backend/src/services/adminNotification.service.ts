@@ -11,6 +11,7 @@ import { recordTelegramMessage } from '../lib/telegram.messageLog'
 import { buildGasKeyboard } from './telegramGasActions.service'
 import { sendAdminAlertEmail } from './email.service'
 import { FLAGS, isFlagEnabled } from './platformFlags.service'
+import { claimRepeatSlot } from '../lib/notifRepeat'
 
 export interface AdminNotifPayload {
   category: AdminNotifCategory
@@ -37,6 +38,11 @@ export interface AdminNotifPayload {
    * default and is reserved for critical events. Emails go to ADMIN_ALERT_EMAIL.
    */
   email?: boolean
+  /**
+   * Set this on anything a job re-detects on every run. It names the PROBLEM (e.g. one stuck
+   * withdrawal), not the wording. The same key alerts at most 5 times, spread over 3 days.
+   */
+  repeatKey?: string
 }
 
 /**
@@ -76,7 +82,14 @@ function targetRoles(payload: AdminNotifPayload): UserRole[] {
  *
  * Never throws; logs errors so callers don't need try/catch.
  */
-export async function createAdminNotif(payload: AdminNotifPayload): Promise<void> {
+export async function createAdminNotif(input: AdminNotifPayload): Promise<void> {
+  const slot = await claimRepeatSlot(input)
+  if (!slot.send) {
+    logger.info({ title: input.title, repeatKey: input.repeatKey }, 'Admin notification held back: already alerted for this problem')
+    return
+  }
+  const payload = slot.note ? { ...input, body: `${input.body}\n\n${slot.note}` } : input
+
   try {
     await db.adminNotification.create({
       data: {

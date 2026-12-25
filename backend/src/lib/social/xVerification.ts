@@ -491,6 +491,7 @@ async function alertIfLow(credits: number | null): Promise<void> {
   void createAdminNotif({
     category: 'GAS',
     title: 'X verification credits are low',
+    repeatKey: 'x-credits-low',
     body: `Only ${credits.toLocaleString('en-US')} provider credits are left. Top up so Share & Earn posts keep being checked automatically.`,
     href: '/admin/gas/share-rewards',
     roles: ['admin', 'super_admin'],

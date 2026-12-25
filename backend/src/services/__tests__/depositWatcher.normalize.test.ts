@@ -10,7 +10,7 @@ vi.mock('../chainRegistry.service', () => ({
   getAllChains: vi.fn(async () => [
     { id: 'bsc', chainId: 56, family: 'EVM', nativeSymbol: 'BNB', minConfirmations: 3, networkLabel: 'BEP20', tokens: [] },
   ]),
-  getRpcUrl: vi.fn(() => undefined),
+  getLiveRpcUrl: vi.fn(async () => undefined),
 }))
 
 import { normalizeMoralisEvent, processDepositEvent } from '../depositWatcher.service'

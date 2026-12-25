@@ -12,6 +12,8 @@ import { db as prisma } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { env } from '../lib/env'
 import type { ChainConfig, ChainFamily, TokenConfig } from '../lib/chains'
+import { getWorkingRpcUrlOrPrimary } from '../lib/gas/rpcFallback'
+import type { GasChainId } from '../lib/gas/gas.chains'
 
 const CACHE_KEY = 'deposit_chains:all'
 const CACHE_TTL = 300 // 5 minutes
@@ -139,6 +141,20 @@ export function getRpcUrl(chainSlug: string): string | undefined {
     case 'avalanche': return env.AVALANCHE_RPC_URL
     default:         return undefined
   }
+}
+
+const SLUG_TO_RPC_CHAIN: Record<string, GasChainId> = {
+  ethereum: 'ETHEREUM', bsc: 'BSC', polygon: 'MATIC', arbitrum: 'ARB', optimism: 'OP', base: 'BASE', avax: 'AVAX', avalanche: 'AVAX',
+}
+
+/**
+ * The configured RPC if it answers, otherwise the first public backup that does. Prefer this over
+ * getRpcUrl for anything that talks to the chain: one provider running out of quota must not stop it.
+ */
+export async function getLiveRpcUrl(chainSlug: string): Promise<string | undefined> {
+  const primary = getRpcUrl(chainSlug)
+  const chain = SLUG_TO_RPC_CHAIN[chainSlug.toLowerCase()]
+  return primary && chain ? getWorkingRpcUrlOrPrimary(chain, primary) : primary
 }
 
 export function getMoralisStreamId(chainSlug: string): string | undefined {

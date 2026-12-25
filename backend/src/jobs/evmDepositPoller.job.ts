@@ -43,7 +43,8 @@ const HEARTBEAT_KEY = 'evm_deposit_poller_health'
 const COLD_START_BLOCKS = 1000n
 // Re-scan overlap behind the cursor — a boundary block is never skipped;
 // idempotency makes re-reads free.
-const CURSOR_OVERLAP_BLOCKS = 10n
+// Wide enough to cover a load-balanced public node that is a few seconds behind the head.
+const CURSOR_OVERLAP_BLOCKS = 60n
 // Cap the blocks covered per chain per tick so one tick stays bounded; if the
 // poller is further behind it catches up across subsequent ticks.
 const MAX_BLOCKS_PER_TICK = 1500n
@@ -51,11 +52,13 @@ const MAX_BLOCKS_PER_TICK = 1500n
 // Public BSC "dataseed" nodes reject getLogs range queries — never scan with them.
 const GETLOGS_INCAPABLE_RE = /dataseed|ninicoin/i
 
-// getLogs-capable fallback endpoints per chain, tried after the operator's
-// configured RPC. Mirrors the gas payment poller's endpoint strategy.
+// Free getLogs-capable endpoints per chain, tried BEFORE any Alchemy URL. This scan runs around the
+// clock on six chains: ~33 getLogs every 2 minutes is ~44M Alchemy compute units a month against a
+// free allowance of 30M, which used to exhaust the key and break withdrawals with it.
 const FALLBACK_LOG_RPCS: Record<string, string[]> = {
   bsc: [
     'https://bsc-rpc.publicnode.com',
+    'https://1rpc.io/bnb',
     'https://bsc.drpc.org',
     'https://bsc-mainnet.public.blastapi.io',
   ],
@@ -63,13 +66,15 @@ const FALLBACK_LOG_RPCS: Record<string, string[]> = {
     'https://ethereum-rpc.publicnode.com',
     'https://eth.drpc.org',
   ],
-  polygon: ['https://polygon-bor-rpc.publicnode.com'],
-  arbitrum: ['https://arbitrum-one-rpc.publicnode.com'],
-  optimism: ['https://optimism-rpc.publicnode.com'],
+  polygon: ['https://polygon-bor-rpc.publicnode.com', 'https://polygon.drpc.org'],
+  arbitrum: ['https://arbitrum-one-rpc.publicnode.com', 'https://arb1.arbitrum.io/rpc'],
+  optimism: ['https://optimism-rpc.publicnode.com', 'https://mainnet.optimism.io'],
   base: ['https://base-rpc.publicnode.com'],
 }
 
-function scanRpcCandidates(chainId: string): string[] {
+const isAlchemy = (url: string) => /\.alchemy\.com\//i.test(url)
+
+export function scanRpcCandidates(chainId: string): string[] {
   const configured = getRpcUrl(chainId)
   const alchemyHost: Record<string, string> = {
     bsc: 'bnb-mainnet',
@@ -82,7 +87,8 @@ function scanRpcCandidates(chainId: string): string[] {
   const alchemy = env.ALCHEMY_API_KEY && alchemyHost[chainId]
     ? `https://${alchemyHost[chainId]}.g.alchemy.com/v2/${env.ALCHEMY_API_KEY}`
     : undefined
-  const urls = [alchemy, configured, ...(FALLBACK_LOG_RPCS[chainId] ?? [])]
+  // Alchemy last: a safety net for when every free endpoint fails, not the everyday path.
+  const urls = [configured && !isAlchemy(configured) ? configured : undefined, ...(FALLBACK_LOG_RPCS[chainId] ?? []), configured, alchemy]
     .filter((u): u is string => !!u)
     .filter((u) => !GETLOGS_INCAPABLE_RE.test(u))
   return [...new Set(urls)]

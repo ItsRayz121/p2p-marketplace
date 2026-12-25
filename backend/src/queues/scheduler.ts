@@ -36,6 +36,7 @@ export function scheduleSweep(name: string, fn: () => Promise<unknown>, interval
       void createAdminNotif({
         category: 'SYSTEM',
         title: `Background sweep failed: ${name}`,
+        repeatKey: `sweep:${name}`,
         body: `Sweep: ${name}\nError: ${err instanceof Error ? err.message : String(err)}`,
         href: '/admin',
         telegram: true,

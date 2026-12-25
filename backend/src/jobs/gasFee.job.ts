@@ -369,6 +369,7 @@ export async function processGasFeeOrder(job: Job<{ orderId: string }>) {
       void createAdminNotif({
         category: 'GAS',
         title: `Gas Delivery Paused — Insufficient Hot Wallet Balance`,
+        repeatKey: `gas-paused:${orderId}`,
         body: `Order ID: ${orderId}\nOrder Ref: ${order.orderRef}\nChain: ${order.chain}\nTo: ${order.toAddress}\nAmount: ${order.gasAmountNative} ${order.chain}\n\nThe hot wallet does not have enough native balance to deliver this order. A refill request should be raised. Delivery will resume once the balance is restored.\n\nError: ${errMsg}`,
         href: `/admin/gas/orders/${order.orderRef}`,
         gasOrderId: order.id,

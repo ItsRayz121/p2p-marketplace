@@ -29,7 +29,7 @@ import { clearFlagCache } from '../services/platformFlags.service'
 import { resetPortfolioFlagCache } from '../lib/portfolio/flag'
 import { isSyntheticEmail } from '../services/auth.service'
 import { previewAccountMerge, adminMergeAccounts, adminEraseIdentity } from '../services/accountLink.service'
-import { getChainById, getRpcUrl, getAllChains, invalidateCache } from '../services/chainRegistry.service'
+import { getChainById, getRpcUrl, getLiveRpcUrl, getAllChains, invalidateCache } from '../services/chainRegistry.service'
 import { processDepositEvent, creditDetectedDeposit } from '../services/depositWatcher.service'
 import { getDepositAddressBalances, sweepDepositAddress } from '../services/depositSweep.service'
 import { refreshDepositFromRpc } from '../services/depositReconcile.service'
@@ -2926,7 +2926,7 @@ export async function adminRoutes(app: FastifyInstance) {
       }
       verification = { verified: false, reason: 'skipped_by_super_admin' }
     } else {
-      const rpcUrl = getRpcUrl(deposit.chain)
+      const rpcUrl = await getLiveRpcUrl(deposit.chain)
       if (!rpcUrl) {
         throw new AppError('NO_RPC_URL', `No RPC configured for chain ${deposit.chain}`, 503)
       }
@@ -3084,7 +3084,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!chainCfg || chainCfg.chainId == null) {
       throw new AppError('UNSUPPORTED_CHAIN', `Chain ${parsed.data.chain} is not supported`, 400)
     }
-    const rpcUrl = getRpcUrl(chainCfg.id)
+    const rpcUrl = await getLiveRpcUrl(chainCfg.id)
     if (!rpcUrl) {
       throw new AppError('NO_RPC_URL', `No RPC configured for chain ${chainCfg.id}`, 503)
     }

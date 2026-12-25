@@ -795,6 +795,7 @@ export async function updateRates(): Promise<void> {
       void createAdminNotif({
         category: 'SYSTEM',
         title: 'Rate Updater Failed 3 Times',
+        repeatKey: 'rate-updater',
         body: `Rate update has failed 3 times in the last hour. Error: ${err instanceof Error ? err.message : String(err)}`,
         href: '/admin',
         telegram: true,
