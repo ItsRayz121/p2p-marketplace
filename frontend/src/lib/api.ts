@@ -1801,6 +1801,9 @@ export interface SavedDeliveryAddress {
   hidden?: boolean
   /** Opted in to the owner's public payment page. */
   shared?: boolean
+  /** Only in the reply to an add or edit: live listings and open bids moved to this address. */
+  updatedListings?: number
+  updatedBids?: number
 }
 
 export const kycApi = {

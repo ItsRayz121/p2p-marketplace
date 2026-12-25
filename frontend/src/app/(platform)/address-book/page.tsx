@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
+import { savedAddressMessage } from '@/lib/savedAddressMessage'
 import { walletApi, ctmApi, type SavedDeliveryAddress } from '@/lib/api'
 import { validateAddressForNetwork } from '@/lib/addressValidation'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -122,7 +123,7 @@ export default function AddressBookPage() {
         : { coin: 'USDT', network: exchangeNetwork, address: address.trim(), label: label.trim() }
       const saved = await walletApi.addSavedAddress(payload)
       setAddresses((prev) => [saved, ...prev])
-      toast.success('Address saved')
+      toast.success(savedAddressMessage('Address saved', saved))
       resetForm()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to save address')
@@ -136,7 +137,7 @@ export default function AddressBookPage() {
     try {
       const updated = await walletApi.updateSavedAddress(a.id, { label: editLabel.trim(), address: editAddress.trim() })
       setAddresses((prev) => prev.map((x) => (x.id === a.id ? updated : x)))
-      setEditId(null); toast.success('Address updated')
+      setEditId(null); toast.success(savedAddressMessage('Address updated', updated))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update address')
     } finally { setEditSaving(false) }

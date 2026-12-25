@@ -29,6 +29,7 @@ const PortfolioPanel = dynamic(() => import('@/components/portfolio/PortfolioPan
   loading: () => <LoadingState message="Loading your portfolio..." />,
 })
 import { DEPOSITS_ENABLED, COIN_NETWORKS, networksFor } from '@/lib/wallet/coinNetworks'
+import { savedAddressMessage } from '@/lib/savedAddressMessage'
 import { fmtPakDateTime } from '@/lib/fmt'
 import { PK_BANKS, getPaymentMethodColor, shortMethodLabel } from '@/lib/pkPaymentMethods'
 import { EntityLogo } from '@/components/ui/EntityLogo'
@@ -1359,6 +1360,7 @@ function SavedDeliveryAddressesSection() {
         : { coin: 'USDT', network: exchangeNetwork, address: form.address.trim(), label: form.label.trim() }
       const saved = await walletApi.addSavedAddress(payload)
       setAddresses((prev) => [saved, ...prev])
+      toast.success(savedAddressMessage('Address saved', saved))
       resetForm()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to save address')
@@ -1391,7 +1393,7 @@ function SavedDeliveryAddressesSection() {
       const updated = await walletApi.updateSavedAddress(a.id, { label: editLabel.trim(), address: editAddress.trim() })
       setAddresses((prev) => prev.map((x) => (x.id === a.id ? updated : x)))
       setEditId(null)
-      toast.success('Address updated')
+      toast.success(savedAddressMessage('Address updated', updated))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to update address')
     } finally { setEditSaving(false) }

@@ -13,6 +13,7 @@ import { assertAddressAllowed } from '../lib/blockedAddresses'
 import { logger } from '../lib/logger'
 import { assertPayoutsOpen, checkWithdrawalPattern } from '../lib/payoutGuard'
 import { getNumberConfig } from './platformFlags.service'
+import { planAddressSync } from './savedAddressSync.service'
 import { assessWithdrawalRisk, getWithdrawalTierConfig } from './withdrawal-risk.service'
 import { sendWithdrawalEmail, sendWithdrawalConfirmationEmail } from './email.service'
 import { env } from '../lib/env'
@@ -1066,7 +1067,8 @@ export async function getSavedAddresses(userId: string, opts?: { includeHidden?:
   })
 }
 
-// Edit a saved delivery address (label / address). Audited.
+// Edit a saved delivery address (label / address). The owner's live listings and open bids that use the old
+// address move to the new one in the same transaction. Audited.
 export async function updateSavedAddress(
   userId: string,
   id: string,
@@ -1078,13 +1080,21 @@ export async function updateSavedAddress(
     label: data.label?.trim() || addr.label,
     address: data.address?.trim() || addr.address,
   }
-  const updated = await db.savedAddress.update({ where: { id }, data: next })
+  // This address is copied into live listings, so it gets the same check as when it was added. Community
+  // token addresses are checked per listing in planAddressSync.
+  if (next.address !== addr.address && addr.network !== 'CTM') {
+    const check = validateAddressForNetwork(next.address, addr.network)
+    if (!check.valid) throw new AppError('VALIDATION_ERROR', check.reason ?? 'Invalid address for this network', 400)
+  }
+  const sync = await planAddressSync(userId, addr, next.address)
+  const [updated] = await db.$transaction([db.savedAddress.update({ where: { id }, data: next }), ...sync.writes])
   void recordAuditLog(userId, 'SAVED_ADDRESS_EDITED', 'SavedAddress', id, {
     coin: addr.coin, network: addr.network,
     before: { label: addr.label, address: addr.address },
     after: next,
+    updatedListings: sync.listings, updatedBids: sync.bids,
   })
-  return updated
+  return { ...updated, updatedListings: sync.listings, updatedBids: sync.bids }
 }
 
 export async function setSavedAddressHidden(userId: string, id: string, hidden: boolean) {
@@ -1101,12 +1111,14 @@ export async function addSavedAddress(
   userId: string,
   data: { coin: string; network: string; address: string; label: string },
 ) {
-  const saved = await db.savedAddress.create({ data: { userId, ...data } })
+  const sync = await planAddressSync(userId, data, data.address)
+  const [saved] = await db.$transaction([db.savedAddress.create({ data: { userId, ...data } }), ...sync.writes])
   // Audit trail: keep a record of every delivery-address change for admin history.
   void recordAuditLog(userId, 'SAVED_ADDRESS_ADDED', 'SavedAddress', saved.id, {
     coin: saved.coin, network: saved.network, label: saved.label, address: saved.address,
+    updatedListings: sync.listings, updatedBids: sync.bids,
   })
-  return saved
+  return { ...saved, updatedListings: sync.listings, updatedBids: sync.bids }
 }
 
 export async function deleteSavedAddress(userId: string, id: string) {
