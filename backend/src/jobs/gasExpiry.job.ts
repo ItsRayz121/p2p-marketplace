@@ -4,6 +4,7 @@ import { queues } from '../queues/definitions'
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { releasePromoForExpiredOrder } from '../lib/gas/gas.promo'
 import { logger } from '../lib/logger'
+import { isPayoutsPaused } from '../lib/payoutGuard'
 import { releaseStaleShareRewards } from '../lib/gas/gas.share'
 
 // Handles two modes:
@@ -50,7 +51,8 @@ export async function runGasExpiryJob(job: Job<{ orderId?: string }>) {
   // Edge case: payment_detected orders past their expiry window — payment arrived but
   // the order was never claimed for delivery (e.g. delivery job never ran).
   // Move to refund_pending so the automated refund job returns the USDT.
-  const stuckOrders = await db.gasFeeOrder.findMany({
+  // While payouts are paused they are waiting on purpose, so leave them.
+  const stuckOrders = (await isPayoutsPaused()) ? [] : await db.gasFeeOrder.findMany({
     where: { status: 'payment_detected', expiresAt: { lt: new Date() } },
     select: { id: true, orderRef: true },
   })

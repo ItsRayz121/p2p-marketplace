@@ -8,6 +8,8 @@ const m = vi.hoisted(() => ({
   txCreate: vi.fn(async (_a: { data: { metadata: Record<string, unknown> } }) => ({})),
   walletUpdate: vi.fn(async () => ({})),
   send: vi.fn(async () => {}),
+  patternOk: true,
+  paused: false,
   evmAddress: vi.fn(async () => ({ address: '0xabc', derivationIndex: 1 })),
   aptosAddress: vi.fn(async () => ({ address: '0xdef', derivationIndex: 1 })),
 }))
@@ -32,6 +34,11 @@ vi.mock('../../lib/prisma', () => ({
 vi.mock('../../lib/redis', () => ({ redis: { get: async () => null, set: async () => 'OK', del: async () => 1 } }))
 vi.mock('../../lib/env', () => ({ env: { FRONTEND_URL: 'https://example.test' } }))
 vi.mock('../../lib/audit', () => ({ recordAuditLog: vi.fn(async () => {}) }))
+vi.mock('../../lib/blockedAddresses', () => ({ assertAddressAllowed: vi.fn(async () => {}) }))
+vi.mock('../../lib/payoutGuard', () => ({
+  assertPayoutsOpen: async () => { if (m.paused) throw Object.assign(new Error('paused'), { code: 'PAYOUTS_PAUSED' }) },
+  checkWithdrawalPattern: async () => m.patternOk,
+}))
 vi.mock('../../lib/hash', () => ({ generateOrderRef: () => 'WDR-TEST' }))
 vi.mock('../../lib/withdrawal.sender', () => ({ sendWithdrawalOnChain: m.send }))
 vi.mock('../chainRegistry.service', () => ({
@@ -45,11 +52,11 @@ vi.mock('../withdrawal-security.service', () => ({
   consumeCancelToken: vi.fn(), incrementResendCount: vi.fn(), MAX_RESENDS: 3, cancelExpiredConfirmations: vi.fn(),
 }))
 
-import { getDepositAddress, requestWithdrawal } from '../wallet.service'
+import { getDepositAddress, getMaxWithdrawalAmount, requestWithdrawal } from '../wallet.service'
 
 const small = { coin: 'USDT', network: 'BEP20', amount: 1, toAddress: '0x' + 'ab'.repeat(20) }
 
-beforeEach(() => { vi.clearAllMocks(); m.depositsValue = undefined; m.tierRow = null })
+beforeEach(() => { vi.clearAllMocks(); m.depositsValue = undefined; m.tierRow = null; m.patternOk = true; m.paused = false })
 
 describe('deposit switch', () => {
   it.each([undefined, 'false', 'TRUE', '1'])('refuses every network when the setting is %s', async (value) => {
@@ -85,5 +92,32 @@ describe('automatic withdrawals', () => {
     const wd = await requestWithdrawal('u1', { ...small, idempotencyKey: 'k2' })
     expect(wd).toMatchObject({ status: 'auto_approved', tier: 1 })
     expect(m.send).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('withdrawal limit and payout pause', () => {
+  it('allows exactly 3 USDT and refuses anything above it, before touching the balance', async () => {
+    await expect(requestWithdrawal('u1', { ...small, amount: 3.01, idempotencyKey: 'k3' })).rejects.toMatchObject({ code: 'WITHDRAWAL_LIMIT' })
+    expect(m.walletUpdate).not.toHaveBeenCalled()
+    await expect(requestWithdrawal('u1', { ...small, amount: 3, idempotencyKey: 'k4' })).resolves.toMatchObject({ status: 'pending' })
+  })
+  it('converts the limit for other coins and gives 0 for one without a price', async () => {
+    expect(await getMaxWithdrawalAmount('BNB', { BNB: 600 })).toBe(0.005)
+    expect(await getMaxWithdrawalAmount('XYZ', { BNB: 600 })).toBe(0)
+  })
+  it('takes nothing from the balance while payouts are paused', async () => {
+    m.paused = true
+    await expect(requestWithdrawal('u1', { ...small, idempotencyKey: 'k5' })).rejects.toMatchObject({ code: 'PAYOUTS_PAUSED' })
+    expect(m.walletUpdate).not.toHaveBeenCalled()
+  })
+  it('does not auto-send the request that trips the guard', async () => {
+    m.patternOk = false
+    m.tierRow = {
+      tier1MaxUsd: 100, tier2MaxUsd: 999999, tier3MaxUsd: 999999, autoApproveEnabled: true, firstWithdrawalReview: false,
+      newWalletReview: false, velocityWindowMins: 60, velocityMaxCount: 10, coinPricesUsd: { USDT: 1 },
+      emailConfirmationEnabled: true, emailConfirmationTtlMins: 15, addressActivationHours: 24,
+    }
+    await requestWithdrawal('u1', { ...small, idempotencyKey: 'k6' })
+    expect(m.send).not.toHaveBeenCalled()
   })
 })

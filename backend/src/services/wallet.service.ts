@@ -9,6 +9,9 @@ import { getChainByNetworkLabel, isEvmNetwork } from './chainRegistry.service'
 import { getOrCreateEvmDepositAddress, getOrCreateAptosDepositAddress } from './depositAddress.service'
 import { recordAuditLog } from '../lib/audit'
 import { assertFeatureAllowed } from '../lib/tradingHold'
+import { assertAddressAllowed } from '../lib/blockedAddresses'
+import { assertPayoutsOpen, checkWithdrawalPattern } from '../lib/payoutGuard'
+import { getNumberConfig } from './platformFlags.service'
 import { assessWithdrawalRisk, getWithdrawalTierConfig } from './withdrawal-risk.service'
 import { sendWithdrawalEmail, sendWithdrawalConfirmationEmail } from './email.service'
 import { env } from '../lib/env'
@@ -111,9 +114,18 @@ export async function getDepositAddress(userId: string, coin: string, network: s
 
 // ─── Fees ─────────────────────────────────────────────────────────────────────
 
+/** Most of a coin one withdrawal may take out, rounded down to 8 decimals. 0 for a coin we have no price for. */
+export async function getMaxWithdrawalAmount(coin: string, prices?: Record<string, number>): Promise<number> {
+  const price = (prices ?? (await getWithdrawalTierConfig(db)).coinPricesUsd)[coin.toUpperCase()] ?? 0
+  if (!(price > 0)) return 0
+  const maxUsd = await getNumberConfig('withdrawal_max_usd', 3)
+  return new Prisma.Decimal(maxUsd).div(price).toDecimalPlaces(8, Prisma.Decimal.ROUND_DOWN).toNumber()
+}
+
 export async function getLiveFee(coin: string, network: string) {
   const net = network.toUpperCase()
-  const [networkFeeRow, platformFeeRow, gasFeeRow, wdPlatformFeeRow] = await Promise.all([
+  const [maxAmount, networkFeeRow, platformFeeRow, gasFeeRow, wdPlatformFeeRow] = await Promise.all([
+    getMaxWithdrawalAmount(coin),
     db.platformConfig.findUnique({ where: { key: `network_fee_${coin}_${network}` } }),
     db.platformConfig.findUnique({ where: { key: `platform_fee_${coin}` } }),
     db.platformConfig.findUnique({ where: { key: `withdrawal_gas_fee_${net}` } }),
@@ -128,6 +140,7 @@ export async function getLiveFee(coin: string, network: string) {
     gasFee,
     coin,
     network,
+    maxAmount,
   }
 }
 
@@ -221,8 +234,18 @@ async function requestWithdrawalLocked(
     }
   }
 
+  await assertPayoutsOpen('Withdrawals')
+  await assertAddressAllowed(data.toAddress, userId, 'A withdrawal')
+
   // Load tier config — needed for email confirmation setting + address activation check
   const cfg = await getWithdrawalTierConfig(db)
+
+  const maxAmount = await getMaxWithdrawalAmount(data.coin, cfg.coinPricesUsd)
+  if (data.amount > maxAmount) {
+    throw new AppError('WITHDRAWAL_LIMIT', maxAmount > 0
+      ? `The most you can withdraw at a time is ${maxAmount} ${data.coin.toUpperCase()}.`
+      : `${data.coin.toUpperCase()} withdrawals need our help. Please contact support.`, 400)
+  }
 
   // Phase 3 pre-flight: block withdrawals to addresses pending activation.
   // This runs before creating email_pending so the user gets an immediate error
@@ -342,6 +365,7 @@ async function requestWithdrawalLocked(
       orderRef: result.orderRef,
       amountUsd,
     })
+    const patternOk = await checkWithdrawalPattern()
     if (!autoSend) {
       void db.user
         .findUnique({ where: { id: userId }, select: { email: true } })
@@ -353,7 +377,8 @@ async function requestWithdrawalLocked(
     }
     // Fire-and-forget: broadcast the on-chain transaction from the hot wallet.
     // On failure the withdrawal stays auto_approved and an admin alert is sent.
-    void sendWithdrawalOnChain({
+    // If the pattern check failed, the recovery job tries later and re-reads the pause switch first.
+    if (patternOk) void sendWithdrawalOnChain({
       id: result.id,
       userId,
       coin: data.coin,
@@ -520,6 +545,7 @@ async function requestWithdrawalLocked(
     riskFlags: risk.riskFlags,
     initialStatus,
   })
+  await checkWithdrawalPattern()
 
   void db.user
     .findUnique({ where: { id: userId }, select: { email: true } })
@@ -544,6 +570,7 @@ export async function confirmWithdrawal(
 ) {
   // A limit added after the request was made must still stop the withdrawal.
   await assertFeatureAllowed(userId, 'withdraw')
+  await assertPayoutsOpen('Withdrawals')
 
   // Verify and consume the token (replay-safe)
   const valid = await consumeConfirmToken(withdrawalId, rawToken)
@@ -653,6 +680,7 @@ export async function confirmWithdrawal(
     riskFlags: risk.riskFlags,
     initialStatus,
   })
+  await checkWithdrawalPattern()
 
   // Update lastUsedAt on the trusted address if it exists
   void db.trustedWithdrawalAddress

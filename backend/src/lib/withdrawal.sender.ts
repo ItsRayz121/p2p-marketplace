@@ -31,6 +31,7 @@ import type { GasChainId } from './gas/gas.chains'
 import { aptosWithdrawalClaimHeld, sendAptosWithdrawalOnChain } from './withdrawal.aptos.sender'
 import { getWithdrawalTierConfig } from '../services/withdrawal-risk.service'
 import { finalizeWithdrawalSent } from './withdrawal.finalize'
+import { isPayoutsPaused } from './payoutGuard'
 
 // Claim key guarding the window between broadcast and DB finalize (same idea as the Aptos sender).
 // The row only leaves 'auto_approved' AFTER the transfer is on-chain, so without this a slow first
@@ -148,7 +149,7 @@ interface AutoWithdrawal {
 export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
   // Last gate before money moves, so no caller (request, retry job) can bypass the master switch.
   // A failed read throws, which also means nothing is sent.
-  if (!(await getWithdrawalTierConfig(db)).autoApproveEnabled) {
+  if (!(await getWithdrawalTierConfig(db)).autoApproveEnabled || (await isPayoutsPaused())) {
     await holdForApproval(wd)
     return
   }
@@ -408,7 +409,7 @@ export async function sendWithdrawalOnChain(wd: AutoWithdrawal): Promise<void> {
   }
 }
 
-/** Automatic sending is off: hand an auto-approved row back to the admin queue. */
+/** Automatic sending is off or paused: hand an auto-approved row back to the admin queue. */
 async function holdForApproval(wd: AutoWithdrawal): Promise<void> {
   // A send already in flight (or of unknown outcome) must not look like it is safe to pay again.
   const held = wd.network.toUpperCase() === 'APTOS' ? await aptosWithdrawalClaimHeld(wd.id) : await evmWithdrawalClaimHeld(wd.id)
@@ -420,7 +421,7 @@ async function holdForApproval(wd: AutoWithdrawal): Promise<void> {
     category: 'WITHDRAWAL',
     title:    'Withdrawal waiting for your approval',
     repeatKey: `withdrawal-hold:${wd.id}`,
-    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) was not sent because automatic sending is off. Check the hot wallet on the block explorer before you send it by hand.`,
+    body:     `Withdrawal ${wd.id} (${wd.amount} ${wd.coin} on ${wd.network} to ${wd.toAddress}) was not sent because automatic sending is off or paused. Check the hot wallet on the block explorer before you send it by hand.`,
     href:     '/admin/withdrawals',
     metadata: { withdrawalId: wd.id },
   })

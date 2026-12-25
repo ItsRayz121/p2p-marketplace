@@ -9,8 +9,9 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
 import { ShieldAlert } from 'lucide-react'
+import { LinkedAccounts } from '@/components/admin/LinkedAccounts'
 
-type Filter = 'all' | 'hold' | 'disputes'
+type Filter = 'all' | 'hold' | 'disputes' | 'linked'
 
 export default function ScammerListPage() {
   const [rows, setRows] = useState<ScammerListRow[] | null>(null)
@@ -48,6 +49,7 @@ export default function ScammerListPage() {
           ['all', `All (${rows.length})`],
           ['hold', `On hold (${heldCount})`],
           ['disputes', `Open disputes (${rows.filter((r) => r.openDisputes.length > 0).length})`],
+          ['linked', 'Linked accounts'],
         ] as Array<[Filter, string]>).map(([key, label]) => (
           <button
             key={key}
@@ -59,7 +61,9 @@ export default function ScammerListPage() {
         ))}
       </div>
 
-      {shown.length === 0 ? (
+      {filter === 'linked' ? (
+        <LinkedAccounts onHeld={load} />
+      ) : shown.length === 0 ? (
         <EmptyState title="Nothing here" description="No accounts match this filter." />
       ) : (
         <ul className="space-y-3">

@@ -452,6 +452,7 @@ function GasAdminPageInner() {
   // Global pause state
   const [globalPaused, setGlobalPaused] = useState(false)
   const [globalPauseReason, setGlobalPauseReason] = useState<string | null>(null)
+  const [heldOrders, setHeldOrders] = useState(0)
   const [confirmGlobalPause, setConfirmGlobalPause] = useState<boolean | null>(null) // true=pause, false=resume
   const [globalPauseReasonInput, setGlobalPauseReasonInput] = useState('')
   const [togglingGlobalPause, setTogglingGlobalPause] = useState(false)
@@ -489,6 +490,7 @@ function GasAdminPageInner() {
       const data = await adminApi.getGasGlobalPause()
       setGlobalPaused(data.paused)
       setGlobalPauseReason(data.reason)
+      setHeldOrders(data.heldOrders ?? 0)
     } catch { /* non-critical */ }
   }, [])
 
@@ -569,9 +571,10 @@ function GasAdminPageInner() {
           <svg className="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <div className="flex-1">
-            <p className="font-bold">GLOBAL GAS PAUSE ACTIVE — All deliveries are halted.</p>
-            {globalPauseReason && <p className="text-sm opacity-90 mt-0.5">Reason: {globalPauseReason}</p>}
+          <div className="flex-1 min-w-0">
+            <p className="font-bold">All payouts are paused: gas, refunds and withdrawals.</p>
+            {globalPauseReason && <p className="text-sm opacity-90 mt-0.5 break-words">Reason: {globalPauseReason}</p>}
+            {heldOrders > 0 && <p className="text-sm opacity-90 mt-0.5">{heldOrders} paid order{heldOrders === 1 ? '' : 's'} waiting.</p>}
           </div>
           {isSuperAdmin && (
             <Button
@@ -828,8 +831,8 @@ function GasAdminPageInner() {
         <div className="space-y-4">
           <p className="text-sm text-text-secondary">
             {confirmGlobalPause
-              ? 'This will immediately halt ALL gas deliveries across all chains. Queued jobs will retry when the pause is lifted.'
-              : 'Gas delivery will resume across all chains. Queued orders will begin processing immediately.'}
+              ? 'This stops all gas deliveries, refunds and withdrawals now, and refuses new ones. Paid orders wait until you resume.'
+              : `${heldOrders > 0 ? `${heldOrders} paid order${heldOrders === 1 ? '' : 's'} will be sent right away, so cancel any bad ones first. ` : ''}Gas, refunds and withdrawals start again. You need a 2FA code.`}
           </p>
           {confirmGlobalPause && (
             <div>

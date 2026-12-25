@@ -5,6 +5,8 @@ import { sendAptosUsdtRefund, getAptosSenderFromTx } from '../lib/gas/aptosRefun
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { logger } from '../lib/logger'
+import { queues } from '../queues/definitions'
+import { HELD_RECHECK_MS, isPayoutsPaused } from '../lib/payoutGuard'
 import type { GasChainId } from '../lib/gas/gas.chains'
 import { fromDbChain, paymentNetworkSettlementChain } from '../lib/gas/gas.chains'
 import { appendLedgerEntry } from '../lib/gas/gas.ledger'
@@ -39,6 +41,13 @@ export async function processGasRefund(job: Job<{ orderId: string; toAddressOver
   }
   if (order.status !== 'refund_pending') {
     logger.info({ orderId, status: order.status }, 'processGasRefund: order not in refund_pending — already processed')
+    return
+  }
+  if (await isPayoutsPaused()) {
+    logger.warn({ orderId }, 'processGasRefund: payouts are paused, refund held')
+    await queues.gasFee.add('process-refund', job.data, {
+      jobId: `gas-refund-${orderId}-held-${Date.now()}`, delay: HELD_RECHECK_MS, attempts: 5, backoff: { type: 'exponential', delay: 30_000 },
+    })
     return
   }
   // A delivery broadcast that never confirmed may STILL land (stuck in a mempool). Refunding

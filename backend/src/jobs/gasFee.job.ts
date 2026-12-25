@@ -13,6 +13,7 @@ function supportsAttemptJournal(chain: string): boolean {
   return supportsBuiltinAttemptJournal(chain) || isCustomEvmChainSync(chain)
 }
 import { logger } from '../lib/logger'
+import { HELD_RECHECK_MS, isPayoutsPaused, mayDeliverGas } from '../lib/payoutGuard'
 import { queues } from '../queues/definitions'
 import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { appendLedgerEntry } from '../lib/gas/gas.ledger'
@@ -310,11 +311,11 @@ async function scheduleDeliveryRetry(orderId: string): Promise<void> {
 export async function processGasFeeOrder(job: Job<{ orderId: string }>) {
   const { orderId } = job.data
 
-  // Respect the global pause switch — requeue with backoff if paused.
-  const globalPause = await db.platformConfig.findUnique({ where: { key: 'gas_global_pause' } })
-  if (globalPause?.value === '1') {
-    logger.warn({ orderId }, 'Gas delivery skipped — global pause is active')
-    throw new Error('Gas delivery globally paused — will retry')
+  // Paused, or this order just tripped the coordinated-payout guard. It stays payment_detected;
+  // resumePayouts() queues it again.
+  if (!(await mayDeliverGas(orderId))) {
+    logger.warn({ orderId }, 'Gas delivery held by the payout guard')
+    return
   }
 
   // DB-level CAS: atomically claim the order by transitioning payment_detected → sending.
@@ -481,8 +482,7 @@ export async function processGasDeliveryRetry(job: Job<{ orderId: string }>) {
   }
 
   // Don't attempt during a global pause — just reschedule.
-  const globalPause = await db.platformConfig.findUnique({ where: { key: 'gas_global_pause' } })
-  if (globalPause?.value === '1') {
+  if (await isPayoutsPaused()) {
     await scheduleDeliveryRetry(orderId)
     return
   }
@@ -537,6 +537,10 @@ export async function processGasAutoRefund(job: Job<{ orderId: string }>) {
 
   const order = await db.gasFeeOrder.findUnique({ where: { id: orderId } })
   if (!order || order.status !== 'awaiting_refund') return // delivered or already refunding
+  if (await isPayoutsPaused()) {
+    await queues.gasFee.add('auto-refund', { orderId }, { jobId: `gas-auto-refund-${orderId}-${Date.now()}`, delay: HELD_RECHECK_MS, attempts: 1 })
+    return
+  }
 
   const moved = await db.gasFeeOrder.updateMany({
     where: { id: orderId, status: 'awaiting_refund' },

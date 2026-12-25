@@ -1413,7 +1413,7 @@ export const walletApi = {
   removeTrustedAddress: (id: string) =>
     apiRequest<void>(`/wallet/trusted-addresses/${id}`, { method: 'DELETE' }),
   getLiveFee: (coin: string, network: string) =>
-    apiRequest<{ networkFee: string; platformFee: string; gasFee: string; coin: string; network: string }>(
+    apiRequest<{ networkFee: string; platformFee: string; gasFee: string; coin: string; network: string; maxAmount?: number }>(
       `/wallet/live-fee?coin=${encodeURIComponent(coin)}&network=${encodeURIComponent(network)}`,
     ),
   getSavedAddresses: (includeHidden = false) =>
@@ -2821,6 +2821,12 @@ export const adminApi = {
     apiRequest<void>(`/admin/users/${id}/trusted`, { method: 'POST', body: JSON.stringify(data) }),
   getScammerList: () =>
     apiRequest<ScammerListRow[]>('/admin/scammer-list'),
+  getLinkedAccounts: () =>
+    apiRequest<LinkedAccountGroup[]>('/admin/scammer-list/linked'),
+  holdLinkedAccounts: (userIds: string[]) =>
+    apiRequest<{ held: number }>('/admin/scammer-list/hold', { method: 'POST', body: JSON.stringify({ userIds }) }),
+  setPayoutAddressBlocked: (address: string, blocked: boolean) =>
+    apiRequest<void>('/admin/scammer-list/block-address', { method: 'POST', body: JSON.stringify({ address, blocked }) }),
   resetTrustScore: (id: string, data: { reason: string }) =>
     apiRequest<void>(`/admin/users/${id}/reset-trust`, { method: 'POST', body: JSON.stringify(data) }),
   getUserModeration: (id: string) =>
@@ -3512,7 +3518,7 @@ export const adminApi = {
       allClear: boolean
     }>(`/admin/gas/wallets/${chain}/test-rpc`, { method: 'POST' }),
   getGasGlobalPause: () =>
-    apiRequest<{ paused: boolean; reason: string | null }>('/admin/gas/global-pause'),
+    apiRequest<{ paused: boolean; reason: string | null; heldOrders?: number }>('/admin/gas/global-pause'),
   setGasGlobalPause: (paused: boolean, reason?: string) =>
     apiRequest<{ paused: boolean; reason: string | null }>('/admin/gas/global-pause', { method: 'POST', body: JSON.stringify({ paused, reason }) }),
   getGasAnalytics: (period?: '24h' | '7d' | '30d' | 'all') =>
@@ -4311,6 +4317,25 @@ export const affiliateDashboardApi = {
   get: () => apiRequest<AffiliateDashboardData>('/gas-fee/affiliate/dashboard'),
   trackClick: (code: string) =>
     apiRequest<{ counted: boolean }>('/gas-fee/referral/click', { method: 'POST', body: JSON.stringify({ code }) }),
+}
+
+/** Accounts that look like one person: a shared wallet address, or the same IP and full name. */
+export interface LinkedAccountGroup {
+  addresses: Array<{ address: string; blocked: boolean }>
+  members: Array<{
+    id: string
+    username: string | null
+    email: string
+    fullName: string
+    createdAt: string
+    isBanned: boolean
+    isSuspended: boolean
+    tradingHold: boolean
+    canWithdraw: boolean
+    isStaff: boolean
+    /** Why it is in the group. 'name' is only a hint. */
+    link: 'address' | 'ip' | 'name'
+  }>
 }
 
 /** One row of the admin scammer list (trading-hold accounts + accounts with open disputes against them). */

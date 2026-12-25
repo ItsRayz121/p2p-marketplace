@@ -13,6 +13,7 @@ import { GAS_CHAINS, type GasChainId, toDbChain } from '../lib/gas/gas.chains'
 import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync, isCustomEvmChainSync } from '../lib/gas/customEvmChains'
 import { getChainCapabilities, isPubliclyVisible, isOrderable, READINESS_BADGE, type ChainReadinessState } from '../lib/gas/chainMeta'
 import { flagIfRisky } from '../lib/gas/gas.risk'
+import { gasOrderGate } from '../lib/payoutGuard'
 import { getUsdtNetworkFeeUsd } from '../lib/gas/gas.fees'
 import { tokenDeliverySupported } from '../lib/gas/gas.delivery'
 import { getAptosHotWalletAddress } from '../lib/gas/aptosWalletService'
@@ -664,7 +665,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
   // ── POST /api/gas-fee/orders — new dynamic format + legacy ─────────────────
 
-  app.post('/gas-fee/orders', { preHandler: [optionalAuth] }, async (req, reply) => {
+  app.post('/gas-fee/orders', { preHandler: [optionalAuth, gasOrderGate] }, async (req, reply) => {
     await assertNotInGasCooldown(gasCancelIdentity(req.user?.id ?? null, req.ip))
     await assertNoUnpaidGasOrder(req.user?.id ?? null)
     const body = req.body as Record<string, unknown>
@@ -1337,7 +1338,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     freeCode:         z.string().trim().min(1).max(40).optional(),
   })
 
-  app.post('/gas-fee/orders/pkr', { preHandler: [authenticate] }, async (req, reply) => {
+  app.post('/gas-fee/orders/pkr', { preHandler: [authenticate, gasOrderGate] }, async (req, reply) => {
     const parsed = createPkrOrderSchema.safeParse(req.body)
     if (!parsed.success) {
       throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
@@ -1594,7 +1595,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     promoCode:         z.string().trim().min(1).max(40).optional(),
   })
 
-  app.post('/gas-fee/orders/exchange', { preHandler: [authenticate] }, async (req, reply) => {
+  app.post('/gas-fee/orders/exchange', { preHandler: [authenticate, gasOrderGate] }, async (req, reply) => {
     const parsed = createExchangeOrderSchema.safeParse(req.body)
     if (!parsed.success) {
       throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
@@ -1851,7 +1852,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     freeCode:        z.string().trim().min(1).max(40).optional(),
   })
 
-  app.post('/gas-fee/orders/crypto', { preHandler: [optionalAuth] }, async (req, reply) => {
+  app.post('/gas-fee/orders/crypto', { preHandler: [optionalAuth, gasOrderGate] }, async (req, reply) => {
     const parsed = createCryptoOrderSchema.safeParse(req.body)
     if (!parsed.success) {
       throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)

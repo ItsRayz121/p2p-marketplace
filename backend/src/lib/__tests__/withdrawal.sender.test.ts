@@ -71,6 +71,8 @@ const aptosSend = vi.fn()
 const tierConfig = vi.fn(async () => ({ autoApproveEnabled: true }))
 vi.mock('../withdrawal.aptos.sender', () => ({ sendAptosWithdrawalOnChain: (...a: unknown[]) => aptosSend(...a), aptosWithdrawalClaimHeld: async () => false }))
 vi.mock('../../services/withdrawal-risk.service', () => ({ getWithdrawalTierConfig: () => tierConfig() }))
+const paused = vi.fn(async () => false)
+vi.mock('../payoutGuard', () => ({ isPayoutsPaused: () => paused() }))
 vi.mock('../withdrawal.finalize', () => ({ finalizeWithdrawalSent: finalize }))
 
 const { sendWithdrawalOnChain, evmWithdrawalClaimHeld } = await import('../withdrawal.sender')
@@ -93,6 +95,13 @@ describe('sendWithdrawalOnChain (EVM)', () => {
     await Promise.all([sendWithdrawalOnChain(wd), sendWithdrawalOnChain(wd)])
     expect(broadcast).toHaveBeenCalledTimes(1)
     expect(finalize).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends nothing while payouts are paused, and moves the row to review', async () => {
+    paused.mockResolvedValueOnce(true)
+    await sendWithdrawalOnChain(wd)
+    expect(broadcast).not.toHaveBeenCalled()
+    expect(dbMock.withdrawal.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'pending' } }))
   })
 
   it('does not broadcast a withdrawal that was rejected before the send ran', async () => {

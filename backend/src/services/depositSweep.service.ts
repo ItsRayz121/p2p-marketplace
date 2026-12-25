@@ -108,7 +108,8 @@ export async function getDepositAddressBalances(address: string): Promise<ChainB
           balance: formatUnits(raw, token.decimals),
         })
       } catch {
-        // One unreadable token must not hide the rest — skip it.
+        // One unreadable token must not hide the rest, but say so: a silent skip reads as "no funds".
+        entry.error = [entry.error, `${token.symbol} could not be read, try again`].filter(Boolean).join('. ')
       }
     }
     results.push(entry)

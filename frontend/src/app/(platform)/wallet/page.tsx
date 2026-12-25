@@ -60,6 +60,7 @@ interface WithdrawState {
   gasFee: string
   platformFee: string
   feePkr: string
+  maxAmount?: number | undefined // most one withdrawal may take out, from the server
   loadingFee: boolean
   feeError: string | null
 }
@@ -181,7 +182,7 @@ function WithdrawModal({
         }
       } catch { /* leave feePkr as '0' */ }
 
-      setState((s) => ({ ...s, fee: totalFee, gasFee, platformFee, feePkr, loadingFee: false, feeError: null }))
+      setState((s) => ({ ...s, fee: totalFee, gasFee, platformFee, feePkr, maxAmount: liveFee?.maxAmount, loadingFee: false, feeError: null }))
     } catch {
       setState((s) => ({ ...s, fee: '0', gasFee: '0', platformFee: '0', feePkr: '0', feeError: 'Fee unavailable', loadingFee: false }))
     }
@@ -207,8 +208,9 @@ function WithdrawModal({
   // insufficient-balance error from typing the gross balance.
   const maxWithdrawable =
     availableBalance !== undefined && Number.isFinite(feeNum)
-      ? Math.max(0, availableBalance - feeNum)
+      ? Math.min(Math.max(0, availableBalance - feeNum), state.maxAmount ?? Infinity)
       : undefined
+  const overLimit = state.maxAmount !== undefined && Number.isFinite(amountNum) && amountNum > state.maxAmount
   const canFillMax = maxWithdrawable !== undefined && maxWithdrawable > 0 && !state.loadingFee && !state.feeError
   const fillMax = () => {
     if (maxWithdrawable === undefined) return
@@ -448,13 +450,19 @@ function WithdrawModal({
               </p>
             )}
 
+            {overLimit && !insufficientBalance && (
+              <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">
+                {state.maxAmount ? `The most you can withdraw at a time is ${state.maxAmount} ${coin}.` : `${coin} withdrawals need our help. Please contact support.`}
+              </p>
+            )}
+
             {submitError && (
               <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{submitError}</p>
             )}
 
             <Button
               fullWidth
-              disabled={!state.address || !state.amount || state.loadingFee || !!state.feeError || insufficientBalance || (twoFaEnabled && totpCode.length !== 6)}
+              disabled={!state.address || !state.amount || state.loadingFee || !!state.feeError || insufficientBalance || overLimit || (twoFaEnabled && totpCode.length !== 6)}
               onClick={() => setShowConfirm(true)}
             >
               {state.loadingFee ? 'Loading fee…' : state.feeError ? 'Fee unavailable' : 'Continue'}

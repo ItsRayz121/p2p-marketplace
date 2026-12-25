@@ -46,6 +46,9 @@ import { getTronHotWalletAddress, getEvmHotWalletAddress, getTronTreasuryAddress
 import type { GasChainId } from '../lib/gas/gas.chains'
 import { listReconciliationRuns, getReconciliationRun, resolveDiscrepancy } from '../lib/gas/gas.reconciliation'
 import { getChainBurnRates, getChainRunways, getProfitabilityByChain, getVolumeTimeSeries } from '../lib/gas/gas.analytics'
+import { countHeldOrders, resumePayouts } from '../lib/payoutGuard'
+import { holdAccounts, setAddressBlocked } from '../lib/blockedAddresses'
+import { getLinkedAccounts } from '../services/linkedAccounts.service'
 import { listFlaggedOrders, reviewFlaggedOrder } from '../lib/gas/gas.risk'
 import { listMerchantAccounts, createMerchantAccount, updateMerchantAccount, getMerchantAccount, listMerchantSettlements, approveSettlement } from '../lib/gas/gas.merchant-settlement'
 import { adminListAffiliates, adminReviewAffiliate, adminVerifyAffiliateSocial, splitSocials } from '../lib/gas/gas.affiliate'
@@ -1021,6 +1024,30 @@ export async function adminRoutes(app: FastifyInstance) {
       openDisputes: disputes.get(u.id) ?? [],
     })).sort((a, b) => Number(b.tradingHold) - Number(a.tradingHold) || b.openDisputes.length - a.openDisputes.length)
     return reply.send({ success: true, data: rows })
+  })
+
+  // Accounts that look like one person (shared wallet address, or same IP and name).
+  app.get('/admin/scammer-list/linked', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (_req, reply) => {
+    return reply.send({ success: true, data: await getLinkedAccounts() })
+  })
+
+  // Hold several linked accounts at once: no trading, no ads, no withdrawals.
+  app.post('/admin/scammer-list/hold', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const parsed = z.object({ userIds: z.array(z.string().min(1)).min(1).max(200) }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Choose at least one account', 400)
+    const reason = 'Security review of linked accounts. Contact support.' // shown to the user
+    const held = await holdAccounts(parsed.data.userIds, reason, req.user!.id)
+    for (const id of held) await createAuditLog(req.user!.id, 'USER_TRADING_HOLD', 'User', id, { reason, via: 'linked_accounts' }, clientIp(req), req.headers['user-agent'] as string | undefined)
+    return reply.send({ success: true, data: { held: held.length } })
+  })
+
+  app.post('/admin/scammer-list/block-address', { preHandler: adminStepUp, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const parsed = z.object({ address: z.string().trim().regex(/^[A-Za-z0-9:_-]{20,130}$/, 'Enter a full wallet address'), blocked: z.boolean() }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
+    const { address, blocked } = parsed.data
+    await setAddressBlocked(address, blocked)
+    await createAuditLog(req.user!.id, blocked ? 'PAYOUT_ADDRESS_BLOCKED' : 'PAYOUT_ADDRESS_UNBLOCKED', 'PlatformConfig', 'blocked_payout_addresses', { address }, clientIp(req), req.headers['user-agent'] as string | undefined)
+    return reply.send({ success: true })
   })
 
   // ── Reset trust score (clears manual override + forces a fresh recalculation) ──
@@ -7520,7 +7547,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const row = await db.platformConfig.findUnique({ where: { key: 'gas_global_pause' } })
     const paused = row?.value === '1'
     const reason = paused ? (await db.platformConfig.findUnique({ where: { key: 'gas_global_pause_reason' } }))?.value ?? null : null
-    return reply.send({ success: true, data: { paused, reason } })
+    return reply.send({ success: true, data: { paused, reason, heldOrders: paused ? await countHeldOrders() : 0 } })
   })
 
   // ── POST /admin/gas/global-pause — set or clear the global pause (super_admin) ─
@@ -7529,19 +7556,23 @@ export async function adminRoutes(app: FastifyInstance) {
     const { paused, reason } = req.body as { paused: boolean; reason?: string }
     if (typeof paused !== 'boolean') throw new AppError('VALIDATION_ERROR', 'paused must be a boolean', 400)
 
-    await db.platformConfig.upsert({
-      where:  { key: 'gas_global_pause' },
-      create: { key: 'gas_global_pause', value: paused ? '1' : '0' },
-      update: { value: paused ? '1' : '0' },
-    })
+    if (paused) {
+      await db.platformConfig.upsert({
+        where:  { key: 'gas_global_pause' },
+        create: { key: 'gas_global_pause', value: '1' },
+        update: { value: '1' },
+      })
+    } else {
+      // Stopping must be instant, but starting money moving again needs a 2FA code.
+      await requireAdminStepUp(req, reply)
+      await resumePayouts()
+    }
     if (paused && reason) {
       await db.platformConfig.upsert({
         where:  { key: 'gas_global_pause_reason' },
         create: { key: 'gas_global_pause_reason', value: reason },
         update: { value: reason },
       })
-    } else if (!paused) {
-      await db.platformConfig.deleteMany({ where: { key: 'gas_global_pause_reason' } })
     }
 
     await createAuditLog(req.user!.id, paused ? 'GAS_GLOBAL_PAUSED' : 'GAS_GLOBAL_RESUMED', 'PlatformConfig', 'gas_global_pause', {

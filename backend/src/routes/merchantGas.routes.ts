@@ -12,6 +12,7 @@ import { GAS_CHAINS, SUPPORTED_GAS_CHAINS, type GasChainId, toDbChain } from '..
 import type { GasFeeOrderStatus } from '@prisma/client'
 import { queues } from '../queues/definitions'
 import { logger } from '../lib/logger'
+import { gasOrderGate } from '../lib/payoutGuard'
 
 // ── Shared rate helper (same as gasFee.routes.ts) ────────────────────────────
 
@@ -227,7 +228,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     idempotencyKey: z.string().optional(),
   })
 
-  app.post('/merchant/gas/orders', { preHandler: [merchantAuth] }, async (req, reply) => {
+  app.post('/merchant/gas/orders', { preHandler: [merchantAuth, gasOrderGate] }, async (req, reply) => {
     const parsed = createOrderSchema.safeParse(req.body)
     if (!parsed.success) {
       throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)

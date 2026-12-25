@@ -32,12 +32,13 @@ const dbMock = {
   trustedWithdrawalAddress: { findFirst: vi.fn(async () => null) },
   // The $100+ (email-confirmed) path checks the balance before filing the request.
   wallet: { findUnique: vi.fn(async (): Promise<{ balance: string; lockedBalance: string } | null> => ({ balance: '1000', lockedBalance: '0' })) },
-  withdrawal: { create: withdrawalCreate },
+  withdrawal: { create: withdrawalCreate, findMany: vi.fn(async () => []) },
   // requestWithdrawal checks admin-set feature limits (tradingHold.assertFeatureAllowed).
   user: { findUnique: vi.fn(async () => ({ restrictedFeatures: [], restrictionReason: null })) },
   platformConfig: { findUnique: vi.fn(async ({ where }: { where: { key: string } }) => {
     if (where.key.startsWith('withdrawal_gas_fee_')) return { value: '0.1' }
     if (where.key.startsWith('withdrawal_platform_fee_')) return { value: '0.2' }
+    if (where.key === 'withdrawal_max_usd') return { value: '100000' } // the cap has its own tests
     return null
   }) },
 }
@@ -46,6 +47,8 @@ vi.mock('../../lib/prisma', () => ({ db: dbMock }))
 vi.mock('../../lib/redis', () => ({ redis: redisMock }))
 vi.mock('../../lib/env', () => ({ env: { FRONTEND_URL: 'https://example.test' } }))
 vi.mock('../../lib/audit', () => ({ recordAuditLog: vi.fn(async () => {}) }))
+vi.mock('../../lib/blockedAddresses', () => ({ assertAddressAllowed: vi.fn(async () => {}) }))
+vi.mock('../../lib/payoutGuard', () => ({ assertPayoutsOpen: vi.fn(async () => {}), checkWithdrawalPattern: vi.fn(async () => true) }))
 vi.mock('../../lib/hash', () => ({ generateOrderRef: () => 'WDR-TEST' }))
 vi.mock('../../lib/withdrawal.sender', () => ({ sendWithdrawalOnChain: vi.fn(async () => {}) }))
 vi.mock('../chainRegistry.service', () => ({ getChainByNetworkLabel: vi.fn(), isEvmNetwork: vi.fn() }))
