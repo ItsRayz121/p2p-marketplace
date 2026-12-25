@@ -129,13 +129,25 @@ const NEUTRAL_NOTICE_PATTERNS: readonly RegExp[] = [
   /^Dispute\b/i,
   /completed trade (between you two|together)/i, // 2nd completed trade… / 🔥 Milestone! …
   /Enjoyed trading here/i,                  // review prompt
-  /^Merchant[’']s terms/i,
   /^(Reminder:|⏰)/,
 ]
 
 export function isNeutralTradeNotice(body: string): boolean {
   const text = body.trim()
   return NEUTRAL_NOTICE_PATTERNS.some((re) => re.test(text))
+}
+
+/**
+ * Lines people need to read in full at the start of a trade: the step guide and, on older trades, the
+ * listing terms. Shown as a normal-size message from RupChain instead of a tiny centered notice.
+ * Older terms rows are always stored under the buyer, whoever wrote them, so they can't be put on a
+ * trader's side. Newer ones ("My trade terms: …") carry their real author and render on that side.
+ */
+const OPENING_GUIDE = /^(Trade (started|created)\.|Merchant[’']s terms:)/i
+
+/** Puts each side's instruction on its own line. */
+function splitGuideSteps(text: string): string {
+  return /^Trade /i.test(text) ? text.replace(/ (?=(?:Seller|Buyer): |Keep all communication)/g, '\n') : text
 }
 
 /**
@@ -153,6 +165,9 @@ export function presentTradeMessage(
   if (isHiddenTradeNotice(msg.body)) return { kind: 'hidden' }
   const notice = (): TradeMessagePresentation => ({ kind: 'notice', tone: noticeTone(msg.body.trim()), text: cleanNoticeText(msg.body) })
   if (!msg.senderId || !(msg.senderId in participants)) return notice()
+  if (OPENING_GUIDE.test(msg.body.trim())) {
+    return { kind: 'event', mine: false, senderName: 'RupChain', text: splitGuideSteps(msg.body.trim()) }
+  }
   if (isNeutralTradeNotice(msg.body)) return notice()
   return { kind: 'event', mine, senderName: mine ? 'You' : participants[msg.senderId]!, text: rewriteTradeEvent(msg.body, mine) }
 }

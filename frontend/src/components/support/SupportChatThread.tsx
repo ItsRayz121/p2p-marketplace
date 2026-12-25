@@ -9,6 +9,7 @@ import { RefundAddressForm } from '@/components/support/RefundAddressForm'
 import { ReviewNudgeCard } from '@/components/support/ReviewNudgeCard'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { useFileUpload } from '@/hooks/useFileUpload'
+import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { UploadProgress } from '@/components/ui/UploadProgress'
 import { isTrustedImageUrl, isVoiceNoteUrl } from '@/lib/utils'
 import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer'
@@ -116,6 +117,7 @@ export function SupportChatThread() {
     supportChatApi.markRead().catch(() => {})
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
   }, [messages])
+  useStickToBottom(scrollRef, true)
 
   async function handleSend() {
     const text = draft.trim()

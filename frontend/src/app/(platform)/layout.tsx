@@ -6,6 +6,7 @@ import Footer from '@/components/layout/Footer'
 import RateCredit from '@/components/layout/RateCredit'
 import BottomNav from '@/components/layout/BottomNav'
 import { usePolling } from '@/hooks/usePolling'
+import { useMobileKeyboard } from '@/hooks/useMobileKeyboard'
 import { marketplaceApi } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
 import { prefetchCommonScreens } from '@/lib/prefetch'
@@ -64,6 +65,11 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
     if (!/interactive-widget/.test(original)) meta.content = `${original}, interactive-widget=resizes-content`
     return () => { meta.content = original }
   }, [isChatRoom])
+
+  // While typing in a chat, only the chat is on screen: its header, the messages and the composer,
+  // sized to the space above the keyboard. The navbar, banners and bottom tabs come back when it closes.
+  const keyboard = useMobileKeyboard(isChatRoom)
+  const chrome = keyboard ? 'hidden' : 'contents'
 
   const fetchConfig = useCallback(async () => {
     try {
@@ -125,7 +131,13 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
   const showNotice = notice && !dismissed
 
   return (
-    <div className={isChatRoom ? 'flex flex-col h-dvh overflow-hidden' : 'flex flex-col min-h-screen'}>
+    <div
+      className={keyboard
+        ? 'fixed inset-x-0 flex flex-col overflow-hidden bg-canvas pt-[env(safe-area-inset-top)]'
+        : isChatRoom ? 'flex flex-col h-dvh overflow-hidden' : 'flex flex-col min-h-screen'}
+      style={keyboard ?? undefined}
+    >
+      <div className={chrome}>
       <Navbar />
 
       {showNotice && (
@@ -151,6 +163,7 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
       )}
 
       {user && <AnnouncementBanner />}
+      </div>
 
       {/* Hold page content until auth hydration finishes to avoid unauthenticated
           API calls racing with the refresh cycle in Providers.tsx */}
@@ -158,7 +171,9 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
           the device safe-area inset (home indicator / gesture bar), so content
           is never hidden behind the nav on notched phones or in Telegram.
           individual pages no longer need to add it themselves. */}
-      <main className={isChatRoom
+      <main className={keyboard
+        ? 'flex flex-col flex-1 min-h-0 overflow-hidden'
+        : isChatRoom
         // Chat rooms: <main> is itself a flex column so the page below fills it with
         // flex-1 (no percentage-height lookups). pb = BottomNav's exact height:
         // h-16 (4rem) + 1px top border + its max(1rem, safe-area) bottom padding.
@@ -172,9 +187,11 @@ export default function PlatformLayout({ children }: { children: React.ReactNode
 
       {/* Dashboard is the mobile Home tab; on desktop only the landing page has a footer. */}
       {isHomeTab && <div className="lg:hidden"><Footer /></div>}
-      <BottomNav />
-      {user && <PushOptInBanner />}
-      <InstallAppBanner />
+      <div className={chrome}>
+        <BottomNav />
+        {user && <PushOptInBanner />}
+        <InstallAppBanner />
+      </div>
     </div>
   )
 }

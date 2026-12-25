@@ -52,7 +52,8 @@ function refLabel(displayRef: string | null | undefined): string {
  * Opening system message posted into a freshly-created CTM trade chat — mirrors
  * the USDT marketplace's "Trade created…" message and adds the off-platform
  * safety basics (CTM settles peer-to-peer, so the platform holds no funds). If
- * the listing carries custom terms they are posted as a second line.
+ * the listing carries custom terms they are posted as a second line, under
+ * `termsAuthorId` (the listing owner) so the chat shows them on that trader's side.
  *
  * Must match the trade's actual step order (see ctmSettlementFlow.ts) — a
  * `takerFirst` trade has the seller sending tokens FIRST, so telling the buyer
@@ -60,7 +61,7 @@ function refLabel(displayRef: string | null | undefined): string {
  * `takerFirst` defaults to false since only createTradeFromListing's direct-fill
  * path currently sets it; bid/request-accepted trades are always classic-order.
  */
-export async function postCtmOpeningMessages(tradeId: string, senderId: string, terms?: string | null, takerFirst = false) {
+export async function postCtmOpeningMessages(tradeId: string, senderId: string, terms?: string | null, takerFirst = false, termsAuthorId = senderId) {
   await postCtmSystemMessage(
     tradeId,
     senderId,
@@ -69,7 +70,7 @@ export async function postCtmOpeningMessages(tradeId: string, senderId: string, 
       : 'Trade started. Buyer: send the PKR payment to the seller’s account from your OWN account, then upload payment proof within the trade window. Seller: only confirm after the payment has actually arrived, then send the tokens. Keep all communication in this chat.',
   )
   const t = terms?.trim()
-  if (t) await postCtmSystemMessage(tradeId, senderId, `Merchant’s terms: ${t}`)
+  if (t) await postCtmSystemMessage(tradeId, termsAuthorId, `My trade terms:\n${t}`)
 }
 
 function isParticipant(trade: { buyerId: string; sellerId: string }, userId: string, role: string) {
@@ -1451,7 +1452,7 @@ export async function createTradeFromListing(buyerId: string, listingId: string,
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await postCtmOpeningMessages(created.id, created.buyerId, (listing as any).terms, usesTakerFirstFlow)
+  await postCtmOpeningMessages(created.id, created.buyerId, (listing as any).terms, usesTakerFirstFlow, makerId)
 
   // Persistent messaging (Phase 4): open the pair's episode. Best-effort, flag-gated.
   void openEpisode({ market: 'ctm', tradeId: created.id, tradeRef: created.displayRef ?? created.tradeRef, buyerId: created.buyerId, sellerId: created.sellerId, fiatAmount: created.fiatAmount })

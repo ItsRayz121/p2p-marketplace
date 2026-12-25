@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { channelsApi, type ChannelDetail, type ChannelMessage } from '@/lib/channels'
 import { renderChannelText } from '@/lib/richText'
 import { useFileUpload } from '@/hooks/useFileUpload'
+import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { compressImage } from '@/lib/imageCompress'
 import { isTrustedImageUrl, isVoiceNoteUrl } from '@/lib/utils'
 import { VoiceRecorder, type VoiceRecorderHandle } from '@/components/chat/VoiceRecorder'
@@ -127,6 +128,7 @@ export default function ChannelPage() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
   }, [messages])
+  useStickToBottom(scrollRef, !!channel?.isMember)
 
   async function join() {
     if (!channel || joining) return

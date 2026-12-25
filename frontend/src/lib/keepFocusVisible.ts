@@ -9,7 +9,7 @@
  */
 const TEXT_INPUT = /^(text|search|email|number|tel|url|password|date|datetime-local|time)$/
 
-function isTextField(el: Element | null): el is HTMLElement {
+export function isTextField(el: Element | null): el is HTMLElement {
   if (!el) return false
   if (el instanceof HTMLTextAreaElement) return true
   if (el instanceof HTMLInputElement) return TEXT_INPUT.test(el.type || 'text')

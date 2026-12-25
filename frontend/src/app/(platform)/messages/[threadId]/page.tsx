@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/Button'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
 import { Modal } from '@/components/ui/Modal'
 import { useFileUpload } from '@/hooks/useFileUpload'
+import { useStickToBottom } from '@/hooks/useStickToBottom'
 import { UploadProgress } from '@/components/ui/UploadProgress'
 import { activeLabel } from '@/lib/onlineStatus'
 import { isTrustedImageUrl, isVoiceNoteUrl } from '@/lib/utils'
@@ -337,6 +338,7 @@ export default function MessageThreadPage() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
   }, [timeline])
+  useStickToBottom(scrollRef, !!data)
 
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
   const SEND_RETRY_DELAYS_MS = [1200, 3000] // two automatic retries before giving up

@@ -16,6 +16,7 @@ import { isTrustedImageUrl } from '@/lib/utils'
 import { isOpaqueId } from '@/lib/pkPaymentMethods'
 import { supportMailto } from '@/lib/contact'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
+import { RatingTagPicker } from '@/components/trade/RatingTagPicker'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
@@ -44,25 +45,6 @@ function accountMethodLabel(acc: { label?: string | null; bankName?: string | nu
 import NextImage from 'next/image'
 
 const STATUS_STEPS = ['awaiting_payment', 'payment_uploaded', 'payment_confirmed', 'seller_transferring', 'proof_submitted', 'completed']
-
-type Role = 'buyer' | 'seller' | 'admin'
-
-function statusLabelForRole(status: string, role: Role): string {
-  const map: Record<string, Record<Role, string>> = {
-    awaiting_payment: { buyer: 'Action required: send payment', seller: 'Waiting for buyer payment', admin: 'Awaiting buyer payment' },
-    payment_uploaded: { buyer: 'Waiting for seller to confirm', seller: 'Action required: review payment proof', admin: 'Awaiting seller confirmation' },
-    payment_confirmed: { buyer: 'Waiting for seller to send tokens', seller: 'Action required: send tokens', admin: 'Awaiting token transfer' },
-    seller_transferring: { buyer: 'Tokens being sent', seller: 'Submit transfer proof', admin: 'Tokens in transit' },
-    proof_submitted: { buyer: 'Action required: confirm receipt', seller: 'Waiting for buyer confirmation', admin: 'Awaiting buyer confirmation' },
-    buyer_confirming: { buyer: 'Action required: confirm receipt', seller: 'Waiting for buyer confirmation', admin: 'Awaiting buyer confirmation' },
-    completed: { buyer: 'Completed', seller: 'Completed', admin: 'Completed' },
-    cancelled: { buyer: 'Cancelled', seller: 'Cancelled', admin: 'Cancelled' },
-    disputed: { buyer: 'Disputed', seller: 'Disputed', admin: 'Disputed' },
-    dispute_resolved: { buyer: 'Dispute resolved', seller: 'Dispute resolved', admin: 'Dispute resolved' },
-    expired: { buyer: 'Expired', seller: 'Expired', admin: 'Expired' },
-  }
-  return map[status]?.[role] ?? status
-}
 
 // Stepper labels for the CLASSIC flow (buyer pays first, then seller sends tokens).
 const STEP_INFO = [
@@ -94,9 +76,6 @@ const DISPUTE_REASONS = ['proof_fake', 'not_received', 'amount_mismatch', 'wrong
 // change — gives the counterparty a moment to act first. Mirrors the USDT
 // marketplace dispute gate (DISPUTE_DELAY_MINUTES in trade.service.ts).
 const DISPUTE_DELAY_MINUTES = 10
-
-// Quick-feedback chips — same set as the USDT marketplace rating box.
-const RATING_TAGS = ['Fast Payment', 'Good Communication', 'Smooth Trade', 'Trustworthy', 'Patient']
 
 // Rating window: opens at completion and stays open for this many minutes, after
 // which the trade can no longer be rated. Mirrors RATING_WINDOW_MINUTES in the
@@ -816,7 +795,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 <Row label={a.label || 'Your account'} value={a.address} mono breakAll copyable />
               </div>
             ))}
-            <p className="text-xs text-text-muted">Send the USDT from this account to the seller&apos;s address / UID above.</p>
           </div>
         )
       }
@@ -834,11 +812,15 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
     )
   }
 
-  const renderTokenProofsList = () =>
-    tokenProofs.length > 0 ? (
+  // The buyer's confirm card already carries the delivery details and the latest proof,
+  // so the card above it leaves those out instead of showing everything twice.
+  const buyerConfirming = isBuyer && myTurn && isAction('confirm_crypto')
+
+  const renderTokenProofsList = (proofs = tokenProofs) =>
+    proofs.length > 0 ? (
       <div className="space-y-2">
         <p className="text-xs font-medium text-text-muted">Token Transfer Proof</p>
-        {tokenProofs.map((p) => (
+        {proofs.map((p) => (
           <div key={p.id} className="border border-border rounded-xl p-3 space-y-2">
             <p className="text-xs text-text-muted">{new Date(p.createdAt).toLocaleString()}</p>
             {p.txHash && (
@@ -918,15 +900,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
               </div>
               <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {RATING_TAGS.map((tag) => (
-                <button key={tag} type="button" aria-pressed={ratingTags.includes(tag)}
-                  onClick={() => setRatingTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag])}
-                  className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${ratingTags.includes(tag) ? 'bg-primary/10 text-primary border-primary/40 font-medium' : 'border-border text-text-secondary hover:border-primary/40'}`}>
-                  {tag}
-                </button>
-              ))}
-            </div>
+            <RatingTagPicker value={ratingTags} onChange={setRatingTags} />
             {showRatingComment ? (
               <textarea rows={2} autoFocus placeholder="Add a comment" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary resize-none" />
             ) : (
@@ -973,13 +947,19 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
       {/* Rating lives at the BOTTOM now (as an optional collapsible "Complete &
           Rate" step), so there's no pinned completed banner at the top. */}
 
-      {/* Header — trade identity + status. The details live here so the progress
-          bar below stays a clean, at-a-glance strip (mirrors the USDT room). */}
+      {/* Header — trade identity only, in two lines. The progress bar and step
+          cards below already say whose turn it is, so there is no status pill. */}
       <div className="mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
           <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-bold text-text-primary text-base sm:text-lg leading-tight truncate">{trade.tokenAmount} {trade.token.symbol}</h1>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <h1 className="font-bold text-text-primary text-base sm:text-lg leading-tight">{trade.tokenAmount} {trade.token.symbol}</h1>
+              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[11px] text-text-muted font-mono">
+                #{trade.displayRef ?? trade.tradeRef.slice(-8)}
+                <CopyButton text={trade.displayRef ?? trade.tradeRef} size="sm" label="Copy trade ID" />
+              </span>
+            </div>
             <p className="text-[11px] text-text-muted truncate">{payAmountLabelShort}{(isBuyer || isSeller) ? ` · with ${completedCounterparty}` : ''}</p>
           </div>
           {/* Mobile: chat lives in Messages, so the room has no Chat tab. */}
@@ -993,15 +973,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
             <MessageCircle size={17} aria-hidden />
             {unreadChat && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border-2 border-surface" />}
           </button>
-        </div>
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted font-mono">
-            #{trade.displayRef ?? trade.tradeRef.slice(-8)}
-            <CopyButton text={trade.displayRef ?? trade.tradeRef} size="sm" label="Copy trade ID" />
-          </span>
-          <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${trade.status === 'completed' ? 'bg-green-500/15 text-green-700 dark:text-green-300' : trade.status === 'disputed' ? 'bg-red-500/15 text-red-700 dark:text-red-300' : 'bg-yellow-500/15 text-yellow-800 dark:text-yellow-300'}`}>
-            {statusLabelForRole(trade.status, isBuyer ? 'buyer' : isSeller ? 'seller' : 'admin')}
-          </span>
         </div>
       </div>
 
@@ -1242,13 +1213,15 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
               <StepCard stepNum={legPos.crypto} title="Receive Your Tokens" state={legState(['start_crypto', 'prove_crypto', 'confirm_crypto'])}
                 summary={`${trade.tokenAmount} ${trade.token.symbol} received`}
                 expanded={expandedSteps.has(legPos.crypto)} onToggle={() => toggleStep(legPos.crypto)}>
-                <div className="bg-surface rounded-xl p-3 space-y-1.5 text-sm">
-                  {(trade.buyerSettlementId || trade.settlementMethod) && (
-                    <Row label="Your receiving address" value={trade.buyerSettlementId ?? trade.settlementMethod} mono breakAll copyable />
-                  )}
-                  <Row label="Amount" value={`${trade.tokenAmount} ${trade.token.symbol}`} icon={<EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />} />
-                  <Row label="Method" value={settlementLabel(trade.settlementType)} />
-                </div>
+                {!buyerConfirming && (
+                  <div className="bg-surface rounded-xl p-3 space-y-1.5 text-sm">
+                    {(trade.buyerSettlementId || trade.settlementMethod) && (
+                      <Row label="Your receiving address" value={trade.buyerSettlementId ?? trade.settlementMethod} mono breakAll copyable />
+                    )}
+                    <Row label="Amount" value={`${trade.tokenAmount} ${trade.token.symbol}`} icon={<EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />} />
+                    <Row label="Method" value={settlementLabel(trade.settlementType)} />
+                  </div>
+                )}
                 {trade.settlementNote && (
                   <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-sm">
                     <p className="font-medium text-amber-800 dark:text-amber-300 mb-1">Transfer instructions:</p>
@@ -1272,8 +1245,8 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 {!myTurn && isAction('prove_crypto') && (
                   <WaitLine>Seller is sending {trade.token.symbol}. Proof coming</WaitLine>
                 )}
-                {renderTokenProofsList()}
-                {myTurn && isAction('confirm_crypto') && (
+                {renderTokenProofsList(buyerConfirming ? tokenProofs.slice(0, -1) : tokenProofs)}
+                {buyerConfirming && (
                   <div className="space-y-3">
                     <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 space-y-3">
                       <p className="flex items-center gap-1.5 font-semibold text-green-800 dark:text-green-300">
@@ -1285,16 +1258,19 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                         <Row label="Token" value={`${trade.tokenAmount} ${trade.token.symbol}`} icon={<EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />} />
                         <Row label="Method" value={settlementLabel(trade.settlementType)} />
                         {(trade.buyerSettlementId || trade.settlementMethod) && (
-                          <Row label="Your address" value={trade.buyerSettlementId ?? trade.settlementMethod} mono breakAll />
+                          <Row label="Your address" value={trade.buyerSettlementId ?? trade.settlementMethod} mono breakAll copyable />
                         )}
                       </div>
                       {latestTokenProof && (
                         <div className="bg-surface rounded-lg border border-green-500/30 p-3 space-y-2">
-                          <p className="text-xs font-semibold text-text-muted">Transfer Proof from Seller</p>
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                            <p className="text-xs font-semibold text-text-muted">Transfer Proof from Seller</p>
+                            <p className="text-[11px] text-text-muted">{new Date(latestTokenProof.createdAt).toLocaleString()}</p>
+                          </div>
                           {latestTokenProof.txHash && (
                             <div className="space-y-1">
                               <p className="text-xs text-text-muted">{proofHashLabel(trade.settlementType)}</p>
-                              <p className="text-xs font-mono text-text-primary break-all">{latestTokenProof.txHash}</p>
+                              <CopyableText value={latestTokenProof.txHash} mono />
                               <TxVerificationBadge status={latestTokenProof.txVerificationStatus} />
                               {trade.token.explorerUrl && (
                                 <a href={buildExplorerUrl(trade.token.explorerUrl, latestTokenProof.txHash)} target="_blank" rel="noopener noreferrer"

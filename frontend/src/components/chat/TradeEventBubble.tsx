@@ -20,7 +20,7 @@ export function TradeEventBubble({ mine, senderName, time, children }: {
           <ShieldCheck size={12} className="flex-shrink-0" aria-hidden />
           {senderName}
         </p>
-        <p className="text-sm text-text-primary leading-relaxed break-words whitespace-pre-wrap">{children}</p>
+        <p className="text-sm text-text-primary leading-relaxed break-words whitespace-pre-wrap [unicode-bidi:plaintext]">{children}</p>
         <p className="text-[10px] text-text-muted/60 mt-0.5">{time}</p>
       </div>
     </div>

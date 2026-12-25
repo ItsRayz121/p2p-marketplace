@@ -317,7 +317,7 @@ export async function acceptListingBid(merchantUserId: string, bidId: string) {
     return newTrade
   })
 
-  await postCtmOpeningMessages(trade.id, trade.buyerId, listing.terms, usesTakerFirstFlow)
+  await postCtmOpeningMessages(trade.id, trade.buyerId, listing.terms, usesTakerFirstFlow, listing.merchantProfile.userId)
 
   void openEpisode({ market: 'ctm', tradeId: trade.id, tradeRef: trade.displayRef ?? trade.tradeRef, buyerId: trade.buyerId, sellerId: trade.sellerId, fiatAmount: trade.fiatAmount })
 
@@ -542,7 +542,7 @@ export async function confirmBidDetails(
     return newTrade
   })
 
-  await postCtmOpeningMessages(trade.id, trade.buyerId, listing.terms, usesTakerFirstFlow)
+  await postCtmOpeningMessages(trade.id, trade.buyerId, listing.terms, usesTakerFirstFlow, listing.merchantProfile.userId)
 
   void openEpisode({ market: 'ctm', tradeId: trade.id, tradeRef: trade.displayRef ?? trade.tradeRef, buyerId: trade.buyerId, sellerId: trade.sellerId, fiatAmount: trade.fiatAmount })
 

@@ -1,10 +1,11 @@
 'use client'
 import { useState } from 'react'
+import Link from 'next/link'
 import { gasApi } from '@/lib/api'
 import type { GasRecentPurchase } from '@/lib/api'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Badge } from '@/components/ui/Badge'
-import { Fuel, Search, X } from 'lucide-react'
+import { ClipboardList, Fuel, Gift, Search, X } from 'lucide-react'
 import { useGasCtx } from './GasContext'
 import { ChainLogo, ChainSkeleton, CAT_LABELS } from './GasPrimitives'
 import { CustomGasRequest } from './CustomGasRequest'
@@ -12,7 +13,9 @@ import { TickerBanner } from '@/components/shared/TickerBanner'
 import { gasTickerItem } from '@/components/shared/tickerItems'
 import { usePolling } from '@/hooks/usePolling'
 
-export function GasChainGrid() {
+const quickLink = 'flex-1 sm:flex-none inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors'
+
+export function GasChainGrid({ signedIn, referralEnabled }: { signedIn: boolean; referralEnabled: boolean }) {
   const {
     chains, chainsLoading, chainsError,
     setChainsError, setChainsLoading, setChains,
@@ -34,26 +37,42 @@ export function GasChainGrid() {
 
   return (
     <div>
-      <div className="text-center mb-6">
-        <div className="flex items-center justify-center gap-2">
-          <h2 className="text-xl font-semibold text-text-primary">Choose a blockchain</h2>
-          <button
-            type="button"
-            onClick={() => setSearchOpen((v) => !v)}
-            aria-label="Search blockchains"
-            aria-expanded={searchOpen}
-            className={`w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
-              searchOpen || q ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
-            }`}
-          >
-            <Search size={16} />
-          </button>
+      {/* Same page header as the USDT and CTM markets: title and search on the left,
+          actions beside it on desktop and in one row under it on phones. */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Choose a blockchain</h1>
+            <button
+              type="button"
+              onClick={() => setSearchOpen((v) => !v)}
+              aria-label="Search blockchains"
+              aria-expanded={searchOpen}
+              className={`w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
+                searchOpen || q ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
+              }`}
+            >
+              <Search size={16} />
+            </button>
+          </div>
+          <p className="text-text-muted text-sm">See the gas fee and order gas on that network</p>
         </div>
-        <p className="text-sm text-text-secondary mt-1">See the gas fee and order gas on that network</p>
+        {signedIn && (
+          <div className="flex gap-2">
+            <Link href="/gas/orders" className={`${quickLink} border-primary/30 text-primary hover:bg-primary/5`}>
+              <ClipboardList size={16} aria-hidden />My orders
+            </Link>
+            {referralEnabled && (
+              <Link href="/referral" className={`${quickLink} border-border text-text-secondary hover:bg-surface-alt`}>
+                <Gift size={16} aria-hidden />Refer and earn
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       {(searchOpen || q) && (
-        <div className="relative mb-4 max-w-md mx-auto">
+        <div className="relative mb-4">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
           <input
             autoFocus

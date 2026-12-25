@@ -34,6 +34,7 @@ import { promptPushOptIn } from '@/lib/pushPrompt'
 import { isTrustedImageUrl } from '@/lib/utils'
 import { explorerTxUrl, explorerName } from '@/lib/explorers'
 import { supportMailto } from '@/lib/contact'
+import { RatingTagPicker } from '@/components/trade/RatingTagPicker'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
@@ -145,9 +146,7 @@ function stepIndex(status: string): number {
   return 0
 }
 
-// ─── Rating Tags & Inline Rating Form ─────────────────────────────────────────
-
-const RATING_TAGS = ['Fast Payment', 'Good Communication', 'Smooth Trade', 'Trustworthy', 'Patient']
+// ─── Inline Rating Form ─────────────────────────────────────────
 
 const RATING_WORDS = ['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent']
 
@@ -162,10 +161,6 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
   const [showComment, setShowComment] = useState(false)
   const [tags, setTags] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
-
-  const toggleTag = (tag: string) => {
-    setTags((prev) => prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag])
-  }
 
   const handleSubmit = async () => {
     setSubmitting(true)
@@ -195,23 +190,7 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
         </div>
         <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {RATING_TAGS.map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            onClick={() => toggleTag(tag)}
-            aria-pressed={tags.includes(tag)}
-            className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${
-              tags.includes(tag)
-                ? 'bg-primary/10 text-primary border-primary/40 font-medium'
-                : 'border-border text-text-secondary hover:border-primary/40'
-            }`}
-          >
-            {tag}
-          </button>
-        ))}
-      </div>
+      <RatingTagPicker value={tags} onChange={setTags} />
       {showComment ? (
         <textarea
           value={comment}
