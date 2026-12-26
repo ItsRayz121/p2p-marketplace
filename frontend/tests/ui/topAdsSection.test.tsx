@@ -37,14 +37,13 @@ function renderAds(ads: unknown[]) {
   return view
 }
 
-// Each card draws a desktop and a phone layout (CSS shows one), so most texts appear twice.
 describe('USDT offers', () => {
   it('shows the marketplace card: price, limit, rating line and payment method names', () => {
     renderAds([ad()])
-    expect(screen.getAllByText('PKR 281.5')).toHaveLength(2)
-    expect(screen.getByText(/10 – 5,000 USDT/)).toBeInTheDocument()
-    expect(screen.getAllByText('98%')).toHaveLength(2)
-    expect(screen.getAllByText('120 trades')).toHaveLength(2)
+    expect(screen.getByText('281.5')).toBeInTheDocument()
+    expect(screen.getByText('10–5,000 USDT')).toBeInTheDocument()
+    expect(screen.getByText(/98%/)).toBeInTheDocument()
+    expect(screen.getByText('120 trades')).toBeInTheDocument()
     expect(screen.getAllByText('JazzCash').length).toBeGreaterThan(0)
   })
 
@@ -82,9 +81,9 @@ describe('community token offers', () => {
 
   it('shows the CTM card, with the USDT price and both kinds of payment', () => {
     renderCtm(listing())
-    expect(screen.getAllByText(/≈ 0\.10 USDT/).length).toBeGreaterThan(0)
+    expect(screen.getByText('0.10')).toBeInTheDocument()
     expect(screen.getAllByText('Easypaisa').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Binance UID').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Binance').length).toBeGreaterThan(0)
     for (const cta of screen.getAllByRole('link', { name: /Buy FOO/ })) expect(cta).toHaveAttribute('href', '/ctm/listings/l1')
   })
 

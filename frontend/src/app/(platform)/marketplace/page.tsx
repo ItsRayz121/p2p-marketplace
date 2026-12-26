@@ -14,7 +14,9 @@ import { swrGet, swrSet } from '@/lib/swrCache'
 import { DEFAULT_MARKET_FILTERS, marketAdsCacheKey } from '@/lib/prefetch'
 import { checkAlerts, requestAndNotify } from '@/lib/priceAlerts'
 import { TickerBanner } from '@/components/shared/TickerBanner'
-import { AdRow } from '@/components/marketplace/AdRow'
+import { AdList } from '@/components/listings/AdList'
+import { AdLayoutSwitch } from '@/components/listings/AdLayoutSwitch'
+import { UsdtAdCard } from '@/components/marketplace/UsdtAdCard'
 import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
 import { listLive, changedAdIds, mergePolledPage } from '@/lib/listLive'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
@@ -366,7 +368,7 @@ export default function MarketplacePage() {
       />
 
       {/* Filters — 2-col grid on phones (no ragged wrap), flex row on sm+ */}
-      <div className="grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+      <div className="relative grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         {/* Side toggle */}
         <div className="col-span-2 flex bg-surface border border-border rounded-lg overflow-hidden sm:flex-shrink-0">
           {(['buy', 'sell'] as const).map((s) => (
@@ -428,10 +430,11 @@ export default function MarketplacePage() {
 
         <button
           onClick={() => { setFilters({ side: 'buy', network: '', paymentMethod: '', minAmount: '', maxAmount: '', seller: '' }); setSellerInput(''); setSearchOpen(false) }}
-          className="col-span-2 sm:w-auto border border-border rounded-lg px-3 py-2 min-h-11 sm:min-h-0 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
+          className="sm:w-auto border border-border rounded-lg px-3 py-2 min-h-11 sm:min-h-0 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
         >
           Clear
         </button>
+        <AdLayoutSwitch />
       </div>
 
       {/* Freshness / offline / failed-refresh banner (silent when everything is healthy) */}
@@ -460,9 +463,9 @@ export default function MarketplacePage() {
           )}
         </div>
       ) : (
-        <div className="space-y-3">
-          {ads.map((ad) => <AdRow key={ad.id} ad={ad} flash={flashIds.has(ad.id)} />)}
-        </div>
+        <AdList legacyClassName="space-y-3">
+          {ads.map((ad) => <UsdtAdCard key={ad.id} ad={ad} flash={flashIds.has(ad.id)} />)}
+        </AdList>
       )}
 
       {/* Load more */}

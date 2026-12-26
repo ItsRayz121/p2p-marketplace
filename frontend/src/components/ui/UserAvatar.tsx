@@ -49,7 +49,7 @@ function colorFor(name: string): string {
 interface Props {
   name: string
   avatarUrl?: string | null
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  size?: 'xs' | 'mini' | 'sm' | 'md' | 'lg' | 'xl'
   className?: string
   /** Trader tier (Bronze→Elite). Bronze is plain; higher tiers get progressively richer rings. */
   tier?: TraderBadge | null
@@ -64,6 +64,7 @@ interface Props {
 
 const SIZE = {
   xs:  'w-5 h-5 text-[9px]',
+  mini: 'w-6 h-6 text-[10px]',
   sm:  'w-7 h-7 text-[11px]',
   md:  'w-9 h-9 text-sm',
   lg:  'w-12 h-12 text-base',
@@ -73,10 +74,12 @@ const SIZE = {
 // Rendered px per size (matches SIZE above). Cloudinary serves the original
 // upload (often ~1000px, 250KB+) unless asked otherwise, which on the homepage
 // was a 28px avatar costing a quarter-megabyte on mobile.
-const SIZE_PX = { xs: 20, sm: 28, md: 36, lg: 48, xl: 64 }
+const SIZE_PX = { xs: 20, mini: 24, sm: 28, md: 36, lg: 48, xl: 64 }
 
 // Corner badge sizing per avatar size; xs is too small to carry one legibly.
 const CORNER = {
+  // Up here because the ad card shows its online dot in the lower corner.
+  mini: 'h-3 w-3 text-[7px] -right-1 -top-1',
   sm: 'h-3.5 w-3.5 text-[8px] -right-1 -bottom-1',
   md: 'h-4 w-4 text-[9px] -right-1 -bottom-1',
   lg: 'h-5 w-5 text-[11px] -right-1.5 -bottom-1.5',
@@ -127,8 +130,8 @@ export function UserAvatar({ name, avatarUrl, size = 'sm', className, tier, equi
 
   // Equipped frame: decorative outer ring around everything (rank ring stays inside it).
   const framed = frameStyle ? (
-    <span className={cn('inline-flex rounded-full p-[3px]', frameStyle.bg, showGlow && frameStyle.glow)}>
-      <span className="inline-flex rounded-full bg-surface p-[1.5px]">{core}</span>
+    <span className={cn('inline-flex rounded-full', size === 'mini' ? 'p-0.5' : 'p-[3px]', frameStyle.bg, showGlow && frameStyle.glow)}>
+      <span className={cn('inline-flex rounded-full bg-surface', size === 'mini' ? 'p-px' : 'p-[1.5px]')}>{core}</span>
     </span>
   ) : core
 

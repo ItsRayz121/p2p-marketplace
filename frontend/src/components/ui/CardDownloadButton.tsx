@@ -19,6 +19,8 @@ interface CardDownloadButtonProps {
    * card's current data even if it updates while the menu is open. */
   buildFilename: () => string
   className?: string
+  /** Icon only, without the grey circle. */
+  plain?: boolean
 }
 
 /**
@@ -27,7 +29,7 @@ interface CardDownloadButtonProps {
  * Self-contained: owns its own open/busy state and is excluded from the
  * generated image via `data-export-exclude`.
  */
-export function CardDownloadButton({ cardRef, buildFilename, className }: CardDownloadButtonProps) {
+export function CardDownloadButton({ cardRef, buildFilename, className, plain }: CardDownloadButtonProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   // When set, the generated PNG is shown full-screen so the viewer can
@@ -117,7 +119,9 @@ export function CardDownloadButton({ cardRef, buildFilename, className }: CardDo
         aria-label="Download offer as image"
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        className="flex items-center justify-center w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600/60 active:scale-95 transition disabled:opacity-60 disabled:cursor-not-allowed"
+        className={plain
+          ? 'relative flex h-10 w-8 items-center after:absolute after:-inset-0.5 after:content-[""] justify-center rounded-lg text-text-muted transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60'
+          : 'flex items-center justify-center w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-full bg-slate-100 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600/60 active:scale-95 transition disabled:opacity-60 disabled:cursor-not-allowed'}
       >
         {busy ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} strokeWidth={2} />}
       </button>

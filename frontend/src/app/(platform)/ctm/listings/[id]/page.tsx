@@ -10,6 +10,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { MethodSelect } from '@/components/ui/MethodSelect'
 import { ShareListingButton } from '@/components/ui/ShareListingButton'
 import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
+import { fmtFullRate, listingAge } from '@/lib/adFormat'
 import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuth } from '@/hooks/useAuth'
@@ -83,6 +84,7 @@ interface ListingActivity {
 
 interface Listing {
   id: string
+  createdAt?: string
   side: string
   pricePerUnit: string
   availableAmount: string
@@ -491,7 +493,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   ? listing.side === 'sell' ? 'Sell' : 'Buy'
                   : listing.side === 'sell' ? 'Buy' : 'Sell'} {listing.token.name}
               </h1>
-              <p className="text-text-muted text-sm truncate">{listing.token.symbol} · {listing.token.settlementType}</p>
+              <p className="text-text-muted text-sm truncate">{listing.token.symbol} · {listing.token.settlementType}{listing.createdAt && ` · Listed ${listingAge(listing.createdAt)}`}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -515,7 +517,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                 below it (no "·"/"≈" clutter squeezing the row). */}
             <p className="font-bold text-text-primary">PKR {Number(listing.pricePerUnit).toLocaleString()}</p>
             {usdtPerToken !== null && (
-              <p className="text-primary text-sm font-semibold mt-0.5">{usdtPerToken.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} USDT</p>
+              <p className="text-primary text-sm font-semibold mt-0.5">≈ {fmtFullRate(usdtPerToken)} USDT</p>
             )}
           </div>
           <div>

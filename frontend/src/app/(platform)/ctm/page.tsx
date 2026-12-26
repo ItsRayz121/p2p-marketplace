@@ -5,7 +5,10 @@ import { ctmApi, marketplaceApi } from '@/lib/api'
 import type { RecentTrade, MarketRateToken } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
 import { ALL_PAYMENT_METHODS } from '@/lib/pkPaymentMethods'
-import { CtmListingRow, type CtmListing as Listing } from '@/components/ctm/CtmListingRow'
+import { CtmAdCard } from '@/components/ctm/CtmAdCard'
+import type { CtmListing as Listing } from '@/components/ctm/CtmListingRow'
+import { AdList } from '@/components/listings/AdList'
+import { AdLayoutSwitch } from '@/components/listings/AdLayoutSwitch'
 import { MerchantProfileModal } from '@/components/ctm/MerchantProfileModal'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
@@ -262,7 +265,7 @@ export default function CtmHomePage() {
 
       {/* Filters — mobile: compact 2-col grid that uses the full width with no
           dead gaps; desktop (sm+): single inline wrap row. */}
-      <div className="grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+      <div className="relative grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
         {/* Buy / Sell toggle (full width on mobile) */}
         <div className="col-span-2 flex bg-surface border border-border rounded-lg overflow-hidden w-full sm:w-auto sm:flex-shrink-0">
           {([
@@ -324,10 +327,11 @@ export default function CtmHomePage() {
 
         <button
           onClick={clearFilters}
-          className="col-span-2 w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
+          className="w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
         >
           Clear
         </button>
+        <AdLayoutSwitch />
       </div>
 
       {/* Market insight for the selected token — mirrors the create-listing
@@ -367,11 +371,11 @@ export default function CtmHomePage() {
           </Link>
         </div>
       ) : (
-        <div className="space-y-2">
+        <AdList legacyClassName="space-y-2">
           {listings.map((l) => (
-            <CtmListingRow key={l.id} listing={l} marketRate={rateMap[l.token.symbol]} usdtPkr={usdtPkr} onViewMerchant={setProfileUserId} />
+            <CtmAdCard key={l.id} listing={l} marketRate={rateMap[l.token.symbol]} usdtPkr={usdtPkr} onViewMerchant={setProfileUserId} />
           ))}
-        </div>
+        </AdList>
       )}
 
       {/* Load more */}
@@ -387,7 +391,7 @@ export default function CtmHomePage() {
       )}
 
       {profileUserId && (
-        <MerchantProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} />
+        <MerchantProfileModal userId={profileUserId} joinedAt={listings.find((l) => l.merchantProfile.user.id === profileUserId)?.merchantProfile.user.createdAt} onClose={() => setProfileUserId(null)} />
       )}
 
     </div>

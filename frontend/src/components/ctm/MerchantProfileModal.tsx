@@ -53,7 +53,7 @@ function StarRow({ rating }: { rating: number }) {
   )
 }
 
-export function MerchantProfileModal({ userId, onClose }: { userId: string; onClose: () => void }) {
+export function MerchantProfileModal({ userId, joinedAt, onClose }: { userId: string; joinedAt?: string | null; onClose: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -156,6 +156,7 @@ export function MerchantProfileModal({ userId, onClose }: { userId: string; onCl
                     <StarRow rating={avgRating} />
                     <span className="text-xs text-text-muted">{avgRating > 0 ? avgRating.toFixed(1) : 'No ratings yet'}</span>
                   </div>
+                  {joinedAt && <p className="mt-0.5 text-xs text-text-muted">Trading since {new Date(joinedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })}</p>}
                 </div>
               </div>
 

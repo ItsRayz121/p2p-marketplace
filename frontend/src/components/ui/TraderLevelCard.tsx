@@ -109,9 +109,10 @@ function computeProgress(
 interface CompactProps {
   badge:       TraderBadge
   badgeLabel?: string
+  className?:  string
 }
 
-export function BadgeChip({ badge, badgeLabel }: CompactProps) {
+export function BadgeChip({ badge, badgeLabel, className }: CompactProps) {
   const cfg = getBadgeConfig(badge)
   const { Icon } = cfg
   return (
@@ -120,6 +121,7 @@ export function BadgeChip({ badge, badgeLabel }: CompactProps) {
         'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold',
         cfg.bgColor,
         cfg.color,
+        className,
       )}
     >
       <Icon size={11} className={cn('flex-shrink-0', cfg.iconColor)} aria-hidden />

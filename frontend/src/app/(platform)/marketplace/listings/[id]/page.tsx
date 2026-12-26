@@ -3,6 +3,7 @@ import { useState, use, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { adsApi, apiRequest, ApiError, tradesApi, walletApi } from '@/lib/api'
+import { listingAge } from '@/lib/adFormat'
 import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { traderDisplayName } from '@/lib/traderName'
@@ -70,6 +71,7 @@ interface AdDetail {
   tradeWindow: number
   terms: string
   status: string
+  createdAt?: string
   availability?: { online: boolean; opensAt: string | null }
   underReview?: boolean
   user: { id: string; username: string; fullName?: string | null; avatarUrl?: string | null; tradeStats?: (AvatarStats & { totalTrades: number; completedTrades: number; completionRate: string }) | null }
@@ -421,7 +423,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                   ? (isSellAd ? 'Sell' : 'Buy')
                   : (isSellAd ? 'Buy' : 'Sell')} {ad.coin}
               </h1>
-              <p className="text-text-muted text-sm">{offeredNetworks.map((n) => networkAssetLabel(n, ad.coin)).join(' · ')}</p>
+              <p className="text-text-muted text-sm">{offeredNetworks.map((n) => networkAssetLabel(n, ad.coin)).join(' · ')}{ad.createdAt && ` · Listed ${listingAge(ad.createdAt)}`}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">

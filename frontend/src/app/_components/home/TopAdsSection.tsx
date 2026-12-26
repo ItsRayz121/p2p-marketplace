@@ -4,8 +4,9 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { marketplaceApi, ctmApi, gasApi } from '@/lib/api'
 import type { GasChain, MarketplaceAd, MarketRatesSummary } from '@/lib/api'
-import { AdRow } from '@/components/marketplace/AdRow'
-import { CtmListingRow, type CtmListing } from '@/components/ctm/CtmListingRow'
+import { UsdtAdCard } from '@/components/marketplace/UsdtAdCard'
+import { CtmAdCard } from '@/components/ctm/CtmAdCard'
+import type { CtmListing } from '@/components/ctm/CtmListingRow'
 import { GasChainTileBody, GAS_TILE, GAS_TILE_GRID, GAS_TILE_IDLE, GAS_TILE_OFF, isGasChainOff } from '@/app/gas/_components/GasChainTile'
 
 // Only needed after a tap on a trader's name.
@@ -153,7 +154,7 @@ export function TopAdsSection({ topAds, topCtm, topGas, topRates }: TopAdsSectio
           ) : (
           <div className="space-y-3" key={`ctm-${drawn}`}>
             {ctmListings.slice(0, 3).map((l) => (
-              <CtmListingRow
+              <CtmAdCard
                 key={l.id}
                 listing={l}
                 marketRate={rates?.communityTokens.find((t) => t.symbol === l.token.symbol)}
@@ -173,7 +174,7 @@ export function TopAdsSection({ topAds, topCtm, topGas, topRates }: TopAdsSectio
           )
         ) : ads ? (
           <div className="space-y-3" key={`usdt-${drawn}`}>
-            {usdtAds.slice(0, 3).map((ad) => <AdRow key={ad.id} ad={ad} />)}
+            {usdtAds.slice(0, 3).map((ad) => <UsdtAdCard key={ad.id} ad={ad} />)}
             {usdtAds.length === 0 && (
               <div className="col-span-full flex flex-col items-center justify-center py-12 text-center gap-4">
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
@@ -207,7 +208,7 @@ export function TopAdsSection({ topAds, topCtm, topGas, topRates }: TopAdsSectio
           </Link>
         </div>
       </div>
-      {profileUserId && <MerchantProfileModal userId={profileUserId} onClose={() => setProfileUserId(null)} />}
+      {profileUserId && <MerchantProfileModal userId={profileUserId} joinedAt={ctmListings.find((l) => l.merchantProfile.user.id === profileUserId)?.merchantProfile.user.createdAt} onClose={() => setProfileUserId(null)} />}
     </section>
   )
 }
