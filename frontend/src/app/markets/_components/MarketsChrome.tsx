@@ -1,6 +1,7 @@
 'use client'
 import Navbar from '@/components/layout/Navbar'
 import BottomNav from '@/components/layout/BottomNav'
+import PageSlot from '@/components/layout/PageSlot'
 
 // Wraps /markets with the same unified Navbar/Footer/BottomNav used across the
 // rest of the platform (mirrors GasChrome). Markets sits outside the
@@ -12,7 +13,7 @@ export default function MarketsChrome({ children }: { children: React.ReactNode 
     <div className="flex flex-col min-h-screen">
       <Navbar />
       <main className="flex-1 overflow-x-clip pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
-        {children}
+        <PageSlot>{children}</PageSlot>
         <p className="mx-auto max-w-6xl px-4 py-6 text-center text-xs text-text-muted">
           Global reference prices and 24h/7d changes powered by{' '}
           <a href="https://www.coingecko.com/?utm_source=rupchain&utm_medium=referral" target="_blank" rel="noopener noreferrer" className="underline hover:text-text-primary">
