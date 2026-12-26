@@ -8,6 +8,7 @@ import SupportChatWidget from '@/components/support/SupportChatWidget'
 import TelegramPolish from '@/components/providers/TelegramPolish'
 import ReferralCapture from '@/components/providers/ReferralCapture'
 import { DeferredAnalytics } from '@/components/providers/DeferredAnalytics'
+import { STORAGE_GUARD_SCRIPT } from '@/lib/storageGuard'
 import { THEME_SCRIPT } from '@/lib/theme'
 import { SITE_DESCRIPTION, SITE_DESCRIPTION_SHORT } from '@/lib/claims'
 import { TELEGRAM_DETECT_SCRIPT } from '@/lib/telegram'
@@ -133,7 +134,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <link rel="dns-prefetch" href={API_ORIGIN} />
           </>
         )}
-        {/* Anti-FOUC theme script — must be the very first child of <body>
+        {/* Before every other script: they all read browser storage. */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_GUARD_SCRIPT }} />
+        {/* Anti-FOUC theme script — must come right after the storage guard
             so it runs synchronously before any paint or React hydration.
             Not wrapped in <head> because Next.js App Router owns <head>
             via the metadata export; using a manual <head> causes a build error. */}
