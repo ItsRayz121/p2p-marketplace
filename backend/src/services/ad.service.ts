@@ -189,6 +189,8 @@ export async function createAd(userId: string, data: CreateAdInput) {
     }
   }
 
+  await assertOwnPaymentMethods(userId, data.paymentMethods)
+
   const ad = await db.ad.create({
     data: {
       userId,
@@ -255,6 +257,14 @@ export async function getUserAds(userId: string, params: GetUserAdsParams) {
   return { items, total, page, limit, totalPages: Math.ceil(total / limit) }
 }
 
+/** An ad may only point at its maker's own accounts: the ids are public, and the maker sees them with the full number. */
+async function assertOwnPaymentMethods(userId: string, ids: string[]) {
+  const wanted = [...new Set(ids)]
+  if (wanted.length === 0) return
+  const owned = await db.paymentMethod.count({ where: { id: { in: wanted }, userId } })
+  if (owned !== wanted.length) throw new AppError('VALIDATION_ERROR', 'One or more payment methods not found or not yours', 400)
+}
+
 export async function updateAd(userId: string, adId: string, data: UpdateAdInput) {
   const ad = await db.ad.findUnique({ where: { id: adId } })
   if (!ad) throw new AppError('NOT_FOUND', 'Ad not found', 404)
@@ -287,6 +297,8 @@ export async function updateAd(userId: string, adId: string, data: UpdateAdInput
       throw new AppError('PRICE_OUT_OF_RANGE', marginRejectionMessage({ unitLabel: 'USDT', marginPct, min: check.min, max: check.max }), 400)
     }
   }
+
+  if (data.paymentMethods != null) await assertOwnPaymentMethods(userId, data.paymentMethods)
 
   const updated = await db.ad.update({ where: { id: adId }, data: updateData })
 

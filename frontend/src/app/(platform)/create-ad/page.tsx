@@ -149,7 +149,7 @@ function CreateListingPageContent() {
   useEffect(() => {
     const init = async () => {
       const [methodsRes, termsRes, addrRes] = await Promise.all([
-        apiRequest<SavedPaymentMethod[]>('/wallet/payment-methods').catch(() => [] as SavedPaymentMethod[]),
+        apiRequest<SavedPaymentMethod[]>('/wallet/payment-methods').catch(() => null),
         savedTermsApi.getAll().catch(() => [] as SavedTerms[]),
         walletApi.getSavedAddresses().catch(() => [] as SavedDeliveryAddress[]),
         editId
@@ -189,6 +189,11 @@ function CreateListingPageContent() {
           : Promise.resolve(),
       ])
       setSavedMethods(Array.isArray(methodsRes) ? methodsRes : [])
+      // An account removed since the ad was posted has no row to untick, so it is dropped here.
+      if (editId && Array.isArray(methodsRes)) {
+        const owned = new Set(methodsRes.map((m) => m.id))
+        setForm((f) => ({ ...f, paymentMethods: f.paymentMethods.filter((id) => owned.has(id)) }))
+      }
       setSavedTerms(Array.isArray(termsRes) ? termsRes : [])
       setSavedAddresses(Array.isArray(addrRes) ? addrRes : [])
       setLoadingInit(false)
@@ -361,7 +366,7 @@ function CreateListingPageContent() {
         {editId ? 'Edit Listing' : 'Create Listing'}
         {editId && (
           <Hint title="What can be changed">
-            <p>The side, delivery methods and receiving addresses stay as posted. Everything else can be changed.</p>
+            <p>The side, price type, delivery methods and receiving addresses stay as posted. Everything else can be changed.</p>
             <p>A new price only applies to new trades.</p>
           </Hint>
         )}
@@ -394,7 +399,7 @@ function CreateListingPageContent() {
             {([
               { value: 'fixed', label: 'Fixed Price' },
               { value: 'float', label: 'Float (Market %)' },
-            ] as const).map((pt) => (
+            ] as const).filter((pt) => !editId || pt.value === form.priceType).map((pt) => (
               <button type="button" key={pt.value} onClick={() => set('priceType', pt.value)}
                 className={`flex-1 py-2.5 rounded-xl border font-semibold text-sm transition-colors ${form.priceType === pt.value ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:bg-surface-alt'}`}>
                 {pt.label}

@@ -12,6 +12,16 @@ const DAY = 86_400_000
  * Telegram. The reminders already sent are the record of how many there were, so a restart cannot repeat one.
  */
 export async function runPhotoReminders(now = new Date()): Promise<number> {
+  // The reminder promises points, so it stops when an admin ends or removes the task.
+  const task = await db.platformTask.findFirst({
+    where: {
+      verifyMode: 'profile_photo', isActive: true, isDraft: false, archivedAt: null,
+      AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
+    },
+    select: { id: true },
+  })
+  if (!task) return 0
+
   const seenSince = new Date(now.getTime() - 2 * DAY)
   const joinedBefore = new Date(now.getTime() - DAY)
   const users = await db.user.findMany({

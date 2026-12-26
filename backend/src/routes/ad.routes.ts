@@ -33,12 +33,13 @@ type ResolvedPaymentMethod = { id: string; type: string; label: string; ref?: st
  * the UI must show "JazzCash"/"HBL" etc. (with icons), never the raw cuid.
  */
 async function resolvePaymentMethodsFor(
-  adsList: { paymentMethods: string[] }[],
+  adsList: { userId: string; paymentMethods: string[] }[],
 ): Promise<Map<string, ResolvedPaymentMethod>> {
   const allIds = [...new Set(adsList.flatMap((a) => a.paymentMethods ?? []))]
   if (allIds.length === 0) return new Map()
   const recs = await db.paymentMethod.findMany({
-    where: { id: { in: allIds } },
+    // The maker's own accounts only: the maker is shown the full number.
+    where: { id: { in: allIds }, userId: { in: [...new Set(adsList.map((a) => a.userId))] } },
     select: { id: true, type: true, bankName: true, hidden: true, isActive: true, mobileNumber: true, ibanNumber: true, accountNumber: true },
   })
   const map = new Map<string, ResolvedPaymentMethod>()

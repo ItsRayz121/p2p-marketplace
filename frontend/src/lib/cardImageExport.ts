@@ -22,12 +22,12 @@ function sanitizeFilenameSegment(input: string): string {
     .slice(0, 60)
 }
 
-/** Builds a sanitized filename like `rozipay-p2p-very-fazal-elahi-2026-08-12.png`. */
+/** Builds a sanitized filename like `rupchain-very-seller-name-2026-08-12.png`. */
 export function buildOfferFilename(symbol: string, sellerName: string): string {
   const date = new Date().toISOString().slice(0, 10)
   const segments = [symbol, sellerName].map(sanitizeFilenameSegment).filter(Boolean)
   const suffix = segments.length ? `${segments.join('-')}-` : ''
-  return `rozipay-p2p-${suffix}${date}.png`
+  return `rupchain-${suffix}${date}.png`
 }
 
 async function waitForFonts(): Promise<void> {
