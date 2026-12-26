@@ -12,7 +12,7 @@ import { Portrait } from '@/app/(auth)/_components/DemoArt'
 const NAMES = ['Paid', 'Confirmed', 'On chain', 'Completed']
 const LINES = [
   <>Waiting for your payment · <b>Rs 29,200</b></>,
-  <><img src="/logos/payment/jazzcash.svg" alt="" /> <span><b>You paid Rs 29,200</b> by JazzCash · proof shared</span></>,
+  <><img src="/logos/payment/jazzcash.png" alt="" /> <span><b>You paid Rs 29,200</b> by JazzCash · proof shared</span></>,
   <><span><b>Bilal.trades</b> sent 100 USDT</span> <img src="/logos/chain/bsc.svg" alt="" className="round" /> <span>BEP20</span></>,
   <><span><b>Completed</b> · 100 USDT in your wallet</span></>,
 ]

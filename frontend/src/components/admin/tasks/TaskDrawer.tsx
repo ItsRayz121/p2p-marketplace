@@ -151,6 +151,7 @@ export function TaskDrawer({ task, open, onClose, onSaved }: { task: AdminPlatfo
                   <option value="telegram_auto">Telegram auto-check (bot)</option>
                   <option value="x_follow">X follow auto-check (twitterapi.io)</option>
                   <option value="self_claim" disabled={f.rewardType === 'usdt'}>Self-claim (points only, not verified)</option>
+                  <option value="profile_photo" disabled={f.rewardType === 'usdt'}>Profile photo auto-check (points only)</option>
                 </select></div>
               {f.verifyMode === 'telegram_auto' && (
                 <div><label className={labelCls} htmlFor="t-tg">Telegram channel username</label><input id="t-tg" disabled={editing} className={inputCls} value={f.telegramChat} onChange={(e) => set('telegramChat', e.target.value)} placeholder="@RupChainOfficial" />
@@ -174,7 +175,7 @@ export function TaskDrawer({ task, open, onClose, onSaved }: { task: AdminPlatfo
               <h3 className="text-sm font-semibold text-text-primary">Reward</h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className={labelCls} htmlFor="t-rt">Reward type</label>
-                  <select id="t-rt" className={inputCls} disabled={editing} value={f.rewardType} onChange={(e) => { const v = e.target.value as RewardType; set('rewardType', v); if (v === 'usdt' && f.verifyMode === 'self_claim') set('verifyMode', 'manual_proof') }}>
+                  <select id="t-rt" className={inputCls} disabled={editing} value={f.rewardType} onChange={(e) => { const v = e.target.value as RewardType; set('rewardType', v); if (v === 'usdt' && (f.verifyMode === 'self_claim' || f.verifyMode === 'profile_photo')) set('verifyMode', 'manual_proof') }}>
                     <option value="points">RupChain Points</option><option value="usdt">USDT</option>
                   </select></div>
                 {f.rewardType === 'points'

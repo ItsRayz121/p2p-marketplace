@@ -571,6 +571,12 @@ function ShopTab({ onChange }: { onChange: () => void }) {
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const avatarUrl = useAuthStore((st) => st.user?.avatarUrl ?? null)
 
+  /** The top bar and Messages draw the signed-in user from this store, so it must change with the shop. */
+  function applyLook(change: { equippedBadge?: string | null; equippedCosmetics?: Record<string, string> }) {
+    const { user, setUser } = useAuthStore.getState()
+    if (user?.tradeStats) setUser({ ...user, tradeStats: { ...user.tradeStats, ...change } })
+  }
+
   const load = useCallback(async () => {
     try { setShop(await pointsShopApi.get()) } catch { setShop(null) }
   }, [])
@@ -580,6 +586,7 @@ function ShopTab({ onChange }: { onChange: () => void }) {
     setBusyKey(`equip:${key ?? 'none'}`)
     try {
       await pointsShopApi.equip(key)
+      applyLook({ equippedBadge: key })
       toast.success(key ? 'Badge equipped. It now shows next to your avatar.' : 'Badge hidden')
       await load()
     } catch (e) {
@@ -590,7 +597,7 @@ function ShopTab({ onChange }: { onChange: () => void }) {
   async function equipCosmetic(slot: 'frame' | 'theme' | 'bubble', key: string | null) {
     setBusyKey(`equip:${slot}:${key ?? 'none'}`)
     try {
-      await pointsShopApi.equipCosmetic(slot, key)
+      applyLook(await pointsShopApi.equipCosmetic(slot, key))
       toast.success(key ? 'Equipped. Others will see it on your profile.' : 'Removed')
       await load()
     } catch (e) {

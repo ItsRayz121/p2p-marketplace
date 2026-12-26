@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ctmApi, favoritesApi } from '@/lib/api'
+import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { traderDisplayName } from '@/lib/traderName'
 import { toast } from '@/lib/toast'
@@ -29,6 +30,7 @@ interface Profile {
     username: string
     fullName: string | null
     avatarUrl: string | null
+    tradeStats?: AvatarStats | null
     merchant: { businessName: string | null; status: string } | null
   }
   reviews: Review[]
@@ -139,6 +141,7 @@ export function MerchantProfileModal({ userId, onClose }: { userId: string; onCl
                   })}
                   avatarUrl={profile.user.avatarUrl}
                   size="lg"
+                  {...avatarLook(profile.user.tradeStats)}
                 />
                 <div>
                   <div className="flex items-center gap-2">

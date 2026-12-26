@@ -157,17 +157,29 @@ export function normalizeBank(slug: string): string {
 }
 
 // ── Self-hosted local fallbacks ────────────────────────────────────────────────
-// Bundled SVGs served from our own /public — they physically cannot 404, rate
+// Bundled images served from our own /public — they physically cannot 404, rate
 // limit, or be geo-blocked the way the external favicon/CDN services can. This is
 // the guaranteed tier that prevents the grey "initials" fallback from ever showing
 // for the core entities, which is why payment-method logos kept disappearing.
 // Admin-uploaded (DB) logos still take priority for pixel-perfect official art.
 
 export const PAYMENT_METHOD_LOGO_LOCAL: Record<string, string> = {
-  jazzcash:  '/logos/payment/jazzcash.svg',
-  easypaisa: '/logos/payment/easypaisa.svg',
-  sadapay:   '/logos/payment/sadapay.svg',
-  nayapay:   '/logos/payment/nayapay.svg',
+  jazzcash:  '/logos/payment/jazzcash.png',
+  easypaisa: '/logos/payment/easypaisa.png',
+  sadapay:   '/logos/payment/sadapay.png',
+  nayapay:   '/logos/payment/nayapay.png',
+}
+
+// The JazzCash and Easypaisa marks without the wording under them, which is unreadable at chip size.
+// Shown ahead of the uploaded full logos (see EntityLogo).
+export const SYMBOL_FIRST = new Set(['jazzcash', 'easypaisa'])
+
+export const EXCHANGE_LOGO_LOCAL: Record<string, string> = {
+  binance: '/logos/exchange/binance.png',
+  okx:     '/logos/exchange/okx.png',
+  bitget:  '/logos/exchange/bitget.png',
+  gate:    '/logos/exchange/gate.png',
+  mexc:    '/logos/exchange/mexc.png',
 }
 
 export const TOKEN_LOGO_LOCAL: Record<string, string> = {
@@ -403,6 +415,7 @@ export function resolveLogoLocal(type: EntityType, slug: string): string | null 
       const key = normalizePaymentMethod(slug)
       return PAYMENT_METHOD_LOGO_LOCAL[key] ?? PAYMENT_METHOD_LOGO_LOCAL[slug.toLowerCase()] ?? null
     }
+    case 'exchange': return EXCHANGE_LOGO_LOCAL[normalizeExchange(slug)] ?? null
     // Banks have no per-bank local art; the generic glyph is applied by the
     // caller as a LAST resort (after the external official-logo tier) so each
     // bank still shows its real favicon when reachable.

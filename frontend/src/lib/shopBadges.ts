@@ -41,6 +41,16 @@ export const BUBBLE_STYLES: Record<string, string> = {
   bubble_sunset: 'bg-gradient-to-br from-orange-500 to-pink-500 text-white',
 }
 
+/** The part of a user's stats an avatar draws. */
+export interface AvatarStats { badge?: string | null; equippedBadge?: string | null; equippedCosmetics?: EquippedCosmetics }
+
+/** The bought badge and frame of a user, as UserAvatar props: `<UserAvatar … {...avatarLook(user)} />`. */
+export function avatarLook(
+  s: AvatarStats | null | undefined,
+): { equipped: string | null; frame: string | undefined } {
+  return { equipped: s?.equippedBadge ?? null, frame: cosmeticOf(s?.equippedCosmetics, 'frame') }
+}
+
 export function cosmeticOf(c: EquippedCosmetics, slot: CosmeticSlot): string | undefined {
   const v = c && typeof c === 'object' ? (c as Record<string, unknown>)[slot] : undefined
   return typeof v === 'string' && v ? v : undefined

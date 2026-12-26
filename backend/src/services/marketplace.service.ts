@@ -310,13 +310,21 @@ function offerScore(ad: AdWithSeller): number {
   return (s.completedTrades * 2) + (completion * 100) + (rating * 10)
 }
 
+/** Payment-method ID → its type ("jazzcash", "bank_transfer"), for every ad given. Ads store only the IDs. */
+async function paymentMethodTypes(ads: { paymentMethods: string[] }[]): Promise<Map<string, string>> {
+  const ids = [...new Set(ads.flatMap((ad) => ad.paymentMethods))]
+  if (ids.length === 0) return new Map()
+  const rows = await db.paymentMethod.findMany({ where: { id: { in: ids } }, select: { id: true, type: true } })
+  return new Map(rows.map((r) => [r.id, r.type]))
+}
+
 export async function getTopAds(): Promise<{
   buys: AdWithSeller[]
   sells: AdWithSeller[]
   usdt: AdWithSeller[]
   mode: OffersMode
 }> {
-  const cacheKey = 'top-ads:v2'
+  const cacheKey = 'top-ads:v3'
   const cached = await redis.get(cacheKey)
   if (cached) {
     try {
@@ -404,6 +412,8 @@ export async function getTopAds(): Promise<{
     }),
   ])
 
+  const pmTypeMap = await paymentMethodTypes([...buyAds, ...sellAds, ...poolAds, ...boostedAds])
+
   function mapAd(ad: typeof buyAds[0]): AdWithSeller {
     const stats = ad.user.tradeStats
     const merchant = ad.user.merchant
@@ -418,7 +428,7 @@ export async function getTopAds(): Promise<{
       availableAmount: ad.availableAmount.toString(),
       minOrder: ad.minOrder.toString(),
       maxOrder: ad.maxOrder.toString(),
-      paymentMethods: ad.paymentMethods,
+      paymentMethods: [...new Set(ad.paymentMethods.map((id) => pmTypeMap.get(id) ?? id))],
       tradeWindow: ad.tradeWindow,
       terms: ad.terms,
       status: ad.status,
@@ -684,16 +694,7 @@ export async function getAds(params: GetAdsParams): Promise<AdsResult> {
     rawItems.push(...rows)
   }
 
-  // Resolve payment method IDs to their type strings for display
-  const allPmIds = [...new Set(rawItems.flatMap((ad) => ad.paymentMethods))]
-  const pmTypeMap = new Map<string, string>()
-  if (allPmIds.length > 0) {
-    const pms = await db.paymentMethod.findMany({
-      where: { id: { in: allPmIds } },
-      select: { id: true, type: true },
-    })
-    for (const pm of pms) pmTypeMap.set(pm.id, pm.type)
-  }
+  const pmTypeMap = await paymentMethodTypes(rawItems)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const items: AdWithSeller[] = (rawItems as any[]).map((ad) => {

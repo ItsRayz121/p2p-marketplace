@@ -1,6 +1,6 @@
 'use client'
 import { BUBBLE_STYLES, cosmeticOf } from '@/lib/shopBadges'
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -86,6 +86,30 @@ const OUTCOME_ICON: Record<TradeEpisode['outcome'], React.ElementType> = {
 const OUTCOME_CLS: Record<TradeEpisode['outcome'], string> = {
   active: 'text-blue-500', completed: 'text-emerald-500', cancelled: 'text-text-muted',
   expired: 'text-text-muted', disputed: 'text-amber-500', dispute_resolved: 'text-emerald-500',
+}
+
+/** A trade between these two people in one line; tap it to open that trade's room. */
+function TradeEpisodeRow({ ep }: { ep: TradeEpisode }) {
+  const Icon = OUTCOME_ICON[ep.outcome]
+  const step = episodeProgress(ep)
+  return (
+    <Link
+      href={episodeTradeHref(ep)}
+      title={step?.label}
+      className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-[11px] transition-colors ${
+        ep.outcome === 'active' ? 'min-h-10 border-blue-500/30 bg-blue-500/5 hover:border-blue-500/50' : 'border-border bg-muted/50 py-1.5 hover:border-primary/40'
+      }`}
+    >
+      <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${OUTCOME_CLS[ep.outcome]}`} aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-text-primary">{ep.tradeRef}</span>
+      {/* On a phone the number already says which market it is, and the step needs the room. */}
+      <span className={`uppercase text-[9px] font-semibold text-text-muted bg-surface border border-border rounded px-1.5 py-0.5 flex-shrink-0 ${step ? 'max-sm:hidden' : ''}`}>{ep.market}</span>
+      <span className={`flex-shrink-0 ${OUTCOME_CLS[ep.outcome]}`}>
+        {OUTCOME_LABEL[ep.outcome]}{step && ` · step ${step.index}/${step.total}`}
+      </span>
+      {ep.fiatAmount && <span className="flex-shrink-0 text-text-muted">· {fmtPkr(ep.fiatAmount)}</span>}
+    </Link>
+  )
 }
 
 export default function MessageThreadPage() {
@@ -498,23 +522,26 @@ export default function MessageThreadPage() {
             <UserAvatar name={name} avatarUrl={data.other.avatarUrl} size="md" tier={(data.other.badge ?? 'new') as TraderBadge} equipped={data.other.equippedBadge} frame={cosmeticOf(data.other.equippedCosmetics, 'frame')} />
           </Link>
         )}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <p className="font-semibold text-text-primary truncate">{name}</p>
-            {activity && <span className={`text-[11px] flex-shrink-0 ${activity.cls}`}>{activity.text}</span>}
+        {/* Left: who, and your trades together. Right, next to the menu: when they were active, and how those trades ended. */}
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate font-semibold text-text-primary">{name}</p>
+            {activity && <span className={`flex-shrink-0 text-[11px] ${activity.cls}`}>{activity.text}</span>}
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-            {s.total > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+          {s.total > 0 && (
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="flex-shrink-0 whitespace-nowrap rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 font-semibold text-amber-700 dark:text-amber-400">
                 🤝 {s.total} trade{s.total === 1 ? '' : 's'} together
               </span>
-            )}
-            <span className="text-[11px] text-text-muted">
-              {s.completed > 0 && <span className="text-emerald-500">{s.completed} completed</span>}
-              {s.cancelled > 0 && <span>{s.completed > 0 ? ' · ' : ''}{s.cancelled} cancelled</span>}
-              {s.disputed > 0 && <span className="text-amber-500">{(s.completed > 0 || s.cancelled > 0) ? ' · ' : ''}{s.disputed} disputed</span>}
-            </span>
-          </div>
+              <span className="min-w-0 truncate text-text-muted">
+                {[
+                  s.completed > 0 && <span key="c" className="text-emerald-700 dark:text-emerald-400">{s.completed} completed</span>,
+                  s.cancelled > 0 && <span key="x">{s.cancelled} cancelled</span>,
+                  s.disputed > 0 && <span key="d" className="text-amber-700 dark:text-amber-400">{s.disputed} disputed</span>,
+                ].filter(Boolean).map((part, i) => <Fragment key={i}>{i > 0 && ' · '}{part}</Fragment>)}
+              </span>
+            </div>
+          )}
         </div>
         {/* Block/report don't apply to your own notes, and there's only one
             possible share action there — a single icon button, no dropdown. */}
@@ -575,38 +602,12 @@ export default function MessageThreadPage() {
         </div>
       )}
 
-      {/* Pinned in-progress trade — the latest active trade sits at the top so it's
-          one tap away; the full trade history remains in the timeline below. */}
-      {activeEpisode && (() => {
-        const prog = episodeProgress(activeEpisode)
-        return (
-          <Link
-            href={episodeTradeHref(activeEpisode)}
-            className="mx-4 mt-3 block rounded-xl border border-blue-500/30 bg-blue-500/5 px-3 py-2 hover:border-blue-500/50 transition-colors"
-          >
-            <div className="flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-blue-500 flex-shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-semibold text-blue-500 leading-none">In progress{prog ? ` · step ${prog.index}/${prog.total}` : ''}</p>
-                <p className="text-sm font-semibold text-text-primary truncate mt-0.5">
-                  {activeEpisode.tradeRef}
-                  {activeEpisode.fiatAmount && <span className="text-text-muted font-normal"> · {fmtPkr(activeEpisode.fiatAmount)}</span>}
-                </p>
-              </div>
-              <span className="text-xs font-medium text-blue-500 flex-shrink-0">View →</span>
-            </div>
-            {/* Compact progress bar (H1) — proportion of steps completed. */}
-            {prog && (
-              <div className="mt-2">
-                <div className="h-1.5 rounded-full bg-blue-500/15 overflow-hidden">
-                  <div className="h-full rounded-full bg-blue-500 transition-[width]" style={{ width: `${Math.round((prog.index / prog.total) * 100)}%` }} />
-                </div>
-                <p className="text-[10px] text-text-muted mt-1">{prog.label}</p>
-              </div>
-            )}
-          </Link>
-        )
-      })()}
+      {/* The latest active trade stays pinned here, so it is one tap away; older ones are in the timeline below. */}
+      {activeEpisode && (
+        <div className="px-4 pt-2">
+          <TradeEpisodeRow ep={activeEpisode} />
+        </div>
+      )}
 
       {/* Rate-this-trade prompt (H2) — appears for ~15 min after a trade completes,
           then disappears on its own. Opens the trade room where the rating box is. */}
@@ -629,26 +630,9 @@ export default function MessageThreadPage() {
       <div ref={scrollRef} onScroll={() => menu && setMenu(null)} className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2">
         {timeline.map((item) => {
           if (item.kind === 'episode') {
-            const ep = item.ep
-            const Icon = OUTCOME_ICON[ep.outcome]
-            // Full-width card (not a centered pill) so a long ref like
-            // "CTM-20260706-0001" never wraps mid-way and the outcome/amount read
-            // as a tidy second line instead of scattering across the row.
-            // Compact single-line divider: ref truncates on the left, the market
-            // chip + outcome + amount stay pinned right so it reads as one tidy row.
-            return (
-              <Link
-                key={`ep-${ep.id}`}
-                href={episodeTradeHref(ep)}
-                className="flex items-center gap-2 my-2 rounded-lg border border-border bg-muted/50 px-2.5 py-1.5 hover:border-primary/40 transition-colors"
-              >
-                <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${OUTCOME_CLS[ep.outcome]}`} />
-                <span className="font-semibold text-text-primary text-xs truncate min-w-0 flex-1">{ep.tradeRef}</span>
-                <span className="uppercase text-[9px] font-semibold text-text-muted bg-surface border border-border rounded px-1.5 py-0.5 flex-shrink-0">{ep.market}</span>
-                <span className={`text-[11px] flex-shrink-0 ${OUTCOME_CLS[ep.outcome]}`}>{OUTCOME_LABEL[ep.outcome]}</span>
-                {ep.fiatAmount && <span className="text-[11px] text-text-muted flex-shrink-0">· {fmtPkr(ep.fiatAmount)}</span>}
-              </Link>
-            )
+            // Already pinned above.
+            if (item.ep.id === activeEpisode?.id) return null
+            return <div key={`ep-${item.ep.id}`} className="my-2"><TradeEpisodeRow ep={item.ep} /></div>
           }
           const m = item.msg
           const view = presentTradeMessage(m, user?.id, participants)

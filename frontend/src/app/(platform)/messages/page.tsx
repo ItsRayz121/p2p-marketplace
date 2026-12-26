@@ -12,6 +12,7 @@ import { swrGet, swrSet, dedupe, userKey } from '@/lib/swrCache'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { ChannelsTab } from '@/components/channels/ChannelsTab'
@@ -192,7 +193,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
                     disabled={starting === u.username}
                     className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-surface-alt disabled:opacity-50 text-left"
                   >
-                    <UserAvatar name={u.fullName || u.username || 'User'} avatarUrl={u.avatarUrl} size="sm" />
+                    <UserAvatar name={u.fullName || u.username || 'User'} avatarUrl={u.avatarUrl} size="sm" {...avatarLook(u)} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-medium text-text-primary truncate">{u.fullName || u.username}</span>
                       {u.username && <span className="block text-xs text-text-muted truncate">@{u.username}</span>}
@@ -256,7 +257,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
             disabled={openingNotes}
             className="w-full flex items-center gap-3 p-3 mb-4 rounded-lg bg-surface border border-border hover:border-primary/40 transition-colors text-left disabled:opacity-60"
           >
-            <UserAvatar name={user?.fullName || user?.username || 'You'} avatarUrl={user?.avatarUrl ?? null} size="md" />
+            <UserAvatar name={user?.fullName || user?.username || 'You'} avatarUrl={user?.avatarUrl ?? null} size="md" {...avatarLook(user?.tradeStats)} />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-text-primary">My Notes</span>

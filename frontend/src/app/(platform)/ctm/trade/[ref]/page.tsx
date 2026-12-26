@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { ctmApi, walletApi } from '@/lib/api'
 import type { SavedDeliveryAddress } from '@/lib/api'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { isWalletNetwork } from '@/lib/logoRegistry'
 import { ctmCurrentStep, ctmFlowOrder, ctmDisputeLock } from '@/lib/ctmSettlementFlow'
@@ -201,8 +202,8 @@ interface Trade {
   escrowAddress?: string; escrowAmount?: string; escrowCurrency?: string
   escrowTxHash?: string; escrowConfirmedAt?: string
   token: { name: string; symbol: string; logoUrl?: string; riskTier: string; explorerUrl?: string }
-  buyer: { id: string; username: string; fullName: string | null; avatarUrl?: string | null }
-  seller: { id: string; username: string; fullName: string | null; avatarUrl?: string | null }
+  buyer: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; tradeStats?: AvatarStats | null }
+  seller: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; tradeStats?: AvatarStats | null }
   listing?: { side: string }
   proofs: Array<{ id: string; proofType: string; fileUrl?: string; txHash?: string; txVerificationStatus?: string | null; uploadedBy: string; description?: string; createdAt: string }>
   dispute?: TradeDispute | null
@@ -959,7 +960,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
         <div className="flex items-center gap-2.5 min-w-0">
           {/* Who first, then what: the same order as the USDT trade room. An admin looking in sees the token. */}
           {counterpartyUser
-            ? <UserAvatar name={completedCounterparty} avatarUrl={counterpartyUser.avatarUrl} size="md" />
+            ? <UserAvatar name={completedCounterparty} avatarUrl={counterpartyUser.avatarUrl} size="md" {...avatarLook(counterpartyUser.tradeStats)} />
             : <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2 lg:justify-start">
@@ -976,7 +977,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
                 <>
                   <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />
                   <span className="shrink-0 font-semibold text-text-primary">{trade.tokenAmount} {trade.token.symbol}</span>
-                  <span aria-hidden>·</span>
+                  <span>=</span>
                 </>
               )}
               <span className="truncate">{payAmountLabelShort}</span>

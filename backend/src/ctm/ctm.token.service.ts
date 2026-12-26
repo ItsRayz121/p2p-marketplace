@@ -1,3 +1,4 @@
+import { hostLogo } from '../lib/hostedLogo'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { getUsdtReferenceRate } from '../services/marketplace.service'
@@ -87,6 +88,7 @@ export async function adminCreateToken(adminId: string, data: {
   const token = await db.ctmToken.create({
     data: {
       ...data,
+      ...(data.logoUrl ? { logoUrl: await hostLogo(data.logoUrl) } : {}),
       status: 'approved',
       addedByAdminId: adminId,
     },
@@ -127,6 +129,7 @@ export async function adminUpdateToken(adminId: string, tokenId: string, data: {
     where: { id: tokenId },
     data: {
       ...data,
+      ...(data.logoUrl ? { logoUrl: await hostLogo(data.logoUrl) } : {}),
       ...(data.status === 'approved' ? { verifiedByAdminId: adminId, verifiedAt: new Date() } : {}),
     },
   })

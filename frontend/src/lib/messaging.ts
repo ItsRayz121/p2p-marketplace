@@ -109,31 +109,36 @@ export interface TradeEpisode {
   endedAt: string | null
   /** Live trade status — present only for ACTIVE episodes (drives the thread progress bar). */
   status?: string | null
+  /** The coins are sent before the money. Only set for ACTIVE episodes. */
+  takerFirst?: boolean
   /** Whether the viewer already rated this (completed) trade — hides the rate prompt. */
   ratedByMe?: boolean
 }
 
 /**
- * Ordered in-progress step ladders per market (terminal states excluded). Used to
- * render a compact progress bar for an active trade inside the chat thread.
+ * The trade rooms' own step names, by live status. In a taker-first trade the coins move before the money, so
+ * the same status means a different step.
  */
-const USDT_STEPS = ['payment_pending', 'payment_uploaded', 'payment_confirmed', 'crypto_sent', 'crypto_released']
-const CTM_STEPS = ['awaiting_payment', 'payment_uploaded', 'payment_confirmed', 'seller_transferring', 'proof_submitted', 'buyer_confirming', 'completed']
-const STEP_LABELS: Record<string, string> = {
-  payment_pending: 'Awaiting payment', awaiting_payment: 'Awaiting payment',
-  payment_uploaded: 'Payment sent', payment_confirmed: 'Payment confirmed',
-  crypto_sent: 'Crypto sent', crypto_released: 'Completed',
-  seller_transferring: 'Seller sending tokens', proof_submitted: 'Tokens sent',
-  buyer_confirming: 'Confirming receipt', completed: 'Completed',
+const STEPS: Record<TradeEpisode['market'], { status: string[]; classic: string[]; takerFirst: string[] }> = {
+  usdt: {
+    status: ['payment_pending', 'payment_uploaded', 'payment_confirmed', 'crypto_sent', 'crypto_released'],
+    classic: ['Order Created', 'Proof Uploaded', 'Payment Confirmed', 'Crypto Sent', 'Trade Complete'],
+    takerFirst: ['Order Created', 'Crypto Sent', 'Crypto Received', 'Payment Sent', 'Trade Complete'],
+  },
+  ctm: {
+    status: ['awaiting_payment', 'payment_uploaded', 'payment_confirmed', 'seller_transferring', 'proof_submitted', 'completed'],
+    classic: ['Trade Started', 'Payment Sent', 'Payment Confirmed', 'Tokens Sent', 'Tokens Received', 'Completed'],
+    takerFirst: ['Trade Started', 'Tokens Sent', 'Tokens Received', 'Payment Sent', 'Payment Confirmed', 'Completed'],
+  },
 }
 
-/** Progress of an active episode → { index, total, label } (or null if unknown). */
+/** Progress of an active episode → { index, total, label } (or null if unknown), the same as its trade room shows. */
 export function episodeProgress(ep: TradeEpisode): { index: number; total: number; label: string } | null {
   if (ep.outcome !== 'active' || !ep.status) return null
-  const ladder = ep.market === 'ctm' ? CTM_STEPS : USDT_STEPS
-  const i = ladder.indexOf(ep.status)
+  const steps = STEPS[ep.market]
+  const i = steps.status.indexOf(ep.status === 'buyer_confirming' ? 'proof_submitted' : ep.status)
   if (i < 0) return null
-  return { index: i + 1, total: ladder.length, label: STEP_LABELS[ep.status] ?? ep.status }
+  return { index: i + 1, total: steps.status.length, label: (ep.takerFirst ? steps.takerFirst : steps.classic)[i]! }
 }
 
 export interface ThreadStats {

@@ -14,6 +14,7 @@ import { VoiceNotePlayer } from '@/components/chat/VoiceNotePlayer'
 import { useVoiceEnabled } from '@/hooks/useVoiceEnabled'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState, isNotFoundError } from '@/components/ui/ErrorState'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
@@ -416,10 +417,10 @@ export default function ChannelPage() {
                   <div key={m.id} className="group flex items-start gap-2">
                     {channel.owner.username ? (
                       <Link href={`/profile/${encodeURIComponent(channel.owner.username)}`} aria-label={`View ${channel.owner.fullName || channel.owner.username}'s profile`}>
-                        <UserAvatar name={channel.owner.fullName || channel.owner.username || 'Owner'} avatarUrl={channel.owner.avatarUrl} size="sm" />
+                        <UserAvatar name={channel.owner.fullName || channel.owner.username || 'Owner'} avatarUrl={channel.owner.avatarUrl} size="sm" {...avatarLook(channel.owner.tradeStats)} />
                       </Link>
                     ) : (
-                      <UserAvatar name={channel.owner.fullName || 'Owner'} avatarUrl={channel.owner.avatarUrl} size="sm" />
+                      <UserAvatar name={channel.owner.fullName || 'Owner'} avatarUrl={channel.owner.avatarUrl} size="sm" {...avatarLook(channel.owner.tradeStats)} />
                     )}
                     <div className="min-w-0 flex-1">
                       <div

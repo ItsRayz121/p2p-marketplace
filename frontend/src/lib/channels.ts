@@ -2,6 +2,7 @@
 // Broadcast-only: the owner posts, every other member reads. See
 // backend/src/services/channel.service.ts for the full model.
 
+import type { AvatarStats } from '@/lib/shopBadges'
 import { apiRequest } from '@/lib/api'
 import type { SharedAdPreview, SharedGasPreview } from '@/lib/messaging'
 
@@ -10,6 +11,7 @@ export interface ChannelOwner {
   username: string | null
   fullName: string | null
   avatarUrl: string | null
+  tradeStats?: AvatarStats | null
 }
 
 export interface ChannelCard {

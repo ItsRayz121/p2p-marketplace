@@ -21,6 +21,7 @@ import { Modal } from '@/components/ui/Modal'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { BadgeChip } from '@/components/ui/TraderLevelCard'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
 import { CopyButton } from '@/components/ui/CopyButton'
@@ -866,7 +867,7 @@ export default function TradePage() {
           then one small stats line. The no-custody note lives behind the ? icon. */}
       <div className="mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="sm" tier={counterpartyBadge} />
+          <UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="sm" tier={counterpartyBadge} {...avatarLook(counterpartyStats)} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 min-w-0">
               <h1 className="text-base sm:text-lg font-bold text-text-primary truncate">{counterparty}</h1>

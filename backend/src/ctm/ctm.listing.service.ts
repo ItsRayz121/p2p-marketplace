@@ -570,7 +570,7 @@ export async function updateListing(userId: string, listingId: string, data: {
     },
   })
 
-  if (data.pricePerUnit !== undefined && listing.status === 'active') {
+  if (data.pricePerUnit !== undefined && !listing.pricePerUnit.equals(data.pricePerUnit) && listing.status === 'active') {
     void autoShareToOwnerChannels(userId, { market: 'ctm', id: listingId }, 'Price updated ⚡', listing.pricePerUnit.toString())
   }
 

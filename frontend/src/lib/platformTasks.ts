@@ -1,6 +1,6 @@
 import { apiRequest } from '@/lib/api'
 
-export type VerifyMode = 'telegram_auto' | 'x_follow' | 'manual_proof' | 'self_claim'
+export type VerifyMode = 'telegram_auto' | 'x_follow' | 'manual_proof' | 'self_claim' | 'profile_photo'
 export type RewardType = 'points' | 'usdt'
 export type ClaimStatus = 'pending_review' | 'needs_changes' | 'awaiting_payout' | 'completed' | 'rejected'
 export type TaskLifecycle = 'draft' | 'scheduled' | 'active' | 'paused' | 'ended' | 'archived'

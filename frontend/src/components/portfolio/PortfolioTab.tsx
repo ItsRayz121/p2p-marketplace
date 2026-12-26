@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Archive, CirclePlus, History, ListPlus, Upload } from 'lucide-react'
 import type {
   BatchReport, BatchSelection, Currency, EventListQuery, EventRevision, EventsPage, ExcludedTradesPage, ImportReport, PerformanceResponse, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioSummaryResponse,
 } from '@/lib/portfolio/types'
@@ -8,7 +9,7 @@ import type { CustomTokenSubmit } from '@/lib/portfolio/types'
 import type { ExportData } from '@/lib/portfolio/exportFile'
 import type { PortfolioApiLike } from '@/lib/portfolio/apiTypes'
 import { CustomTokenForm } from './CustomTokenForm'
-import { ExportMenu } from './ExportMenu'
+import { ExportMenu, TOOL_BUTTON } from './ExportMenu'
 import { ImportBackupDialog } from './ImportBackupDialog'
 import { ExcludedTradesView } from './ExcludedTradesView'
 import { ImportBanner } from './ImportBanner'
@@ -220,19 +221,34 @@ export function PortfolioTab({
 
         {view.name === 'overview' && (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
+            {/* One line at every width: title, currency, transactions, add. On a phone Transactions is icon-only. */}
+            <div className="flex items-center gap-1.5 sm:gap-3 mb-3">
               <span className="inline-flex items-center">
-                <h2 id="tracked-portfolio-heading" className="text-xl font-bold text-text-primary">Portfolio</h2>
+                <h2 id="tracked-portfolio-heading" className="text-lg sm:text-xl font-bold text-text-primary">Portfolio</h2>
                 <InfoTip about="your portfolio" text="A tracked estimate from the transactions you record. Separate from your RupChain wallet balance below; the two are never added together." />
               </span>
-              <span className="inline-flex flex-wrap items-center gap-2">
+              {onCurrencyChange && (
+                <div role="radiogroup" aria-label="Show amounts in" className="inline-flex flex-shrink-0 rounded-lg border border-border overflow-hidden">
+                  {(['PKR', 'USDT'] as const).map((c) => (
+                    <button
+                      key={c} type="button" role="radio" aria-checked={currency === c}
+                      onClick={() => onCurrencyChange(c)}
+                      className={`px-2 py-2 text-xs font-semibold sm:px-3 ${currency === c ? 'bg-primary text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover'}`}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <span className="ml-auto inline-flex flex-shrink-0 items-center gap-1.5 sm:gap-2">
                 {loadAllEvents && assets.length > 0 && (
-                  <button type="button" onClick={() => setView({ name: 'history' })} className="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-text-primary hover:bg-surface-hover whitespace-nowrap">
-                    Transactions
+                  <button type="button" aria-label="Transactions" title="Transactions" onClick={() => setView({ name: 'history' })} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-2 text-xs font-semibold text-text-primary hover:bg-surface-hover whitespace-nowrap sm:px-3 sm:text-sm sm:py-1.5">
+                    <History className="h-4 w-4" aria-hidden />
+                    <span className="hidden sm:inline">Transactions</span>
                   </button>
                 )}
                 {onAddAsset && (
-                  <button ref={addBtnRef} type="button" onClick={() => setQuick(true)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 whitespace-nowrap">
+                  <button ref={addBtnRef} type="button" onClick={() => setQuick(true)} className="rounded-lg bg-primary px-2.5 py-2 text-xs font-semibold text-white hover:opacity-90 whitespace-nowrap sm:px-3 sm:text-sm sm:py-1.5">
                     + Add record
                   </button>
                 )}
@@ -241,20 +257,6 @@ export function PortfolioTab({
             {importReport && onImportTrades && onDismissImport && (
               <div className="mb-4">
                 <ImportBanner report={importReport} busy={importBusy} error={importError} onImport={onImportTrades} onDismiss={onDismissImport} />
-              </div>
-            )}
-
-            {onCurrencyChange && (
-              <div role="radiogroup" aria-label="Show amounts in" className="inline-flex rounded-lg border border-border overflow-hidden mb-3">
-                {(['PKR', 'USDT'] as const).map((c) => (
-                  <button
-                    key={c} type="button" role="radio" aria-checked={currency === c}
-                    onClick={() => onCurrencyChange(c)}
-                    className={`px-3 py-1.5 text-xs font-semibold ${currency === c ? 'bg-primary text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover'}`}
-                  >
-                    {c}
-                  </button>
-                ))}
               </div>
             )}
 
@@ -331,31 +333,35 @@ export function PortfolioTab({
                 )}
               </>
             )}
-            {!loading && !error && onAddAsset && (
-              <button type="button" onClick={() => setView({ name: 'add' })} className="mt-3 block text-xs font-medium text-primary hover:underline">Add custom token</button>
+            {!loading && !error && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {onAddAsset && (
+                  <button type="button" onClick={() => setView({ name: 'add' })} className={TOOL_BUTTON}>
+                    <CirclePlus className="h-4 w-4" aria-hidden />Add custom token
+                  </button>
+                )}
+                {loadExport && assets.length > 0 && <ExportMenu load={loadExport} includeBackup={showBackupDownload} />}
+                {canReviewTrades && missedTrades > 0 && (
+                  <button type="button" onClick={() => setView({ name: 'excluded' })} className={TOOL_BUTTON}>
+                    <ListPlus className="h-4 w-4" aria-hidden />Add missed RupChain trades
+                  </button>
+                )}
+                {backupImportApi && !showBackupImport && (
+                  <button type="button" onClick={() => setShowBackupImport(true)} className={TOOL_BUTTON}>
+                    <Upload className="h-4 w-4" aria-hidden />Import from a backup file
+                  </button>
+                )}
+                {archivedAssets.length > 0 && (
+                  <button type="button" aria-pressed={showArchived} onClick={() => setShowArchived((s) => !s)} className={TOOL_BUTTON}>
+                    <Archive className="h-4 w-4" aria-hidden />{showArchived ? 'Hide archived tokens' : `Show archived tokens (${archivedAssets.length})`}
+                  </button>
+                )}
+              </div>
             )}
-            {!loading && !error && canReviewTrades && missedTrades > 0 && (
-              <button type="button" onClick={() => setView({ name: 'excluded' })} className="mt-3 block text-xs font-medium text-primary hover:underline">Add missed RupChain trades</button>
-            )}
-            {!loading && !error && loadExport && assets.length > 0 && (
-              <div className="mt-3"><ExportMenu load={loadExport} includeBackup={showBackupDownload} /></div>
-            )}
-            {!loading && !error && backupImportApi && (
-              showBackupImport ? (
-                <div className="mt-3">
-                  <ImportBackupDialog api={backupImportApi} existing={assets} onClose={() => setShowBackupImport(false)} onDone={() => onBackupImported?.()} />
-                </div>
-              ) : (
-                <button type="button" onClick={() => setShowBackupImport(true)} className="mt-3 block text-xs font-medium text-primary hover:underline">Import from a backup file</button>
-              )
-            )}
-            {!loading && !error && archivedAssets.length > 0 && (
-              <button
-                type="button" aria-pressed={showArchived} onClick={() => setShowArchived((s) => !s)}
-                className="mt-3 text-xs font-medium text-primary hover:underline"
-              >
-                {showArchived ? 'Hide archived tokens' : `Show archived tokens (${archivedAssets.length})`}
-              </button>
+            {!loading && !error && backupImportApi && showBackupImport && (
+              <div className="mt-3">
+                <ImportBackupDialog api={backupImportApi} existing={assets} onClose={() => setShowBackupImport(false)} onDone={() => onBackupImported?.()} />
+              </div>
             )}
           </>
         )}

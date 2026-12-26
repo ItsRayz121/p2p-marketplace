@@ -2,47 +2,17 @@
 import { MakerGuard } from '@/components/maker/MakerGuard'
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ctmApi, apiRequest, savedTermsApi, walletApi } from '@/lib/api'
+import { ctmApi, marketplaceApi, apiRequest, savedTermsApi, walletApi } from '@/lib/api'
 import type { SavedTerms, SavedDeliveryAddress } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { EntityLogo } from '@/components/ui/EntityLogo'
-import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
+import { AccountRow, AddressRows, PkrAccountRows, shortValue, usdtRowLogo, type SavedPaymentMethod } from '@/components/listings/AccountRows'
+import { Hint, LabelWithHint } from '@/components/ui/Hint'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
-import { CTM_USDT_METHODS, CTM_USDT_METHOD_KINDS, pickableUsdtMethods, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
+import { CTM_USDT_METHODS, pickableUsdtMethods } from '@/lib/ctmUsdtMethods'
 
 interface CtmToken { id: string; name: string; symbol: string; logoUrl?: string; settlementType: string; addressExample?: string; addressRegex?: string }
-
-interface SavedPaymentMethod {
-  id: string
-  type: string
-  displayName: string
-  accountName: string
-  mobileNumber?: string
-  bankName?: string
-  ibanNumber?: string
-  accountNumber?: string
-}
-
-const METHOD_LABELS: Record<string, string> = {
-  jazzcash: 'JazzCash',
-  easypaisa: 'Easypaisa',
-  sadapay: 'SadaPay',
-  nayapay: 'NayaPay',
-  bank_transfer: 'Bank Transfer',
-}
-
-function methodSubline(m: SavedPaymentMethod): string {
-  if (m.mobileNumber) return m.mobileNumber
-  if (m.ibanNumber) return m.ibanNumber
-  if (m.accountNumber) return m.accountNumber
-  return m.accountName
-}
-
-// USDT-as-payment method metadata now lives in a shared module so the create
-// form and the take-trade flow categorise methods identically.
-// Only surfaced when /ctm/config reports usdtPaymentEnabled.
-const CTM_USDT_METHOD_OPTS = CTM_USDT_METHODS
 
 // Shape of a listing loaded for editing (subset of getListingById we prefill from).
 interface EditListing {
@@ -102,10 +72,14 @@ function CreateListingInner() {
   const [usdtEnabled, setUsdtEnabled] = useState(false)
   const [usdtMethods, setUsdtMethods] = useState<string[]>([])
   const [usdtDests, setUsdtDests] = useState<Record<string, string>>({})
-  // Which method group (Wallet/Blockchain vs Internal/Exchange) the picker shows.
-  // Selections persist across groups — the destination inputs below list every
-  // selected method regardless of the active group.
-  const [usdtKind, setUsdtKind] = useState<UsdtMethodKind>('wallet')
+  // Buy side: a receiving address row is chosen, or its box is open.
+  const [addressOpen, setAddressOpen] = useState(false)
+  // Platform USDT rate (PKR per USDT), for the USDT estimates.
+  const [usdtPkr, setUsdtPkr] = useState<number | null>(null)
+
+  useEffect(() => {
+    marketplaceApi.getMarketRatesSummary().then((r) => setUsdtPkr(r.usdt.ratePkr ?? r.usdt.sellRatePkr)).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const init = async () => {
@@ -154,10 +128,6 @@ function CreateListingInner() {
           const destMap: Record<string, string> = {}
           for (const d of dests) if (d?.method) destMap[d.method] = d.address ?? ''
           setUsdtDests(destMap)
-          // Show whichever group has selections first (exchange if any exchange method).
-          if (methods.some((m) => CTM_USDT_METHOD_OPTS.find((o) => o.value === m)?.kind === 'exchange')) {
-            setUsdtKind('exchange')
-          }
         }
       } finally {
         setLoadingInit(false)
@@ -191,8 +161,26 @@ function CreateListingInner() {
   // picks one rail at trade time. USDT groups are only offered when the feature is on.
   const hasUsdt = usdtEnabled && usdtMethods.length > 0
 
+  /** What a number of tokens costs at the typed price, in PKR and USDT. */
+  function orderValue(tokensText: string): string | null {
+    const pkr = parseFloat(tokensText) * parseFloat(form.pricePerUnit)
+    if (!Number.isFinite(pkr)) return null
+    const usdt = usdtPkr ? pkr / usdtPkr : null
+    return `≈ PKR ${pkr.toLocaleString('en-US', { maximumFractionDigits: 2 })}${usdt !== null ? ` · ${usdt.toLocaleString('en-US', { maximumFractionDigits: usdt < 1 ? 4 : 2 })} USDT` : ''}`
+  }
+
   function toggleUsdtMethod(value: string) {
     setUsdtMethods((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]))
+  }
+
+  function selectUsdtAddress(method: string, address: string) {
+    setUsdtMethods((prev) => (prev.includes(method) ? prev : [...prev, method]))
+    setUsdtDests((d) => ({ ...d, [method]: address }))
+  }
+
+  function clearUsdtMethod(method: string) {
+    setUsdtMethods((prev) => prev.filter((v) => v !== method))
+    setUsdtDests((d) => ({ ...d, [method]: '' }))
   }
 
   function togglePaymentMethod(id: string) {
@@ -244,8 +232,8 @@ function CreateListingInner() {
     const hasPkr = form.paymentMethods.length > 0
     if (!hasPkr && !hasUsdt) {
       setError(form.side === 'sell'
-        ? 'Select at least one payment method (PKR account or USDT method)'
-        : 'Select at least one account/method you will pay from (PKR or USDT)')
+        ? 'Select at least one PKR account or USDT method'
+        : 'Select at least one PKR account or USDT method to pay with')
       return
     }
     // On a SELL listing the maker receives USDT, so each selected USDT method needs
@@ -356,12 +344,17 @@ function CreateListingInner() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-text-primary mb-1.5">{isEdit ? 'Edit Listing' : 'Create Listing'}</h1>
-      {isEdit && (
-        <p className="text-sm text-text-muted mb-6">Token, side and delivery method are fixed once a listing is posted — everything else can be changed below.</p>
-      )}
+      <h1 className="mb-6 flex items-center gap-2 text-2xl font-bold text-text-primary">
+        {isEdit ? 'Edit Listing' : 'Create Listing'}
+        {isEdit && (
+          <Hint title="What can be changed">
+            <p>The token, side and delivery method stay as posted. Everything else can be changed.</p>
+            <p>A new price only applies to new trades.</p>
+          </Hint>
+        )}
+      </h1>
 
-      <form onSubmit={handleSubmit} className={isEdit ? 'space-y-5' : 'space-y-5 mt-6'}>
+      <form onSubmit={handleSubmit} className="space-y-5">
         {error && <div className="bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 rounded-xl p-3 text-sm">{error}</div>}
 
         {isEdit ? (
@@ -372,7 +365,6 @@ function CreateListingInner() {
               <p className="font-semibold text-text-primary truncate">
                 {form.side === 'sell' ? 'Selling' : 'Buying'} {editListing?.token.name} <span className="text-text-muted font-normal">({editListing?.token.symbol})</span>
               </p>
-              <p className="text-xs text-text-muted">This listing&apos;s token and side can&apos;t be changed.</p>
             </div>
           </div>
         ) : (
@@ -380,7 +372,7 @@ function CreateListingInner() {
             {/* Token */}
             <div>
               <label className="block text-sm font-medium text-text-primary mb-1.5">Token *</label>
-              <TokenSelect tokens={tokens} value={form.tokenId} onChange={(id) => setForm((f) => ({ ...f, tokenId: id }))} placeholder="Select a token" />
+              <TokenSelect tokens={tokens} value={form.tokenId} onChange={(id) => { setAddressOpen(false); setForm((f) => ({ ...f, tokenId: id, settlementMethod: f.tokenDeliveryType === 'blockchain' ? '' : f.settlementMethod })) }} placeholder="Select a token" />
             </div>
 
             {/* Side */}
@@ -409,43 +401,35 @@ function CreateListingInner() {
         {/* Price & Amount */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">Price per token (PKR) *</label>
+            <label className="block text-sm font-medium text-text-primary mb-1.5">Price (PKR) *</label>
             <input type="number" min="0" step="0.01" value={form.pricePerUnit} onChange={(e) => setForm((f) => ({ ...f, pricePerUnit: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" required />
-            {isEdit && <p className="mt-1 text-xs text-text-muted">Updating the price won’t affect trades already in progress on this listing.</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">Total amount (tokens) *</label>
+            <label className="flex items-center gap-1.5 text-sm font-medium text-text-primary mb-1.5">
+              Total tokens *
+              {isEdit && <Hint title="Total amount">It can&apos;t go below what is already in open trades.</Hint>}
+            </label>
             <input type="number" min="0" step="0.000001" value={form.totalAmount} onChange={(e) => setForm((f) => ({ ...f, totalAmount: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" required />
-            {isEdit && <p className="mt-1 text-xs text-text-muted">Can’t be set below what’s already committed to active trades.</p>}
           </div>
         </div>
 
         {/* Order limits (token quantity) */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">Minimum tokens per order *</label>
+            <label className="block text-sm font-medium text-text-primary mb-1.5">Min per order *</label>
             <input type="number" min="0" step="0.000001" value={form.minOrderTokens} onChange={(e) => setForm((f) => ({ ...f, minOrderTokens: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" required />
-            {form.minOrderTokens && form.pricePerUnit && (
-              <p className="mt-1 text-xs text-text-muted">≈ PKR {(parseFloat(form.minOrderTokens) * parseFloat(form.pricePerUnit)).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
-            )}
+            {orderValue(form.minOrderTokens) && <p className="mt-1 text-xs text-text-muted">{orderValue(form.minOrderTokens)}</p>}
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-1.5">Maximum tokens per order *</label>
+            <label className="block text-sm font-medium text-text-primary mb-1.5">Max per order *</label>
             <input type="number" min="0" step="0.000001" value={form.maxOrderTokens} onChange={(e) => setForm((f) => ({ ...f, maxOrderTokens: e.target.value }))} className="w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" required />
-            {form.maxOrderTokens && form.pricePerUnit && (
-              <p className="mt-1 text-xs text-text-muted">≈ PKR {(parseFloat(form.maxOrderTokens) * parseFloat(form.pricePerUnit)).toLocaleString(undefined, { maximumFractionDigits: 2 })}</p>
-            )}
+            {orderValue(form.maxOrderTokens) && <p className="mt-1 text-xs text-text-muted">{orderValue(form.maxOrderTokens)}</p>}
           </div>
         </div>
 
         {/* Token delivery method */}
         <div>
-          <label className="block text-sm font-medium text-text-primary mb-0.5">Token Delivery Method *</label>
-          <p className="text-xs text-text-muted mb-2">
-            {form.side === 'sell'
-              ? 'How will you send tokens to buyers after payment is confirmed?'
-              : 'How should sellers send tokens to you?'}
-          </p>
+          <label className="block text-sm font-medium text-text-primary mb-1.5">Token Delivery Method *</label>
           {/* Read-only delivery summary in edit mode — the method is fixed once posted. */}
           {isEdit && (
             <div className="rounded-xl border border-border bg-surface-alt/40 px-4 py-2.5 text-sm font-medium text-text-primary">
@@ -462,7 +446,7 @@ function CreateListingInner() {
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => setForm((f) => ({ ...f, tokenDeliveryType: 'blockchain', settlementMethod: '' }))}
+                    onClick={() => { setAddressOpen(false); setForm((f) => ({ ...f, tokenDeliveryType: 'blockchain', settlementMethod: '' })) }}
                     className={`py-2.5 text-xs rounded-xl border font-semibold transition-colors ${form.tokenDeliveryType === 'blockchain' ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:bg-surface'}`}
                   >
                     Wallet / Blockchain
@@ -481,7 +465,6 @@ function CreateListingInner() {
                 {/* Internal Transfer sub-type: Email vs Username */}
                 {isInternal && (
                   <div className="mt-2">
-                    <p className="text-xs text-text-muted mb-1.5">How should tokens reach you?</p>
                     <div className="inline-flex rounded-lg border border-border bg-surface p-1 gap-1">
                       {([
                         { value: 'email', label: 'Email' },
@@ -503,220 +486,97 @@ function CreateListingInner() {
             )
           })()}
 
-          {/* Only BUY listings need the seller's own receiving address */}
-          {form.side === 'buy' && form.tokenDeliveryType && (
-            <div className="mt-3">
-              <label className="block text-xs font-medium text-text-muted mb-1">
-                {form.tokenDeliveryType === 'blockchain' ? 'Your token receiving wallet address' :
-                 form.tokenDeliveryType === 'email' ? 'Your email address (where tokens will be sent)' :
-                 'Your username on the token platform'}
-              </label>
-              {/* Tap-to-fill saved addresses (blockchain delivery only) */}
-              {!isEdit && form.tokenDeliveryType === 'blockchain' && (() => {
-                const tok = tokens.find((t) => t.id === form.tokenId)
-                if (!tok) return null
-                const matching = savedAddresses.filter((a) => a.network === 'CTM' && a.coin === tok.symbol)
-                if (matching.length === 0) return null
-                return (
-                  <div className="mb-2">
-                    <p className="text-xs text-text-muted mb-1.5">Your saved {tok.symbol} addresses — tap to fill:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {matching.map((a) => (
-                        <button key={a.id} type="button" onClick={() => setForm((f) => ({ ...f, settlementMethod: a.address }))}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors ${form.settlementMethod === a.address ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:border-primary/50'}`}>
-                          {a.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )
-              })()}
-              <input
-                type={form.tokenDeliveryType === 'email' ? 'email' : 'text'}
-                placeholder={(() => {
-                  const tok = tokens.find((t) => t.id === form.tokenId)
-                  if (form.tokenDeliveryType === 'blockchain') return tok?.addressExample ? `e.g. ${tok.addressExample}` : '0x… or your token wallet address'
-                  if (form.tokenDeliveryType === 'email') return 'you@example.com'
-                  return 'Your username'
-                })()}
-                value={form.settlementMethod}
-                onChange={(e) => setForm((f) => ({ ...f, settlementMethod: e.target.value }))}
-                readOnly={isEdit}
-                className={`w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 ${isEdit ? 'bg-surface-alt/40 text-text-muted cursor-not-allowed' : ''}`}
-              />
-              <p className="mt-1 text-xs text-text-muted">
-                {isEdit ? 'Your receiving address is fixed for this listing. ' : 'Sellers will send tokens here when they take your listing.'}
-                {form.tokenDeliveryType === 'blockchain' && (() => {
-                  const tok = tokens.find((t) => t.id === form.tokenId)
-                  return tok?.addressExample ? <> Format example: <span className="font-mono">{tok.addressExample}</span></> : null
-                })()}
-              </p>
-              {!isEdit && form.tokenDeliveryType === 'blockchain' && (() => {
-                const tok = tokens.find((t) => t.id === form.tokenId)
-                if (!tok) return null
-                return (
-                  <SaveAddressInline address={form.settlementMethod} coin={tok.symbol} saved={savedAddresses} onSaved={(a) => setSavedAddresses((prev) => [a, ...prev])} />
-                )
-              })()}
-            </div>
-          )}
-
-          {form.side === 'sell' && form.tokenDeliveryType && (
-            <p className="mt-2 text-xs text-primary bg-primary/5 rounded-lg px-3 py-2">
-              Buyers will provide their receiving address when they start the trade — you do not need to enter it here.
-            </p>
-          )}
+          {/* Only a buyer gives an address here; a seller gets it from the buyer when the trade starts. */}
+          {form.side === 'buy' && form.tokenDeliveryType && (() => {
+            const tok = tokens.find((t) => t.id === form.tokenId) ?? editListing?.token
+            const example = tokens.find((t) => t.id === form.tokenId)?.addressExample
+            const label = form.tokenDeliveryType === 'blockchain' ? 'Your token receiving wallet address'
+              : form.tokenDeliveryType === 'email' ? 'Your email address' : 'Your username'
+            const logo = { type: 'token' as const, slug: tok?.symbol ?? '?', logoUrl: tok?.logoUrl }
+            return (
+              <div className="mt-3">
+                <label className="block text-sm font-medium text-text-primary mb-1.5">{label}</label>
+                {isEdit ? (
+                  <AccountRow logo={logo} title={tok?.symbol ?? 'Token'} detail={form.settlementMethod ? shortValue(form.settlementMethod) : '—'} copyValue={form.settlementMethod} selected={false} />
+                ) : form.tokenDeliveryType === 'blockchain' ? (tok && (
+                  <AddressRows
+                    key={tok.id}
+                    logo={logo}
+                    title={tok.symbol}
+                    network="CTM"
+                    coin={tok.symbol}
+                    noun="address"
+                    placeholder={example ? `e.g. ${example}` : '0x… or your token wallet address'}
+                    value={form.settlementMethod}
+                    selected={addressOpen}
+                    saved={savedAddresses}
+                    onUse={(address) => { setAddressOpen(true); setForm((f) => ({ ...f, settlementMethod: address })) }}
+                    onClear={() => { setAddressOpen(false); setForm((f) => ({ ...f, settlementMethod: '' })) }}
+                    onSaved={(a) => setSavedAddresses((prev) => [a, ...prev])}
+                  />
+                )) : (
+                  <input
+                    type={form.tokenDeliveryType === 'email' ? 'email' : 'text'}
+                    placeholder={form.tokenDeliveryType === 'email' ? 'you@example.com' : 'Your username'}
+                    value={form.settlementMethod}
+                    onChange={(e) => setForm((f) => ({ ...f, settlementMethod: e.target.value }))}
+                    className="w-full border border-border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                )}
+              </div>
+            )
+          })()}
         </div>
 
-        {/* Payment rails intro — a listing can offer PKR and/or USDT together. */}
-        {usdtEnabled && (
-          <div className="rounded-xl border border-border bg-surface-alt/50 px-3 py-2.5">
-            <p className="text-sm font-medium text-text-primary">Payment methods you&apos;ll accept</p>
-            <p className="text-xs text-text-muted mt-0.5">
-              Offer PKR, USDT, or both — takers pick one when they trade. Choose at least one.
-            </p>
-          </div>
-        )}
-
-        {/* USDT payment methods (blockchain + exchange) — optional rail. */}
+        {/* USDT methods: an optional way to pay, beside or instead of PKR. */}
         {usdtEnabled && (
           <div>
-            <label className="block text-sm font-medium text-text-primary mb-0.5">USDT methods {form.paymentMethods.length > 0 ? '(optional)' : ''}</label>
-            <p className="text-xs text-text-muted mb-2">
-              {form.side === 'sell'
-                ? 'Buyers pay you in USDT via these methods. Add the address/UID where you receive for each.'
-                : 'You will pay the seller in USDT via one of these methods.'}
-            </p>
-
-            {/* Method type — Wallet/Blockchain vs Internal/Exchange, matching the
-                wallet "Add Delivery Address" flow. Selecting a group filters the
-                options below; picks in the other group stay selected. */}
-            <div className="grid grid-cols-2 gap-2 mb-2">
-              {CTM_USDT_METHOD_KINDS.map((k) => {
-                const count = usdtMethods.filter((v) => CTM_USDT_METHOD_OPTS.find((o) => o.value === v)?.kind === k.key).length
-                return (
-                  <button type="button" key={k.key} onClick={() => setUsdtKind(k.key)}
-                    className={`px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${usdtKind === k.key ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-surface text-text-primary hover:border-primary/50'}`}>
-                    {k.label}{count > 0 ? ` (${count})` : ''}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Even 2-col grid so every method chip is the same width with equal
-                gaps (BEP20 ↔ Aptos, and the six exchange UIDs in tidy rows). */}
-            <div className="grid grid-cols-2 gap-2 mb-2">
-              {CTM_USDT_METHOD_OPTS.filter((o) => o.kind === usdtKind).map((o) => {
-                const on = usdtMethods.includes(o.value)
-                return (
-                  <button type="button" key={o.value} onClick={() => toggleUsdtMethod(o.value)}
-                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium text-center transition-colors ${on ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-surface text-text-secondary hover:bg-surface'}`}>
-                    {/* Wallet chains carry no registry logo → show the USDT token mark
-                        (these are all USDT rails); exchanges keep their own logo. */}
-                    <EntityLogo type={o.kind === 'wallet' ? 'token' : 'exchange'} slug={o.kind === 'wallet' ? 'USDT' : o.value} size="xs" className="flex-shrink-0" />
-                    {o.label}
-                  </button>
-                )
-              })}
-            </div>
-            {form.side === 'sell' && usdtMethods.length > 0 && (
-              <div className="space-y-3">
-                {usdtMethods.map((m) => {
-                  const opt = CTM_USDT_METHOD_OPTS.find((o) => o.value === m)
-                  // Tap-to-fill from the user's saved delivery addresses whose network
-                  // matches this rail (BEP20↔BEP20, Binance↔Binance, OKX↔OKX, …). The
-                  // saved-address `network` maps 1:1 to the CTM USDT method value, so we
-                  // reuse the same address book the PKR-accounts / token-delivery pickers use.
-                  const matching = savedAddresses.filter((a) => a.network === m)
-                  return (
-                    <div key={m}>
-                      {matching.length > 0 && (
-                        <div className="mb-1.5">
-                          <p className="text-xs text-text-muted mb-1">Your saved {opt?.label ?? m} — tap to fill:</p>
-                          <div className="flex flex-wrap gap-2">
-                            {matching.map((a) => (
-                              <button key={a.id} type="button" onClick={() => setUsdtDests((d) => ({ ...d, [m]: a.address }))}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors ${usdtDests[m] === a.address ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:border-primary/50'}`}>
-                                {a.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      <input value={usdtDests[m] ?? ''} onChange={(e) => setUsdtDests((d) => ({ ...d, [m]: e.target.value }))}
-                        placeholder={`${opt?.label ?? m} — ${opt?.placeholder ?? 'address / UID'}`}
-                        className="w-full border border-border rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30" />
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Payment methods (PKR) — sell: accounts buyers pay TO; buy: accounts you'll
-            pay FROM. Offered alongside USDT; at least one rail overall is required. */}
-        <div>
-            <label className="block text-sm font-medium text-text-primary mb-0.5">
-              {form.side === 'sell'
-                ? `PKR accounts ${hasUsdt ? '(optional)' : ''}`
-                : `Which PKR account(s) will you pay from? ${hasUsdt ? '(optional)' : ''}`}
-            </label>
-            <p className="text-xs text-text-muted mb-2">
-              {form.side === 'sell'
-                ? 'Select which of your saved payment accounts buyers can use to pay you.'
-                : 'Select the account(s) you will send payment from — the seller sees this in the trade so they know where your payment comes from.'}
-            </p>
-
-            {savedMethods.length === 0 ? (
-              <div className="border border-border rounded-xl p-4 text-center">
-                <p className="text-sm text-text-muted mb-2">No payment methods saved yet.</p>
-                <a href="/wallet#payment-methods" className="text-sm text-primary font-medium hover:underline">
-                  Add payment methods in Wallet →
-                </a>
+            <LabelWithHint className="mb-1.5 text-sm font-medium text-text-primary" hint={
+              <Hint title="USDT methods">
+                {form.side === 'sell' ? 'Buyers can pay you in USDT at these addresses.' : 'You can pay the seller in USDT with these.'} Choose PKR, USDT or both. The other person picks one when the trade opens.
+              </Hint>
+            }>USDT methods {form.paymentMethods.length > 0 ? '(optional)' : ''}</LabelWithHint>
+            {form.side === 'sell' ? (
+              <div className="space-y-2">
+                {CTM_USDT_METHODS.map((o) => (
+                  <AddressRows
+                    key={o.value}
+                    logo={usdtRowLogo(o.value, o.kind)}
+                    title={o.kind === 'wallet' ? o.label : o.value}
+                    network={o.value}
+                    coin="USDT"
+                    noun={o.kind === 'wallet' ? 'address' : 'UID'}
+                    placeholder={o.placeholder}
+                    value={usdtDests[o.value] ?? ''}
+                    selected={usdtMethods.includes(o.value)}
+                    saved={savedAddresses}
+                    onUse={(address) => selectUsdtAddress(o.value, address)}
+                    onClear={() => clearUsdtMethod(o.value)}
+                    onSaved={(a) => setSavedAddresses((prev) => [a, ...prev])}
+                  />
+                ))}
               </div>
             ) : (
-              <div className="space-y-2">
-                {savedMethods.map((m) => {
-                  const selected = form.paymentMethods.includes(m.id)
-                  const isMobile = m.type !== 'bank_transfer'
-                  return (
-                    <button
-                      type="button"
-                      key={m.id}
-                      onClick={() => togglePaymentMethod(m.id)}
-                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-colors ${
-                        selected ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:bg-surface'
-                      }`}
-                    >
-                      <EntityLogo
-                        type={isMobile ? 'payment_method' : 'bank'}
-                        slug={isMobile ? (METHOD_LABELS[m.type] ?? m.type) : (m.bankName ?? 'bank')}
-                        size="sm"
-                        className="flex-shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-text-primary">
-                          {m.type === 'bank_transfer' ? (m.bankName ?? 'Bank Transfer') : (METHOD_LABELS[m.type] ?? m.type)}
-                        </p>
-                        <p className="text-xs text-text-muted truncate">{m.accountName} · {methodSubline(m)}</p>
-                      </div>
-                      <div className={`w-5 h-5 rounded-full border-2 flex-shrink-0 flex items-center justify-center ${selected ? 'border-primary bg-primary' : 'border-border'}`}>
-                        {selected && <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 12 12"><path d="M10 3L5 8.5 2 5.5" stroke="white" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></svg>}
-                      </div>
-                    </button>
-                  )
-                })}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {CTM_USDT_METHODS.map((o) => (
+                  <AccountRow key={o.value} logo={usdtRowLogo(o.value, o.kind)} title={o.kind === 'wallet' ? o.label : o.value} selected={usdtMethods.includes(o.value)} onToggle={() => toggleUsdtMethod(o.value)} />
+                ))}
               </div>
             )}
           </div>
-
-        {/* Buy listing info note — seller provides their receiving account when accepting */}
-        {form.side === 'buy' && form.paymentMethods.length > 0 && (
-          <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-3 text-sm text-blue-800 dark:text-blue-300">
-            The seller will provide their payment receiving account when they accept your trade. The account(s) you selected above are shown to them as where your payment will come from.
-          </div>
         )}
+
+        {/* PKR accounts: a seller is paid here, a buyer pays from here. At least one PKR or USDT method is needed. */}
+        <div>
+          <LabelWithHint className="mb-1.5 text-sm font-medium text-text-primary" hint={
+            <Hint title="PKR accounts">
+              {form.side === 'sell'
+                ? 'Buyers can pay you into the accounts you select.'
+                : 'The accounts you will pay from. The seller sees them in the trade, and shares their own account when it opens.'}
+            </Hint>
+          }>PKR accounts {hasUsdt ? '(optional)' : ''}</LabelWithHint>
+          <PkrAccountRows methods={savedMethods} selected={form.paymentMethods} onToggle={togglePaymentMethod} />
+        </div>
 
         {/* Trade window */}
         <div>

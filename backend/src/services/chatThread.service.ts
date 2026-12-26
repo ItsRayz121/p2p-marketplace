@@ -1,3 +1,4 @@
+import { AVATAR_STATS } from '../lib/avatarSelect'
 import { getDisputedUserIds } from '../lib/tradingHold'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
@@ -538,11 +539,10 @@ export async function getThread(userId: string, threadId: string, markRead = tru
   const activeUsdtIds = thread.episodes.filter((e) => e.market === 'usdt' && e.outcome === 'active').map((e) => e.tradeId)
   const activeCtmIds = thread.episodes.filter((e) => e.market === 'ctm' && e.outcome === 'active').map((e) => e.tradeId)
   const [uStatuses, cStatuses] = await Promise.all([
-    activeUsdtIds.length ? db.trade.findMany({ where: { id: { in: activeUsdtIds } }, select: { id: true, status: true } }) : Promise.resolve([]),
-    activeCtmIds.length ? db.ctmTrade.findMany({ where: { id: { in: activeCtmIds } }, select: { id: true, status: true } }) : Promise.resolve([]),
+    activeUsdtIds.length ? db.trade.findMany({ where: { id: { in: activeUsdtIds } }, select: { id: true, status: true, takerFirst: true } }) : Promise.resolve([]),
+    activeCtmIds.length ? db.ctmTrade.findMany({ where: { id: { in: activeCtmIds } }, select: { id: true, status: true, takerFirst: true } }) : Promise.resolve([]),
   ])
-  const statusByTrade = new Map<string, string>()
-  for (const t of [...uStatuses, ...cStatuses]) statusByTrade.set(t.id, t.status)
+  const liveByTrade = new Map([...uStatuses, ...cStatuses].map((t) => [t.id, { status: t.status as string, takerFirst: t.takerFirst }]))
 
   // Whether THIS viewer has already rated each completed trade — lets the inbox
   // hide the "Rate this trade" prompt once a rating is in (H2). Only completed
@@ -567,7 +567,8 @@ export async function getThread(userId: string, threadId: string, markRead = tru
     episodes: thread.episodes.map((e) => ({
       ...e,
       fiatAmount: e.fiatAmount ? e.fiatAmount.toString() : null,
-      status: e.outcome === 'active' ? (statusByTrade.get(e.tradeId) ?? null) : null,
+      status: e.outcome === 'active' ? (liveByTrade.get(e.tradeId)?.status ?? null) : null,
+      takerFirst: liveByTrade.get(e.tradeId)?.takerFirst ?? false,
       ratedByMe: e.outcome === 'completed' ? ratedByMe.has(e.tradeId) : false,
     })),
     messages: messagesWithSharedAd,
@@ -775,7 +776,7 @@ export async function searchUsers(userId: string, rawQuery: string) {
         isBanned: false,
         isSuspended: false,
       },
-      select: { id: true, username: true, fullName: true, avatarUrl: true },
+      select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS },
       // Exact/prefix matches first, then alphabetical, so typing the full
       // handle reliably surfaces that one account first.
       orderBy: { username: 'asc' },
@@ -787,7 +788,7 @@ export async function searchUsers(userId: string, rawQuery: string) {
     }),
   ])
   const blocked = new Set(blockedEitherWay.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId)))
-  return users.filter((u) => !blocked.has(u.id))
+  return users.filter((u) => !blocked.has(u.id)).map(toChatUser)
 }
 
 /**

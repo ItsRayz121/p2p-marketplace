@@ -3,6 +3,7 @@ import { useState, use, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { adsApi, apiRequest, ApiError, tradesApi, walletApi } from '@/lib/api'
+import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { traderDisplayName } from '@/lib/traderName'
 import type { AdActivity, SavedDeliveryAddress } from '@/lib/api'
@@ -71,7 +72,7 @@ interface AdDetail {
   status: string
   availability?: { online: boolean; opensAt: string | null }
   underReview?: boolean
-  user: { id: string; username: string; fullName?: string | null; avatarUrl?: string | null; tradeStats?: { totalTrades: number; completedTrades: number; completionRate: string } | null }
+  user: { id: string; username: string; fullName?: string | null; avatarUrl?: string | null; tradeStats?: (AvatarStats & { totalTrades: number; completedTrades: number; completionRate: string }) | null }
 }
 
 type MyActiveBid = NonNullable<AdActivity['myBid']>
@@ -466,7 +467,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
         {sellerOpen && (
           <div className="flex items-center gap-3 mt-3">
             <Link href={`/profile/${ad.user.username}`} className="flex-shrink-0">
-              <UserAvatar name={traderDisplayName({ fullName: ad.user.fullName, username: ad.user.username })} avatarUrl={ad.user.avatarUrl} size="md" />
+              <UserAvatar name={traderDisplayName({ fullName: ad.user.fullName, username: ad.user.username })} avatarUrl={ad.user.avatarUrl} size="md" {...avatarLook(ad.user.tradeStats)} />
             </Link>
             <div>
               <Link href={`/profile/${ad.user.username}`} className="font-semibold text-text-primary hover:text-primary hover:underline">{traderDisplayName({ fullName: ad.user.fullName, username: ad.user.username })}</Link>

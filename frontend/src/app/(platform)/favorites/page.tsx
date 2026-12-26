@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { apiRequest } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { traderDisplayName } from '@/lib/traderName'
 import { BadgeChip } from '@/components/ui/TraderLevelCard'
@@ -23,6 +24,8 @@ interface FavoriteTrader {
     lastSeenAt: string | null
     tradeStats: {
       badge: string
+      equippedBadge?: string | null
+      equippedCosmetics?: Record<string, string> | null
       completedTrades: number
       completionRate: string | number
       avgRating: string | number
@@ -115,7 +118,7 @@ export default function FavoritesPage() {
                 <div className="flex flex-wrap items-start gap-4">
                   {/* Avatar + online */}
                   <div className="relative flex-shrink-0">
-                    <UserAvatar name={traderName} avatarUrl={trader.avatarUrl} size="md" />
+                    <UserAvatar name={traderName} avatarUrl={trader.avatarUrl} size="md" {...avatarLook(trader.tradeStats)} />
                     <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-surface ${onlineDot(trader.lastSeenAt)}`} />
                   </div>
 

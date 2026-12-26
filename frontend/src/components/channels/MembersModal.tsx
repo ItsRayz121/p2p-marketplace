@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { Modal } from '@/components/ui/Modal'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { channelsApi, type ChannelMember } from '@/lib/channels'
@@ -50,7 +51,7 @@ export function MembersModal({ isOpen, onClose, channelId, onKicked }: { isOpen:
             const name = m.user.fullName || m.user.username || 'Member'
             return (
               <li key={m.user.id} className="flex items-center gap-3 py-2">
-                <UserAvatar name={name} avatarUrl={m.user.avatarUrl} size="sm" />
+                <UserAvatar name={name} avatarUrl={m.user.avatarUrl} size="sm" {...avatarLook(m.user.tradeStats)} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium text-text-primary truncate">{name}</p>
                   <p className="text-xs text-text-muted">{m.role === 'owner' ? 'Owner' : 'Subscriber'}</p>

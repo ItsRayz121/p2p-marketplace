@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { cloudinarySquare, LOGO_PX } from '@/lib/cloudinaryUrl'
 import { monogramHue, monogramInitials } from '@/lib/portfolio/monogram'
 
 const SIZES = { sm: 'h-7 w-7 text-[11px]', md: 'h-9 w-9 text-xs', lg: 'h-12 w-12 text-base' } as const
@@ -15,7 +16,7 @@ export function TokenMonogram({ name, size = 'md', logoUrl }: { name: string; si
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={logoUrl} alt="" aria-hidden="true" data-testid="token-logo" loading="lazy" referrerPolicy="no-referrer"
+        src={cloudinarySquare(logoUrl, LOGO_PX)} alt="" aria-hidden="true" data-testid="token-logo" loading="lazy" referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={`inline-block ${SIZES[size]} flex-shrink-0 rounded-full object-cover bg-surface-hover`}
       />

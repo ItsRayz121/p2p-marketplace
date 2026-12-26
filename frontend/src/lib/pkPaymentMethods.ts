@@ -82,6 +82,7 @@ export function cleanPaymentLabels<T extends { label: string }>(methods: T[]): T
 // CTM stores them title-cased ("JazzCash"); without normalizing, case-sensitive
 // lookups (icon type, chip color) silently fall back to the generic bank glyph.
 export function canonicalPaymentLabel(method: string): string {
+  if (method === 'bank_transfer') return 'Bank Transfer'
   return ALL_PAYMENT_METHODS.find((m) => m.toLowerCase() === method.toLowerCase()) ?? method
 }
 

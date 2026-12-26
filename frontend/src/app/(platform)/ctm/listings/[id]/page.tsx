@@ -10,6 +10,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { MethodSelect } from '@/components/ui/MethodSelect'
 import { ShareListingButton } from '@/components/ui/ShareListingButton'
 import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
+import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuth } from '@/hooks/useAuth'
 import { PK_MOBILE_METHODS } from '@/lib/pkPaymentMethods'
@@ -101,7 +102,7 @@ interface Listing {
   usdtSettlementDestinations?: { method: string; address: string; label?: string }[]
   token: { id: string; name: string; symbol: string; logoUrl?: string; riskTier: string; settlementType: string; description: string; addressExample?: string }
   underReview?: boolean
-  merchantProfile: { id: string; tier: string; totalCtmTrades: number; completedCtmTrades: number; ctmAvgRating: string; user: { id: string; username: string; fullName: string | null; avatarUrl: string | null; lastSeenAt?: string | null } }
+  merchantProfile: { id: string; tier: string; totalCtmTrades: number; completedCtmTrades: number; ctmAvgRating: string; user: { id: string; username: string; fullName: string | null; avatarUrl: string | null; lastSeenAt?: string | null; tradeStats?: AvatarStats | null } }
 }
 
 const AWAY_AFTER_MS = 7 * 24 * 60 * 60 * 1000 // same as the listings order on the server
@@ -549,6 +550,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               name={listing.merchantProfile.user.fullName || listing.merchantProfile.user.username}
               avatarUrl={listing.merchantProfile.user.avatarUrl}
               size="md"
+              {...avatarLook(listing.merchantProfile.user.tradeStats)}
             />
             <div>
               <div className="flex items-center gap-2">

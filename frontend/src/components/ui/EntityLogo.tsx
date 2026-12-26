@@ -1,8 +1,9 @@
 'use client'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
+import { cloudinarySquare, LOGO_PX } from '@/lib/cloudinaryUrl'
 import { useLogoRegistry } from '@/hooks/useLogoRegistry'
-import { resolveLogoDbOnly, resolveLogoStatic, resolveLogoLocal, BANK_LOGO_LOCAL_GENERIC, getAvatarColor, getInitials } from '@/lib/logoRegistry'
+import { resolveLogoDbOnly, resolveLogoStatic, resolveLogoLocal, BANK_LOGO_LOCAL_GENERIC, SYMBOL_FIRST, normalizePaymentMethod, getAvatarColor, getInitials } from '@/lib/logoRegistry'
 import type { EntityType, LogoMap } from '@/lib/logoRegistry'
 
 // ── Size map ──────────────────────────────────────────────────────────────────
@@ -58,10 +59,17 @@ export function EntityLogo({
   // AFTER the external official-logo tier so a real bank favicon wins when it loads.
   const genericUrl = type === 'bank' ? BANK_LOGO_LOCAL_GENERIC : null
 
+  // Bank logos are often wide, so they are fitted inside the circle instead of filling it (which cut off letters).
+  const fit = type === 'bank' ? 'pad' : 'fill'
+  const symbolFirst = type === 'payment_method' && SYMBOL_FIRST.has(normalizePaymentMethod(slug))
+  const registryUrls = symbolFirst ? [localUrl, dbUrl] : [dbUrl, localUrl]
+
   const seen = new Set<string>()
   const candidates: string[] = []
-  for (const url of [urlOverride ?? null, dbUrl, localUrl, staticUrl, genericUrl]) {
-    if (url && !seen.has(url)) { seen.add(url); candidates.push(url) }
+  for (const url of [urlOverride ?? null, ...registryUrls, staticUrl, genericUrl]) {
+    if (!url) continue
+    // The small version first; the original stays as the next fallback.
+    for (const u of [cloudinarySquare(url, LOGO_PX, fit), url]) if (!seen.has(u)) { seen.add(u); candidates.push(u) }
   }
 
   const resolvedUrl = candidates.find((url) => !failedUrls.has(url)) ?? null
@@ -81,7 +89,7 @@ export function EntityLogo({
         alt={slug}
         // bg-white keeps logos with transparent/dark artwork visible on any
         // surface in both light and dark themes (safe container background).
-        className={cn(sizeClass, 'rounded-full object-cover flex-shrink-0 bg-white ring-1 ring-black/5', className)}
+        className={cn(sizeClass, 'rounded-full flex-shrink-0 bg-white ring-1 ring-black/5', fit === 'pad' ? 'object-contain' : 'object-cover', className)}
         onError={handleImgError}
       />
     )

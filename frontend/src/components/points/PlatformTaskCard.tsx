@@ -1,7 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink, Send, Clock, Paperclip, X, ChevronDown, Check } from 'lucide-react'
+import { Camera, ExternalLink, Send, Clock, Paperclip, X, ChevronDown, Check } from 'lucide-react'
+import { authApi } from '@/lib/api'
+import { useAuthStore } from '@/store/auth.store'
 import { platformTaskApi, PAYOUT_NETWORKS, type UserPlatformTask, type ClaimStatus, type ProofAttachment } from '@/lib/platformTasks'
 import { useFileUpload } from '@/hooks/useFileUpload'
 import { toast } from '@/lib/toast'
@@ -20,6 +22,7 @@ const METHOD: Record<UserPlatformTask['verifyMode'], { label: string; hint: stri
   telegram_auto: { label: 'Verified automatically', hint: 'We check your linked Telegram account is a member. Opening the link alone does not count.' },
   x_follow: { label: 'Verified automatically', hint: 'We check that your X account follows the profile and that your code is in your X bio. Opening the link alone does not count.' },
   manual_proof: { label: 'Manual review', hint: 'Submit your proof; our team reviews it before the reward is released.' },
+  profile_photo: { label: 'Verified automatically', hint: 'We check that your profile has a photo.' },
   self_claim: { label: 'Self-confirmed', hint: 'Only claim after you have actually done the task — opening the link does not verify it.' },
 }
 
@@ -120,6 +123,25 @@ export function PlatformTaskCard({
     const id = setTimeout(() => setWaitLeft((n) => n - 1), 1000)
     return () => clearTimeout(id)
   }, [waitLeft])
+
+  const isPhoto = task.verifyMode === 'profile_photo'
+  const hasPhoto = useAuthStore((s) => !!s.user?.avatarUrl)
+  const photoInput = useRef<HTMLInputElement>(null)
+  const { upload: uploadPhoto, uploading: uploadingPhoto } = useFileUpload('avatar')
+
+  /** Saving the photo completes the task: no second tap needed. */
+  async function pickPhoto(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      useAuthStore.getState().setUser(await authApi.updateAvatar(await uploadPhoto(file)))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not save the photo')
+      return
+    }
+    await submit()
+  }
 
   const needsAddress = task.rewardType === 'usdt' && task.payoutMode === 'manual'
   const needsProof = task.verifyMode === 'manual_proof'
@@ -277,6 +299,20 @@ export function PlatformTaskCard({
               />
             </div>
           )}
+          {isPhoto && !hasPhoto ? (
+            <>
+              <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" aria-label="Profile photo" className="hidden" onChange={pickPhoto} />
+              <button
+                type="button"
+                onClick={() => photoInput.current?.click()}
+                disabled={busy || uploadingPhoto || blockedKyc}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden />
+                {uploadingPhoto ? 'Uploading…' : 'Add photo'}
+              </button>
+            </>
+          ) : (
           <button
             onClick={submit}
             disabled={busy || blockedKyc || blockedTelegram || !evidenceOk || (isXFollow && !resubmitting && (!task.xTarget || !xHandle.trim())) || (needsAddress && !resubmitting && !address.trim())}
@@ -285,6 +321,7 @@ export function PlatformTaskCard({
             <Send className="w-3.5 h-3.5" aria-hidden />
             {busy ? 'Please wait…' : submitLabel}
           </button>
+          )}
         </div>
       )}
     </div>

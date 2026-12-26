@@ -61,7 +61,9 @@ export async function captureCardAsPngBlob(node: HTMLElement): Promise<Blob> {
 
   const { toBlob } = await import('html-to-image')
   const blob = await toBlob(node, {
-    cacheBust: true,
+    // Re-download images with CORS instead of `cacheBust`: that option adds a random query to the address, which
+    // some hosts (X/Twitter) answer with 404, leaving the logo blank in the saved card.
+    fetchRequestInit: { cache: 'reload' },
     pixelRatio,
     width,
     height,

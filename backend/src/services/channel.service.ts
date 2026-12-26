@@ -1,3 +1,4 @@
+import { AVATAR_STATS } from '../lib/avatarSelect'
 import { randomBytes } from 'crypto'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
@@ -53,7 +54,7 @@ function assertOwner(channel: { ownerId: string }, userId: string): void {
 const CHANNEL_CARD_SELECT = {
   id: true, name: true, description: true, slug: true, visibility: true, avatarUrl: true,
   memberCount: true, ownerId: true, lastMessageAt: true, createdAt: true, autoShareListings: true,
-  owner: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+  owner: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } },
 } as const
 
 /** Channels the user owns or has joined, newest activity first. */
@@ -437,7 +438,7 @@ export async function listMembers(userId: string, channelId: string) {
     where: { channelId },
     orderBy: { joinedAt: 'asc' },
     take: maxMembers,
-    select: { role: true, joinedAt: true, user: { select: { id: true, username: true, fullName: true, avatarUrl: true } } },
+    select: { role: true, joinedAt: true, user: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } } },
   })
 }
 
@@ -475,7 +476,7 @@ export async function postChannelMessage(
     throw new AppError('FEATURE_DISABLED', 'Voice messages are currently disabled', 403)
   }
 
-  const channel = await db.channel.findUnique({ where: { id: channelId }, select: { ownerId: true, name: true, slug: true } })
+  const channel = await db.channel.findUnique({ where: { id: channelId }, select: { ownerId: true, name: true, slug: true, avatarUrl: true } })
   if (!channel) throw new AppError('NOT_FOUND', 'Channel not found', 404)
   assertOwner(channel, userId)
 
@@ -488,20 +489,20 @@ export async function postChannelMessage(
   // after the listing's live price later changes (see the schema comment on
   // ChannelMessage.sharedAdPriceSnapshot).
   let sharedAdPriceSnapshot: string | undefined
-  let sharedAdLabel: { side: string; coin: string; currency: string } | undefined
+  let sharedAdLabel: SharedListingLabel | undefined
   if (sharedAd) {
     if (sharedAd.market === 'usdt') {
       const ad = await db.ad.findUnique({ where: { id: sharedAd.id }, select: { userId: true, status: true, price: true, side: true, coin: true } })
       if (!ad || ad.userId !== userId) throw new AppError('FORBIDDEN', 'You can only share your own listings', 403)
       if (ad.status !== 'active') throw new AppError('VALIDATION_ERROR', 'This listing is no longer active', 400)
       sharedAdPriceSnapshot = ad.price.toString()
-      sharedAdLabel = { side: ad.side, coin: ad.coin, currency: 'PKR' }
+      sharedAdLabel = { side: ad.side, coin: ad.coin, logoUrl: null }
     } else {
-      const listing = await db.ctmListing.findUnique({ where: { id: sharedAd.id }, select: { status: true, pricePerUnit: true, side: true, paymentCurrency: true, token: { select: { symbol: true } }, merchantProfile: { select: { userId: true } } } })
+      const listing = await db.ctmListing.findUnique({ where: { id: sharedAd.id }, select: { status: true, pricePerUnit: true, side: true, token: { select: { symbol: true, logoUrl: true } }, merchantProfile: { select: { userId: true } } } })
       if (!listing || listing.merchantProfile.userId !== userId) throw new AppError('FORBIDDEN', 'You can only share your own listings', 403)
       if (listing.status !== 'active') throw new AppError('VALIDATION_ERROR', 'This listing is no longer active', 400)
       sharedAdPriceSnapshot = listing.pricePerUnit.toString()
-      sharedAdLabel = { side: listing.side, coin: listing.token.symbol, currency: listing.paymentCurrency }
+      sharedAdLabel = { side: listing.side, coin: listing.token.symbol, logoUrl: listing.token.logoUrl }
     }
   }
   const gasChainSlug = sharedGasChainSlug ? await assertSharedGasChainAvailable(sharedGasChainSlug) : undefined
@@ -531,7 +532,16 @@ export async function postChannelMessage(
     const listingSummary = sharedAdLabel && sharedAdPriceSnapshot !== undefined
       ? describeSharedListing(sharedAdLabel, sharedAdPriceSnapshot, sharedAdPrevPriceSnapshot)
       : ''
-    void notifyChannelMembers(channelId, channel.name, channel.slug, userId, text || listingSummary || (gasChainSlug ? '⛽ Shared gas fees' : ''), attachmentUrl)
+    // An automatic price post's caption ("Price updated ⚡") says nothing on its own, so the
+    // alert carries the token and old → new price instead. A caption the owner typed is kept.
+    const isPriceUpdate = sharedAdPrevPriceSnapshot !== undefined
+    const alertText = isPriceUpdate ? listingSummary : [listingSummary, text].filter(Boolean).join(' · ')
+    void notifyChannelMembers(
+      channelId, channel.name, channel.slug, userId,
+      alertText || (gasChainSlug ? '⛽ Shared gas fees' : ''),
+      attachmentUrl,
+      channelAlertIcon(channel.avatarUrl, sharedAdLabel?.logoUrl),
+    )
     return message
   } catch (err) {
     if (clientId && err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -575,13 +585,46 @@ export async function autoShareToOwnerChannels(
   }
 }
 
-const fmtPrice = (v: string) => Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })
+type SharedListingLabel = { side: string; coin: string; logoUrl: string | null }
 
-/** One-line bell text for a shared listing, e.g. "New listing: Sell USDT at 285 PKR" or "Price updated: Sell USDT 280 → 285 PKR". */
-function describeSharedListing(l: { side: string; coin: string; currency: string }, price: string, prevPrice?: string) {
-  const what = `${l.side === 'buy' ? 'Buy' : 'Sell'} ${l.coin}`
-  if (prevPrice !== undefined && prevPrice !== price) return `Price updated: ${what} ${fmtPrice(prevPrice)} → ${fmtPrice(price)} ${l.currency}`
-  return `New listing: ${what} at ${fmtPrice(price)} ${l.currency}`
+/** Community tokens can cost a fraction of a rupee, so small prices keep more decimals. */
+const fmtPrice = (v: string) => Number(v).toLocaleString('en-US', { maximumFractionDigits: Number(v) < 1 ? 6 : 2 })
+
+/**
+ * One-line alert text for a shared listing. The token comes first so it is never cut off, e.g.
+ * "ITLG price: PKR 0.45 → 0.5 (▲ 11.1%) · Selling" or "New listing: Selling USDT at PKR 285".
+ * Listing prices are always in PKR, whatever the listing accepts as payment.
+ */
+export function describeSharedListing(l: { side: string; coin: string }, price: string, prevPrice?: string) {
+  const side = l.side === 'buy' ? 'Buying' : 'Selling'
+  const from = Number(prevPrice)
+  const to = Number(price)
+  if (prevPrice !== undefined && from !== to) {
+    const pct = from > 0 ? Math.abs(((to - from) / from) * 100) : 0
+    const change = pct >= 0.1 ? ` (${to > from ? '▲' : '▼'} ${pct.toFixed(1)}%)` : ''
+    return `${l.coin} price: PKR ${fmtPrice(prevPrice)} → ${fmtPrice(price)}${change} · ${side}`
+  }
+  return `New listing: ${side} ${l.coin} at PKR ${fmtPrice(price)}`
+}
+
+/**
+ * Picture for a channel alert: the channel's photo with the token's logo in its corner. A phone shows only one
+ * image per alert, so Cloudinary joins the two. With only one of them available that one is used; with neither,
+ * undefined, and the RupChain icon is shown.
+ */
+export function channelAlertIcon(avatarUrl: string | null | undefined, tokenLogoUrl: string | null | undefined): string | undefined {
+  const parse = (url: string | null | undefined) => {
+    const m = url?.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+)\/image\/upload\/(v\d+\/([\w\-/]+)\.\w+)$/)
+    return m ? { base: m[1]!, path: m[2]!, publicId: m[3]! } : null
+  }
+  const avatar = parse(avatarUrl)
+  const logo = parse(tokenLogoUrl)
+  const main = avatar ?? logo
+  if (!main) return undefined
+  const badge = avatar && logo && avatar.base === logo.base
+    ? `/l_${logo.publicId.replace(/\//g, ':')},c_fill,w_92,h_92,r_max,bo_6px_solid_white/fl_layer_apply,g_south_east`
+    : ''
+  return `${main.base}/image/upload/c_fill,g_auto,w_192,h_192${badge}/f_png/${main.path}`
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -608,9 +651,10 @@ async function notifyChannelMembers(
   ownerId: string,
   text: string,
   attachmentUrl?: string,
+  icon?: string,
 ) {
   try {
-    const preview = text.length > 60 ? text.slice(0, 57) + '…' : text || (attachmentUrl ? (attachmentUrl.includes('/video/upload/') ? '🎤 Voice message' : 'Sent a photo') : 'New broadcast')
+    const preview = text.length > 90 ? text.slice(0, 87) + '…' : text || (attachmentUrl ? (attachmentUrl.includes('/video/upload/') ? '🎤 Voice message' : 'Sent a photo') : 'New broadcast')
     const members = await db.channelMember.findMany({
       where: { channelId, userId: { not: ownerId } },
       select: { userId: true },
@@ -619,7 +663,7 @@ async function notifyChannelMembers(
       for (const { userId } of members.slice(i, i + NOTIFY_CHUNK_SIZE)) {
         // Channel broadcasts are never important enough for a Telegram DM —
         // telegram: false keeps them web-push + in-app bell only.
-        notify(userId, 'channel_broadcast', channelName, preview, { channelId }, undefined, `/messages/channels/${channelSlug}`, { telegram: false })
+        notify(userId, 'channel_broadcast', channelName, preview, { channelId, ...(icon ? { icon } : {}) }, undefined, `/messages/channels/${channelSlug}`, { telegram: false, ...(icon ? { icon } : {}) })
       }
       if (i + NOTIFY_CHUNK_SIZE < members.length) await sleep(NOTIFY_CHUNK_DELAY_MS)
     }

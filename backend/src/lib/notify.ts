@@ -21,6 +21,8 @@ export interface NotifyOptions {
    * the core lever that keeps engagement high without notification fatigue.
    */
   silent?: boolean
+  /** Picture for the phone alert instead of the RupChain icon (a public image address). */
+  icon?: string
   /**
    * Explicit override for whether this notification may be DM'd on Telegram.
    * When omitted, the decision falls back to the TELEGRAM_IMPORTANT_TYPES
@@ -118,7 +120,7 @@ export function notify(
       if (options?.silent) return
 
       const url = pushUrl ?? (tradeId ? `/trade/${tradeId}` : '/notifications')
-      sendPushToUser(userId, { title, body, url }).catch((err) => logger.warn({ err, userId, type }, 'notify: push failed'))
+      sendPushToUser(userId, { title, body, url, ...(options?.icon ? { icon: options.icon } : {}) }).catch((err) => logger.warn({ err, userId, type }, 'notify: push failed'))
 
       // Telegram is MINIMAL by design: only important money/security events
       // (allowlist) are DM'd, unless a caller explicitly overrides. Keeping DM

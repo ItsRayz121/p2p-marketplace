@@ -4,10 +4,10 @@ import Link from 'next/link'
 import { gasApi } from '@/lib/api'
 import type { GasRecentPurchase } from '@/lib/api'
 import { ErrorState } from '@/components/ui/ErrorState'
-import { Badge } from '@/components/ui/Badge'
 import { ClipboardList, Fuel, Gift, Search, X } from 'lucide-react'
 import { useGasCtx } from './GasContext'
-import { ChainLogo, ChainSkeleton, CAT_LABELS } from './GasPrimitives'
+import { ChainSkeleton } from './GasPrimitives'
+import { GasChainTileBody, GAS_TILE, GAS_TILE_GRID, GAS_TILE_IDLE, GAS_TILE_OFF, isGasChainOff } from './GasChainTile'
 import { CustomGasRequest } from './CustomGasRequest'
 import { TickerBanner } from '@/components/shared/TickerBanner'
 import { gasTickerItem } from '@/components/shared/tickerItems'
@@ -133,41 +133,17 @@ export function GasChainGrid({ signedIn, referralEnabled }: { signedIn: boolean;
       )}
 
       {!chainsLoading && !chainsError && visibleChains.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className={GAS_TILE_GRID}>
           {visibleChains.map(chain => {
-            const inactive = !chain.isActive || !chain.orderable
-            const category = CAT_LABELS[chain.category] ?? chain.category
+            const inactive = isGasChainOff(chain)
             return (
               <button
                 key={chain.id}
                 onClick={() => handleSelectChain(chain)}
                 disabled={inactive}
-                className={`flex h-full min-h-[136px] flex-col items-center justify-center gap-2 rounded-xl border p-4 text-center transition-colors duration-150 ${
-                  inactive
-                    ? 'opacity-50 cursor-not-allowed border-border bg-surface'
-                    : selectedChain?.id === chain.id
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                    : 'border-border bg-surface hover:border-border-strong hover:bg-surface-alt/60'
-                }`}
+                className={`${GAS_TILE} ${inactive ? GAS_TILE_OFF : selectedChain?.id === chain.id ? 'border-primary bg-primary/5 ring-1 ring-primary' : GAS_TILE_IDLE}`}
               >
-                <ChainLogo chain={chain} />
-                <div className="min-w-0 w-full">
-                  <p className="truncate text-sm font-semibold text-text-primary">{chain.name}</p>
-                  <p className="truncate text-xs text-text-muted">
-                    {chain.symbol}
-                    {category && !chain.name.toLowerCase().includes(category.split(" ")[0].toLowerCase()) && <> · on {category}</>}
-                  </p>
-                </div>
-                {chain.badge?.color === 'green'
-                  ? <Badge variant="success" size="sm">{chain.badge.label}</Badge>
-                  : chain.badge?.color === 'yellow'
-                  ? <Badge variant="warning" size="sm">{chain.badge.label}</Badge>
-                  : chain.badge
-                  ? <Badge variant="default" size="sm">{chain.badge.label}</Badge>
-                  : chain.isAvailable
-                  ? <Badge variant="success" size="sm">Active</Badge>
-                  : <Badge variant="default" size="sm">Setup</Badge>
-                }
+                <GasChainTileBody chain={chain} />
               </button>
             )
           })}

@@ -140,7 +140,7 @@ export async function adRoutes(app: FastifyInstance) {
     if ((req.query as { edit?: string }).edit && !req.user) throw new AppError('UNAUTHORIZED', 'Authentication required', 401)
     const ad = await db.ad.findUnique({
       where: { id },
-      include: { user: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: { select: { totalTrades: true, completedTrades: true, completionRate: true } } } } },
+      include: { user: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: { select: { totalTrades: true, completedTrades: true, completionRate: true, badge: true, equippedBadge: true, equippedCosmetics: true } } } } },
     })
     if (!ad) throw new AppError('NOT_FOUND', 'Ad not found', 404)
     if (ad.coin !== 'USDT') {

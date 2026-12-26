@@ -1,4 +1,6 @@
 ﻿'use client'
+import { avatarLook } from '@/lib/shopBadges'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { authApi, accountApi } from '@/lib/api'
 import type { Session, TrustedDevice } from '@/lib/api'
@@ -101,20 +103,13 @@ function ProfileTab() {
     if (avatarInputRef.current) avatarInputRef.current.value = ''
   }
 
-  const initials = (user?.fullName || user?.username || user?.email || '?').charAt(0).toUpperCase()
 
   return (
     <div className="space-y-5">
       {/* Avatar */}
       <div className="flex items-center gap-4">
         <div className="relative">
-          {user?.avatarUrl ? (
-            <img loading="lazy" decoding="async" src={user.avatarUrl} alt="Avatar" className="w-16 h-16 rounded-full object-cover border-2 border-border" />
-          ) : (
-            <div className="w-16 h-16 rounded-full bg-primary/10 text-primary text-xl font-bold flex items-center justify-center border-2 border-border">
-              {initials}
-            </div>
-          )}
+          <UserAvatar name={user?.fullName || user?.username || 'You'} avatarUrl={user?.avatarUrl} size="xl" {...avatarLook(user?.tradeStats)} />
           <button
             onClick={() => avatarInputRef.current?.click()}
             disabled={uploadingAvatar}

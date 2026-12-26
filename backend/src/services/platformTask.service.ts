@@ -31,7 +31,7 @@ import {
 
 type Tx = Prisma.TransactionClient
 
-export const VERIFY_MODES = ['telegram_auto', 'x_follow', 'manual_proof', 'self_claim'] as const
+export const VERIFY_MODES = ['telegram_auto', 'x_follow', 'manual_proof', 'self_claim', 'profile_photo'] as const
 export const REWARD_TYPES = ['points', 'usdt'] as const
 export const PAYOUT_MODES = ['auto', 'manual'] as const
 export const PAYOUT_NETWORKS = ['BEP20', 'ERC20', 'TRC20', 'APTOS'] as const
@@ -98,6 +98,9 @@ export function assertTaskConfig(t: TaskInput): void {
   }
   if (t.startsAt && t.endsAt && t.endsAt <= t.startsAt) throw new AppError('VALIDATION_ERROR', 'End time must be after the start time.', 400)
 
+  if (t.verifyMode === 'profile_photo' && t.rewardType !== 'points') {
+    throw new AppError('VALIDATION_ERROR', 'Profile photo tasks can only reward points.', 400)
+  }
   if (t.rewardType === 'points') {
     if (!t.rewardPoints || t.rewardPoints <= 0 || t.rewardPoints > MAX_POINTS) {
       throw new AppError('VALIDATION_ERROR', `Points reward must be between 0 and ${MAX_POINTS}.`, 400)
@@ -413,7 +416,7 @@ export async function claimTask(userId: string, taskId: string, input: ClaimInpu
   }
 
   const [user, existing] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { kycLevel: true, telegramId: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { kycLevel: true, telegramId: true, avatarUrl: true } }),
     db.platformTaskCompletion.findUnique({ where: { taskId_userId: { taskId, userId } }, select: { id: true } }),
   ])
   if (!user) throw new AppError('NOT_FOUND', 'User not found', 404)
@@ -454,6 +457,9 @@ export async function claimTask(userId: string, taskId: string, input: ClaimInpu
     if (res === 'not_following') throw new AppError('X_NOT_FOLLOWING', `We could not see @${handle} following @${target} yet. Follow, then tap Verify again.`, 400)
     if (res === 'unavailable') throw new AppError('X_UNAVAILABLE', 'X verification is unavailable right now. Please try again in a minute.', 503)
     xProof = `@${handle}`
+  }
+  if (task.verifyMode === 'profile_photo' && !user.avatarUrl) {
+    throw new AppError('PHOTO_MISSING', 'Add a profile photo first, then claim the reward.', 400)
   }
   if (task.verifyMode === 'telegram_auto') {
     if (!user.telegramId) throw new AppError('TELEGRAM_NOT_LINKED', 'Link your Telegram account first, then try again.', 400)

@@ -1,3 +1,4 @@
+import { hostExistingTokenLogos } from './lib/hostedLogo'
 import 'dotenv/config'
 import './lib/env'
 import * as Sentry from '@sentry/node'
@@ -101,6 +102,8 @@ async function start() {
     void registerTelegramWebhook()
     // Log which bot the token resolves to — first thing to check for Mini App 401s.
     void logTelegramBotIdentity()
+    // Copy any token logo still linked from another site into our own storage.
+    void hostExistingTokenLogos()
   } catch (err) {
     logger.error({ err }, 'Failed to start server')
     process.exit(1)

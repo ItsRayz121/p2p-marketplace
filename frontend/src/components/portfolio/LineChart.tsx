@@ -22,9 +22,9 @@ interface Props {
   emptyMessage: string
   /** A way to fix what the empty message says is missing. */
   emptyAction?: { label: string; onClick: () => void }
-  /** Shown under the chart when exactly one value is known (for example "Tracking started today"). */
   /** Adds a control on the title that folds the chart away. It starts open. */
   collapsible?: boolean
+  /** Shown under the chart when exactly one value is known (for example "Tracking started today"). */
   singleNote?: string
 }
 

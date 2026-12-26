@@ -147,7 +147,7 @@ function getNavTarget(notif: Notification): string | null {
   }
 
   // New task is live — open the Available bucket
-  if (t === 'task_new') return '/points?tab=tasks&bucket=available'
+  if (t === 'task_new' || t === 'photo_reminder') return '/points?tab=tasks&bucket=available'
 
   // Gas orders / Share & Earn, account moderation, support inbox
   if (t === 'gas') return meta?.orderRef ? '/gas/orders' : '/gas'

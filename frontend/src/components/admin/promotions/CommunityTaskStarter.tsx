@@ -30,6 +30,7 @@ const VERIFY_HELP: Record<VerifyMode, string> = {
   x_follow: 'Verified automatically through twitterapi.io: the user follows the profile and has their personal code in their X bio.',
   manual_proof: 'An admin reviews the proof (username or screenshot link) the user submits before the reward is released.',
   self_claim: 'Honour-based: the user confirms they joined and the reward is granted instantly. Nothing proves it — keep the reward small.',
+  profile_photo: 'Verified automatically: the user must have a profile photo.',
 }
 
 export function CommunityTaskStarter({ tasks, onCreated }: { tasks: AdminPlatformTask[]; onCreated: () => void | Promise<void> }) {

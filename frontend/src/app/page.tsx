@@ -38,7 +38,8 @@ import { RiseTitle } from './_components/home/RiseTitle'
 import './_components/home/home.css'
 import { MarketingHeader } from '@/components/layout/MarketingHeader'
 import Footer from '@/components/layout/Footer'
-import type { MarketplaceAd } from '@/lib/api'
+import type { GasChain, MarketplaceAd, MarketRatesSummary } from '@/lib/api'
+import type { CtmListing } from '@/components/ctm/CtmListingRow'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -62,35 +63,12 @@ interface FaqItem {
   answer: string
 }
 
-interface CtmTopListing {
-  id: string
-  token: { id: string; name: string; symbol: string; logoUrl?: string }
-  side: 'buy' | 'sell'
-  pricePerUnit: string
-  availableAmount: string
-  minOrderPkr?: string
-  maxOrderPkr?: string
-  paymentMethods: string[]
-  merchantProfile: { user: { username: string; avatarUrl?: string } }
-}
-
-interface GasChainSummary {
-  id: string
-  slug: string
-  name: string
-  symbol: string
-  logoUrl?: string | null
-  platformFeeUsdt?: string | null
-  isAvailable?: boolean
-  isActive?: boolean
-  orderable?: boolean
-}
-
 interface HomeData {
   stats: MarketStats | null
   topAds: TopAds | null
-  topCtm: CtmTopListing[] | null
-  topGas: GasChainSummary[] | null
+  topCtm: CtmListing[] | null
+  topGas: GasChain[] | null
+  topRates: MarketRatesSummary | null
   faqs: FaqItem[]
 }
 
@@ -110,12 +88,13 @@ async function getHomeData(): Promise<HomeData> {
   // state — exactly as it already does when the backend returns an error.
   const opts = { next: { revalidate: publicRevalidate() }, signal: AbortSignal.timeout(8_000) }
 
-  const [statsRes, topAdsRes, configRes, topCtmRes, gasRes] = await Promise.allSettled([
+  const [statsRes, topAdsRes, configRes, topCtmRes, gasRes, ratesRes] = await Promise.allSettled([
     fetch(`${api}/api/v1/marketplace/stats`,   opts),
     fetch(`${api}/api/v1/marketplace/top-ads`, opts),
     fetch(`${api}/api/v1/marketplace/config`,   opts),
     fetch(`${api}/api/v1/ctm/listings?limit=6&side=sell&status=active`, opts),
     fetch(`${api}/api/v1/gas-fee/chains`, opts),
+    fetch(`${api}/api/v1/marketplace/rates/summary`, opts),
   ])
 
   // Backend fully down: fail, so visitors keep the last good homepage instead of a cached empty one.
@@ -138,14 +117,17 @@ async function getHomeData(): Promise<HomeData> {
   const statsData  = await json<MarketStats>(statsRes)
   const topAdsData = await json<TopAds>(topAdsRes)
   const config     = await json<Record<string, unknown>>(configRes)
-  const ctmData    = await json<{ listings: CtmTopListing[]; total: number }>(topCtmRes)
-  const gasData    = await json<{ chains: GasChainSummary[] }>(gasRes)
+  const ctmData    = await json<{ listings: CtmListing[]; total: number }>(topCtmRes)
+  const gasData    = await json<{ chains: GasChain[] }>(gasRes)
+
+  const ratesData  = await json<MarketRatesSummary>(ratesRes)
 
   return {
     stats:  statsData,
     topAds: topAdsData,
     topCtm: ctmData?.listings ?? null,
     topGas: gasData?.chains ?? null,
+    topRates: ratesData,
     faqs:   Array.isArray(config?.homeFaqs) ? (config!.homeFaqs as FaqItem[]) : [],
   }
 }
@@ -197,8 +179,8 @@ const PRODUCTS: { href: string; Icon: LucideIcon; name: string; title: string; t
 
 const PAY_WITH = [
   { name: 'USDT', src: '/logos/token/usdt.svg' },
-  { name: 'JazzCash', src: '/logos/payment/jazzcash.svg' },
-  { name: 'Easypaisa', src: '/logos/payment/easypaisa.svg' },
+  { name: 'JazzCash', src: '/logos/payment/jazzcash.png' },
+  { name: 'Easypaisa', src: '/logos/payment/easypaisa.png' },
   { name: 'Bank', src: '/logos/bank/_generic.svg' },
 ]
 
@@ -246,7 +228,7 @@ function Phone({ dark, label, children }: { dark?: boolean; label: string; child
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default async function HomePage() {
-  const { stats, topAds, topCtm, topGas, faqs } = await getHomeData()
+  const { stats, topAds, topCtm, topGas, topRates, faqs } = await getHomeData()
   const hasStats = !!stats && (stats.totalUsers > 0 || stats.totalTrades > 0 || parseFloat(stats.totalVolume) > 0)
 
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://rupchain.com'
@@ -359,7 +341,7 @@ export default async function HomePage() {
       </section>
 
       {/* ── 2. TOP OFFERS — client island (tab toggle) ── */}
-      <TopAdsSection topAds={topAds} topCtm={topCtm} topGas={topGas} />
+      <TopAdsSection topAds={topAds} topCtm={topCtm} topGas={topGas} topRates={topRates} />
 
       {/* ── 3. LIVE ACTIVITY — real recent trades; renders nothing until data loads ── */}
       <HomeActivityFeed />

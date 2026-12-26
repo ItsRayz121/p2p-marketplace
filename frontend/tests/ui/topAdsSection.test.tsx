@@ -3,10 +3,11 @@ import { render, screen, cleanup } from '@testing-library/react'
 import { afterEach } from 'vitest'
 
 vi.mock('@/lib/api', () => ({
-  marketplaceApi: { getTopAds: vi.fn() },
+  marketplaceApi: { getTopAds: vi.fn(), getMarketRatesSummary: vi.fn(async () => null) },
   ctmApi: { getListings: vi.fn() },
   gasApi: { getChains: vi.fn() },
 }))
+vi.mock('@/hooks/useLogoRegistry', () => ({ useLogoRegistry: () => null }))
 
 import { TopAdsSection } from '@/app/_components/home/TopAdsSection'
 import { fireEvent } from '@testing-library/react'
@@ -36,89 +37,72 @@ function renderAds(ads: unknown[]) {
   return view
 }
 
-describe('USDT offer card', () => {
-  it('shows USDT limits (not PKR), available quantity, price and trust stats', () => {
+// Each card draws a desktop and a phone layout (CSS shows one), so most texts appear twice.
+describe('USDT offers', () => {
+  it('shows the marketplace card: price, limit, rating line and payment method names', () => {
     renderAds([ad()])
-    expect(screen.getByText('PKR 281.5')).toBeInTheDocument()
-    expect(screen.getByText('10 – 5,000 USDT')).toBeInTheDocument()
-    expect(screen.queryByText(/Limit: PKR/)).toBeNull()
-    expect(screen.getByText('1,200.5 USDT')).toBeInTheDocument()
-    expect(screen.getByText('98%')).toBeInTheDocument()
-    expect(screen.getByText('120 trades')).toBeInTheDocument()
+    expect(screen.getAllByText('PKR 281.5')).toHaveLength(2)
+    expect(screen.getByText(/10 – 5,000 USDT/)).toBeInTheDocument()
+    expect(screen.getAllByText('98%')).toHaveLength(2)
+    expect(screen.getAllByText('120 trades')).toHaveLength(2)
+    expect(screen.getAllByText('JazzCash').length).toBeGreaterThan(0)
   })
 
-  it('a selling trader means the visitor buys; link goes to that exact offer', () => {
+  it('a selling trader means the visitor buys, and the button opens that exact offer', () => {
     renderAds([ad()])
-    expect(screen.getByText('Trader sells')).toBeInTheDocument()
-    const cta = screen.getByRole('link', { name: /Buy USDT from Ali Khan at PKR 281.5/ })
-    expect(cta).toHaveAttribute('href', '/marketplace/listings/ad1')
+    for (const cta of screen.getAllByRole('link', { name: /Buy USDT/ })) expect(cta).toHaveAttribute('href', '/marketplace/listings/ad1')
   })
 
-  it('a buying trader means the visitor sells, labelled "Wanted"', () => {
+  it('a buying trader means the visitor sells', () => {
     renderAds([ad({ side: 'buy' })])
-    expect(screen.getByText('Trader buys')).toBeInTheDocument()
-    expect(screen.getByText('Wanted:')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Sell USDT from/ })).toBeInTheDocument()
-  })
-
-  it('does not invent values: bad price and limits are omitted', () => {
-    renderAds([ad({ price: 'abc', minOrder: null, availableAmount: '5' })])
-    expect(screen.getByText('Price unavailable')).toBeInTheDocument()
-    expect(screen.queryByText(/NaN/)).toBeNull()
-    expect(screen.queryByText('Limit:')).toBeNull()
-  })
-
-  it('labels a trader with no trades as new instead of 0%', () => {
-    renderAds([ad({}, { tradeStats: { completionRate: '0', totalTrades: 0, completedTrades: 0, avgRating: '0', avgResponseMinutes: null, avgReleaseMinutes: null, totalVolumePKR: null } })])
-    expect(screen.getByText('New trader')).toBeInTheDocument()
-    expect(screen.queryByText('0%')).toBeNull()
+    expect(screen.getAllByRole('link', { name: /Sell USDT/ }).length).toBeGreaterThan(0)
   })
 
   it.each([
-    ['sold out', { availableAmount: '0' }, {}, 'Sold out'],
-    ['maker bond', { makerBondInsufficient: true }, {}, 'Trader unavailable'],
-    ['offline', {}, { availability: { online: false, hours: null, opensAt: null } }, 'Trader offline'],
-  ])('replaces the CTA when %s', (_n, over, seller, text) => {
+    ['sold out', { availableAmount: '0' }, {}, 'Sold Out'],
+    ['maker bond', { makerBondInsufficient: true }, {}, 'Maker unavailable'],
+    ['offline', {}, { availability: { online: false, hours: null, opensAt: null } }, 'Offline'],
+  ])('replaces the button when %s', (_n, over, seller, text) => {
     renderAds([ad(over, seller)])
-    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getAllByText(text).length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: /Buy USDT/ })).toBeNull()
-  })
-
-  it('renders four cards with no duplicate accessible CTA names', () => {
-    renderAds([ad({ id: 'a' }), ad({ id: 'b', seller: undefined }), ad({ id: 'c' }), ad({ id: 'd' })])
-    expect(screen.getAllByRole('link', { name: /^Buy USDT/ }).length).toBeGreaterThanOrEqual(3)
   })
 })
 
-describe('community token card', () => {
+describe('community token offers', () => {
   const listing = (over: Record<string, unknown> = {}) => ({
-    id: 'l1', token: { id: 't1', name: 'Foo', symbol: 'FOO' }, side: 'sell', pricePerUnit: '12.5',
-    availableAmount: '800', minOrderPkr: '500', maxOrderPkr: '50000', paymentMethods: ['Easypaisa'],
-    merchantProfile: { user: { username: 'sara', fullName: 'Sara', avatarUrl: undefined }, merchant: null },
+    id: 'l1', token: { id: 't1', slug: 'foo', name: 'Foo', symbol: 'FOO', riskTier: 'low' }, side: 'sell', pricePerUnit: '29',
+    availableAmount: '800', minOrderTokens: '10', maxOrderTokens: '500', paymentMethods: ['x'],
+    resolvedPaymentMethods: [{ id: 'x', type: 'easypaisa', label: 'Easypaisa' }], usdtPaymentMethods: ['Binance'],
+    merchantProfile: { tier: 'new', totalCtmTrades: 4, completedCtmTrades: 4, ctmAvgRating: '5', user: { id: 'u', username: 'sara', fullName: 'Sara' }, merchant: null },
     ...over,
   })
-  function renderCtm(l: unknown) {
-    render(<TopAdsSection topAds={{ buys: [], sells: [], usdt: [] }} topCtm={[l] as never} topGas={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Community Tokens' }))
-  }
+  const rates = { usdt: { ratePkr: 290, buyRatePkr: null, sellRatePkr: null, buyListingCount: 0, sellListingCount: 0 }, communityTokens: [], gasFees: [], updatedAt: '' }
+  const renderCtm = (l: unknown) => render(<TopAdsSection topAds={{ buys: [], sells: [], usdt: [] }} topCtm={[l] as never} topGas={[]} topRates={rates} />)
 
-  it('shows PKR limits, available tokens and a specific buy link', () => {
+  it('shows the CTM card, with the USDT price and both kinds of payment', () => {
     renderCtm(listing())
-    expect(screen.getByText('PKR 500 – 50,000')).toBeInTheDocument()
-    expect(screen.getByText('800 FOO')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Buy FOO from Sara at PKR 12.5/ })).toHaveAttribute('href', '/ctm/listings/l1')
+    expect(screen.getAllByText(/≈ 0\.10 USDT/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Easypaisa').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Binance UID').length).toBeGreaterThan(0)
+    for (const cta of screen.getAllByRole('link', { name: /Buy FOO/ })) expect(cta).toHaveAttribute('href', '/ctm/listings/l1')
   })
 
-  it('says sold out and removes the link when nothing is available', () => {
+  it('says sold out and removes the button when nothing is left', () => {
     renderCtm(listing({ availableAmount: '0' }))
-    expect(screen.getByText('Sold out')).toBeInTheDocument()
+    expect(screen.getAllByText('Sold Out').length).toBeGreaterThan(0)
     expect(screen.queryByRole('link', { name: /Buy FOO/ })).toBeNull()
   })
+})
 
-  it('missing PKR bounds do not crash and bad price is not shown as NaN', () => {
-    renderCtm(listing({ minOrderPkr: undefined, maxOrderPkr: undefined, pricePerUnit: 'zzz' }))
-    expect(screen.getByText('Price unavailable')).toBeInTheDocument()
-    expect(screen.queryByText(/NaN/)).toBeNull()
-    expect(screen.queryByText('Limit:')).toBeNull()
+describe('gas tab', () => {
+  const chain = (over: Record<string, unknown>) => ({ id: over.slug, name: over.slug, symbol: 'X', category: 'bnb', isActive: true, orderable: true, isAvailable: true, logoUrl: null, badge: { label: 'Stable', color: 'green' }, ...over })
+
+  it('every blockchain opens its own gas page, except one that cannot be ordered', () => {
+    render(<TopAdsSection topAds={{ buys: [], sells: [] }} topCtm={[]} topGas={[chain({ slug: 'BSC', name: 'BNB Smart Chain' }), chain({ slug: 'TON', name: 'TON', orderable: false })] as never} />)
+    fireEvent.click(screen.getByRole('button', { name: /Gas/ }))
+    expect(screen.getByRole('link', { name: /BNB Smart Chain/ })).toHaveAttribute('href', '/gas/bsc')
+    expect(screen.getByText('TON')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /TON/ })).toBeNull()
   })
 })

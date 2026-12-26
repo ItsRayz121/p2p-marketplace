@@ -1,3 +1,4 @@
+import { AVATAR_STATS } from '../lib/avatarSelect'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, requireRole, optionalAuth } from '../middleware/auth.middleware'
@@ -81,7 +82,7 @@ export async function ctmMerchantRoutes(app: FastifyInstance) {
       include: {
         user: {
           select: {
-            id: true, username: true, fullName: true, avatarUrl: true,
+            id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS,
             merchant: { select: { businessName: true, status: true } },
           },
         },

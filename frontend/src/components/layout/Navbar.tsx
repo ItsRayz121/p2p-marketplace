@@ -10,6 +10,7 @@ import { dedupe, userKey } from '@/lib/swrCache'
 import { messagingApi, type InboxSummary } from '@/lib/messaging'
 import { cn } from '@/lib/utils'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import {
@@ -238,6 +239,7 @@ export default function Navbar() {
                         name={user.fullName || user.username || user.email}
                         avatarUrl={user.avatarUrl}
                         size="sm"
+                        {...avatarLook(user.tradeStats)}
                       />
                       <span className="hidden sm:block text-sm font-medium text-text-primary max-w-[120px] truncate" title={user.fullName || user.username || user.email}>
                         {user.fullName || user.username || user.email}

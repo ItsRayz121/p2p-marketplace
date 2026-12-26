@@ -517,7 +517,7 @@ export async function userRoutes(app: FastifyInstance) {
             lastSeenAt: true,
             tradeStats: {
               select: {
-                badge: true,
+                badge: true, equippedBadge: true, equippedCosmetics: true,
                 completedTrades: true,
                 completionRate: true,
                 avgRating: true,

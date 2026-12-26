@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, use } from 'react'
 import Link from 'next/link'
 import { merchantsApi, marketplaceApi } from '@/lib/api'
 import type { MarketplaceAd } from '@/lib/api'
+import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
@@ -98,7 +99,7 @@ export default function MerchantProfilePage({ params }: { params: Promise<{ id: 
       {/* Header card */}
       <div className="bg-surface shadow-card rounded-xl border border-border p-6">
         <div className="flex flex-wrap items-start gap-5">
-          <UserAvatar name={merchant.businessName || merchant.user.fullName || merchant.user.username} avatarUrl={merchant.user.avatarUrl} size="xl" className="flex-shrink-0" />
+          <UserAvatar name={merchant.businessName || merchant.user.fullName || merchant.user.username} avatarUrl={merchant.user.avatarUrl} size="xl" className="flex-shrink-0" {...avatarLook(stats)} />
 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1">

@@ -290,7 +290,8 @@ export async function updateAd(userId: string, adId: string, data: UpdateAdInput
 
   const updated = await db.ad.update({ where: { id: adId }, data: updateData })
 
-  if (data.price != null && ad.status === 'active') {
+  // The form sends the price on every save, so only a real change is announced to the maker's channels.
+  if (data.price != null && !ad.price.equals(data.price) && ad.status === 'active') {
     void autoShareToOwnerChannels(userId, { market: 'usdt', id: adId }, 'Price updated ⚡', ad.price.toString())
   }
 

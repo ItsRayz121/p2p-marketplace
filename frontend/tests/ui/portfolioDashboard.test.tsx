@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within, fireEvent } from '@testing-library/react'
+import { render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -385,7 +385,7 @@ describe('All transactions', () => {
     expect(await screen.findByText('Showing 1 to 25 of 60')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(await screen.findByText('Showing 26 to 50 of 60')).toBeInTheDocument()
-    expect(api.listAllEvents).toHaveBeenLastCalledWith({ limit: HISTORY_PAGE_SIZE, offset: HISTORY_PAGE_SIZE })
+    await waitFor(() => expect(api.listAllEvents).toHaveBeenLastCalledWith({ limit: HISTORY_PAGE_SIZE, offset: HISTORY_PAGE_SIZE }))
   })
 
   it('a token name opens that token', async () => {

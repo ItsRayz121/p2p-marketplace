@@ -3744,7 +3744,7 @@ model PlatformTask {
   description  String?
   url          String?                                 // link the user opens (e.g. https://t.me/…)
   telegramChat String?                                 // @channelusername used by telegram_auto verification
-  verifyMode   String                                  // telegram_auto | manual_proof | self_claim
+  verifyMode   String                                  // telegram_auto | x_follow | manual_proof | self_claim | profile_photo
   rewardType   String                                  // points | usdt
   rewardPoints Decimal?  @db.Decimal(18, 4)
   rewardUsdt   Decimal?  @db.Decimal(18, 8)

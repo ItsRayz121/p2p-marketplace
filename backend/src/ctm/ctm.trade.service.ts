@@ -1,3 +1,4 @@
+import { AVATAR_STATS } from '../lib/avatarSelect'
 import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/tradingHold'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
@@ -118,8 +119,8 @@ export async function getTradeByRef(tradeRef: string, userId: string, role: stri
     where: { tradeRef },
     include: {
       token: true,
-      buyer: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
-      seller: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+      buyer: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } },
+      seller: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } },
       listing: true,
       request: true,
       proofs: { orderBy: { createdAt: 'asc' } },

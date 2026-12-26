@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils'
+import { cloudinarySquare } from '@/lib/cloudinaryUrl'
 import { FRAME_STYLES, shopBadgeStyle } from '@/lib/shopBadges'
 import type { TraderBadge } from './TraderLevelCard'
 
@@ -82,16 +83,6 @@ const CORNER = {
   xl: 'h-6 w-6 text-[13px] -right-1.5 -bottom-1.5',
 }
 
-// Insert a resize + auto-format/quality transform right after /image/upload/.
-// Requests 2x for retina. URLs that are not plain Cloudinary uploads, or that
-// already carry a transform, are returned untouched.
-function optimizedAvatarUrl(url: string, px: number): string {
-  const m = url.match(/^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(v\d+\/.+)$/)
-  if (!m) return url
-  const d = px * 2
-  return `${m[1]}c_fill,g_auto,w_${d},h_${d},f_auto,q_auto/${m[2]}`
-}
-
 export function UserAvatar({ name, avatarUrl, size = 'sm', className, tier, equipped, frame, glow }: Props) {
   const initials = name
     .split(/[\s_]+/)
@@ -113,7 +104,7 @@ export function UserAvatar({ name, avatarUrl, size = 'sm', className, tier, equi
     <img
       loading="lazy"
       decoding="async"
-      src={optimizedAvatarUrl(avatarUrl, SIZE_PX[size])}
+      src={cloudinarySquare(avatarUrl, SIZE_PX[size])}
       width={SIZE_PX[size]}
       height={SIZE_PX[size]}
       alt={name}

@@ -33,6 +33,7 @@ import { runHotWalletDepositPoller } from '../jobs/gasHotWalletDepositPoller.job
 import { runWithdrawalConfirmationWatcher } from '../jobs/withdrawalConfirmationWatcher.job'
 import { runModerationExpiry } from '../jobs/moderationExpiry.job'
 import { runDisputeAutoHold } from '../jobs/disputeAutoHold.job'
+import { runPhotoReminders } from '../jobs/photoReminder.job'
 import { runSupportIdleClose } from '../jobs/supportIdleClose.job'
 import { runMediaRetention } from '../jobs/mediaRetention.job'
 import { runChannelRetention } from '../jobs/channelRetention.job'
@@ -148,6 +149,9 @@ export function startWorkers() {
   // Portfolio value snapshots — every 6 hours, one stored point per user with an active tracking period
   // (the chart's series). Analytical tables only; a failure for one user never stops the others.
   scheduleSweep('portfolio-snapshots', runPortfolioSnapshotJob, 6 * 60 * 60 * 1000)
+
+  // At most three "add a photo" notifications per member; see the job for the spacing rule.
+  scheduleSweep('photo-reminders', async () => { await runPhotoReminders() }, 6 * 60 * 60 * 1000)
 
   createWorker(QUEUE_NAMES.BADGE_RECALCULATE, async (job) => {
     await recalculateUserBadge(job.data.userId as string)
