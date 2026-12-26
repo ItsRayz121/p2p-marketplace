@@ -2,9 +2,10 @@
 
 import { useState } from 'react'
 import type { PortfolioAsset } from '@/lib/portfolio/types'
+import { InfoTip } from './InfoTip'
 
 export const INTEREST_EXPLAINER =
-  'Tell RupChain you would like this token listed. Only the token\'s network and contract address are used. Administrators see anonymous totals only, and only once enough people have suggested the same token. They never see your name, holdings, records or notes. This does not list the token, and you can withdraw at any time.'
+  'Tell RupChain you would like this token listed. Your suggestion is counted by the token\'s network and contract address, and administrators see only anonymous totals of suggestions, once enough people have suggested the same token. Token details you shared when adding it are visible to them separately. They never see your name, holdings, records or notes here. This does not list the token, and you can withdraw at any time.'
 
 interface Props {
   asset: PortfolioAsset
@@ -30,8 +31,7 @@ export function ListingInterestBlock({ asset, onSuggest, onWithdraw }: Props) {
 
   return (
     <section aria-labelledby="interest-heading" className="rounded-xl border border-border bg-surface p-4 space-y-2">
-      <h3 id="interest-heading" className="text-sm font-semibold text-text-primary">Suggest this token for listing</h3>
-      <p className="text-xs text-text-muted">{INTEREST_EXPLAINER}</p>
+      <h3 id="interest-heading" className="text-sm font-semibold text-text-primary">Suggest this token for listing<InfoTip about="suggesting a token" text={INTEREST_EXPLAINER} /></h3>
       {!hasIdentity ? (
         <p className="text-xs text-text-muted">To suggest it, add its network and contract address first (Edit details). A name alone cannot identify a token.</p>
       ) : asset.listingInterest ? (

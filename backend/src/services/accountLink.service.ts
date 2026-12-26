@@ -17,6 +17,7 @@ import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { generateOtp, hashOtp, verifyOtp, hashToken, hashPassword, verifyPassword } from '../lib/hash'
 import { sendOtpEmail } from './email.service'
+import { dropTokenImage } from './portfolioTokenImage.service'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
 import { computeModerationStatus, recordModerationAction } from '../lib/moderation'
@@ -742,6 +743,7 @@ export async function selfDeleteAccount(input: {
   await assertEligibleForSelfDelete(db, user)
 
   const unusablePasswordHash = await hashPassword(randomBytes(32).toString('hex'))
+  let tokenImages: string[] = []
 
   await db.$transaction(async (tx) => {
     const userNow = await loadMergeCandidate(tx, userId)
@@ -778,7 +780,12 @@ export async function selfDeleteAccount(input: {
     await tx.pushSubscription.deleteMany({ where: { userId } })
     await tx.trustedDevice.deleteMany({ where: { userId } })
     await tx.rateAlert.deleteMany({ where: { userId } })
+    // Tokens they shared leave the admin list, and the images they uploaded go with them.
+    const withImage = await tx.portfolioAsset.findMany({ where: { userId, logoUrl: { not: null } }, select: { logoUrl: true } })
+    await tx.portfolioAsset.updateMany({ where: { userId }, data: { sharedAt: null, logoUrl: null } })
+    tokenImages = withImage.map((a) => a.logoUrl!)
   })
+  for (const url of new Set(tokenImages)) void dropTokenImage(url)
 
   await recordModerationAction({
     targetUserId: userId,

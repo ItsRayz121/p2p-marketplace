@@ -1,5 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { gasApi } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { buildReferralLinks } from '@/lib/telegram'
@@ -456,6 +458,7 @@ export function ReferralEarnings() {
  * after a withdrawal so the numbers stay in sync.
  */
 export function ReferralEarningsSummary() {
+  const router = useRouter()
   const [sum, setSum] = useState<AffiliateOverview['earnings'] | null>(null)
   const [loading, setLoading] = useState(true)
   const [withdrawing, setWithdrawing] = useState(false)
@@ -478,7 +481,8 @@ export function ReferralEarningsSummary() {
     setWithdrawing(true)
     try {
       const r = await gasApi.withdrawReferral()
-      toast.success(`Withdrew $${r.withdrawnUsdt.toFixed(2)} to your USDT balance`)
+      toast.success(`$${r.withdrawnUsdt.toFixed(2)} moved to your RupChain wallet`)
+      router.push('/wallet')
       await load()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Withdrawal failed') }
     finally { setWithdrawing(false) }
@@ -493,8 +497,13 @@ export function ReferralEarningsSummary() {
         <Stat label="People referred" value={String(sum.referredCount)} />
         <Stat label="Total earned" value={`$${sum.totalAccruedUsdt.toFixed(2)}`} />
         <Stat label="Available now" value={`$${sum.withdrawableUsdt.toFixed(2)}`} accent />
-        <Stat label="Withdrawn" value={`$${sum.withdrawnUsdt.toFixed(2)}`} />
+        <Stat label="Moved to wallet" value={`$${sum.withdrawnUsdt.toFixed(2)}`} />
       </div>
+      {sum.withdrawnUsdt > 0 && (
+        <p className="text-sm text-text-secondary">
+          Earnings you move go to your RupChain wallet. <Link href="/wallet" className="font-semibold text-primary hover:underline">Open wallet</Link>
+        </p>
+      )}
       {sum.level2Enabled && (
         <p className="text-xs text-text-muted">
           Two-level rewards are on: you also earn {sum.level2Pct}% of the margin on orders placed by people your referrals bring in
@@ -511,7 +520,7 @@ export function ReferralEarningsSummary() {
           className="w-full flex items-center justify-between px-5 py-3 hover:bg-surface-alt transition-colors"
         >
           <span className="flex items-center gap-2 text-sm font-bold text-text-primary">
-            Withdraw earnings
+            Move earnings to your wallet
             {sum.withdrawableUsdt > 0 && (
               <span className="rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success">
                 ${sum.withdrawableUsdt.toFixed(2)} ready
@@ -530,7 +539,7 @@ export function ReferralEarningsSummary() {
               <p className="text-xs text-text-muted">Minimum withdrawal is ${sum.minWithdrawUsdt.toFixed(2)}. Keep referring to reach it.</p>
             )}
             <Button onClick={handleWithdraw} disabled={!canWithdraw || withdrawing}>
-              {withdrawing ? <Spinner size="sm" /> : `Withdraw $${sum.withdrawableUsdt.toFixed(2)} to USDT balance`}
+              {withdrawing ? <Spinner size="sm" /> : `Move $${sum.withdrawableUsdt.toFixed(2)} to RupChain wallet`}
             </Button>
           </div>
         )}

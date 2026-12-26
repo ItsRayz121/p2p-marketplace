@@ -1,19 +1,27 @@
 'use client'
 
-import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   NAME_MAX, SYMBOL_MAX, validateCustomAsset,
   type CustomAssetField, type CustomAssetValue,
 } from '@/lib/portfolio/customAsset'
+import type { CustomTokenSubmit } from '@/lib/portfolio/types'
+import { checkTokenImage, TOKEN_IMAGE_TYPES } from '@/lib/portfolio/tokenImage'
+import { InfoTip } from './InfoTip'
+import { TokenMonogram } from './TokenMonogram'
 
 export const NAME_HELP = 'Copy the exact token name from its official website or another trusted source.'
+export const SHARED_HELP = 'RupChain can see the details you enter here (name, symbol, website, network, contract and image) so it can review tokens people use. It is not shown your name, amounts or records with them. Adding a token does not list it, enable trading or verify it.'
+export const PRIVATE_HELP = 'Adding a token does not list it, enable trading or verify it, and nothing is shared.'
 export const SOURCE_HELP = 'Helps identify similarly named tokens. Leave blank when unsure. A link does not verify the token.'
 
 interface Props {
   /** Prefill when editing an existing tracked token. */
-  initial?: Partial<CustomAssetValue>
+  initial?: Partial<CustomAssetValue> & { logoUrl?: string | null }
   submitLabel?: string
-  onSubmit: (value: CustomAssetValue) => Promise<void> | void
+  onSubmit: (value: CustomTokenSubmit) => Promise<void> | void
+  /** Signed-in only. Turns on the image field and tells the user that RupChain sees the token's details. */
+  onUploadImage?: (file: File) => Promise<string>
   onCancel: () => void
 }
 
@@ -27,18 +35,22 @@ function Field({ id, label, optional, help, error, children }: {
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-text-primary">
-        {label}
-        {optional && <span className="ml-1 font-normal text-text-muted">(optional)</span>}
-      </label>
+      <div className="flex items-center">
+        <label htmlFor={id} className="text-sm font-medium text-text-primary">
+          {label}
+          {optional && <span className="ml-1 font-normal text-text-muted">(optional)</span>}
+        </label>
+        {help && <InfoTip about={label} text={help} />}
+      </div>
       {children}
-      {help && <p id={`${id}-help`} className="text-xs text-text-muted">{help}</p>}
+      {/* Screen readers get the help with the field; on screen it is behind the "?". */}
+      {help && <p id={`${id}-help`} className="sr-only">{help}</p>}
       {error && <p id={`${id}-error`} role="alert" className="text-sm text-danger">{error}</p>}
     </div>
   )
 }
 
-export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, onCancel }: Props) {
+export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, onCancel, onUploadImage }: Props) {
   const uid = useId()
   const ids = {
     name: `${uid}-name`, symbol: `${uid}-symbol`, sourceUrl: `${uid}-source`,
@@ -56,6 +68,13 @@ export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, 
   const [errors, setErrors] = useState<Partial<Record<CustomAssetField, string>>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [savedImage, setSavedImage] = useState(initial?.logoUrl ?? null)
+  const [picked, setPicked] = useState<{ file: File; preview: string } | null>(null)
+  const [imageError, setImageError] = useState<string | null>(null)
+  // The address of a picked image that is already uploaded, so a retry after a failed save does not upload it again.
+  const uploaded = useRef<{ file: File; url: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  useEffect(() => () => { if (picked) URL.revokeObjectURL(picked.preview) }, [picked])
   const formRef = useRef<HTMLFormElement>(null)
 
   const set = (k: CustomAssetField) => (e: { target: { value: string } }) =>
@@ -65,6 +84,13 @@ export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, 
     'aria-invalid': errors[k] ? true : undefined,
     'aria-describedby': [ids[k] + '-help', errors[k] ? ids[k] + '-error' : ''].filter(Boolean).join(' '),
   })
+
+  function pickImage(file: File | undefined) {
+    if (!file) return
+    const bad = checkTokenImage(file)
+    setImageError(bad)
+    if (!bad) setPicked({ file, preview: URL.createObjectURL(file) })
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -82,7 +108,14 @@ export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, 
     setErrors({})
     setBusy(true)
     try {
-      await onSubmit(r.value)
+      if (!onUploadImage) { await onSubmit(r.value); return }
+      // Sent only when it changed: the image shown can be a stand-in (USDT's own logo) that was never uploaded.
+      let image: { logoUrl?: string | null } = initial?.logoUrl && !savedImage ? { logoUrl: null } : {}
+      if (picked) {
+        if (uploaded.current?.file !== picked.file) uploaded.current = { file: picked.file, url: await onUploadImage(picked.file) }
+        image = { logoUrl: uploaded.current.url }
+      }
+      await onSubmit({ ...r.value, ...image, shareDetails: true })
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not save this token. Please try again.')
     } finally {
@@ -100,7 +133,7 @@ export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, 
       </Field>
 
       <Field id={ids.symbol} label="Symbol / ticker" optional error={errors.symbol}
-        help="Optional. Used only to label this token for your own tracking.">
+        help="Used only to label this token for your own tracking.">
         <input
           id={ids.symbol} type="text" autoComplete="off" maxLength={SYMBOL_MAX * 2}
           value={values.symbol} onChange={set('symbol')} className={inputCls(!!errors.symbol)} {...aria('symbol')}
@@ -142,8 +175,33 @@ export function CustomTokenForm({ initial, submitLabel = 'Add token', onSubmit, 
         )}
       </div>
 
-      <p className="text-xs text-text-muted">
-        Tracked tokens are for your own records only. Adding one does not list it, enable trading, or verify it, and nothing is shared.
+      {onUploadImage && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center text-sm font-medium text-text-primary">
+            Token image<span className="ml-1 font-normal text-text-muted">(optional)</span>
+            <InfoTip about="the token image" text="PNG, JPG or WebP. A square logo looks best. It is only an icon and does not verify the token." />
+          </div>
+          <div className="flex items-center gap-3">
+            <TokenMonogram key={picked?.preview ?? savedImage ?? 'none'} name={values.name || '?'} size="lg" logoUrl={picked?.preview ?? savedImage} />
+            <button type="button" onClick={() => fileRef.current?.click()} className="min-h-10 rounded-lg border border-border bg-surface px-3 text-sm font-semibold text-text-primary hover:bg-surface-hover">
+              {picked || savedImage ? 'Change image' : 'Upload image'}
+            </button>
+            {(picked || savedImage) && (
+              <button type="button" onClick={() => { setPicked(null); setSavedImage(null); setImageError(null) }} className="min-h-10 text-sm font-medium text-text-muted hover:text-danger hover:underline">Remove</button>
+            )}
+            <input
+              ref={fileRef} type="file" accept={TOKEN_IMAGE_TYPES.join(',')} aria-label="Token image file" className="hidden"
+              onChange={(e) => { pickImage(e.target.files?.[0]); e.target.value = '' }}
+            />
+          </div>
+          {imageError && <p role="alert" className="text-sm text-danger">{imageError}</p>}
+        </div>
+      )}
+
+      {/* Who sees this must be readable without opening anything; the rest is behind the "?". */}
+      <p className="flex items-center text-xs text-text-muted">
+        {onUploadImage ? 'RupChain can see these token details, not your amounts.' : 'For your own records only.'}
+        <InfoTip about="who sees this" text={onUploadImage ? SHARED_HELP : PRIVATE_HELP} />
       </p>
 
       {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}

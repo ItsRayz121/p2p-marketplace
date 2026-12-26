@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -8,7 +8,7 @@ const api = vi.hoisted(() => ({
   archiveAsset: vi.fn(), unarchiveAsset: vi.fn(), deleteAsset: vi.fn(), exportAll: vi.fn(),
   suggestListing: vi.fn(), withdrawListingSuggestion: vi.fn(),
 }))
-const adminApi = vi.hoisted(() => ({ interest: vi.fn() }))
+const adminApi = vi.hoisted(() => ({ interest: vi.fn(), addedTokens: vi.fn() }))
 vi.mock('@/lib/api', () => ({
   portfolioApi: api,
   portfolioAdminApi: adminApi,
@@ -27,6 +27,7 @@ const asset = (o: Record<string, unknown> = {}) => ({
 describe('ListingInterestBlock', () => {
   it('explains exactly what is shared and offers an explicit action', () => {
     render(<ListingInterestBlock asset={asset()} onSuggest={vi.fn()} onWithdraw={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'About suggesting a token' }))
     expect(screen.getByText(INTEREST_EXPLAINER)).toBeInTheDocument()
     expect(INTEREST_EXPLAINER).toMatch(/never see your name, holdings, records or notes/)
     expect(INTEREST_EXPLAINER).toMatch(/does not list the token/)
@@ -119,7 +120,7 @@ describe('inside the token view', () => {
     expect(await screen.findByText('You suggested this token.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Edit details' }))
-    const contract = screen.getByLabelText(/Contract address/)
+    const contract = screen.getByLabelText(/Contract address/, { selector: 'input' })
     await user.clear(contract)
     await user.type(contract, '0xnew')
     await user.click(screen.getByRole('button', { name: 'Save details' }))
@@ -129,7 +130,10 @@ describe('inside the token view', () => {
 })
 
 describe('admin page', () => {
-  beforeEach(() => adminApi.interest.mockReset())
+  beforeEach(() => {
+    adminApi.interest.mockReset()
+    adminApi.addedTokens.mockReset().mockResolvedValue({ total: 0, items: [] })
+  })
   const report = (o: Record<string, unknown> = {}) => ({
     asOf: '2026-10-16T10:00:00Z', refreshesEvery: '1 hour', threshold: 20, suppressedGroups: 0, notice: 'n', groups: [], ...o,
   })
@@ -163,6 +167,16 @@ describe('admin page', () => {
     render(<AdminPortfolioInterestPage />)
     expect(await screen.findByText(/No token has reached the minimum number of suggestions yet/)).toBeInTheDocument()
     expect(screen.queryByRole('table')).toBeNull()
+  })
+  it('lists the tokens people added, with the details only and no unsafe link', async () => {
+    adminApi.interest.mockResolvedValue(report())
+    const t = (o: Record<string, unknown>) => ({ id: 't1', name: 'Newcoin', symbol: 'NEW', sourceUrl: 'https://new.example/x', network: 'BEP20', contractAddress: '0xnew', logoUrl: null, sharedAt: '2026-12-26T00:00:00Z', ...o })
+    adminApi.addedTokens.mockResolvedValue({ total: 2, items: [t({}), t({ id: 't2', name: 'Bad', sourceUrl: 'javascript:alert(1)' })] })
+    const { container } = render(<AdminPortfolioInterestPage />)
+    const table = await screen.findByRole('table')
+    expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Token', 'Network', 'Contract', 'Website', 'Added'])
+    expect(within(table).getByRole('link', { name: 'new.example' })).toHaveAttribute('rel', expect.stringContaining('noopener'))
+    expect(container.querySelector('a[href^="javascript"]')).toBeNull()
   })
   it('shows an error with retry', async () => {
     adminApi.interest.mockRejectedValueOnce(new Error('Forbidden')).mockResolvedValueOnce(report())

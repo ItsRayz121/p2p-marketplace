@@ -4,9 +4,9 @@ import { monogramHue, monogramInitials } from '@/lib/portfolio/monogram'
 const SIZES = { sm: 'h-7 w-7 text-[11px]', md: 'h-9 w-9 text-xs', lg: 'h-12 w-12 text-base' } as const
 
 /**
- * Icon for a tracked token. Tokens the user typed in get a neutral initials icon (pure text + CSS: no
- * image, favicon or logo is requested, and it carries no verification meaning). A token that mirrors a
- * RupChain token shows the logo RupChain already hosts for it, and falls back to initials if it fails.
+ * Icon for a tracked token: RupChain's own logo for a listed token, the image the user uploaded for one they
+ * added, or a neutral initials icon (also the fallback if an image fails). Source links are never fetched for a
+ * favicon, and no icon means a token is verified.
  */
 export function TokenMonogram({ name, size = 'md', logoUrl }: { name: string; size?: keyof typeof SIZES; logoUrl?: string | null }) {
   const hue = monogramHue(name)

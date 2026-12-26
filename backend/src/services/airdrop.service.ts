@@ -25,6 +25,7 @@ import { isFlagEnabled, FLAGS, getNumberConfig, getBoolConfig } from './platform
 import { logger } from '../lib/logger'
 import { AppError } from '../lib/errors'
 import { notify } from '../lib/notify'
+import { creditEarningsTx } from '../lib/earningsWallet'
 import { getRankPointsMultiplier } from './rankPerks.service'
 import type { GasFeeOrder, AirdropSource } from '@prisma/client'
 
@@ -1046,23 +1047,9 @@ export async function redeemPointsForUsdt(userId: string, pointsToRedeem: number
     // Credit the user's internal USDT balance — reuses the wallet/withdrawal
     // rails everything else on the platform already relies on, instead of a new
     // payout path (same pattern as withdrawReferralEarnings in gas.referral.ts).
-    const existingUsdt = await tx.wallet.findFirst({ where: { userId, coin: 'USDT' }, select: { network: true } })
-    const network = existingUsdt?.network ?? 'BEP20'
-    const amountDec = new Prisma.Decimal(usdtAmount)
-    const wallet = await tx.wallet.upsert({
-      where: { userId_coin_network: { userId, coin: 'USDT', network } },
-      create: { userId, coin: 'USDT', network, balance: amountDec, lockedBalance: new Prisma.Decimal(0) },
-      update: { balance: { increment: amountDec } },
-    })
-    await tx.transaction.create({
-      data: {
-        walletId: wallet.id,
-        type: 'airdrop_redeem',
-        amount: amountDec,
-        fee: new Prisma.Decimal(0),
-        status: 'completed',
-        metadata: { source: 'airdrop_redeem', pointsBurned: actualPointsBurned, rate: cfg.redeemRate },
-      },
+    const wallet = await creditEarningsTx(tx, {
+      userId, amount: new Prisma.Decimal(usdtAmount), type: 'airdrop_redeem',
+      metadata: { source: 'airdrop_redeem', pointsBurned: actualPointsBurned, rate: cfg.redeemRate },
     })
 
     return { pointsBurned: actualPointsBurned, usdtAmount, newBalanceUsdt: Number(wallet.balance) }

@@ -15,6 +15,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
 import { ShareRewardCard } from '@/components/gas/ShareRewardCard'
 import { GasOrderActions } from './GasOrderActions'
+import { RefundNotice } from '../../_components/GasPrimitives'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -51,6 +52,7 @@ const STATUS_LABELS: Record<string, string> = {
   delivered:        'Completed',
   failed:           'Failed',
   expired:          'Expired',
+  awaiting_refund:  'Delivery Delayed',
   refund_pending:   'Refund Processing',
   refunded:         'Refunded',
 }
@@ -82,12 +84,12 @@ function truncateHash(hash: string): string {
 function statusVariant(s: string): 'success' | 'danger' | 'warning' | 'default' {
   if (s === 'delivered' || s === 'refunded') return 'success'
   if (s === 'failed' || s === 'expired') return 'danger'
-  if (['payment_uploaded', 'payment_verified', 'payment_detected', 'sending', 'refund_pending'].includes(s)) return 'warning'
+  if (['payment_uploaded', 'payment_verified', 'payment_detected', 'sending', 'awaiting_refund', 'refund_pending'].includes(s)) return 'warning'
   return 'default'
 }
 
 function isActiveStatus(s: string): boolean {
-  return ['payment_pending', 'payment_uploaded', 'payment_verified', 'payment_detected', 'sending', 'refund_pending'].includes(s)
+  return ['payment_pending', 'payment_uploaded', 'payment_verified', 'payment_detected', 'sending', 'awaiting_refund', 'refund_pending'].includes(s)
 }
 
 function getTimelineStep(status: string): number {
@@ -95,7 +97,7 @@ function getTimelineStep(status: string): number {
   if (status === 'payment_uploaded') return 1
   if (status === 'payment_verified') return 2
   if (status === 'payment_detected') return 2
-  if (status === 'sending') return 3
+  if (status === 'sending' || status === 'awaiting_refund') return 3
   if (status === 'delivered') return 4
   return 0
 }
@@ -205,7 +207,7 @@ function GasOrderTrackingPageInner() {
   const isExchange = order.paymentNetwork === 'EXCHANGE'
   const nativeSymbol = order.nativeSymbol ?? NATIVE_SYMBOLS[order.chain] ?? order.chain
   const step = getTimelineStep(order.status)
-  const isTerminal = ['failed', 'expired', 'refunded'].includes(order.status)
+  const isTerminal = ['failed', 'expired', 'refund_pending', 'refunded'].includes(order.status)
   const paymentNetwork = isPkr || isExchange ? null : (order.paymentNetwork ?? order.chain)
 
   return (
@@ -260,11 +262,7 @@ function GasOrderTrackingPageInner() {
               This order failed. Contact support if you already sent payment.
             </div>
           )}
-          {order.status === 'refunded' && (
-            <div className="mb-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-700 dark:text-amber-300">
-              This order has been refunded.
-            </div>
-          )}
+          <RefundNotice status={order.status} onChain={!isPkr && !isExchange} className="mb-4" />
 
           {order.status === 'payment_uploaded' && (
             <div className="mb-4 p-3 rounded-lg bg-warning/10 border border-warning/20 text-sm text-warning">

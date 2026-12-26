@@ -271,7 +271,7 @@ export function AffiliateDashboard() {
         <StatTile icon={<ShoppingCart className="h-3.5 w-3.5" />} label="Referred orders" value={String(t.orders)} />
         <StatTile icon={<Wallet className="h-3.5 w-3.5" />} label="Total earned" value={usd(data.earnings.totalAccruedUsdt)} sub={t.level2Earned > 0 ? `incl. ${usd(t.level2Earned)} level 2` : undefined} accent />
         <StatTile icon={<Wallet className="h-3.5 w-3.5" />} label="Available" value={usd(data.earnings.withdrawableUsdt)} sub={data.earnings.availableUsdt > data.earnings.withdrawableUsdt ? `${usd(data.earnings.availableUsdt - data.earnings.withdrawableUsdt)} on hold` : undefined} />
-        <StatTile icon={<Wallet className="h-3.5 w-3.5" />} label="Withdrawn" value={usd(data.earnings.withdrawnUsdt)} />
+        <StatTile icon={<Wallet className="h-3.5 w-3.5" />} label="Moved to wallet" value={usd(data.earnings.withdrawnUsdt)} />
       </div>
 
       <div className="space-y-2">

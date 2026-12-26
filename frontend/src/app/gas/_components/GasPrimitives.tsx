@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import NextImage from 'next/image'
 import { Spinner } from '@/components/ui/Spinner'
+import { Hint } from '@/components/ui/Hint'
 import type { GasChain, GasToken, GasPkrMethods } from '@/lib/api'
 import { PKR_METHOD_META, type PkrMethodKey } from './GasContext'
 import { resolveLogoStatic } from '@/lib/logoRegistry'
@@ -151,6 +152,42 @@ export function ProcessingTimeline({ status, isPkr }: { status: string; isPkr: b
         )
       })}
     </div>
+  )
+}
+
+// ─── Refund notice ────────────────────────────────────────────────────────────
+// One line for a delayed or refunded order; the details sit behind the icon.
+
+const REFUND_NOTICE: Record<string, { text: string; label: string; detail: string }> = {
+  awaiting_refund: {
+    text: 'Delivery is slow. Still trying.',
+    label: 'Why is it slow?',
+    detail: 'The network may be briefly congested. We keep trying to deliver your gas. If it still fails, your payment is refunded automatically.',
+  },
+  refund_pending: {
+    text: 'Your refund is on its way.',
+    label: 'About this refund',
+    detail: "We couldn't deliver the gas, so your USDT is going back to the wallet you paid from.",
+  },
+  refunded: {
+    text: 'Refund sent.',
+    label: 'About this refund',
+    detail: "We couldn't deliver the gas, so your USDT was sent back. Unless you agreed another address with support, it went to the wallet you paid from.",
+  },
+}
+
+export function RefundNotice({ status, onChain = true, className = '' }: { status: string; /** Paid from a wallet, so an automatic refund returns to it. */ onChain?: boolean; className?: string }) {
+  const n = REFUND_NOTICE[status]
+  if (!n) return null
+  const done = status === 'refunded'
+  return (
+    <p className={`flex items-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium ${done ? 'border-border bg-surface-alt text-text-primary' : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'} ${className}`}>
+      {status === 'awaiting_refund' && <Spinner size="sm" />}
+      <span className="min-w-0">{n.text}</span>
+      <Hint kind="info" label={n.label}>
+        {!onChain && status !== 'awaiting_refund' ? "We couldn't deliver the gas, so your payment is returned to you. Contact support if you have a question about it." : n.detail}
+      </Hint>
+    </p>
   )
 }
 

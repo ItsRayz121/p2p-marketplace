@@ -18,11 +18,11 @@ interface Props {
 
 const isZero = (s: string) => /^-?0+(\.0+)?$/.test(s)
 
-function Card({ label, tip, value }: { label: string; tip: string; value: string }) {
+function Row({ label, tip, value }: { label: string; tip: string; value: string }) {
   return (
-    <div className="bg-surface shadow-card rounded-xl border border-border p-4">
-      <p className="text-xs text-text-muted">{label}<InfoTip text={tip} /></p>
-      <p className="text-base font-bold text-text-primary mt-1 break-words">{value}</p>
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <dt className="text-sm text-text-muted">{label}<InfoTip about={label} text={tip} /></dt>
+      <dd className="min-w-0 break-words text-right text-sm font-semibold tabular-nums text-text-primary">{value}</dd>
     </div>
   )
 }
@@ -64,8 +64,9 @@ export function PerformanceSection({ currency, load, refreshKey }: Props) {
   const hasChart = pts.some((q) => q.value !== null)
   const hasCost = pts.some((q) => q.costBasis !== null && !isZero(q.costBasis))
   const realizedKnown = p ? p.realizedComplete || !isZero(p.realized) : false
-  const hasDetails = p ? !isZero(p.moneyIn) || !isZero(p.moneyOut) || hasCost : false
-  const nothing = Boolean(data && p) && !hasChart && p!.gain === null && p!.returnPct === null && !hasDetails
+  const hasMoves = p ? !isZero(p.moneyIn) || !isZero(p.moneyOut) || hasCost : false
+  const hasDetails = p ? hasMoves || p.gain !== null || p.returnPct !== null : false
+  const nothing = Boolean(data && p) && !hasChart && !hasDetails
   if (nothing && preset === 'all' && !error) return null
 
   return (
@@ -109,27 +110,9 @@ export function PerformanceSection({ currency, load, refreshKey }: Props) {
           </p>
 
           {nothing && <p className="text-sm text-text-muted">Nothing recorded in this period.</p>}
-          {(p.gain !== null || p.returnPct !== null) && (
-            <div className="grid grid-cols-2 gap-3">
-              {p.gain !== null && (
-                <Card
-                  label={data.tracking && preset === 'all' ? 'Change since start' : 'Change'}
-                  tip={`How much the value of what you hold changed, after taking out money you put in and took out. Value went from ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}.`}
-                  value={`${cur} ${formatSigned(p.gain)}`}
-                />
-              )}
-              {p.returnPct !== null && (
-                <Card
-                  label="Return"
-                  tip="An approximate return that weights money added or removed by how long it was invested (Modified Dietz). Not a time-weighted return and not tax advice."
-                  value={`${p.returnPct}%`}
-                />
-              )}
-            </div>
-          )}
-
           {hasChart && (
             <LineChart
+              collapsible
               title="Portfolio Value Over Time"
               description="Value of what you held. A date is blank when a token you held had no price then; nothing is estimated. The latest point uses today's price."
               currency={cur}
@@ -143,17 +126,31 @@ export function PerformanceSection({ currency, load, refreshKey }: Props) {
             <details className="group rounded-xl border border-border bg-surface">
               <summary className="cursor-pointer select-none px-4 py-3 text-sm font-medium text-text-primary">Period details</summary>
               <div className="space-y-3 px-4 pb-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {realizedKnown && (
-                    <Card
+                <dl className="divide-y divide-border">
+                  {p.gain !== null && (
+                    <Row
+                      label={data.tracking && preset === 'all' ? 'Change since start' : 'Change'}
+                      tip={`How much the value of what you hold changed, after taking out money you put in and took out. Value went from ${formatDecimal(p.valueStart ?? '0')} to ${formatDecimal(p.valueEnd ?? '0')}.`}
+                      value={`${cur} ${formatSigned(p.gain)}`}
+                    />
+                  )}
+                  {p.returnPct !== null && (
+                    <Row
+                      label="Return"
+                      tip="An approximate return that weights money added or removed by how long it was invested (Modified Dietz). Not a time-weighted return and not tax advice."
+                      value={`${p.returnPct}%`}
+                    />
+                  )}
+                  {hasMoves && realizedKnown && (
+                    <Row
                       label="Profit from sales"
                       tip="Profit or loss on units you sold in this period (FIFO). Sales whose cost is not recorded are left out."
                       value={`${cur} ${formatSigned(p.realized)}`}
                     />
                   )}
-                  <Card label="Bought" tip="Everything you paid for purchases in this period, including fees." value={`${cur} ${formatDecimal(p.moneyIn)}`} />
-                  <Card label="Sold" tip="What you received from sales in this period, after fees." value={`${cur} ${formatDecimal(p.moneyOut)}`} />
-                </div>
+                  {hasMoves && <Row label="Bought" tip="Everything you paid for purchases in this period, including fees." value={`${cur} ${formatDecimal(p.moneyIn)}`} />}
+                  {hasMoves && <Row label="Sold" tip="What you received from sales in this period, after fees." value={`${cur} ${formatDecimal(p.moneyOut)}`} />}
+                </dl>
                 {hasCost && (
                   <LineChart
                     title="Cost and Realized Profit Over Time"

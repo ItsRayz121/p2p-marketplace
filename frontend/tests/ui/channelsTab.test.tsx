@@ -23,6 +23,7 @@ describe('ChannelsTab', () => {
     expect(screen.getByText('USDT at 292')).toBeTruthy()
     expect(screen.getByText(/@ali/)).toBeTruthy()
     expect(screen.queryByText('Discover')).toBeNull()
+    expect(screen.queryByText('Suggested for you')).toBeNull()
     expect(api.findByName).not.toHaveBeenCalled()
   })
   it('searches only once a full name is typed', async () => {

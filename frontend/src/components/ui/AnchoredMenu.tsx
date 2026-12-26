@@ -105,14 +105,20 @@ export function AnchoredMenu({
       if (menuRef.current?.contains(t)) return
       onClose()
     }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    // Caught on the way down, before Radix's Dialog (which listens on document): Escape closes this menu only,
+    // not the dialog behind it with whatever was typed there.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      onClose()
+    }
     document.addEventListener('mousedown', onDoc)
-    document.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       window.removeEventListener('scroll', onScrollOrResize, true)
       window.removeEventListener('resize', onScrollOrResize)
       document.removeEventListener('mousedown', onDoc)
-      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
   }, [open, measure, onClose, anchorRef])
 
@@ -132,6 +138,7 @@ export function AnchoredMenu({
         width: pos.width,
         ...(pos.top != null ? { top: pos.top } : { bottom: pos.bottom }),
         maxHeight: pos.maxH,
+        pointerEvents: 'auto', // an open Radix dialog switches pointer events off on <body>
         zIndex: 60, // above Modal's Dialog.Content (z-50) and Overlay (z-40)
       }}
       className="overflow-hidden"

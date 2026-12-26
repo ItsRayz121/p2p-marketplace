@@ -19,6 +19,7 @@ const authenticator = {
 }
 import qrcode from 'qrcode'
 import { db } from '../lib/prisma'
+import { EARNINGS_NETWORK } from '../lib/earningsWallet'
 import { redis } from '../lib/redis'
 import { AppError } from '../lib/errors'
 import {
@@ -396,7 +397,7 @@ export async function register(input: RegisterInput): Promise<{ message: string 
       data: {
         userId: user.id,
         coin: 'USDT',
-        network: 'TRC20',
+        network: EARNINGS_NETWORK,
         balance: 0,
         lockedBalance: 0,
       },
@@ -1062,7 +1063,7 @@ export async function loginOrRegisterWithTelegram(
     await tx.tradeStats.create({ data: { userId: user.id } })
     await tx.usernameHistory.create({ data: { userId: user.id, username: desiredUsername } })
     await tx.wallet.create({
-      data: { userId: user.id, coin: 'USDT', network: 'TRC20', balance: 0, lockedBalance: 0 },
+      data: { userId: user.id, coin: 'USDT', network: EARNINGS_NETWORK, balance: 0, lockedBalance: 0 },
     })
 
     // Consume the pending referral stash so it cannot be replayed.

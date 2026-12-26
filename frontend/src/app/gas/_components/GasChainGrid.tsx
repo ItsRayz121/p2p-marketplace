@@ -37,28 +37,26 @@ export function GasChainGrid({ signedIn, referralEnabled }: { signedIn: boolean;
 
   return (
     <div>
-      {/* Same page header as the USDT and CTM markets: title and search on the left,
-          actions beside it on desktop and in one row under it on phones. */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Choose a blockchain</h1>
-            <button
-              type="button"
-              onClick={() => setSearchOpen((v) => !v)}
-              aria-label="Search blockchains"
-              aria-expanded={searchOpen}
-              className={`w-8 h-8 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
-                searchOpen || q ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
-              }`}
-            >
-              <Search size={16} />
-            </button>
-          </div>
-          <p className="text-text-muted text-sm">See the gas fee and order gas on that network</p>
+      {/* Same page header as the USDT and CTM markets: title on the left, search on the right,
+          then the actions (in one row underneath on phones). */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Buy gas for any blockchain</h1>
+          <p className="text-text-muted text-sm">Pick a network to see the fee and order</p>
         </div>
+        <button
+          type="button"
+          onClick={() => setSearchOpen((v) => !v)}
+          aria-label="Search blockchains"
+          aria-expanded={searchOpen}
+          className={`w-11 h-11 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
+            searchOpen || q ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
+          }`}
+        >
+          <Search size={16} />
+        </button>
         {signedIn && (
-          <div className="flex gap-2">
+          <div className="flex w-full gap-2 sm:w-auto">
             <Link href="/gas/orders" className={`${quickLink} border-primary/30 text-primary hover:bg-primary/5`}>
               <ClipboardList size={16} aria-hidden />My orders
             </Link>

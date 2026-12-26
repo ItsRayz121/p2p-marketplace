@@ -48,7 +48,7 @@ function statusVariant(s: string): 'warning' | 'success' | 'danger' | 'default' 
   if (s === 'delivered') return 'success'
   if (s === 'refunded') return 'success'
   if (s === 'failed' || s === 'expired') return 'danger'
-  if (s === 'payment_uploaded' || s === 'payment_verified' || s === 'payment_detected' || s === 'sending' || s === 'refund_pending') return 'warning'
+  if (s === 'payment_uploaded' || s === 'payment_verified' || s === 'payment_detected' || s === 'sending' || s === 'awaiting_refund' || s === 'refund_pending') return 'warning'
   return 'default'
 }
 
@@ -61,6 +61,7 @@ const STATUS_LABELS: Record<string, string> = {
   delivered:        'Delivered',
   failed:           'Failed',
   expired:          'Expired',
+  awaiting_refund:  'Delivery Delayed',
   refund_pending:   'Refund Processing',
   refunded:         'Refunded',
 }
@@ -117,7 +118,7 @@ function explorerTxUrl(chain: string, txHash: string): string {
 }
 
 function isInProgress(status: string): boolean {
-  return ['payment_pending', 'payment_uploaded', 'payment_detected', 'sending', 'refund_pending'].includes(status)
+  return ['payment_pending', 'payment_uploaded', 'payment_detected', 'sending', 'awaiting_refund', 'refund_pending'].includes(status)
 }
 
 // Where a row should navigate. An in-progress CRYPTO order reopens the EXACT
@@ -126,7 +127,7 @@ function isInProgress(status: string): boolean {
 // finished orders go to the tracking/detail page (which owns PKR proof resume).
 function orderHref(order: GasHistoryOrder): string {
   const isCrypto = (order.paymentCoin ?? 'USDT') !== 'PKR'
-  const resumable = ['payment_pending', 'payment_detected', 'sending', 'payment_verified'].includes(order.status)
+  const resumable = ['payment_pending', 'payment_detected', 'sending', 'payment_verified', 'awaiting_refund'].includes(order.status)
   if (isCrypto && resumable) return `/gas?order=${encodeURIComponent(order.orderRef)}`
   return `/gas/orders/${order.orderRef}`
 }

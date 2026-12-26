@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { PortfolioHeadline } from '@/components/portfolio/PortfolioHeadline'
 
 const pos = (assetId: string, o: Record<string, unknown> = {}) => ({
@@ -44,7 +44,8 @@ describe('headline never prints 0 for something that is not known', () => {
     />)
     expect(screen.getByText('PKR 100.00')).toBeInTheDocument()
     expect(screen.queryByText(/Partial/)).toBeNull()
-    expect(screen.getByRole('img', { name: /for tokens that have a price/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About Portfolio Value' }))
+    expect(screen.getByText(/for tokens that have a price/)).toBeInTheDocument()
   })
 
   it('a token whose cost has no exchange rate stays counted: its value shows, its profit is not invented', () => {

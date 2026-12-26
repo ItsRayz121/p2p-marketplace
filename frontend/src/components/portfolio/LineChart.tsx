@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatDecimal } from '@/lib/portfolio/format'
+import { ChevronDown } from 'lucide-react'
 import { InfoTip } from './InfoTip'
 
 export interface ChartSeries {
@@ -22,6 +23,8 @@ interface Props {
   /** A way to fix what the empty message says is missing. */
   emptyAction?: { label: string; onClick: () => void }
   /** Shown under the chart when exactly one value is known (for example "Tracking started today"). */
+  /** Adds a control on the title that folds the chart away. It starts open. */
+  collapsible?: boolean
   singleNote?: string
 }
 
@@ -71,7 +74,8 @@ function xTickLabel(ms: number, spanMs: number): string {
  * original decimal string. Hover, touch or the arrow keys read exact values; the same facts are available as text
  * for screen readers.
  */
-export function LineChart({ title, description, series, currency, emptyMessage, emptyAction, singleNote }: Props) {
+export function LineChart({ title, description, series, currency, emptyMessage, emptyAction, singleNote, collapsible = false }: Props) {
+  const [open, setOpen] = useState(true)
   const known = useMemo(() => series.flatMap((s) => s.points.filter((p) => p.v !== null)), [series])
   const empty = known.length === 0
   const uid = useId()
@@ -179,12 +183,18 @@ export function LineChart({ title, description, series, currency, emptyMessage, 
     <figure ref={figRef} className="rounded-2xl border border-border bg-surface p-4 shadow-card space-y-2">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-sm font-semibold text-text-primary">
-          {title}
-          <InfoTip text={`${description} Gaps mean the value is unknown at that time. Amounts are in ${currency}.`} />
+          {collapsible ? (
+            <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 rounded text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+              <ChevronDown size={16} aria-hidden className={`shrink-0 text-text-muted transition-transform motion-reduce:transition-none ${open ? '' : '-rotate-90'}`} />
+              {title}
+            </button>
+          ) : title}
+          <InfoTip about={title} text={`${description} Gaps mean the value is unknown at that time. Amounts are in ${currency}.`} />
         </span>
         {latest?.v && <span className="text-xs text-text-muted tabular-nums">Latest <span className="font-semibold text-text-primary">{money(latest.v)}</span></span>}
       </figcaption>
 
+      <div hidden={!open} className="space-y-2">
       <div className="relative">
         <svg
           viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`} tabIndex={0}
@@ -293,7 +303,7 @@ export function LineChart({ title, description, series, currency, emptyMessage, 
         </ul>
       )}
       {single && singleNote && <p role="status" className="rounded-lg bg-primary/5 px-3 py-2 text-xs text-text-secondary">{singleNote}</p>}
-
+      </div>
     </figure>
   )
 }

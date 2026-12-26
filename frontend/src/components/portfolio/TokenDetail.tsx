@@ -9,6 +9,7 @@ import { AMOUNT_RE, formatDecimal, formatQuantity, formatSigned, isZeroAmount } 
 import { parseSourceUrl, sourceHostname } from '@/lib/portfolio/customAsset'
 import { VOID_TEXT } from '@/lib/portfolio/importText'
 import { PRICE_SOURCE_CHOICES, priceAge, priceSourceLabel, type PriceSourceChoice } from '@/lib/portfolio/priceStatus'
+import { ChevronDown, HelpCircle } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
 import { averageCost, StaleClock } from './TokenCard'
@@ -64,6 +65,10 @@ const TYPE_LABEL: Record<PortfolioEventType, string> = { BUY: 'Buy', SELL: 'Sell
 const typeName = (ev: PortfolioEvent) => (ev.source === 'baseline' ? 'Opening holdings' : TYPE_LABEL[ev.type])
 const originName = (ev: PortfolioEvent) => (ev.source !== 'manual' ? 'RupChain trade' : 'manual')
 
+const OPENING_TIP = 'What you already held when your portfolio started being tracked, at the cost recorded then. It cannot be edited.'
+/** The user's own note. The opening-holdings line carries a fixed server note that its tip already covers. */
+const noteOf = (ev: PortfolioEvent) => (ev.source === 'baseline' ? null : ev.note)
+
 /** One line describing an earlier version of an entry. */
 function describeBefore(b: EventRevision['before']): string {
   const kind = b.type ? TYPE_LABEL[b.type] : 'Entry'
@@ -100,7 +105,7 @@ function SourceLink({ href }: { href: string }) {
   if (!r.ok) return null
   return (
     <p className="text-sm">
-      <span className="text-text-muted">Source </span>
+      <span className="text-text-muted">Website </span>
       <a href={r.href} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline break-all">{sourceHostname(r.href)}</a>
       <span className="block text-xs text-text-muted">A link does not verify the token.</span>
     </p>
@@ -132,8 +137,9 @@ function PriceForm({ assetName, defaultCurrency, onSubmit, onCancel }: { assetNa
         <div className="flex items-center justify-between gap-2">
           <label htmlFor="portfolio-price" className="text-sm font-medium text-text-primary">
             Price per unit ({quote})
-            <InfoTip text="A price you type in is a note for your own valuation, with today's time. It is not a market quote and is not a transaction." />
           </label>
+          <InfoTip about="this price" text="A price you type in is a note for your own valuation, with today's time. It is not a market quote and is not a transaction." />
+          <span className="flex-1" />
           <div role="radiogroup" aria-label="Price currency" className="inline-flex flex-shrink-0 overflow-hidden rounded-lg border border-border">
             {(['PKR', 'USDT'] as const).map((c) => (
               <button
@@ -194,6 +200,8 @@ export function TokenDetail(p: TokenDetailProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
+  const infoBtnRef = useRef<HTMLButtonElement>(null)
+  const [openRow, setOpenRow] = useState<string | null>(null)
   const archived = Boolean(asset.archivedAt)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -233,7 +241,6 @@ export function TokenDetail(p: TokenDetailProps) {
   }
 
   const menuItems: Array<{ key: string; label: string; danger?: boolean; run: () => void }> = []
-  menuItems.push({ key: 'details', label: 'View details', run: () => setInfoOpen(true) })
   if (!archived) menuItems.push({ key: 'previous', label: 'Add previous holdings', run: () => setMode({ name: 'record', type: 'OPENING' }) })
   if (p.onEdit) menuItems.push({ key: 'edit', label: 'Edit details', run: () => p.onEdit!() })
   if (!archived && p.onArchive) menuItems.push({ key: 'archive', label: 'Archive asset', run: () => setMode({ name: 'archive' }) })
@@ -243,11 +250,14 @@ export function TokenDetail(p: TokenDetailProps) {
   const editTarget = mode.name === 'edit' ? events?.find((e) => e.id === mode.eventId) : undefined
   const sourceOk = asset.sourceUrl ? parseSourceUrl(asset.sourceUrl).ok : false
 
+  const hasInfo = Boolean(asset.contractAddress || sourceOk || asset.catalogSlug)
+  const closeInfo = useCallback(() => setInfoOpen(false), [])
+
   const entriesView = useView('lg')
   // One renderer per cell, shared by the table (tablets and up) and the phone cards.
   const typeCell = (ev: PortfolioEvent) => (
     <>
-      {typeName(ev)} <span className="text-xs text-text-muted no-underline">{ev.source === 'baseline' ? '' : `· ${originName(ev)}`}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
+      {typeName(ev)}{ev.source === 'baseline' && <InfoTip about="opening holdings" text={OPENING_TIP} />} <span className="text-xs text-text-muted no-underline">{ev.source === 'baseline' ? '' : `· ${originName(ev)}`}{ev.editedAt ? ', edited' : ''}{ev.priceBasis ? `, ${ev.priceBasis === 'platform' ? 'RupChain price' : 'own price'}` : ''}</span>
       {ev.voided && (
         <span className="block text-xs text-amber-800 no-underline" style={{ textDecoration: 'none' }}>
           Not counted: {VOID_TEXT[ev.voidReason ?? ''] ?? 'it no longer qualifies'}
@@ -255,11 +265,12 @@ export function TokenDetail(p: TokenDetailProps) {
       )}
     </>
   )
+  const amountText = (ev: PortfolioEvent) => (ev.type === 'OPENING'
+    ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded')
+    : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`)
   const amountCell = (ev: PortfolioEvent) => (
     <>
-      {ev.type === 'OPENING'
-        ? (ev.zeroCost ? '0 (zero cost)' : ev.basis !== null ? `${formatDecimal(ev.basis)} ${ev.quote}` : 'Cost not recorded')
-        : `${formatDecimal(ev.consideration ?? '0')} ${ev.quote}`}
+      {amountText(ev)}
       {ev.fxRate !== null && ev.type !== 'OPENING' && (
         <span className="block text-xs text-text-muted">
           @ {formatDecimal(ev.fxRate)} PKR/USDT{ev.fxSource === 'manual' ? ' (entered by you)' : ''}
@@ -363,12 +374,28 @@ export function TokenDetail(p: TokenDetailProps) {
           <h2 id="tracked-portfolio-heading" className="text-lg font-bold text-text-primary break-words leading-tight">{asset.name}</h2>
           <p className="text-xs text-text-muted break-words">{[asset.symbol, asset.network].filter(Boolean).join(' · ') || 'Tracked manually'}{archived ? ' · Archived' : ''}</p>
         </div>
-        <button
-          type="button" aria-label="Token information" aria-expanded={infoOpen} onClick={() => setInfoOpen((v) => !v)}
-          className={`inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border text-sm font-semibold ${infoOpen ? 'border-primary text-primary' : 'border-border text-text-secondary hover:bg-surface-hover'}`}
-        >
-          i
-        </button>
+        {hasInfo && (
+          <>
+            <button
+              ref={infoBtnRef} type="button" aria-label="Token information" aria-expanded={infoOpen} onClick={() => setInfoOpen((v) => !v)}
+              className={`inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border ${infoOpen ? 'border-primary text-primary' : 'border-border text-text-secondary hover:bg-surface-hover'}`}
+            >
+              <HelpCircle size={17} aria-hidden />
+            </button>
+            {/* The symbol and network are already under the name, so only what is not on screen is listed here. */}
+            <AnchoredMenu anchorRef={infoBtnRef} open={infoOpen} onClose={closeInfo} width={264} align="end">
+              <section aria-label="Token information" className="space-y-2 rounded-xl border border-border bg-surface p-3 text-sm shadow-xl">
+                {asset.contractAddress && (
+                  <dl><dt className="text-text-muted">Contract</dt><dd className="break-all font-mono text-xs text-text-primary">{asset.contractAddress}</dd></dl>
+                )}
+                {asset.sourceUrl && sourceOk && <SourceLink href={asset.sourceUrl} />}
+                {asset.catalogSlug && (
+                  <a href={`/ctm/tokens/${encodeURIComponent(asset.catalogSlug)}`} className="inline-block font-medium text-primary hover:underline">View on RupChain →</a>
+                )}
+              </section>
+            </AnchoredMenu>
+          </>
+        )}
         {menuItems.length > 0 && (
           <>
             <button
@@ -393,21 +420,6 @@ export function TokenDetail(p: TokenDetailProps) {
           </>
         )}
       </div>
-
-      {infoOpen && (
-        <section aria-label="Token information" className="space-y-2 rounded-2xl border border-border bg-surface px-4 py-3 text-sm">
-          <dl className="space-y-1">
-            {asset.symbol && <div className="flex gap-2"><dt className="text-text-muted">Symbol</dt><dd className="break-words text-text-primary">{asset.symbol}</dd></div>}
-            {asset.network && <div className="flex gap-2"><dt className="text-text-muted">Network</dt><dd className="break-words text-text-primary">{asset.network}</dd></div>}
-            {asset.contractAddress && <div className="flex gap-2"><dt className="text-text-muted">Contract</dt><dd className="break-all font-mono text-xs text-text-primary">{asset.contractAddress}</dd></div>}
-          </dl>
-          {asset.sourceUrl && sourceOk && <SourceLink href={asset.sourceUrl} />}
-          {!asset.network && !asset.contractAddress && !sourceOk && !asset.catalogSlug && <p className="text-xs text-text-muted">Tracked manually. No network or contract recorded.</p>}
-          {asset.catalogSlug && (
-            <a href={`/ctm/tokens/${encodeURIComponent(asset.catalogSlug)}`} className="inline-block font-medium text-primary hover:underline">View on RupChain →</a>
-          )}
-        </section>
-      )}
 
       {assetError && <p role="alert" className="text-sm text-danger">{assetError}</p>}
 
@@ -573,7 +585,7 @@ export function TokenDetail(p: TokenDetailProps) {
                     <td className="px-3 py-2 text-right">{formatQuantity(ev.quantity)}</td>
                     <td className="px-3 py-2 text-right">{amountCell(ev)}</td>
                     <td className="px-3 py-2 text-right">{feeText(ev)}</td>
-                    <td className="px-3 py-2 break-words max-w-[12rem]">{ev.note ?? ''}</td>
+                    <td className="px-3 py-2 break-words max-w-[12rem]">{noteOf(ev) ?? ''}</td>
                     <td className="px-3 py-2 whitespace-nowrap text-right">{actionsCell(ev)}</td>
                   </tr>
                   {historyOpen === ev.id && (
@@ -588,32 +600,63 @@ export function TokenDetail(p: TokenDetailProps) {
           </div>
           )}
           {entriesView !== 'table' && (
-          // Phones: one card per entry, every field labelled, actions in the footer.
-          <ul className={`space-y-2 ${entriesView === null ? 'lg:hidden' : ''}`} aria-label={`Entries you recorded for ${asset.name}`}>
-            {newestFirst(events).map((ev) => (
-              <li key={ev.id} className="rounded-xl border border-border bg-surface p-3 text-sm">
-                <div className={`mb-2 min-w-0 break-words font-medium text-text-primary ${ev.voided ? 'text-text-muted line-through' : ''}`}>{typeCell(ev)}</div>
-                <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                  <dt className="text-xs text-text-muted">Date</dt>
-                  <dd className="min-w-0 break-words text-right text-text-primary">{new Date(ev.occurredAt).toLocaleString()}</dd>
-                  <dt className="text-xs text-text-muted">Quantity</dt>
-                  <dd className="min-w-0 break-words text-right text-text-primary">{formatQuantity(ev.quantity)}</dd>
-                  <dt className="text-xs text-text-muted">Amount</dt>
-                  <dd className="min-w-0 break-words text-right text-text-primary">{amountCell(ev)}</dd>
-                  <dt className="text-xs text-text-muted">Fee</dt>
-                  <dd className="min-w-0 break-words text-right text-text-primary">{feeText(ev)}</dd>
-                  {ev.note && (
-                    <>
-                      <dt className="text-xs text-text-muted">Note</dt>
-                      <dd className="min-w-0 break-words text-right text-text-primary">{ev.note}</dd>
-                    </>
-                  )}
-                </dl>
-                <div className="mt-3 flex justify-end border-t border-border pt-3">{actionsCell(ev)}</div>
-                {historyOpen === ev.id && <div className="mt-2 rounded-lg bg-surface-hover/40 p-2">{revisionsPanel()}</div>}
-              </li>
-            ))}
-          </ul>
+          // Phones: the same table with the four columns that fit; the rest of an entry opens under its row.
+          <div className={`overflow-hidden rounded-xl border border-border bg-surface shadow-card ${entriesView === null ? 'lg:hidden' : ''}`}>
+            <table className="w-full table-fixed text-[13px]">
+              <caption className="sr-only">Entries you recorded for {asset.name}</caption>
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-text-muted">
+                  <th scope="col" className="w-[22%] py-2 pl-3 pr-1 font-medium">Date</th>
+                  <th scope="col" className="w-[21%] px-1 py-2 font-medium">Type</th>
+                  <th scope="col" className="w-[18%] px-1 py-2 text-right font-medium">Quantity</th>
+                  <th scope="col" className="px-1 py-2 text-right font-medium">Amount</th>
+                  <th scope="col" className="w-10 py-2"><span className="sr-only">More</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {newestFirst(events).map((ev) => {
+                  const when = new Date(ev.occurredAt)
+                  const isOpen = openRow === ev.id
+                  return (
+                    <Fragment key={ev.id}>
+                      <tr className="align-middle text-text-primary">
+                        <td className="whitespace-nowrap py-2 pl-3 pr-0 text-xs text-text-secondary">{when.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })}</td>
+                        <td className={`break-words px-1 py-2 font-medium ${ev.voided ? 'text-text-muted line-through' : ''}`}>{typeName(ev)}</td>
+                        <td className="break-words px-1 py-2 text-right tabular-nums">{formatQuantity(ev.quantity)}</td>
+                        <td className="break-words px-1 py-2 text-right tabular-nums">{amountText(ev)}</td>
+                        <td className="p-0 text-center">
+                          <button
+                            type="button" aria-expanded={isOpen} aria-label={`Details of ${typeName(ev)} on ${when.toLocaleDateString()}`}
+                            onClick={() => { setOpenRow(isOpen ? null : ev.id); setConfirmDelete(null); setHistoryOpen(null) }}
+                            className="inline-flex h-11 w-10 items-center justify-center text-text-muted hover:text-text-primary"
+                          >
+                            <ChevronDown size={16} aria-hidden className={`transition-transform motion-reduce:transition-none ${isOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                        </td>
+                      </tr>
+                      {isOpen && (
+                        <tr>
+                          <td colSpan={5} className="bg-surface-hover/40 px-3 py-3">
+                            <div className={`mb-2 break-words font-medium text-text-primary ${ev.voided ? 'text-text-muted line-through' : ''}`}>{typeCell(ev)}</div>
+                            <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5 [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:text-right [&_dd]:text-text-primary [&_dt]:text-text-muted">
+                              <dt>Time</dt><dd>{when.toLocaleString()}</dd>
+                              {ev.fxRate !== null && ev.type !== 'OPENING' && (
+                                <><dt>Rate</dt><dd>{formatDecimal(ev.fxRate)} PKR/USDT{ev.fxSource === 'manual' ? ' (entered by you)' : ''}</dd></>
+                              )}
+                              <dt>Fee</dt><dd>{feeText(ev)}</dd>
+                              {noteOf(ev) && <><dt>Note</dt><dd>{noteOf(ev)}</dd></>}
+                            </dl>
+                            <div className="mt-3 flex justify-end border-t border-border pt-3">{actionsCell(ev)}</div>
+                            {historyOpen === ev.id && <div className="mt-2 rounded-lg bg-surface p-2">{revisionsPanel()}</div>}
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
           )}
           </>
         )}

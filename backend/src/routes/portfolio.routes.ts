@@ -18,6 +18,8 @@ import { USDT_ASSET_KEY } from '../lib/portfolio/usdtImport'
 import { mergeImportReports } from '../lib/portfolio/mergeImportReports'
 import { runCtmImport, listExcludedTrades, recordExcludedBatch, checkExcludedTradeRecordable, ensureLinkedAsset } from '../services/portfolioImport.service'
 import { platformMarksFor, platformHistoryFor, mergeMarks, logosFor, slugsFor } from '../services/portfolioMarks.service'
+import { assertTokenImageUrl } from '../lib/portfolio/tokenImage'
+import { dropTokenImage } from '../services/portfolioTokenImage.service'
 import { identityKey, MAX_ACTIVE_INTERESTS_PER_USER } from '../lib/portfolio/interest'
 import { isPortfolioEnabled } from '../lib/portfolio/flag'
 import { restorePortfolioBackup } from '../services/portfolioRestore.service'
@@ -107,6 +109,10 @@ const bodySchema = z.object({
   sourceUrl: z.string().max(5000).nullish(),
   network: z.string().max(1000).nullish(),
   contractAddress: z.string().max(1000).nullish(),
+  /** Absent = leave the image as it is; null = remove it. */
+  logoUrl: z.string().max(500).nullish(),
+  /** Sent only by the form that tells the user RupChain sees these details. */
+  shareDetails: z.literal(true).optional(),
 }).strict()
 
 const interestBody = z.object({ consent: z.literal(true) }).strict()
@@ -116,7 +122,7 @@ const importBody = z.object({ dryRun: z.boolean().optional() }).strict()
 const currencyQuery = z.object({ currency: z.enum(['PKR', 'USDT']).default('PKR') })
 
 const SELECT = {
-  id: true, name: true, symbol: true, sourceUrl: true, network: true, contractAddress: true, createdAt: true, archivedAt: true,
+  id: true, name: true, symbol: true, sourceUrl: true, network: true, contractAddress: true, createdAt: true, archivedAt: true, logoUrl: true,
 } as const
 
 const listQuery = z.object({ includeArchived: z.enum(['1', 'true']).optional() })
@@ -152,7 +158,12 @@ function parseBody(body: unknown) {
     const first = Object.values(r.errors)[0] ?? 'Invalid token details'
     throw new AppError('VALIDATION_ERROR', first, 400)
   }
-  return r.value
+  if (d.logoUrl) assertTokenImageUrl(d.logoUrl)
+  return {
+    ...r.value,
+    ...(d.logoUrl !== undefined ? { logoUrl: d.logoUrl } : {}),
+    ...(d.shareDetails ? { sharedAt: new Date() } : {}),
+  }
 }
 
 /**
@@ -224,7 +235,7 @@ export async function portfolioRoutes(app: FastifyInstance) {
     const links = items.map((a) => ({ id: a.id, ctmTokenId: a.ctmTokenId }))
     const logos = await logosFor(links)
     const slugs = await slugsFor(links)
-    return reply.send({ success: true, data: items.map(({ ctmTokenId, ...a }) => ({ ...assetDto(a), listingInterest: interested.has(a.id), linkedToRupChainToken: Boolean(ctmTokenId), logoUrl: logos.get(a.id) ?? null, catalogSlug: slugs.get(a.id) ?? null })) })
+    return reply.send({ success: true, data: items.map(({ ctmTokenId, ...a }) => ({ ...assetDto(a), listingInterest: interested.has(a.id), linkedToRupChainToken: Boolean(ctmTokenId), logoUrl: logos.get(a.id) ?? a.logoUrl ?? null, catalogSlug: slugs.get(a.id) ?? null })) })
   })
 
   // Same name / symbol / link as an existing token is allowed and creates a separate asset.
@@ -248,6 +259,11 @@ export async function portfolioRoutes(app: FastifyInstance) {
     // Tokens that mirror a RupChain-listed token take their details from the platform catalog, so only
     // the user's own custom tokens match here. updateMany scoped by userId: another user's id behaves
     // exactly like a missing id (404), so ids cannot be probed across accounts.
+    const before = value.logoUrl !== undefined || value.sharedAt
+      ? await db.portfolioAsset.findFirst({ where: { id, userId, ctmTokenId: null }, select: { logoUrl: true, sharedAt: true } })
+      : null
+    // The admin list shows when a token was first shared, so an edit keeps that date.
+    if (before?.sharedAt) delete value.sharedAt
     const res = await db.portfolioAsset.updateMany({ where: { id, userId, ctmTokenId: null }, data: value })
     if (res.count === 0) {
       const linked = await db.portfolioAsset.findFirst({ where: { id, userId, ctmTokenId: { not: null } }, select: { id: true } })
@@ -262,6 +278,7 @@ export async function portfolioRoutes(app: FastifyInstance) {
       where: { assetId: id, userId, withdrawnAt: null, ...(newKey ? { identityKey: { not: newKey } } : {}) },
       data: { withdrawnAt: new Date() },
     })
+    if (value.logoUrl !== undefined && before?.logoUrl && before.logoUrl !== item.logoUrl) void dropTokenImage(before.logoUrl)
     return reply.send({ success: true, data: assetDto(item) })
   })
 
@@ -287,7 +304,7 @@ export async function portfolioRoutes(app: FastifyInstance) {
   app.delete('/portfolio/assets/:id', { preHandler: [authenticate] }, async (req, reply) => {
     const userId = req.user!.id
     const { id } = req.params as { id: string }
-    const found = await db.portfolioAsset.findFirst({ where: { id, userId }, select: { id: true } })
+    const found = await db.portfolioAsset.findFirst({ where: { id, userId }, select: { id: true, logoUrl: true } })
     if (!found) throw Errors.NOT_FOUND('Token')
     const records = await db.portfolioEvent.count({ where: { assetId: id, userId } })
     if (records > 0) {
@@ -297,6 +314,7 @@ export async function portfolioRoutes(app: FastifyInstance) {
     // The relation filter makes this a no-op if a record was added in the meantime.
     const res = await db.portfolioAsset.deleteMany({ where: { id, userId, events: { none: {} } } })
     if (res.count === 0) throw Errors.CONFLICT('This token has records. Archive it instead so your history is kept.')
+    void dropTokenImage(found.logoUrl)
     return reply.send({ success: true })
   })
 
@@ -947,7 +965,8 @@ export async function portfolioRoutes(app: FastifyInstance) {
       data: {
         exportedAt: new Date().toISOString(),
         // linkedTokenRef is a keyed hash of the platform token id, never the id itself: it lets a restore find the token again.
-        assets: assets.map(({ ctmTokenId, ...a }) => ({ ...assetDto(a), linkedToRupChainToken: ctmTokenId !== null, linkedTokenRef: ctmTokenId !== null ? linkedTokenRef(ctmTokenId) : null })),
+        // The image is left out: the backup reader is strict, and older app versions would refuse the file.
+        assets: assets.map(({ ctmTokenId, logoUrl: _logoUrl, ...a }) => ({ ...assetDto(a), linkedToRupChainToken: ctmTokenId !== null, linkedTokenRef: ctmTokenId !== null ? linkedTokenRef(ctmTokenId) : null })),
         // Exactly the documented backup fields (the backup reader is strict about unknown ones).
         events: events.map((e) => { const { createdAt, archived, ...rest } = eventDto(e); void createdAt; void archived; return rest }),
         prices: prices.map((p) => ({ assetId: p.assetId, price: p.price.toFixed(), quote: p.quote, observedAt: p.observedAt.toISOString(), source: p.source })),

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { formatDecimal, formatQuantity, formatSigned, isNegative } from '@/lib/portfolio/format'
 
@@ -92,8 +92,9 @@ describe('overview numbers', () => {
     expect(screen.getByText('PKR +13,200.00')).toBeInTheDocument() // holding profit / loss (Breakdown)
     expect(screen.queryByText(/Partial/)).toBeNull()
     expect(screen.queryByText(/missing information/)).toBeNull()
-    expect(screen.getByLabelText(/not verified ownership/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/Method: FIFO/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About these numbers' }))
+    expect(screen.getByText(/not verified ownership/i)).toBeInTheDocument()
+    expect(screen.getByText(/Method: FIFO/)).toBeInTheDocument()
   })
   it('rows show quantity, value or "No price", and signed profit/loss', async () => {
     api.summary.mockResolvedValue(sum({}, [pos('MEC', { quantity: '60', value: '72000', unrealized: '11400' }), pos('SDA', { quantity: '5' })]))
@@ -260,7 +261,8 @@ describe('token detail', () => {
     api.setPrice.mockResolvedValue({ price: '1200', observedAt: '2026-10-16T10:00:00Z' })
     const user = await openMec()
     await user.click(await screen.findByRole('button', { name: 'Update price' }))
-    expect(screen.getByLabelText(/not a market quote and is not a transaction/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About this price' }))
+    expect(screen.getByText(/not a market quote and is not a transaction/)).toBeInTheDocument()
     await user.type(screen.getByLabelText(/Price per unit/), '0')
     await user.click(screen.getByRole('button', { name: 'Save price' }))
     expect(await screen.findByText(/greater than zero/)).toBeInTheDocument()
@@ -354,7 +356,8 @@ describe('PKR / USDT switch', () => {
     expect(api.summary).toHaveBeenLastCalledWith('USDT')
     expect(screen.getByRole('radio', { name: 'USDT' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('radio', { name: 'PKR' })).toHaveAttribute('aria-checked', 'false')
-    expect(screen.getByLabelText(/280.00 PKR per USDT/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About these numbers' }))
+    expect(screen.getByText(/280.00 PKR per USDT/)).toBeInTheDocument()
   })
   it('labels keep matching the numbers on screen while a currency switch is still loading', async () => {
     let release: (v: unknown) => void = () => {}

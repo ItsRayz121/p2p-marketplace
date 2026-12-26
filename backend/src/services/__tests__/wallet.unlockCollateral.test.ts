@@ -3,8 +3,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // A tiny in-memory stand-in for the collateral tables. Each call yields to the event loop
 // (like a real DB round trip) so two concurrent unlocks genuinely interleave; updateMany
 // applies its filter and write in one synchronous step, as Postgres does for a single UPDATE.
-const lockRow = { id: 'L1', userId: 'u1', coin: 'USDT', amount: '50', status: 'locked' as string }
+const lockRow = { id: 'L1', userId: 'u1', coin: 'USDT', walletId: 'w-trc20' as string | null, amount: '50', status: 'locked' as string }
 const walletDecrements: string[] = []
+const walletWheres: unknown[] = []
 const tick = () => new Promise((r) => setTimeout(r, 5))
 
 const tx = {
@@ -29,7 +30,9 @@ const tx = {
     }),
   },
   wallet: {
-    updateMany: vi.fn(async ({ data }: { data: { lockedBalance: { decrement: unknown } } }) => {
+    findFirst: vi.fn(async () => ({ id: 'w-legacy' })),
+    updateMany: vi.fn(async ({ where, data }: { where: unknown; data: { lockedBalance: { decrement: unknown } } }) => {
+      walletWheres.push(where)
       walletDecrements.push(String(data.lockedBalance.decrement))
       return { count: 1 }
     }),
@@ -63,7 +66,9 @@ const { unlockCollateral } = await import('../wallet.service')
 
 beforeEach(() => {
   lockRow.status = 'locked'
+  lockRow.walletId = 'w-trc20'
   walletDecrements.length = 0
+  walletWheres.length = 0
   vi.clearAllMocks()
 })
 
@@ -86,5 +91,17 @@ describe('unlockCollateral', () => {
     const lock = await unlockCollateral('u1', 'L1')
     expect(lock.status).toBe('unlocked')
     expect(walletDecrements).toEqual(['50'])
+  })
+
+  it('frees only the wallet that was locked, so a second wallet never goes negative', async () => {
+    await unlockCollateral('u1', 'L1')
+    expect(walletWheres).toEqual([{ id: 'w-trc20' }])
+  })
+
+  it('an older lock without a stored wallet frees one wallet that really holds it', async () => {
+    lockRow.walletId = null
+    await unlockCollateral('u1', 'L1')
+    expect(tx.wallet.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: 'u1', coin: 'USDT', lockedBalance: { gte: '50' } } }))
+    expect(walletWheres).toEqual([{ id: 'w-legacy' }])
   })
 })

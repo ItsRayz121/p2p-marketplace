@@ -30,6 +30,7 @@ export const CLOUDINARY_FOLDERS = {
   GIVEAWAY_IMAGE: 'rupchain/giveaways',
   TASK_PROOF: 'rupchain/task-proof',
   VOICE_NOTE: 'rupchain/voice',
+  PORTFOLIO_TOKEN_IMAGE: 'rupchain/portfolio/token-images',
 } as const
 
 // Max file sizes in bytes

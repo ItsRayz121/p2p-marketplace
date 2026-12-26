@@ -18,7 +18,7 @@ vi.mock('../../lib/prisma', () => ({
 vi.mock('../../services/platformFlags.service', () => ({ getStringConfig: async () => '', getBoolConfig: async () => true }))
 // The only platform data the tracker reads is a token's latest settled trade price and logo (read-only); covered in portfolioMarks tests.
 vi.mock('../../services/portfolioMarks.service', async (orig) => ({ ...(await orig<typeof import('../../services/portfolioMarks.service')>()), platformMarksFor: async () => [], platformHistoryFor: async () => [], logosFor: async () => new Map() }))
-vi.mock('../../lib/env', () => ({ env: { NODE_ENV: 'test' } }))
+vi.mock('../../lib/env', () => ({ env: { NODE_ENV: 'test', CLOUDINARY_CLOUD_NAME: 'testcloud' } }))
 vi.mock('../../middleware/auth.middleware', () => ({
   authenticate: async (req: { headers: Record<string, string | undefined>; user?: { id: string } }) => {
     const id = req.headers['x-test-user']
@@ -162,5 +162,42 @@ describe('validation parity with the frontend', () => {
     const fe = readFileSync(path.resolve(__dirname, '../../../../frontend/src/lib/portfolio/customAsset.ts'), 'utf8')
     const be = readFileSync(path.resolve(__dirname, '../../lib/portfolioAsset.ts'), 'utf8')
     expect(be).toBe(fe)
+  })
+})
+
+describe('token image and sharing', () => {
+  const create = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/v1/portfolio/assets', headers: as('u1'), payload })
+  const img = 'https://res.cloudinary.com/testcloud/image/upload/v17/rupchain/portfolio/token-images/0b9f3c1e-1111-4222-8333-444455556666.webp'
+
+  it('a token is shown to RupChain only when the request says the user was told', async () => {
+    mocks.create.mockResolvedValue(row())
+    await create({ name: 'X' })
+    expect(mocks.create.mock.calls[0]![0].data).not.toHaveProperty('sharedAt')
+    await create({ name: 'X', shareDetails: true })
+    expect(mocks.create.mock.calls[1]![0].data.sharedAt).toBeInstanceOf(Date)
+    expect((await create({ name: 'X', shareDetails: false })).statusCode).toBe(400)
+  })
+  it('keeps an image uploaded through our own token-image upload', async () => {
+    mocks.create.mockResolvedValue(row({ logoUrl: img }))
+    const res = await create({ name: 'X', logoUrl: img })
+    expect(res.statusCode).toBe(201)
+    expect(mocks.create.mock.calls[0]![0].data.logoUrl).toBe(img)
+  })
+  it.each([
+    ['another site', 'https://evil.example/pixel.png'],
+    ['another cloud', img.replace('testcloud', 'other')],
+    ['another folder', img.replace('portfolio/token-images', 'kyc/front')],
+    ['an SVG', img.replace('.webp', '.svg')],
+    ['a path that climbs out', img.replace('0b9f3c1e', '../0b9f3c1e')],
+    ['a trailing extra', `${img}?x=1`],
+  ])('refuses an image from %s', async (_n, logoUrl) => {
+    expect((await create({ name: 'X', logoUrl })).statusCode).toBe(400)
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+  it('an edit that does not mention the image leaves it alone', async () => {
+    mocks.updateMany.mockResolvedValue({ count: 1 })
+    mocks.findFirst.mockResolvedValue(row({ logoUrl: img }))
+    await app.inject({ method: 'PATCH', url: '/api/v1/portfolio/assets/a1', headers: as('u1'), payload: { name: 'Y' } })
+    expect(mocks.updateMany.mock.calls[0]![0].data).not.toHaveProperty('logoUrl')
   })
 })

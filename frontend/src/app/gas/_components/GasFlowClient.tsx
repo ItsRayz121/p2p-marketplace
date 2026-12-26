@@ -527,7 +527,7 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
           setOrder(o); setPhase(PHASE.CRYPTO_QR)
           // Re-arm the refresh-restore pointer when resuming from a deep link.
           try { localStorage.setItem(ACTIVE_ORDER_KEY, JSON.stringify({ orderRef: o.orderRef, trackingToken: o.trackingToken ?? null })) } catch { /* */ }
-        } else if (fromUrl && ['payment_detected', 'sending', 'payment_verified'].includes(o.status)) {
+        } else if (fromUrl && ['payment_detected', 'sending', 'payment_verified', 'awaiting_refund'].includes(o.status)) {
           setOrder(o); setPhase(PHASE.PROCESSING)
         } else {
           // Paid / confirming / terminal: nothing left to do on the payment screen, so
@@ -536,7 +536,7 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
           if (fromUrl) {
             const t = o.trackingToken ? `?token=${encodeURIComponent(o.trackingToken)}` : ''
             router.replace(`/gas/orders/${o.orderRef}${t}`)
-          } else if (['payment_uploaded', 'payment_detected', 'sending', 'payment_verified'].includes(o.status)) {
+          } else if (['payment_uploaded', 'payment_detected', 'sending', 'payment_verified', 'awaiting_refund'].includes(o.status)) {
             setInProgressOrder({ orderRef: o.orderRef, trackingToken: o.trackingToken ?? null })
           }
         }
@@ -577,7 +577,7 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
         try { localStorage.removeItem(ACTIVE_ORDER_KEY) } catch { /* */ }
       }
       if (o.status === 'delivered') setPhase(PHASE.COMPLETE)
-      else if (['payment_detected', 'sending', 'payment_verified'].includes(o.status)) setPhase(PHASE.PROCESSING)
+      else if (['payment_detected', 'sending', 'payment_verified', 'awaiting_refund'].includes(o.status)) setPhase(PHASE.PROCESSING)
       else if (o.status === 'payment_uploaded') {
         const token = o.trackingToken ? `?token=${encodeURIComponent(o.trackingToken)}` : ''
         router.push(`/gas/orders/${o.orderRef}${token}`)

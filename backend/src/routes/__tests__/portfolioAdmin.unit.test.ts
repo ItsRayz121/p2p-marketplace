@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import Fastify from 'fastify'
 
-const m = vi.hoisted(() => ({ groupBy: vi.fn(), audit: vi.fn(), cfg: vi.fn() }))
+const m = vi.hoisted(() => ({ groupBy: vi.fn(), audit: vi.fn(), cfg: vi.fn(), tokens: vi.fn(), tokenCount: vi.fn() }))
 
 // Only groupBy exists on the interest table: any attempt to read individual rows throws.
 vi.mock('../../lib/prisma', () => ({
   db: new Proxy({
     portfolioListingInterest: { groupBy: m.groupBy },
     auditLog: { create: m.audit },
+    portfolioAsset: { findMany: m.tokens, count: m.tokenCount },
   }, { get(t, p: string) { if (p in t) return (t as Record<string, unknown>)[p]; throw new Error(`unexpected db access: ${p}`) } }),
 }))
 vi.mock('../../services/platformFlags.service', () => ({ getNumberConfig: m.cfg }))
@@ -142,5 +143,24 @@ describe('differencing protection and audit', () => {
   it('is private and uncached', async () => {
     wire([])
     expect((await get()).headers['cache-control']).toBe('private, no-store')
+  })
+})
+
+describe('tokens people added', () => {
+  const list = (headers: Record<string, string> = ADMIN, qs = '') => app.inject({ method: 'GET', url: `/api/v1/admin/portfolio/tokens${qs}`, headers })
+  beforeEach(() => { m.tokens.mockResolvedValue([]); m.tokenCount.mockResolvedValue(0) })
+
+  it('is for administrators only', async () => {
+    expect((await list({})).statusCode).toBe(401)
+    expect((await list({ 'x-test-user': 'u1', 'x-test-role': 'user' })).statusCode).toBe(403)
+  })
+  it('lists only tokens saved with sharing announced, and never asks for the owner or any record', async () => {
+    expect((await list()).statusCode).toBe(200)
+    const arg = m.tokens.mock.calls[0]![0]
+    expect(arg.where).toEqual({ sharedAt: { not: null }, ctmTokenId: null })
+    expect(Object.keys(arg.select).sort()).toEqual(['contractAddress', 'id', 'logoUrl', 'name', 'network', 'sharedAt', 'sourceUrl', 'symbol'])
+  })
+  it('refuses an oversized page', async () => {
+    expect((await list(ADMIN, '?limit=5000')).statusCode).toBe(400)
   })
 })

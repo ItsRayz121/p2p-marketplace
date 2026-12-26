@@ -237,7 +237,7 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
       {type === 'OPENING' || lockType ? (
         <p className="text-sm font-semibold text-text-primary">
           {TYPE_LABEL[type]}
-          <InfoTip text={type === 'OPENING' ? 'Units you already held before your first record. Add their cost if you know it; an unknown cost is never counted as zero.' : RECORD_ONLY_NOTICE} />
+          <InfoTip about={TYPE_LABEL[type]} text={type === 'OPENING' ? 'Units you already held before your first record. Add their cost if you know it; an unknown cost is never counted as zero.' : RECORD_ONLY_NOTICE} />
         </p>
       ) : (
         <div role="radiogroup" aria-label="Type" className="flex overflow-hidden rounded-lg border border-border">

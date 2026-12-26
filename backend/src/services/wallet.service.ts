@@ -1,6 +1,7 @@
 import { db } from '../lib/prisma'
 import { Prisma, type SavedAddress } from '@prisma/client'
 import { redis } from '../lib/redis'
+import { releaseLockedAmount } from '../lib/collateral'
 import { AppError } from '../lib/errors'
 import { idempotencyKeyFor, normalizeIdempotencyKey, withInFlightLock } from '../lib/idempotency'
 import { addressKindForNetwork, validateAddressForNetwork } from '../lib/addressValidation'
@@ -933,11 +934,11 @@ export async function lockCollateral(userId: string, data: { coin: string; amoun
       WHERE "userId" = ${userId} AND coin = ${data.coin}
       FOR UPDATE
     `
-    const w = wallets[0]
-    if (!w) throw new AppError('NOT_FOUND', 'Wallet not found', 404)
+    if (wallets.length === 0) throw new AppError('NOT_FOUND', 'Wallet not found', 404)
 
-    const available = new Prisma.Decimal(w.balance).sub(w.lockedBalance)
-    if (available.lt(data.amount)) {
+    // A coin can sit in wallets on more than one network: use one that covers the amount.
+    const w = wallets.find((x) => new Prisma.Decimal(x.balance).sub(x.lockedBalance).gte(data.amount))
+    if (!w) {
       throw new AppError('INSUFFICIENT_BALANCE', 'Insufficient balance for collateral', 400)
     }
 
@@ -950,6 +951,7 @@ export async function lockCollateral(userId: string, data: { coin: string; amoun
       data: {
         userId,
         coin: data.coin,
+        walletId: w.id,
         amount: data.amount,
         status: 'locked',
         lockedAt: new Date(),
@@ -984,10 +986,7 @@ export async function unlockCollateral(userId: string, lockId: string) {
     if (claimed.count === 0) throw new AppError('NOT_FOUND', 'Active collateral lock not found', 404)
 
     const lock = await tx.collateralLock.findUniqueOrThrow({ where: { id: lockId } })
-    await tx.wallet.updateMany({
-      where: { userId, coin: lock.coin },
-      data: { lockedBalance: { decrement: lock.amount } },
-    })
+    await releaseLockedAmount(tx, lock)
     return lock
   })
 }

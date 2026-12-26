@@ -170,7 +170,7 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
 
       {offers.length > 0 && (
         <div>
-          <h2 className="text-xs font-semibold text-text-muted mb-2">Suggested for you</h2>
+          <h2 className="text-xs font-semibold text-text-muted mb-2">From people you traded with</h2>
           <ul className="space-y-2">
             {offers.map((c) => (
               <li key={c.id} className="overflow-hidden rounded-lg border border-border bg-surface">

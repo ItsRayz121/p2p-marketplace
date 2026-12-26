@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { isNetworkError, portfolioApi, type PortfolioAssetDto } from '@/lib/api'
 import type { PortfolioApiLike } from '@/lib/portfolio/apiTypes'
 import { withUsdtIdentity } from '@/lib/portfolio/usdtIdentity'
-import type { CustomAssetValue } from '@/lib/portfolio/customAsset'
+import type { CustomTokenSubmit } from '@/lib/portfolio/types'
 import { claimCacheOwner, loadSnapshot, saveSnapshot } from '@/lib/portfolio/offline/cache'
 import { useOfflineSync } from '@/lib/portfolio/offline/useOfflineSync'
 import type { BatchSelection, Currency, ImportReport, PortfolioEventInput, PortfolioSummaryResponse } from '@/lib/portfolio/types'
 import { OfflineBanner } from './OfflineBanner'
+import { useFileUpload } from '@/hooks/useFileUpload'
+import { shrinkTokenImage } from '@/lib/portfolio/tokenImage'
 import { PortfolioTab } from './PortfolioTab'
 
 interface Props {
@@ -129,13 +131,13 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
     void refreshSummary(c)
   }
 
-  const add = async (v: CustomAssetValue) => {
+  const add = async (v: CustomTokenSubmit) => {
     const created = await apiRef.current.addAsset(v)
     setAssets((prev) => [...prev, created])
     return created
   }
   // Metadata only: the server updates display fields and nothing else, so no recalculation is needed.
-  const edit = async (id: string, v: CustomAssetValue) => {
+  const edit = async (id: string, v: CustomTokenSubmit) => {
     const updated = await apiRef.current.updateAsset(id, v)
     // A changed network/contract withdraws any listing suggestion made for the old one (server side).
     const identityChanged = (a: { network: string | null; contractAddress: string | null }) => a.network !== updated.network || a.contractAddress !== updated.contractAddress
@@ -212,6 +214,10 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
     await refreshSummary()
   }
 
+  // Images live on the server, so only the signed-in tracker can store one.
+  const { upload } = useFileUpload('token-image')
+  const uploadTokenImage = async (file: File) => upload(await shrinkTokenImage(file))
+
   const shownAssets = useMemo(() => assets.map(withUsdtIdentity), [assets])
 
   return (
@@ -232,6 +238,7 @@ export function PortfolioPanel({ walletSection, api = portfolioApi, userId }: Pr
       onRetry={load}
       onAddAsset={add}
       onEditAsset={edit}
+      onUploadTokenImage={api.restoreBackup ? uploadTokenImage : undefined}
       loadEvents={(id) => apiRef.current.listEvents(id)}
       onRecordEvent={record}
       onDeleteEvent={remove}

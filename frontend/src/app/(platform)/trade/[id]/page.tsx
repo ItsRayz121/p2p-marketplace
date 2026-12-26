@@ -35,6 +35,7 @@ import { isTrustedImageUrl } from '@/lib/utils'
 import { explorerTxUrl, explorerName } from '@/lib/explorers'
 import { supportMailto } from '@/lib/contact'
 import { RatingTagPicker } from '@/components/trade/RatingTagPicker'
+import { DisputeNotice, type TradeDispute } from '@/components/trade/DisputeNotice'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
@@ -113,6 +114,7 @@ interface ExtendedTrade extends Trade {
   /** Seller "payment not received": how many times the seller has bounced the buyer's proof. */
   proofRejectionCount?: number
   lastProofRejectReason?: string | null
+  dispute?: TradeDispute | null
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -190,20 +192,17 @@ function InlineRatingForm({ onSubmit, actionError, disabled, disabledNote }: {
         </div>
         <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
       </div>
-      <RatingTagPicker value={tags} onChange={setTags} />
-      {showComment ? (
+      <RatingTagPicker value={tags} onChange={setTags} commentOpen={showComment} onAddComment={() => setShowComment(true)} />
+      {showComment && (
         <textarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
+          aria-label="Comment"
           placeholder="Add a comment"
           rows={2}
           autoFocus
           className="w-full px-3 py-2 text-sm border border-border rounded-lg resize-none bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
         />
-      ) : (
-        <button type="button" onClick={() => setShowComment(true)} className="text-xs font-medium text-primary hover:underline">
-          + Add a comment
-        </button>
       )}
       {actionError && (
         <p className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{actionError}</p>
@@ -980,32 +979,16 @@ export default function TradePage() {
             </div>
           </div>
 
-          {trade.status === 'disputed' && (
-            <div className="bg-danger/10 border border-danger/30 rounded-xl px-4 py-3 text-sm">
-              <p className="flex items-center gap-1.5 font-semibold text-danger">
-                Dispute in progress
-                <Hint kind="info" label="About this dispute">
-                  <p>Our team is reviewing this trade. Reply in the chat with any evidence you have.</p>
-                  {partiesCanSettle && (
-                    <>
-                      <p>The steps below stay open. If the {isUserBuyer ? 'seller sends the crypto' : 'crypto is sent'} and {isUserBuyer ? 'you' : 'the buyer'} confirm{isUserBuyer ? '' : 's'} receipt, the trade completes and the dispute closes with no ruling against either side.</p>
-                      <p>Once an admin takes the case over, the steps lock until they rule.</p>
-                    </>
-                  )}
-                </Hint>
-              </p>
-              {/* Dispute-resume: the steps below are still live. Say so in one line. */}
-              {partiesCanSettle && <p className="mt-0.5 text-xs text-text-secondary">You can still finish the trade below.</p>}
-            </div>
-          )}
-
-          {trade.status === 'dispute_resolved' && (
-            <div className="bg-surface-alt border border-border rounded-xl px-4 py-3 text-sm">
-              <p className="flex items-center gap-1.5 font-semibold text-text-primary">
-                Dispute resolved
-                <Hint kind="info" label="About the ruling">An admin resolved this dispute. See your notifications and the chat for the ruling. RupChain doesn&apos;t move funds, so settle directly with the other side as decided.</Hint>
-              </p>
-            </div>
+          {trade.dispute && (
+            <DisputeNotice
+              // A no-ruling close keeps the admin's own note, which isn't written for the traders.
+              dispute={trade.dispute.resolutionType === 'dismissed' ? { ...trade.dispute, resolution: null } : trade.dispute}
+              viewer={isUserBuyer ? 'buyer' : 'seller'}
+              partyIds={[trade.buyerId, trade.sellerId]}
+              asset="crypto"
+              canSettle={partiesCanSettle}
+              endedByRuling={trade.status === 'dispute_resolved'}
+            />
           )}
 
           {['cancelled', 'expired'].includes(trade.status) && (

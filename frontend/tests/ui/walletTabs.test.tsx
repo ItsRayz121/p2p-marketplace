@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { parseWalletTab, hashForWalletTab, type WalletTab } from '@/lib/walletTab'
@@ -85,7 +85,8 @@ describe('PortfolioTab', () => {
   it('renders the existing wallet section untouched next to an empty tracked portfolio', () => {
     render(<PortfolioTab walletSection={wallet} />)
     expect(screen.getByRole('heading', { name: 'Portfolio' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/never added together/i)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About your portfolio' }))
+    expect(screen.getByText(/never added together/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Deposit' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument()
   })

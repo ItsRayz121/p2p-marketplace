@@ -1129,6 +1129,8 @@ model CollateralLock {
   userId      String
   user        User             @relation(fields: [userId], references: [id], onDelete: Restrict)
   coin        String           @default("USDT")
+  /// The wallet the amount was locked in; only that one is released. Null on locks made before 2026-12-26.
+  walletId    String?
   amount      Decimal          @db.Decimal(18, 8)
   status      CollateralStatus @default(locked)
   lockedAt    DateTime         @default(now())
@@ -1927,6 +1929,11 @@ model PortfolioAsset {
   /// Set when this token mirrors a platform CTM token (created by the trade import). Null for
   /// tokens the user typed in. One linked token per user per CTM token.
   ctmTokenId      String?  @db.VarChar(40)
+  /// Image the user uploaded for a token they added. Listed tokens use the platform logo instead.
+  logoUrl         String?  @db.VarChar(500)
+  /// Set when the user saved this token through the form that says RupChain sees its details. Null = never
+  /// shown to admins (including every token added before that form existed).
+  sharedAt        DateTime?
   events          PortfolioEvent[]
   prices          PortfolioPriceObservation[]
   interests       PortfolioListingInterest[]
@@ -1934,6 +1941,7 @@ model PortfolioAsset {
 
   @@unique([userId, ctmTokenId])
   @@index([userId, createdAt])
+  @@index([sharedAt])
 }
 
 /// A manually recorded BUY / SELL / OPENING holding for a tracked asset. Analytical only: writing

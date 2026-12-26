@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ArrowDown, ArrowUp, Search, X } from 'lucide-react'
 import { marketsApi, type MarketRow, type MarketsOverview, type ReferenceItem } from '@/lib/api'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { Hint } from '@/components/ui/Hint'
 import { Sparkline } from '@/components/ui/Sparkline'
 import { fmtMarketPkr as fmtPkr, fmtMarketUsdt as fmtUsdt } from '@/lib/marketsFmt'
 import { globalChange24h, globalChangeLabel, globalChartLabel } from '@/lib/marketsGlobal'
@@ -27,8 +28,8 @@ const FILTERS: { key: KindFilter; label: string }[] = [
 
 const SORTS: { key: SortKey; label: string }[] = [
   { key: 'default', label: 'Default order' },
-  { key: 'volume', label: 'Total volume' },
-  { key: 'price', label: 'Last price (PKR)' },
+  { key: 'volume', label: 'Volume' },
+  { key: 'price', label: 'Last price' },
   { key: 'change', label: '24h change' },
 ]
 
@@ -161,6 +162,9 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
   const snapshotClock = now !== null ? clockTime(overview.updatedAt) : null
   const checkedClock = checkedAt !== null ? clockTime(checkedAt) : null
   const warning: 'failed' | 'stale' | null = pollFailed ? 'failed' : fresh?.stale ? 'stale' : null
+  const warningText = warning === 'failed'
+    ? 'Couldn’t refresh. Showing the last prices we loaded, which may be out of date.'
+    : warning === 'stale' ? 'These prices may be out of date.' : null
   const filtering = query.trim() !== '' || filter !== 'all'
 
   const touch = () => setInteracted(true)
@@ -173,8 +177,9 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
 
   return (
     <div>
+      {/* Phones: search on the first line, filters and sort together on the second. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+        <div className="relative w-full sm:w-auto sm:min-w-[12rem] sm:max-w-xs sm:flex-1">
           <label htmlFor="markets-search" className="sr-only">Search tokens by name or symbol</label>
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden />
           <input
@@ -199,29 +204,29 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
           )}
         </div>
 
-        <div role="group" aria-label="Filter by type" className="flex gap-1.5">
+        <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:gap-2">
+        <div role="group" aria-label="Filter by type" className="flex shrink-0 gap-1 sm:gap-1.5">
           {FILTERS.map(({ key, label }) => (
             <button
               key={key}
               type="button"
               aria-pressed={filter === key}
               onClick={() => { touch(); setFilter(key) }}
-              className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9 ${
+              className={`min-h-11 min-w-11 whitespace-nowrap rounded-lg border px-2 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-h-9 sm:px-3 ${
                 filter === key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-primary hover:bg-surface-alt'
               }`}
             >
-              {label} <span className={filter === key ? 'text-white/90' : 'text-text-secondary'}>{counts[key]}</span>
+              {label} <span className={`hidden sm:inline ${filter === key ? 'text-white/90' : 'text-text-secondary'}`}>{counts[key]}</span>
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <label htmlFor="markets-sort" className="text-xs text-text-secondary">Sort</label>
+          <label htmlFor="markets-sort" className="sr-only">Sort</label>
           <select
             id="markets-sort"
             value={sortKey}
             onChange={(e) => { touch(); setSortKey(e.target.value as SortKey) }}
-            className={CONTROL_CLS}
+            className={`${CONTROL_CLS} min-w-0 flex-1 truncate px-2 sm:flex-none sm:px-3`}
           >
             {SORTS.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
           </select>
@@ -230,39 +235,34 @@ export function MarketsTable({ initial }: { initial: MarketsOverview }) {
               type="button"
               onClick={() => { touch(); setSortDir((d) => (d === 'desc' ? 'asc' : 'desc')) }}
               aria-label={`Order: ${sortDir === 'desc' ? 'highest' : 'lowest'} first. Activate to reverse.`}
-              className={`${CONTROL_CLS} inline-flex items-center gap-1 text-xs font-medium`}
+              title={sortDir === 'desc' ? 'High first' : 'Low first'}
+              className={`${CONTROL_CLS} inline-flex shrink-0 items-center gap-1 px-2.5 text-xs font-medium sm:px-3`}
             >
               {sortDir === 'desc' ? <ArrowDown size={14} aria-hidden /> : <ArrowUp size={14} aria-hidden />}
-              {sortDir === 'desc' ? 'High first' : 'Low first'}
+              <span className="hidden sm:inline">{sortDir === 'desc' ? 'High first' : 'Low first'}</span>
             </button>
+          )}
+          {/* When the prices were taken. Turns into a warning sign when they are old or a refresh failed. */}
+          {now !== null && (
+            <Hint kind={warning ? 'issue' : 'help'} label={warning ? 'Prices may be out of date' : 'When these prices were updated'}>
+              <p>
+                {fresh && snapshotClock ? (
+                  <>
+                    Price snapshot <time dateTime={overview.updatedAt}>{snapshotClock}</time> ({fresh.ago})
+                    {checkedClock && <> · last checked {checkedClock}</>}
+                  </>
+                ) : (
+                  'Snapshot time unavailable'
+                )}
+              </p>
+              {warningText && <p className="font-medium text-amber-700 dark:text-amber-300">{warningText}</p>}
+            </Hint>
           )}
         </div>
       </div>
 
-      {/* Freshness: the snapshot's own time vs the last time THIS page successfully re-checked it. */}
-      <div className="mb-3 text-[11px] text-text-secondary">
-        <p className="min-h-4">
-          {now !== null && (
-            fresh && snapshotClock ? (
-              <>
-                Price snapshot <time dateTime={overview.updatedAt}>{snapshotClock}</time> ({fresh.ago})
-                {checkedClock && <> · last checked {checkedClock}</>}
-              </>
-            ) : (
-              'Snapshot time unavailable'
-            )
-          )}
-        </p>
-        <div role="status">
-          {warning && (
-            <p className="mt-0.5 font-medium text-amber-700 dark:text-amber-300">
-              {warning === 'failed'
-                ? 'Couldn’t refresh. Showing the last prices we loaded, which may be out of date.'
-                : 'These prices may be out of date.'}
-            </p>
-          )}
-        </div>
-      </div>
+      {/* Screen readers still hear when the prices go stale; on screen it is the icon above. */}
+      <div role="status" className="sr-only">{warningText}</div>
       <p role="status" className="sr-only">{announce}</p>
 
       {/* Column headers — desktop only, cards carry their own labels on mobile */}

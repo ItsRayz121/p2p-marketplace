@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -69,7 +69,7 @@ describe('PortfolioPanel', () => {
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: 'Add custom token' }))
     await user.type(screen.getByLabelText('Token name'), 'X')
-    await user.type(screen.getByLabelText(/Official website/), 'javascript:alert(1)')
+    await user.type(screen.getByLabelText(/Official website/, { selector: 'input' }), 'javascript:alert(1)')
     await user.click(screen.getByRole('button', { name: 'Add token' }))
     expect(api.addAsset).not.toHaveBeenCalled()
   })
@@ -101,6 +101,7 @@ describe('PortfolioPanel', () => {
     await user.click(await screen.findByText('Old Name'))
     await user.click(screen.getByRole('button', { name: 'More actions' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Edit details' }))
+    fireEvent.click(screen.getByRole('button', { name: 'About editing details' }))
     expect(screen.getByText(/does not change your quantities, transactions, cost basis or profit and loss/i)).toBeInTheDocument()
     const name = screen.getByLabelText('Token name')
     await user.clear(name)

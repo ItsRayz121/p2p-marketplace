@@ -1707,6 +1707,8 @@ export interface PortfolioAssetDto {
   listingInterest?: boolean
   /** This token mirrors a token already available on RupChain. */
   linkedToRupChainToken?: boolean
+  /** RupChain's own logo for a listed token, otherwise the image the user uploaded. */
+  logoUrl?: string | null
 }
 
 export interface ListingInterestGroup {
@@ -1730,6 +1732,20 @@ export interface PortfolioAssetInput {
   sourceUrl?: string | null
   network?: string | null
   contractAddress?: string | null
+  logoUrl?: string | null
+  shareDetails?: true
+}
+
+/** A token someone added to their portfolio. The details only: never who added it or how much they hold. */
+export interface AddedToken {
+  id: string
+  name: string
+  symbol: string | null
+  sourceUrl: string | null
+  network: string | null
+  contractAddress: string | null
+  logoUrl: string | null
+  sharedAt: string
 }
 
 export const portfolioApi = {
@@ -1787,8 +1803,10 @@ export const portfolioApi = {
   },
 }
 
-/** Administrators only: anonymous, aggregate listing interest (never individual data). */
+/** Administrators only: anonymous listing interest and the details of added tokens (never whose they are). */
 export const portfolioAdminApi = {
+  addedTokens: (limit: number, offset: number) =>
+    apiRequest<{ total: number; items: AddedToken[] }>(`/admin/portfolio/tokens?limit=${limit}&offset=${offset}`),
   interest: () => apiRequest<ListingInterestReport>('/admin/portfolio/interest'),
 }
 

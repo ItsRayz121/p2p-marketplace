@@ -16,7 +16,7 @@ import '../lib/cloudinary'
 
 const presignSchema = z
   .object({
-    type: z.enum(['kyc-front', 'kyc-back', 'kyc-selfie', 'payment-proof', 'avatar', 'kyc-video', 'chat-image', 'blog-image', 'giveaway-image', 'channel-image', 'task-proof', 'voice-note']),
+    type: z.enum(['kyc-front', 'kyc-back', 'kyc-selfie', 'payment-proof', 'avatar', 'kyc-video', 'chat-image', 'blog-image', 'giveaway-image', 'channel-image', 'task-proof', 'voice-note', 'token-image']),
     mimeType: z.string(),
   })
   .refine(
@@ -42,6 +42,7 @@ const folderMap: Record<string, string> = {
   'giveaway-image': CLOUDINARY_FOLDERS.GIVEAWAY_IMAGE,
   'task-proof': CLOUDINARY_FOLDERS.TASK_PROOF,
   'voice-note': CLOUDINARY_FOLDERS.VOICE_NOTE,
+  'token-image': CLOUDINARY_FOLDERS.PORTFOLIO_TOKEN_IMAGE,
 }
 
 export async function uploadRoutes(app: FastifyInstance) {

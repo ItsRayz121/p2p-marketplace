@@ -18,6 +18,7 @@ import { AppError } from '../errors'
 import { logger } from '../logger'
 import { isFlagEnabled, FLAGS, getNumberConfig, getBoolConfig } from '../../services/platformFlags.service'
 import { notify } from '../notify'
+import { creditEarningsTx } from '../earningsWallet'
 import { effectiveCommissionPct } from './gas.affiliateTier'
 import type { GasFeeOrder } from '@prisma/client'
 
@@ -489,23 +490,9 @@ export async function withdrawReferralEarnings(userId: string): Promise<{ withdr
     }
 
     // Credit the user's internal USDT balance (real, withdrawable funds).
-    const existingUsdt = await tx.wallet.findFirst({ where: { userId, coin: 'USDT' }, select: { network: true } })
-    const network = existingUsdt?.network ?? 'BEP20'
-    const amountDec = new Prisma.Decimal(total)
-    const wallet = await tx.wallet.upsert({
-      where: { userId_coin_network: { userId, coin: 'USDT', network } },
-      create: { userId, coin: 'USDT', network, balance: amountDec, lockedBalance: new Prisma.Decimal(0) },
-      update: { balance: { increment: amountDec } },
-    })
-    await tx.transaction.create({
-      data: {
-        walletId: wallet.id,
-        type: 'referral_reward',
-        amount: amountDec,
-        fee: new Prisma.Decimal(0),
-        status: 'completed',
-        metadata: { source: 'gas_referral_payout', accrualCount: ids.length },
-      },
+    const wallet = await creditEarningsTx(tx, {
+      userId, amount: new Prisma.Decimal(total), type: 'referral_reward',
+      metadata: { source: 'gas_referral_payout', accrualCount: ids.length },
     })
     logger.info({ userId, total, accrualCount: ids.length }, 'gas referral earnings withdrawn to USDT balance')
     return { withdrawnUsdt: total, newBalanceUsdt: Number(wallet.balance) }

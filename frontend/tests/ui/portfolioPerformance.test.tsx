@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { resolvePeriod, parseLocalDate } from '@/lib/portfolio/periods'
 
@@ -98,7 +98,8 @@ describe('LineChart', () => {
     const { container } = render(<LineChart title="V" description="d" currency="PKR" emptyMessage="x"
       series={[s([['2026-01-01T00:00:00Z', '1'], ['2026-01-02T00:00:00Z', '2'], ['2026-01-03T00:00:00Z', null], ['2026-01-04T00:00:00Z', '3'], ['2026-01-05T00:00:00Z', '4']])]} />)
     expect(container.querySelectorAll('svg[role="img"] polyline')).toHaveLength(2)
-    expect(screen.getByRole('img', { name: /Gaps mean the value is unknown/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About V' }))
+    expect(screen.getByText(/Gaps mean the value is unknown/, { selector: '[role=dialog] *' })).toBeInTheDocument()
     expect(container.querySelector('svg[role="img"] desc')!.textContent).toMatch(/1 date with an unknown value/)
   })
   it('a single known point is drawn as a marker, not as a line', () => {
@@ -179,7 +180,8 @@ describe('PerformanceSection inside the Portfolio tab', () => {
     api.performance.mockResolvedValue(perf({ gain: '400', gainUnavailableReason: null, returnPct: '26.67', valueStart: '1000', valueEnd: '2400' }))
     render(<PortfolioPanel />)
     expect(await screen.findByText('26.67%')).toBeInTheDocument()
-    expect(screen.getAllByRole('img', { name: /Modified Dietz/ }).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'About Return' }))
+    expect(screen.getByText(/Modified Dietz/)).toBeInTheDocument()
     expect(screen.getByText('PKR +400.00')).toBeInTheDocument()
   })
   it('choosing a period reloads with a start date; "All time" has none', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PortfolioTab } from '@/components/portfolio/PortfolioTab'
 import { AllocationBar } from '@/components/portfolio/AllocationBar'
@@ -68,7 +68,7 @@ describe('token page', () => {
     render(tab({ linkedToRupChainToken: true }, []))
     await user.click(await screen.findByRole('button', { name: /^Alpha/ }))
     await user.click(await screen.findByRole('button', { name: 'More actions' }))
-    await screen.findByRole('menuitem', { name: 'View details' })
+    await screen.findByRole('menuitem', { name: 'Add previous holdings' })
     expect(screen.queryByRole('menuitem', { name: 'Edit details' })).toBeNull()
   })
 })

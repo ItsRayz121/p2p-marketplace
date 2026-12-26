@@ -8,7 +8,7 @@ import { InfoTip } from './InfoTip'
 function Metric({ label, tip, className = '', children }: { label: string; tip: string; className?: string; children: React.ReactNode }) {
   return (
     <div className={`bg-surface shadow-card rounded-2xl border border-border px-4 py-3 ${className}`}>
-      <p className="text-xs font-medium text-text-muted">{label}<InfoTip text={tip} /></p>
+      <p className="text-xs font-medium text-text-muted">{label}<InfoTip about={label} text={tip} /></p>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 tabular-nums">{children}</div>
     </div>
   )
@@ -82,7 +82,7 @@ export function PortfolioHeadline({ data, trackedHeld }: {
           </dl>
         </details>
         <span>
-          <InfoTip text={`In ${cur}, as of ${asOf}.${data.tracking ? ` Tracking since ${new Date(data.tracking.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.` : ''} Based on your transactions and prices (RupChain trades use the latest platform trade price). Missing values are never counted as zero.${data.fx.usdtPkr !== null ? ` Current prices use today's RupChain rate of ${formatDecimal(data.fx.usdtPkr)} PKR per USDT; each entry keeps the rate recorded with it.` : ''} Method: FIFO. Not verified ownership, an exit price, or tax advice. Separate from your RupChain wallet balance.`} />
+          <InfoTip about="these numbers" text={`In ${cur}, as of ${asOf}.${data.tracking ? ` Tracking since ${new Date(data.tracking.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.` : ''} Based on your transactions and prices (RupChain trades use the latest platform trade price). Missing values are never counted as zero.${data.fx.usdtPkr !== null ? ` Current prices use today's RupChain rate of ${formatDecimal(data.fx.usdtPkr)} PKR per USDT; each entry keeps the rate recorded with it.` : ''} Method: FIFO. Not verified ownership, an exit price, or tax advice. Separate from your RupChain wallet balance.`} />
         </span>
       </div>
 

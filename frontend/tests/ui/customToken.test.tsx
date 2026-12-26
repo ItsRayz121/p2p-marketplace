@@ -1,9 +1,9 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { validateCustomAsset, parseSourceUrl, cleanText } from '@/lib/portfolio/customAsset'
 import { monogramHue, monogramInitials } from '@/lib/portfolio/monogram'
-import { CustomTokenForm, NAME_HELP, SOURCE_HELP } from '@/components/portfolio/CustomTokenForm'
+import { CustomTokenForm, NAME_HELP, PRIVATE_HELP, SOURCE_HELP } from '@/components/portfolio/CustomTokenForm'
 import { PortfolioTab } from '@/components/portfolio/PortfolioTab'
 import type { PortfolioAsset } from '@/lib/portfolio/types'
 
@@ -90,8 +90,8 @@ describe('CustomTokenForm', () => {
     expect(screen.getByText(NAME_HELP)).toBeInTheDocument()
     expect(screen.getByText(SOURCE_HELP)).toBeInTheDocument()
     expect(screen.getByLabelText('Token name')).toBeRequired()
-    expect(screen.getByLabelText(/Symbol/)).not.toBeRequired()
-    expect(screen.getByLabelText(/Official website/)).not.toBeRequired()
+    expect(screen.getByLabelText(/Symbol/, { selector: 'input' })).not.toBeRequired()
+    expect(screen.getByLabelText(/Official website/, { selector: 'input' })).not.toBeRequired()
     expect(NAME_HELP).toBe('Copy the exact token name from its official website or another trusted source.')
     expect(SOURCE_HELP).toBe('Helps identify similarly named tokens. Leave blank when unsure. A link does not verify the token.')
   })
@@ -102,6 +102,73 @@ describe('CustomTokenForm', () => {
     await user.type(screen.getByLabelText('Token name'), 'Meta Earth')
     await user.click(screen.getByRole('button', { name: 'Add token' }))
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Meta Earth', symbol: null, sourceUrl: null, network: null, contractAddress: null })
+  })
+  it('opens a field\'s help on tap', async () => {
+    const user = userEvent.setup()
+    render(<CustomTokenForm onSubmit={() => {}} onCancel={() => {}} />)
+    await user.click(screen.getByRole('button', { name: 'About Token name' }))
+    expect(within(screen.getByRole('dialog')).getByText(NAME_HELP)).toBeInTheDocument()
+  })
+  it('a guest form has no image field and says nothing is shared', async () => {
+    const user = userEvent.setup()
+    render(<CustomTokenForm onSubmit={() => {}} onCancel={() => {}} />)
+    expect(screen.queryByRole('button', { name: 'Upload image' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'About who sees this' }))
+    expect(screen.getByText(PRIVATE_HELP)).toBeInTheDocument()
+  })
+  describe('signed in', () => {
+    const png = () => new File(['x'], 'logo.png', { type: 'image/png' })
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:preview')
+      URL.revokeObjectURL = vi.fn()
+    })
+    it('says up front that RupChain sees the details, and marks the save as shared', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<CustomTokenForm onSubmit={onSubmit} onCancel={() => {}} onUploadImage={vi.fn()} />)
+      expect(screen.getByText('RupChain can see these token details, not your amounts.')).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Token name'), 'Meta Earth')
+      await user.click(screen.getByRole('button', { name: 'Add token' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: 'Meta Earth', shareDetails: true }))
+      expect(onSubmit.mock.calls[0]![0]).not.toHaveProperty('logoUrl')
+    })
+    it('uploads a picked image only on save, and once even if the save has to be repeated', async () => {
+      const user = userEvent.setup()
+      const upload = vi.fn().mockResolvedValue('https://img/1.png')
+      const onSubmit = vi.fn().mockRejectedValueOnce(new Error('Server said no')).mockResolvedValueOnce(undefined)
+      render(<CustomTokenForm onSubmit={onSubmit} onCancel={() => {}} onUploadImage={upload} />)
+      await user.type(screen.getByLabelText('Token name'), 'X')
+      await user.upload(screen.getByLabelText('Token image file'), png())
+      expect(screen.getByTestId('token-logo')).toHaveAttribute('src', 'blob:preview')
+      expect(upload).not.toHaveBeenCalled()
+      await user.click(screen.getByRole('button', { name: 'Add token' }))
+      await screen.findByText('Server said no')
+      await user.click(screen.getByRole('button', { name: 'Add token' }))
+      await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+      expect(upload).toHaveBeenCalledTimes(1)
+      expect(onSubmit).toHaveBeenLastCalledWith(expect.objectContaining({ logoUrl: 'https://img/1.png' }))
+    })
+    it('refuses a file that is not a picture', () => {
+      render(<CustomTokenForm onSubmit={() => {}} onCancel={() => {}} onUploadImage={vi.fn()} />)
+      fireEvent.change(screen.getByLabelText('Token image file'), { target: { files: [new File(['x'], 'a.svg', { type: 'image/svg+xml' })] } })
+      expect(screen.getByRole('alert')).toHaveTextContent('Use a PNG, JPG or WebP image.')
+    })
+    it('does not send back an image the user did not touch (USDT shows a stand-in logo that was never uploaded)', async () => {
+      const onSubmit = vi.fn(async () => {})
+      render(<CustomTokenForm initial={{ name: 'USDT', logoUrl: '/logos/token/usdt.svg' }} onSubmit={onSubmit} onCancel={() => {}} onUploadImage={vi.fn()} submitLabel="Save details" />)
+      fireEvent.click(screen.getByRole('button', { name: 'Save details' }))
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+      expect((onSubmit.mock.calls as unknown[][])[0]![0]).not.toHaveProperty('logoUrl')
+    })
+
+    it('an existing image can be removed', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+      render(<CustomTokenForm initial={{ name: 'X', logoUrl: 'https://img/old.png' }} onSubmit={onSubmit} onCancel={() => {}} onUploadImage={vi.fn()} submitLabel="Save details" />)
+      await user.click(screen.getByRole('button', { name: 'Remove' }))
+      await user.click(screen.getByRole('button', { name: 'Save details' }))
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: null }))
+    })
   })
   it('blocks an empty name, focuses it, and does not submit', async () => {
     const user = userEvent.setup()
@@ -118,7 +185,7 @@ describe('CustomTokenForm', () => {
     const onSubmit = vi.fn()
     render(<CustomTokenForm onSubmit={onSubmit} onCancel={() => {}} />)
     await user.type(screen.getByLabelText('Token name'), 'X')
-    await user.type(screen.getByLabelText(/Official website/), 'javascript:alert(1)')
+    await user.type(screen.getByLabelText(/Official website/, { selector: 'input' }), 'javascript:alert(1)')
     await user.click(screen.getByRole('button', { name: 'Add token' }))
     expect(onSubmit).not.toHaveBeenCalled()
     expect(screen.getByText('Only http:// or https:// links are allowed.')).toBeInTheDocument()
@@ -127,9 +194,9 @@ describe('CustomTokenForm', () => {
   it('network/contract details are disclosed progressively', async () => {
     const user = userEvent.setup()
     render(<CustomTokenForm onSubmit={() => {}} onCancel={() => {}} />)
-    expect(screen.queryByLabelText(/Contract address/)).toBeNull()
+    expect(screen.queryByLabelText(/Contract address/, { selector: 'input' })).toBeNull()
     await user.click(screen.getByRole('button', { name: /network and contract/i }))
-    expect(screen.getByLabelText(/Contract address/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/Contract address/, { selector: 'input' })).toBeInTheDocument()
   })
   it('shows a server error without losing input', async () => {
     const user = userEvent.setup()
@@ -185,7 +252,7 @@ describe('safe rendering and no remote requests', () => {
     const { container, rerender } = render(<PortfolioTab assets={assets} onAddAsset={onAdd} onEditAsset={async () => {}} />)
     await user.click(screen.getByRole('button', { name: 'Add custom token' }))
     await user.type(screen.getByLabelText('Token name'), 'Meta Earth')
-    await user.type(screen.getByLabelText(/Official website/), 'https://metaearth.example')
+    await user.type(screen.getByLabelText(/Official website/, { selector: 'input' }), 'https://metaearth.example')
     await user.click(screen.getByRole('button', { name: 'Add token' }))
     rerender(<PortfolioTab assets={[...assets]} onAddAsset={onAdd} onEditAsset={async () => {}} />)
     await user.click(await screen.findByText('Meta Earth'))

@@ -11,6 +11,7 @@ import { buildGasOrderWhere } from '../lib/gas/gas.orderQuery'
 import { redis } from '../lib/redis'
 import { getUsdtPkr } from '../services/platformRate.service'
 import { env } from '../lib/env'
+import { releaseLockedAmount } from '../lib/collateral'
 import { AppError, Errors } from '../lib/errors'
 import { sendWithdrawalEmail } from '../services/email.service'
 import { queues } from '../queues/definitions'
@@ -1242,11 +1243,7 @@ export async function adminRoutes(app: FastifyInstance) {
           data: { status: 'seized', seizedAt: new Date(), seizeReason: parsed.data.reason },
         })
         if (claimed.count === 0) continue
-        // Clear locked balance from USDT wallet
-        await tx.wallet.updateMany({
-          where: { userId: id, coin: lock.coin },
-          data: { lockedBalance: { decrement: lock.amount } },
-        })
+        await releaseLockedAmount(tx, lock)
       }
     })
 

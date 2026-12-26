@@ -134,21 +134,27 @@ describe('MarketsTable: card content', () => {
   })
 })
 
+/** The snapshot time sits behind the "?" (a warning sign once the prices are old). Returns its text. */
+const priceTime = () => {
+  const name = /When these prices were updated|Prices may be out of date/
+  if (!screen.queryByRole('dialog', { name: /./ })) fireEvent.click(screen.getByRole('button', { name }))
+  return screen.getByRole('dialog').textContent ?? ''
+}
+
 describe('MarketsTable: freshness and polling', () => {
   it('shows the snapshot time and age, and no warning for a fresh snapshot', () => {
     render(<MarketsTable initial={overview(iso(30_000))} />)
-    expect(screen.getByText(/Price snapshot/)).toHaveTextContent('(just now)')
-    expect(screen.queryByText(/out of date/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/last checked/)).not.toBeInTheDocument()
+    expect(priceTime()).toMatch(/Price snapshot.*\(just now\)/)
+    expect(priceTime()).not.toMatch(/out of date|last checked/)
   })
 
   it('warns when the snapshot is older than five minutes, and for a missing or invalid time says so', () => {
     const { unmount } = render(<MarketsTable initial={overview(iso(10 * 60_000))} />)
-    expect(screen.getByText('These prices may be out of date.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Prices may be out of date' })).toBeInTheDocument()
+    expect(priceTime()).toMatch(/These prices may be out of date\./)
     unmount()
     render(<MarketsTable initial={overview('garbage')} />)
-    expect(screen.getByText('Snapshot time unavailable')).toBeInTheDocument()
-    expect(screen.queryByText(/Price snapshot/)).not.toBeInTheDocument()
+    expect(priceTime()).toBe('Snapshot time unavailable')
   })
 
   describe('with the poll timer', () => {
@@ -158,19 +164,19 @@ describe('MarketsTable: freshness and polling', () => {
 
     it('a failed poll keeps the last rows, warns, and never resets freshness; recovery clears it', async () => {
       render(<MarketsTable initial={overview(iso(30_000))} />)
-      const before = screen.getByText(/Price snapshot/).textContent
+      const before = priceTime()
       getOverview.mockRejectedValueOnce(new Error('offline'))
       await tick()
-      expect(await screen.findByText(/Couldn’t refresh/)).toBeInTheDocument()
+      await waitFor(() => expect(priceTime()).toMatch(/Couldn’t refresh/))
       expect(order()).toEqual(['USDT', 'AAA', 'BBB', 'TRX'])
-      expect(screen.getByText(/Price snapshot/).textContent).toBe(before)
-      expect(screen.queryByText(/last checked/)).not.toBeInTheDocument()
+      expect(priceTime()).toContain(before)
+      expect(priceTime()).not.toMatch(/last checked/)
 
       getOverview.mockResolvedValueOnce(overview(new Date(NOW).toISOString(), [ROWS[0]]))
       await tick()
       await waitFor(() => expect(screen.queryByText(/Couldn’t refresh/)).not.toBeInTheDocument())
       expect(order()).toEqual(['USDT'])
-      expect(screen.getByText(/last checked/)).toBeInTheDocument()
+      expect(priceTime()).toMatch(/last checked/)
     })
 
     it('polls with an AbortSignal so the API read-cache can never answer in place of the network', async () => {
@@ -202,7 +208,7 @@ describe('MarketsTable: freshness and polling', () => {
       render(<MarketsTable initial={overview(iso(30_000))} />)
       getOverview.mockResolvedValueOnce(overview(iso(30 * 60_000), [ROWS[0]]))
       await tick()
-      await waitFor(() => expect(screen.getByText(/last checked/)).toBeInTheDocument())
+      await waitFor(() => expect(priceTime()).toMatch(/last checked/))
       expect(order()).toHaveLength(4)
     })
 

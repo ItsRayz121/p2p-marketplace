@@ -22,6 +22,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { RecentDeposits } from '@/components/wallet/RecentDeposits'
 import { WalletTabs, useWalletTab, tabId, panelId } from '@/components/wallet/WalletTabs'
+import { PAYOUT_NETWORKS, WalletBalanceRow } from '@/components/wallet/WalletBalanceRow'
 import { walletTabsFor } from '@/lib/walletTab'
 // The whole Portfolio feature (charts, forms, offline sync) is only needed once its tab is opened.
 const PortfolioPanel = dynamic(() => import('@/components/portfolio/PortfolioPanel').then((m) => m.PortfolioPanel), {
@@ -89,7 +90,8 @@ function fmtTxDateTime(dateStr: string): string {
   })
 }
 
-const SUPPORTED_PLATFORM_NETWORKS = new Set(['BEP20', 'APTOS', 'Aptos'])
+/** Never hide money: a balance on any other network is shown as long as something is in it. */
+const showsBalance = (b: WalletBalance) => PAYOUT_NETWORKS.has(b.network ?? '') || parseFloat(b.total) > 0
 
 // EVM-style networks share the 0x…40-hex address format.
 const EVM_WITHDRAW_NETWORKS = new Set(['BEP20', 'POLYGON', 'ARBITRUM', 'OPTIMISM', 'BASE', 'ERC20'])
@@ -270,7 +272,8 @@ function WithdrawModal({
     }
   }
 
-  const networks = networksFor(coin)
+  // A withdrawal is taken from the balance on the chosen network, so only this card's own network can work.
+  const networks = defaultNetwork ? [defaultNetwork] : networksFor(coin)
 
   return (
     <>
@@ -1831,7 +1834,7 @@ export default function WalletPage() {
           <Hint title="RupChain wallet">Held in your RupChain account and used for withdrawals, listings and merchant collateral. Every withdrawal is reviewed before it is sent.</Hint>
         </h2>
         {(() => {
-          const displayBalances = balances.filter((b) => SUPPORTED_PLATFORM_NETWORKS.has(b.network ?? ''))
+          const displayBalances = balances.filter(showsBalance)
           // Always show at least the primary USDT wallet, even at zero balance, so
           // the wallet never looks broken/missing. Users see their wallet exists,
           // the balance is empty, and they can deposit right away.
@@ -1886,7 +1889,7 @@ export default function WalletPage() {
                     <Button
                       size="sm"
                       fullWidth
-                      onClick={() => setWithdrawWallet({ coin: b.coin, network: b.network })}
+                      onClick={() => setWithdrawWallet({ coin: b.coin, network: b.network })} disabled={!PAYOUT_NETWORKS.has(b.network ?? '')}
                     >
                       Withdraw
                     </Button>
@@ -2005,6 +2008,8 @@ export default function WalletPage() {
           </Hint>
         }
       />
+
+      <WalletBalanceRow balances={balances} onWithdraw={(b) => setWithdrawWallet({ coin: b.coin, network: b.network ?? 'BEP20' })} />
 
       {tabs.length > 1 && <WalletTabs tab={tab} onChange={setTab} tabs={tabs} />}
 

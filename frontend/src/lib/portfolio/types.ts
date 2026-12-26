@@ -1,3 +1,5 @@
+import type { CustomAssetValue } from './customAsset'
+
 export type PortfolioEventType = 'BUY' | 'SELL' | 'OPENING'
 export type Currency = 'PKR' | 'USDT'
 
@@ -266,3 +268,11 @@ export interface HistoryEvent extends PortfolioEvent {
 }
 
 export interface EventsPage { total: number; items: HistoryEvent[] }
+
+/** What the token form hands over: the checked details, plus the parts only a signed-in account has. */
+export interface CustomTokenSubmit extends CustomAssetValue {
+  /** Address of the uploaded image; null removes it. Absent = leave as it is. */
+  logoUrl?: string | null
+  /** Set only by the form that tells the user RupChain sees the token's details. */
+  shareDetails?: true
+}

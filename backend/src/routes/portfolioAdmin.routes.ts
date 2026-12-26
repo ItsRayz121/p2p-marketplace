@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { authenticate, requireRole } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
+import { AppError } from '../lib/errors'
 import { getNumberConfig } from '../services/platformFlags.service'
 import {
   buildInterestReport, effectiveThreshold, DEFAULT_MIN_GROUP, SNAPSHOT_TTL_MS, type GroupCounts, type InterestReport,
@@ -55,6 +57,29 @@ async function computeReport(now: number): Promise<Snapshot> {
 export async function portfolioAdminRoutes(app: FastifyInstance) {
   app.addHook('onSend', async (_req, reply) => {
     reply.header('Cache-Control', 'private, no-store')
+  })
+
+  // Tokens people added through the form that tells them RupChain sees the details. The token only: never who
+  // added it, how much they hold or what they recorded. Tokens that mirror a listed one are not news, so not here.
+  const tokensQuery = z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    offset: z.coerce.number().int().min(0).max(100000).default(0),
+  }).strict()
+  app.get('/portfolio/tokens', {
+    preHandler: [authenticate, requireRole('admin', 'super_admin')],
+    config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+  }, async (req, reply) => {
+    const q = tokensQuery.safeParse(req.query)
+    if (!q.success) throw new AppError('VALIDATION_ERROR', 'Invalid paging values', 400)
+    const where = { sharedAt: { not: null }, ctmTokenId: null }
+    const [total, items] = await Promise.all([
+      db.portfolioAsset.count({ where }),
+      db.portfolioAsset.findMany({
+        where, orderBy: [{ sharedAt: 'desc' }, { id: 'asc' }], take: q.data.limit, skip: q.data.offset,
+        select: { id: true, name: true, symbol: true, sourceUrl: true, network: true, contractAddress: true, logoUrl: true, sharedAt: true },
+      }),
+    ])
+    return reply.send({ success: true, data: { total, items } })
   })
 
   app.get('/portfolio/interest', {

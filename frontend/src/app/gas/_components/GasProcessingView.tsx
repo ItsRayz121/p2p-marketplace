@@ -1,10 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
-import { Spinner } from '@/components/ui/Spinner'
-import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
-import { ProcessingTimeline, RefundTimeline } from './GasPrimitives'
+import { ProcessingTimeline, RefundNotice, RefundTimeline } from './GasPrimitives'
 import { GasFreeCodeApplied } from './GasFreeCode'
 
 // Live mm:ss countdown to the moment the refund button unlocks. Returns the
@@ -38,13 +36,7 @@ function AwaitingRefundView() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2.5 flex items-center gap-2.5">
-        <Spinner size="sm" />
-        <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-300 font-medium">
-          Delivery is slow. Still trying.
-          <Hint kind="info" label="Why is it slow?">The network may be briefly congested. We keep trying to deliver your gas automatically, so no action is needed yet.</Hint>
-        </p>
-      </div>
+      <RefundNotice status="awaiting_refund" />
 
       {eligible ? (
         <div className="space-y-2">
@@ -71,6 +63,8 @@ export function GasProcessingView() {
   const isRefund = order.status === 'refund_pending' || order.status === 'refunded'
   const title = isAwaiting
     ? 'Delivery Delayed'
+    : order.status === 'refunded'
+    ? 'Payment Refunded'
     : isRefund
     ? 'Refunding Your Payment'
     : 'Processing Your Order'
@@ -85,13 +79,7 @@ export function GasProcessingView() {
         <AwaitingRefundView />
       ) : isRefund ? (
         <>
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2">
-            <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">
-              {order.status === 'refund_pending'
-                ? "Couldn't deliver. Your USDT is on its way back to the wallet you paid from."
-                : 'Your USDT was sent back to the wallet you paid from.'}
-            </p>
-          </div>
+          <RefundNotice status={order.status} onChain={!isPkrOrder && order.paymentNetwork !== 'EXCHANGE'} />
           <RefundTimeline status={order.status} />
           <Button className="w-full" onClick={resetFlow}>Create New Order</Button>
         </>

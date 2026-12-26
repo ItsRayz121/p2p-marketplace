@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation'
 import { ctmApi, walletApi } from '@/lib/api'
 import type { SavedDeliveryAddress } from '@/lib/api'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { isWalletNetwork } from '@/lib/logoRegistry'
 import { ctmCurrentStep, ctmFlowOrder, ctmDisputeLock } from '@/lib/ctmSettlementFlow'
 import { ladderStatus, canPartiesStillSettle } from '@/lib/disputeResume'
@@ -17,6 +18,7 @@ import { isOpaqueId } from '@/lib/pkPaymentMethods'
 import { supportMailto } from '@/lib/contact'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
 import { RatingTagPicker } from '@/components/trade/RatingTagPicker'
+import { DisputeNotice, type TradeDispute } from '@/components/trade/DisputeNotice'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { MessageActions } from '@/components/chat/MessageActions'
 import { RichText } from '@/components/chat/richText'
@@ -199,11 +201,11 @@ interface Trade {
   escrowAddress?: string; escrowAmount?: string; escrowCurrency?: string
   escrowTxHash?: string; escrowConfirmedAt?: string
   token: { name: string; symbol: string; logoUrl?: string; riskTier: string; explorerUrl?: string }
-  buyer: { id: string; username: string; fullName: string | null }
-  seller: { id: string; username: string; fullName: string | null }
+  buyer: { id: string; username: string; fullName: string | null; avatarUrl?: string | null }
+  seller: { id: string; username: string; fullName: string | null; avatarUrl?: string | null }
   listing?: { side: string }
   proofs: Array<{ id: string; proofType: string; fileUrl?: string; txHash?: string; txVerificationStatus?: string | null; uploadedBy: string; description?: string; createdAt: string }>
-  dispute?: { id: string; reason: string; description: string; status: string; resolution?: string; winner?: string; messages?: Array<{ id: string; senderId: string; message: string; createdAt: string }> }
+  dispute?: TradeDispute | null
   ratings: Array<{ ratedByUserId: string; ratedUserId: string; rating: number; comment?: string | null }>
   ratedByMe?: boolean
   /** Combined completed-trade count between this buyer & seller (USDT + CTM). */
@@ -905,11 +907,9 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
               </div>
               <span className="text-sm font-semibold text-text-primary" aria-live="polite">{RATING_WORDS[rating]}</span>
             </div>
-            <RatingTagPicker value={ratingTags} onChange={setRatingTags} />
-            {showRatingComment ? (
-              <textarea rows={2} autoFocus placeholder="Add a comment" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary resize-none" />
-            ) : (
-              <button type="button" onClick={() => setShowRatingComment(true)} className="text-xs font-medium text-primary hover:underline">+ Add a comment</button>
+            <RatingTagPicker value={ratingTags} onChange={setRatingTags} commentOpen={showRatingComment} onAddComment={() => setShowRatingComment(true)} />
+            {showRatingComment && (
+              <textarea rows={2} autoFocus aria-label="Comment" placeholder="Add a comment" value={ratingComment} onChange={(e) => setRatingComment(e.target.value)} className="w-full border border-border rounded-lg px-3 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary resize-none" />
             )}
             {ratingWindowClosed && <p className="text-xs text-text-muted">The rating window has closed.</p>}
             <div className="flex gap-2">
@@ -926,6 +926,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
     </div>
   )
 
+  const counterpartyUser = isBuyer ? trade.seller : isSeller ? trade.buyer : null
   const completedCounterparty = isBuyer
     ? (trade.seller.fullName || trade.seller.username)
     : (trade.buyer.fullName || trade.buyer.username)
@@ -956,16 +957,30 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
           cards below already say whose turn it is, so there is no status pill. */}
       <div className="mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
-          <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />
+          {/* Who first, then what: the same order as the USDT trade room. An admin looking in sees the token. */}
+          {counterpartyUser
+            ? <UserAvatar name={completedCounterparty} avatarUrl={counterpartyUser.avatarUrl} size="md" />
+            : <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2">
-              <h1 className="font-bold text-text-primary text-base sm:text-lg leading-tight">{trade.tokenAmount} {trade.token.symbol}</h1>
-              <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[11px] text-text-muted font-mono">
+            <div className="flex items-center justify-between gap-2 lg:justify-start">
+              <h1 className="min-w-0 truncate font-bold text-text-primary text-base sm:text-lg leading-tight">
+                {counterpartyUser ? completedCounterparty : `${trade.tokenAmount} ${trade.token.symbol}`}
+              </h1>
+              <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-text-muted font-mono">
                 #{trade.displayRef ?? trade.tradeRef.slice(-8)}
                 <CopyButton text={trade.displayRef ?? trade.tradeRef} size="sm" label="Copy trade ID" />
               </span>
             </div>
-            <p className="text-[11px] text-text-muted truncate">{payAmountLabelShort}{(isBuyer || isSeller) ? ` · with ${completedCounterparty}` : ''}</p>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
+              {counterpartyUser && (
+                <>
+                  <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />
+                  <span className="shrink-0 font-semibold text-text-primary">{trade.tokenAmount} {trade.token.symbol}</span>
+                  <span aria-hidden>·</span>
+                </>
+              )}
+              <span className="truncate">{payAmountLabelShort}</span>
+            </p>
           </div>
           {/* Mobile: chat lives in Messages, so the room has no Chat tab. */}
           <button
@@ -993,7 +1008,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
         <div className={`lg:col-span-3 space-y-4 ${mobileTab === 'chat' ? 'hidden lg:block' : ''}`}>
 
           {/* Countdown — its own compact card, above the progress strip. */}
-          {trade.status !== 'completed' && trade.status !== 'cancelled' && trade.status !== 'expired' && (
+          {!['completed', 'cancelled', 'expired', 'dispute_resolved'].includes(trade.status) && (
             <div className="bg-surface shadow-card border border-border rounded-xl p-3 text-sm flex items-center justify-between">
               <span className="text-text-muted">
                 {trade.confirmDeadlineAt ? 'Confirm by:' : trade.proofDeadlineAt ? 'Deadline:' : 'Expires:'}
@@ -1041,42 +1056,16 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
           {error && <div className="bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30 rounded-xl p-3 text-sm">{error}</div>}
 
           {trade.dispute && (
-            <div
+            <DisputeNotice
               ref={disputeSectionRef}
-              className={`bg-red-500/10 border rounded-xl p-4 text-sm transition-shadow ${highlightDispute ? 'border-red-500/50 ring-2 ring-red-400 shadow-lg' : 'border-red-500/30'}`}
-            >
-              {/* A resolved dispute stays on the trade for the record, so the header
-                  must not keep shouting "Open" after an admin has closed it. */}
-              <p className="font-semibold text-red-800 dark:text-red-300 mb-1">
-                {trade.dispute.status === 'resolved' ? 'Dispute closed' : 'Dispute Open'}: {trade.dispute.reason.replace(/_/g, ' ')}
-              </p>
-              <p className="text-red-700 dark:text-red-300">{trade.dispute.description}</p>
-              {/* Admin evidence requests / dispute thread */}
-              {trade.dispute.messages && trade.dispute.messages.length > 0 && (
-                <div className="mt-3 space-y-2 border-t border-red-500/30 pt-3">
-                  <p className="text-xs font-semibold text-red-800 dark:text-red-300">Admin requests</p>
-                  {trade.dispute.messages.map((m) => (
-                    <div key={m.id} className="bg-surface border border-red-500/30 rounded-lg px-3 py-2">
-                      <p className="text-red-900 dark:text-red-200">{m.message}</p>
-                      <p className="text-[11px] text-red-500 mt-0.5">{new Date(m.createdAt).toLocaleString()}</p>
-                    </div>
-                  ))}
-                  <p className="text-xs text-red-700 dark:text-red-300">Reply in the chat or upload evidence below.</p>
-                </div>
-              )}
-              {/* Dispute-resume: the steps below are still live. Say so — the old
-                  banner read as a dead end, so neither side ever tried to finish. */}
-              {partiesCanSettle && (
-                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-red-800 dark:text-red-200">
-                  You can still finish the trade below.
-                  <Hint kind="info" label="Finishing during a dispute">
-                    <p>If the {isBuyer ? 'seller sends the tokens' : 'tokens are sent'} and {isBuyer ? 'you' : 'the buyer'} confirm{isBuyer ? '' : 's'} receipt, the trade completes and the dispute closes with no ruling against either side.</p>
-                    <p>Once an admin takes the case over, the steps lock until they rule.</p>
-                  </Hint>
-                </p>
-              )}
-              {trade.dispute.resolution && <p className="mt-2 text-green-700 dark:text-green-300 font-medium">Resolution: {trade.dispute.resolution}</p>}
-            </div>
+              dispute={trade.dispute}
+              viewer={isBuyer ? 'buyer' : isSeller ? 'seller' : null}
+              partyIds={[trade.buyer.id, trade.seller.id]}
+              asset="tokens"
+              canSettle={partiesCanSettle}
+              endedByRuling={trade.status === 'dispute_resolved'}
+              highlight={highlightDispute}
+            />
           )}
 
           {['cancelled', 'expired'].includes(trade.status) && (

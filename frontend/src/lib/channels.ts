@@ -73,7 +73,7 @@ export const channelsApi = {
   listMine: () => apiRequest<MyChannel[]>('/channels'),
   /** Exact channel name or link name only; there is no browsing. */
   findByName: (q: string) => apiRequest<DirectoryChannel[]>(`/channels/directory?q=${encodeURIComponent(q)}`),
-  /** Channels of people the user trades with, or the platform owner's if there are none. */
+  /** Channels of people the user completed a trade with and has not joined. Nobody else's. */
   suggested: () => apiRequest<SuggestedChannel[]>('/channels/suggested'),
   create: (input: { name: string; description?: string; visibility: 'public' | 'private' }) =>
     apiRequest<{ id: string; slug: string }>('/channels', { method: 'POST', body: JSON.stringify(input) }),

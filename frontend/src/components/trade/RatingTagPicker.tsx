@@ -1,6 +1,6 @@
 'use client'
 import { useRef, useState } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, MessageSquarePlus } from 'lucide-react'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
 
 /** Quick-feedback tags for a finished trade: the two most used stay visible, the rest sit under "More". */
@@ -10,7 +10,13 @@ const MORE_TAGS = ['Good Communication', 'Trustworthy', 'Patient']
 const chip = (on: boolean) =>
   `px-2.5 py-1 text-xs rounded-full border transition-colors ${on ? 'bg-primary/10 text-primary border-primary/40 font-medium' : 'border-border text-text-secondary hover:border-primary/40'}`
 
-export function RatingTagPicker({ value, onChange }: { value: string[]; onChange: (tags: string[]) => void }) {
+export function RatingTagPicker({ value, onChange, commentOpen, onAddComment }: {
+  value: string[]
+  onChange: (tags: string[]) => void
+  /** The comment box is already showing, so the menu stops offering it. */
+  commentOpen?: boolean
+  onAddComment?: () => void
+}) {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const toggle = (tag: string) => onChange(value.includes(tag) ? value.filter((t) => t !== tag) : [...value, tag])
@@ -50,6 +56,16 @@ export function RatingTagPicker({ value, onChange }: { value: string[]; onChange
               </button>
             )
           })}
+          {onAddComment && !commentOpen && (
+            <button
+              type="button"
+              onClick={() => { setOpen(false); onAddComment() }}
+              className="w-full flex items-center justify-between gap-2 border-t border-border px-3 py-2.5 text-sm text-left text-text-primary hover:bg-surface-alt"
+            >
+              Add a comment
+              <MessageSquarePlus size={15} className="text-text-muted" aria-hidden />
+            </button>
+          )}
         </div>
       </AnchoredMenu>
     </div>

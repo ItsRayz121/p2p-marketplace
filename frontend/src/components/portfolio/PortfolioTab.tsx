@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
   BatchReport, BatchSelection, Currency, EventListQuery, EventRevision, EventsPage, ExcludedTradesPage, ImportReport, PerformanceResponse, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioSummaryResponse,
 } from '@/lib/portfolio/types'
-import type { CustomAssetValue } from '@/lib/portfolio/customAsset'
+import type { CustomTokenSubmit } from '@/lib/portfolio/types'
 import type { ExportData } from '@/lib/portfolio/exportFile'
 import type { PortfolioApiLike } from '@/lib/portfolio/apiTypes'
 import { CustomTokenForm } from './CustomTokenForm'
@@ -43,8 +43,10 @@ interface Props {
   loading?: boolean
   error?: string | null
   onRetry?: () => void
-  onAddAsset?: (value: CustomAssetValue) => Promise<PortfolioAsset | void> | void
-  onEditAsset?: (id: string, value: CustomAssetValue) => Promise<void> | void
+  onAddAsset?: (value: CustomTokenSubmit) => Promise<PortfolioAsset | void> | void
+  onEditAsset?: (id: string, value: CustomTokenSubmit) => Promise<void> | void
+  /** Signed-in only: stores a token image and returns its address. Saving through this form also shows the token's details to RupChain. */
+  onUploadTokenImage?: (file: File) => Promise<string>
   loadEvents?: (assetId: string) => Promise<PortfolioEvent[]>
   onRecordEvent?: (assetId: string, input: PortfolioEventInput) => Promise<void>
   onDeleteEvent?: (assetId: string, eventId: string) => Promise<void>
@@ -86,7 +88,7 @@ const noop = async () => {}
  */
 export function PortfolioTab({
   notice, walletSection, assets = [], summary = null, currency = 'PKR', onCurrencyChange, loading = false, error = null, onRetry,
-  onAddAsset, onEditAsset, loadEvents = noEvents, onRecordEvent = noop, onDeleteEvent = noop, onUpdateEvent, loadHistory, onSetPrice = noop, onArchive, onUnarchive, onDeleteAsset, loadPerformance,
+  onAddAsset, onEditAsset, onUploadTokenImage, loadEvents = noEvents, onRecordEvent = noop, onDeleteEvent = noop, onUpdateEvent, loadHistory, onSetPrice = noop, onArchive, onUnarchive, onDeleteAsset, loadPerformance,
   importReport = null, importBusy = false, importError = null, onImportTrades, onDismissImport, loadExport, loadExcluded, onRecordExcluded, onRecordBatch, loadAllEvents,
   onSuggestListing, onWithdrawListing, backupImportApi, onBackupImported, showBackupDownload = true,
 }: Props) {
@@ -139,6 +141,7 @@ export function PortfolioTab({
             <h2 id="tracked-portfolio-heading" ref={headingRef} tabIndex={-1} className="text-base font-semibold text-text-primary outline-none">Add custom token</h2>
             <div className="bg-surface shadow-card rounded-xl border border-border p-5">
               <CustomTokenForm
+                onUploadImage={onUploadTokenImage}
                 onCancel={() => { lastRowRef.current = null; setView({ name: 'overview' }) }}
                 onSubmit={async (v) => { await onAddAsset?.(v); lastRowRef.current = null; setView({ name: 'overview' }) }}
               />
@@ -168,11 +171,11 @@ export function PortfolioTab({
 
         {view.name === 'edit' && current && (
           <div className="space-y-4">
-            <h2 id="tracked-portfolio-heading" ref={headingRef} tabIndex={-1} className="text-base font-semibold text-text-primary outline-none">Edit token details</h2>
-            <p className="text-xs text-text-muted">Changing these details does not change your quantities, transactions, cost basis or profit and loss.</p>
+            <h2 id="tracked-portfolio-heading" ref={headingRef} tabIndex={-1} className="text-base font-semibold text-text-primary outline-none">Edit token details<InfoTip about="editing details" text="Changing these details does not change your quantities, transactions, cost basis or profit and loss." /></h2>
             <div className="bg-surface shadow-card rounded-xl border border-border p-5">
               <CustomTokenForm
                 initial={current}
+                onUploadImage={onUploadTokenImage}
                 submitLabel="Save details"
                 onCancel={() => setView({ name: 'token', assetId: current.id })}
                 onSubmit={async (v) => { await onEditAsset?.(current.id, v); setView({ name: 'token', assetId: current.id }) }}
@@ -220,7 +223,7 @@ export function PortfolioTab({
             <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
               <span className="inline-flex items-center">
                 <h2 id="tracked-portfolio-heading" className="text-xl font-bold text-text-primary">Portfolio</h2>
-                <InfoTip text="A tracked estimate from the transactions you record. Separate from your RupChain wallet balance below; the two are never added together." />
+                <InfoTip about="your portfolio" text="A tracked estimate from the transactions you record. Separate from your RupChain wallet balance below; the two are never added together." />
               </span>
               <span className="inline-flex flex-wrap items-center gap-2">
                 {loadAllEvents && assets.length > 0 && (

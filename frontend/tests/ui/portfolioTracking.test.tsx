@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -97,7 +97,8 @@ describe('the chart after tracking started', () => {
     expect(screen.queryByText('View the data as a table')).toBeNull()
     expect(screen.getByRole('radio', { name: 'Since start' })).toBeInTheDocument()
     expect(screen.getByText('Change since start')).toBeInTheDocument()
-    expect(screen.getAllByRole('img', { name: /tracking since/i }).length).toBeGreaterThan(0)
+    fireEvent.click(screen.getByRole('button', { name: 'About these numbers' }))
+    expect(screen.getByText(/tracking since/i)).toBeInTheDocument()
   })
   it('an unknown gain is left out instead of showing a number', async () => {
     api.performance.mockResolvedValue(perf({ period: { realized: '0', realizedComplete: true, moneyIn: '0', moneyOut: '0', openingsAdded: 0, valueStart: null, valueEnd: '1', gain: null, gainUnavailableReason: 'A valid price was missing for at least one token on the day tracking started, so the starting value is not known.', returnPct: null, returnMethod: 'MODIFIED_DIETZ' } }))
@@ -111,6 +112,14 @@ describe('the chart after tracking started', () => {
     await screen.findByText('Change since start')
     expect(screen.queryByText('Portfolio Value Over Time')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+  it('the chart starts open and folds away from its title', async () => {
+    render(<PortfolioPanel />)
+    const toggle = await screen.findByRole('button', { name: 'Portfolio Value Over Time' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('img', { name: 'Portfolio Value Over Time' })).toBeNull()
   })
   it('the chart still works in the old way for a portfolio with no tracking period yet', async () => {
     api.summary.mockResolvedValue(sum('PKR', { tracking: null }))

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 const api = vi.hoisted(() => ({
@@ -57,7 +57,8 @@ describe('the metrics use plain, exact names', () => {
     api.performance.mockResolvedValue(perf([point('2026-01-01T00:00:00Z')], { realized: '300', realizedComplete: false }))
     render(<PortfolioPanel />)
     expect(await screen.findByText('PKR +300.00')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /cost is not recorded are left out/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'About Profit from sales' }))
+    expect(screen.getByText(/cost is not recorded are left out/)).toBeInTheDocument()
   })
 
   it('a period with no sales at all is a genuine zero', async () => {

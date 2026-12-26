@@ -6,7 +6,7 @@ import { CountdownTimer } from '@/components/ui/CountdownTimer'
 import { Badge } from '@/components/ui/Badge'
 import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
-import { ProcessingTimeline, RefundTimeline, STATUS_LABELS, statusVariant } from './GasPrimitives'
+import { ProcessingTimeline, RefundNotice, RefundTimeline, STATUS_LABELS, statusVariant } from './GasPrimitives'
 import { GasPromoApplied, GasAffiliateApplied } from './GasPromo'
 
 // How long we show the "detecting your payment" window before offering manual
@@ -405,14 +405,7 @@ export function GasCryptoQRStep() {
 
       {(order.status === 'refund_pending' || order.status === 'refunded') && (
         <div className="space-y-4">
-          <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2">
-            <p className="text-sm font-bold text-amber-700 dark:text-amber-300 mb-0.5">{order.status === 'refund_pending' ? 'Refunding Your Payment' : 'USDT Refunded'}</p>
-            <p className="text-xs text-amber-600 dark:text-amber-400">
-              {order.status === 'refund_pending'
-                ? "Couldn't deliver. Your USDT is on its way back to the wallet you paid from."
-                : 'Your USDT was sent back to the wallet you paid from.'}
-            </p>
-          </div>
+          <RefundNotice status={order.status} />
           <RefundTimeline status={order.status} />
         </div>
       )}

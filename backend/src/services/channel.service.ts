@@ -12,7 +12,6 @@ import {
 } from './platformFlags.service'
 import { resolveSharedAdPreviews, resolveSharedGasPreviews, assertSharedGasChainAvailable, summarizeReactions, REACTION_EMOJIS, type Market } from './chatThread.service'
 import { slugify as baseSlugify } from './blog.service'
-import { getReferenceUserId } from './platformRate.service'
 import { logger } from '../lib/logger'
 
 /**
@@ -97,21 +96,20 @@ const SUGGESTED_MAX = 5
 const SUGGESTED_POSTS = 2
 
 /**
- * Channels to offer a user: public ones owned by people they trade with (cancelled and
- * expired trades don't count, so opening a trade and dropping it earns no exposure). If
- * none of those exist, the platform owner's own channel. Never anyone else's.
+ * Public channels of people the user has completed a trade with, that they have not joined yet.
+ * Open, dropped and disputed trades don't count, and there is no fallback: nobody else's
+ * channel is ever offered. Any other channel is found by searching its exact name.
  */
 export async function suggestedChannels(userId: string) {
   const mine = { OR: [{ buyerId: userId }, { sellerId: userId }] }
   const recent = { orderBy: { createdAt: 'desc' as const }, take: 100, select: { buyerId: true, sellerId: true } }
-  const [usdt, ctm, blocks, referenceUserId] = await Promise.all([
-    db.trade.findMany({ where: { ...mine, status: { not: 'cancelled' } }, ...recent }),
-    db.ctmTrade.findMany({ where: { ...mine, status: { notIn: ['cancelled', 'expired'] } }, ...recent }),
+  const [usdt, ctm, blocks] = await Promise.all([
+    db.trade.findMany({ where: { ...mine, status: 'crypto_released' }, ...recent }),
+    db.ctmTrade.findMany({ where: { ...mine, status: 'completed' }, ...recent }),
     db.blockedUser.findMany({
       where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
       select: { blockerId: true, blockedId: true },
     }),
-    getReferenceUserId(),
   ])
   const hidden = new Set([userId, ...blocks.flatMap((b) => [b.blockerId, b.blockedId])])
   const partners = [...new Set([...usdt, ...ctm].map((t) => (t.buyerId === userId ? t.sellerId : t.buyerId)))]
@@ -139,9 +137,7 @@ export async function suggestedChannels(userId: string) {
       },
     })
   }
-  let found = await ownedBy(partners)
-  // Checked before joined ones are dropped: someone who already follows their partner's channel needs no fallback.
-  if (found.length === 0) found = await ownedBy([referenceUserId])
+  const found = await ownedBy(partners)
   return found
     .filter((c) => c.members.length === 0)
     .slice(0, SUGGESTED_MAX)

@@ -5,8 +5,8 @@ const m = vi.hoisted(() => ({ trades: [] as Row[], ctm: [] as Row[], blocks: [] 
 
 vi.mock('../../lib/prisma', () => ({
   db: {
-    trade: { findMany: async (a: Row) => m.trades.filter((t) => t.status !== a.where.status.not) },
-    ctmTrade: { findMany: async (a: Row) => m.ctm.filter((t) => !a.where.status.notIn.includes(t.status)) },
+    trade: { findMany: async (a: Row) => m.trades.filter((t) => t.status === a.where.status) },
+    ctmTrade: { findMany: async (a: Row) => m.ctm.filter((t) => t.status === a.where.status) },
     blockedUser: { findMany: async () => m.blocks },
     channel: {
       findMany: async (a: Row) => {
@@ -20,7 +20,6 @@ vi.mock('../../lib/prisma', () => ({
     channelMember: { findMany: async () => [] },
   },
 }))
-vi.mock('../platformRate.service', () => ({ getReferenceUserId: async () => 'boss' }))
 vi.mock('../platformFlags.service', () => ({}))
 vi.mock('../chatThread.service', () => ({}))
 vi.mock('../blog.service', () => ({ slugify: (s: string) => s }))
@@ -37,14 +36,14 @@ beforeEach(() => { Object.assign(m, { trades: [], ctm: [], blocks: [], queries: 
 
 describe('suggestedChannels', () => {
   it('offers only trade partners, from both markets and either side', async () => {
-    m.trades = [{ buyerId: 'me', sellerId: 'ali', status: 'payment_pending' }]
+    m.trades = [{ buyerId: 'me', sellerId: 'ali', status: 'crypto_released' }]
     m.ctm = [{ buyerId: 'sara', sellerId: 'me', status: 'completed' }]
     expect(await ids()).toEqual(['c-ali', 'c-sara'])
   })
-  it('gives no exposure to dropped trades and falls back to the owner', async () => {
-    m.trades = [{ buyerId: 'me', sellerId: 'ali', status: 'cancelled' }]
+  it('offers nobody until a trade is completed, and never falls back to someone else', async () => {
+    m.trades = [{ buyerId: 'me', sellerId: 'ali', status: 'payment_pending' }]
     m.ctm = [{ buyerId: 'me', sellerId: 'sara', status: 'expired' }]
-    expect(await ids()).toEqual(['c-boss'])
+    expect(await ids()).toEqual([])
   })
   it('never offers a blocked, private or already joined channel', async () => {
     m.trades = ['ali', 'sara'].map((sellerId) => ({ buyerId: 'me', sellerId, status: 'crypto_released' }))
@@ -54,17 +53,17 @@ describe('suggestedChannels', () => {
     m.channels = [channel('ali'), channel('sara', { visibility: 'private' })]
     expect(await ids()).toEqual([])
   })
-  it('does not offer the owner their own channel', async () => {
-    expect(await suggestedChannels('boss')).toEqual([])
-  })
   it('returns short post previews without the membership rows', async () => {
+    m.trades = [{ buyerId: 'me', sellerId: 'boss', status: 'crypto_released' }]
     m.channels = [channel('boss', { messages: [{ id: 'p', body: 'x'.repeat(500), createdAt: new Date() }] })]
     const [c] = await suggestedChannels('me')
     expect(c!.recentPosts[0]!.body).toHaveLength(160)
     expect(c).not.toHaveProperty('members')
   })
   it('leaves out banned and suspended owners', async () => {
+    m.trades = [{ buyerId: 'me', sellerId: 'ali', status: 'crypto_released' }]
     await suggestedChannels('me')
+    expect(m.queries).toHaveLength(1)
     expect(m.queries.every((q) => q.where.owner.isBanned === false && q.where.owner.isSuspended === false)).toBe(true)
   })
 })

@@ -18,6 +18,7 @@ import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { logger } from '../lib/logger'
 import { notify } from '../lib/notify'
+import { creditEarningsTx } from '../lib/earningsWallet'
 import { telegramRequest } from '../lib/telegram.client'
 import { redis } from '../lib/redis'
 import { checkXFollowTask, hasXProviderKey, normaliseXHandle, parseXProfileHandle, xOwnershipCode } from '../lib/social/xVerification'
@@ -365,22 +366,9 @@ async function applyGrantTx(
   }
   if (status !== 'completed') return // manual payout: nothing moves until the admin records the tx hash
   const amount = c.rewardUsdt as Prisma.Decimal
-  const existing = await tx.wallet.findFirst({ where: { userId: c.userId, coin: 'USDT' }, select: { network: true } })
-  const network = existing?.network ?? 'BEP20'
-  const wallet = await tx.wallet.upsert({
-    where: { userId_coin_network: { userId: c.userId, coin: 'USDT', network } },
-    create: { userId: c.userId, coin: 'USDT', network, balance: amount, lockedBalance: new Prisma.Decimal(0) },
-    update: { balance: { increment: amount } },
-  })
-  await tx.transaction.create({
-    data: {
-      walletId: wallet.id,
-      type: 'task_reward',
-      amount,
-      fee: new Prisma.Decimal(0),
-      status: 'completed',
-      metadata: { source: 'platform_task', taskId: task.id, completionId: c.id },
-    },
+  await creditEarningsTx(tx, {
+    userId: c.userId, amount, type: 'task_reward',
+    metadata: { source: 'platform_task', taskId: task.id, completionId: c.id },
   })
 }
 

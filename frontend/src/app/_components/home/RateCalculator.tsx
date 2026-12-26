@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowLeftRight, Coins, Fuel, RefreshCw } from 'lucide-react'
+import { Hint } from '@/components/ui/Hint'
 import { api } from '@/lib/api'
 import { rateFreshness } from '@/lib/rateFreshness'
 
@@ -70,36 +71,51 @@ const INPUT_CLS =
 const SELECT_CLS =
   'w-full min-h-11 sm:min-h-0 px-3 py-2.5 bg-white/10 border border-white/10 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-brand-teal/50 appearance-none cursor-pointer'
 
-function UnitToggle({
+const HINT_CLS = 'text-slate-400 hover:text-white'
+
+/**
+ * One row of the calculator on the same three-column grid as the tabs above it: a label box under the
+ * first tab, then the choices sharing the other two columns equally.
+ */
+function ChoiceRow({
   label,
+  htmlFor,
+  groupLabel = label,
   units,
   value,
   onChange,
   renderLabel,
 }: {
-  /** Accessible name for the button group (read by screen readers). */
   label: string
+  /** Ties the label box to an input when the row also names a field. */
+  htmlFor?: string
+  /** Accessible name for the button group (read by screen readers). */
+  groupLabel?: string
   units: string[]
   value: string
   onChange: (u: string) => void
   /** Optional display label per unit — lets the GAS unit render as the token symbol (TRX, ETH…). */
   renderLabel?: (u: string) => string
 }) {
+  const box = 'flex min-h-11 items-center rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-slate-300 sm:min-h-10'
   return (
-    <div role="group" aria-label={label} className="inline-flex rounded-lg bg-white/5 border border-white/10 p-0.5">
-      {units.map((u) => (
-        <button
-          key={u}
-          type="button"
-          onClick={() => onChange(u)}
-          aria-pressed={value === u}
-          className={`min-h-11 min-w-11 sm:min-w-0 px-3 py-1 text-xs font-semibold rounded-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 sm:min-h-0 sm:px-2.5 ${
-            value === u ? 'bg-brand-teal text-brand-navy' : 'text-slate-300 hover:text-white'
-          }`}
-        >
-          {renderLabel ? renderLabel(u) : u}
-        </button>
-      ))}
+    <div className="grid grid-cols-3 gap-1.5">
+      {htmlFor ? <label htmlFor={htmlFor} className={box}>{label}</label> : <span className={box}>{label}</span>}
+      <div role="group" aria-label={groupLabel} className={`col-span-2 grid gap-1.5 ${units.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {units.map((u) => (
+          <button
+            key={u}
+            type="button"
+            onClick={() => onChange(u)}
+            aria-pressed={value === u}
+            className={`min-h-11 min-w-0 truncate rounded-lg border px-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 sm:min-h-10 ${
+              value === u ? 'border-brand-teal bg-brand-teal text-brand-navy' : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            {renderLabel ? renderLabel(u) : u}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -184,20 +200,14 @@ function UsdtCalculator({ usdt }: { usdt: MarketRateUsdt }) {
 
   return (
     <div className="space-y-3">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-xs font-medium text-slate-400">I want to</span>
-        <UnitToggle label="I want to" units={['Buy', 'Sell']} value={side} onChange={(u) => setSide(u as 'Buy' | 'Sell')} />
-      </div>
+      <ChoiceRow label="I want to" units={['Buy', 'Sell']} value={side} onChange={(u) => setSide(u as 'Buy' | 'Sell')} />
 
       {!hasRate ? (
         <EmptyRate />
       ) : (
         <>
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <label htmlFor={inputId} className="text-xs font-medium text-slate-400">You enter</label>
-              <UnitToggle label="Amount unit" units={['USDT', 'PKR']} value={from} onChange={(u) => setFrom(u as 'USDT' | 'PKR')} />
-            </div>
+          <div className="space-y-3">
+            <ChoiceRow label="You enter" htmlFor={inputId} groupLabel="Amount unit" units={['USDT', 'PKR']} value={from} onChange={(u) => setFrom(u as 'USDT' | 'PKR')} />
             <input
               id={inputId}
               type="number"
@@ -269,10 +279,13 @@ function CtmCalculator({ tokens }: { tokens: MarketRateToken[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-xs font-medium text-slate-400">I want to</span>
-        <UnitToggle label="I want to" units={['Buy Tokens', 'Sell Tokens']} value={side} onChange={(u) => setSide(u as 'Buy Tokens' | 'Sell Tokens')} />
-      </div>
+      <ChoiceRow
+        label="I want to"
+        units={['Buy Tokens', 'Sell Tokens']}
+        value={side}
+        onChange={(u) => setSide(u as 'Buy Tokens' | 'Sell Tokens')}
+        renderLabel={(u) => u.split(' ')[0]!}
+      />
 
       <div>
         <label htmlFor={selectId} className="mb-1.5 block text-xs font-medium text-slate-400">Community token</label>
@@ -373,19 +386,18 @@ function GasCalculator({ options }: { options: MarketRateToken[] }) {
         </select>
       </div>
 
-      <div>
-        <div className="mb-1.5 flex items-center justify-between">
-          <label htmlFor={inputId} className="text-xs font-medium text-slate-400">You enter</label>
-          <UnitToggle
-            label="Amount unit"
-            units={units}
-            value={unit}
-            onChange={(u) => setUnit(u as 'GAS' | 'USDT' | 'PKR')}
-            // Show the actual gas-token symbol (TRX, ETH…) instead of the generic
-            // "GAS" so the toggle reads e.g. "TRX · USDT · PKR".
-            renderLabel={(u) => (u === 'GAS' ? opt.symbol : u)}
-          />
-        </div>
+      <div className="space-y-3">
+        <ChoiceRow
+          label="You enter"
+          htmlFor={inputId}
+          groupLabel="Amount unit"
+          units={units}
+          value={unit}
+          onChange={(u) => setUnit(u as 'GAS' | 'USDT' | 'PKR')}
+          // Show the actual gas-token symbol (TRX, ETH…) instead of the generic
+          // "GAS" so the row reads e.g. "TRX · USDT · PKR".
+          renderLabel={(u) => (u === 'GAS' ? opt.symbol : u)}
+        />
         <input
           id={inputId}
           type="number"
@@ -437,17 +449,21 @@ function RateFooter({
   const stale = useContext(StaleContext)
   return (
     <div className="space-y-1 pt-1">
-      {visible.map((l) => (
+      {visible.map((l, i) => (
         <div key={l} className="flex items-center gap-2">
           {/* Static on purpose: a pulsing dot reads as "live", but this is a snapshot. Amber once it's old. */}
           <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${stale ? 'bg-amber-400' : 'bg-brand-teal'}`} />
           <p className="text-xs text-slate-300">
             Avg rate: <span className="font-semibold text-white">{l}</span>
           </p>
+          {i === 0 && (
+            <Hint label="About this rate" className={HINT_CLS}>
+              <p>{depth}{/[.)]$/.test(depth) ? '' : '.'}</p>
+              <p>{note}</p>
+            </Hint>
+          )}
         </div>
       ))}
-      <p className="text-[11px] text-slate-400">{depth}</p>
-      <p className="text-[11px] text-slate-400">{note}</p>
     </div>
   )
 }
@@ -524,24 +540,30 @@ export function RateCalculator() {
   return (
     <Shell>
       <div className="mb-4">
-        <h2 className="text-base font-semibold text-white">Market rate calculator</h2>
-        <p className="mt-1 text-sm text-slate-300">Averages across active RupChain listings</p>
-        {status === 'ready' && data && (
-          <div className="mt-2 flex items-center justify-between gap-3">
-            <p className={`text-[11px] ${stale ? 'text-amber-300' : 'text-slate-400'}`}>
-              {fresh ? (
-                <>
-                  Rates as of{' '}
-                  <time dateTime={data.updatedAt}>
-                    {new Date(data.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  </time>{' '}
-                  ({fresh.ago})
-                </>
-              ) : (
-                'Rate time unavailable'
-              )}
-              {stale && ' · may be out of date, refresh before relying on them'}
-            </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1.5 text-base font-semibold text-white">
+              Market rate calculator
+              <Hint label="About these rates" className={HINT_CLS}>Averages across active RupChain listings.</Hint>
+            </h2>
+            {status === 'ready' && data && (
+              <p className={`mt-1 text-[11px] ${stale ? 'text-amber-300' : 'text-slate-400'}`}>
+                {fresh ? (
+                  <>
+                    Rates as of{' '}
+                    <time dateTime={data.updatedAt}>
+                      {new Date(data.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    </time>{' '}
+                    ({fresh.ago})
+                  </>
+                ) : (
+                  'Rate time unavailable'
+                )}
+                {stale && ' · may be out of date'}
+              </p>
+            )}
+          </div>
+          {status === 'ready' && data && (
             <button
               type="button"
               // aria-disabled (not disabled) so keyboard focus is not dropped while the request runs.
@@ -551,12 +573,12 @@ export function RateCalculator() {
               aria-disabled={refreshing}
               aria-busy={refreshing}
               aria-label="Refresh rates"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 aria-disabled:opacity-60 sm:h-8 sm:w-8"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal/70 aria-disabled:opacity-60 sm:h-9 sm:w-9"
             >
               <RefreshCw size={14} aria-hidden className={refreshing ? 'animate-spin' : ''} />
             </button>
-          </div>
-        )}
+          )}
+        </div>
         {refreshFailed && (
           <p role="alert" className="mt-1 text-[11px] text-amber-300">
             Couldn&apos;t refresh. Showing the last rates we loaded.
@@ -565,7 +587,7 @@ export function RateCalculator() {
       </div>
 
       {/* Tabs */}
-      <div role="group" aria-label="Calculator type" className="mb-4 grid grid-cols-3 gap-1.5">
+      <div role="group" aria-label="Calculator type" className="mb-3 grid grid-cols-3 gap-1.5">
         {TABS.map(({ key, label, short, Icon }) => (
           <button
             key={key}
