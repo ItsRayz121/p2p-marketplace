@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyPriorAttempt, supportsAttemptJournal, EXPIRY_PROOF_AFTER_MS } from '../gas.attemptRules'
+import { classifyPriorAttempt, supportsAttemptJournal, EXPIRY_PROOF_AFTER_MS, SUI_EXPIRY_PROOF_AFTER_MS } from '../gas.attemptRules'
 
 const base = { hasAttempt: true, chain: 'ETH', evm: true, state: 'not_found' as const, nonce: 7, senderConfirmedCount: 7, attemptAgeMs: 60 * 60_000 }
 
@@ -39,11 +39,11 @@ describe('classifyPriorAttempt — never allow a resend unless provably dead', (
   it('non-EVM still in mempool is never dead by age alone', () => {
     expect(classifyPriorAttempt({ ...base, chain: 'TRON', evm: false, state: 'mempool', attemptAgeMs: 99 * 60_000 })).toBe('unresolved')
   })
-  it('TON/Aptos/Sui not found: dead only past the expiry window (messages expire in about a minute)', () => {
-    for (const chain of ['TON', 'APT', 'SUI']) {
+  it('TON/Aptos/Sui not found: dead only past the expiry window (about a minute; a full day on Sui)', () => {
+    for (const [chain, window] of [['TON', EXPIRY_PROOF_AFTER_MS], ['APT', EXPIRY_PROOF_AFTER_MS], ['SUI', SUI_EXPIRY_PROOF_AFTER_MS]] as const) {
       const c = { ...base, chain, evm: false, nonce: null, senderConfirmedCount: null }
-      expect(classifyPriorAttempt({ ...c, attemptAgeMs: EXPIRY_PROOF_AFTER_MS - 1 })).toBe('unresolved')
-      expect(classifyPriorAttempt({ ...c, attemptAgeMs: EXPIRY_PROOF_AFTER_MS })).toBe('dead')
+      expect(classifyPriorAttempt({ ...c, attemptAgeMs: window - 1 })).toBe('unresolved')
+      expect(classifyPriorAttempt({ ...c, attemptAgeMs: window })).toBe('dead')
     }
   })
 })

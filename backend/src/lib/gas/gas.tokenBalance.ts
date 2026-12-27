@@ -172,21 +172,17 @@ async function getSuiTokenBalance(
   owner: string,
   knownDecimals?: number,
 ): Promise<TokenBalanceResult> {
-  const { suiRpcCall } = await import('./suiWalletService')
-  const rpc = (method: string, params: unknown[]) => suiRpcCall<unknown>(method, params)
+  const { getSuiCoinBalance, getSuiCoinDecimals } = await import('./suiNetwork')
 
   let decimals = knownDecimals
   if (decimals == null) {
     try {
-      const meta = await rpc('suix_getCoinMetadata', [coinType]) as { decimals?: number } | null
-      decimals = meta?.decimals ?? 6
+      decimals = (await getSuiCoinDecimals(coinType)) ?? 6
     } catch {
       decimals = 6
     }
   }
-  // suix_getBalance sums every Coin<coinType> object the owner holds.
-  const bal = await rpc('suix_getBalance', [owner, coinType]) as { totalBalance?: string } | null
-  const raw = BigInt(bal?.totalBalance ?? '0')
+  const raw = await getSuiCoinBalance(owner, coinType)
   return { balance: Number(formatUnits(raw, decimals)), decimals }
 }
 

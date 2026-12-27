@@ -32,7 +32,6 @@ import {
 import {
   getSuiHotWalletAddress,
   deriveSuiPrivateKeyForDelivery,
-  getSuiRpcEndpoints,
 } from './suiWalletService'
 import { getAptosHotWalletAddress } from './aptosWalletService'
 import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync } from './customEvmChains'
@@ -732,133 +731,37 @@ async function deliverTon(order: GasFeeOrder, _hdIndex = HOT_WALLET_INDEX, journ
 
 // ── SUI delivery ──────────────────────────────────────────────────────────────
 
-/**
- * Run a SUI delivery op against the first RPC endpoint that succeeds, walking
- * getSuiRpcEndpoints(). A rate-limited / down primary (the Mysten public fullnode
- * 429s hard from shared cloud IPs) no longer blocks payouts — in practice the
- * throttled provider fails on the first read (getCoins / dry-run) before anything
- * is submitted, so failover just picks the next node. The order-level state
- * machine is the backstop against re-delivery once a digest is recorded.
- */
-async function withSuiClientFailover<T>(
-  fn: (client: import('@mysten/sui/client').SuiClient) => Promise<T>,
-): Promise<T> {
-  const { SuiClient } = await import('@mysten/sui/client')
-  let lastErr: unknown
-  for (const url of getSuiRpcEndpoints()) {
-    try {
-      return await fn(new SuiClient({ url }))
-    } catch (err) {
-      lastErr = err
-    }
-  }
-  throw lastErr instanceof Error ? lastErr : new Error('SUI delivery failed on all RPC endpoints')
-}
+/** Sign and send one SUI transfer from the hot wallet. The digest is journaled before anything is broadcast. */
+async function sendSuiFromHotWallet(order: GasFeeOrder, coinType: string, amount: bigint, journal?: DeliveryJournal): Promise<string> {
+  const { Ed25519Keypair } = await import('@mysten/sui/keypairs/ed25519')
+  const { sendSuiTransfer } = await import('./suiNetwork')
 
-/**
- * Sui: build + sign ONCE (read-only RPC, safe to fail over), journal the digest — fixed by the
- * signed bytes — then execute the identical bytes. Re-submitting identical signed bytes to another
- * node is idempotent (the tx executes at most once), so execution may fail over safely.
- */
-async function executeSuiJournaled(
-  signed: { bytes: string; signature: string },
-  journal?: DeliveryJournal,
-): Promise<string> {
-  const { TransactionDataBuilder } = await import('@mysten/sui/transactions')
-  const { fromBase64 } = await import('@mysten/sui/utils')
-  const digest = TransactionDataBuilder.getDigestFromBytes(fromBase64(signed.bytes))
-  if (journal) await journal({ txHash: digest })
+  const seed = decryptGasSeed()
+  let privateKeySeed: Buffer | null = null
   try {
-    await withSuiClientFailover((client) => client.executeTransactionBlock({
-      transactionBlock: signed.bytes,
-      signature: signed.signature,
-      requestType: 'WaitForLocalExecution',
-      options: { showEffects: true },
-    }))
-  } catch (err) {
-    logger.warn({ err, txHash: digest }, 'Sui delivery execute returned an error — outcome unknown, digest journaled for verification')
+    privateKeySeed = deriveSuiPrivateKeyForDelivery(seed)
+    const keypair = Ed25519Keypair.fromSecretKey(new Uint8Array(privateKeySeed))
+    return await sendSuiTransfer(
+      { sender: keypair.toSuiAddress(), to: order.toAddress, coinType, amount },
+      (bytes) => keypair.signTransaction(bytes),
+      journal ? (txHash) => journal({ txHash }) : undefined,
+    )
+  } finally {
+    seed.fill(0)
+    if (privateKeySeed) privateKeySeed.fill(0)
   }
-  return digest
 }
 
 async function deliverSui(order: GasFeeOrder, _hdIndex = HOT_WALLET_INDEX, journal?: DeliveryJournal): Promise<string> {
-  const { Ed25519Keypair } = await import('@mysten/sui/keypairs/ed25519')
-  const { Transaction } = await import('@mysten/sui/transactions')
-
-  const seed = decryptGasSeed()
-  let privateKeySeed: Buffer | null = null
-  try {
-    privateKeySeed = deriveSuiPrivateKeyForDelivery(seed)
-    const keypair = Ed25519Keypair.fromSecretKey(new Uint8Array(privateKeySeed))
-
-    const mistAmount = BigInt(Math.round(Number(order.gasAmountNative) * 1e9))
-
-    const signed = await withSuiClientFailover(async (client) => {
-      const tx = new Transaction()
-      const [coin] = tx.splitCoins(tx.gas, [mistAmount])
-      tx.transferObjects([coin], order.toAddress)
-      return tx.sign({ client, signer: keypair })
-    })
-    return await executeSuiJournaled(signed, journal)
-  } finally {
-    seed.fill(0)
-    if (privateKeySeed) privateKeySeed.fill(0)
-  }
+  const { SUI_COIN_TYPE } = await import('./suiTx')
+  return sendSuiFromHotWallet(order, SUI_COIN_TYPE, BigInt(Math.round(Number(order.gasAmountNative) * 1e9)), journal)
 }
 
-// SUI Coin<T> transfer (USDC etc.). Gathers the hot wallet's coin objects of this
-// type (merging when the balance is fragmented), splits off the exact amount and
-// transfers it — gas is paid from the wallet's native SUI coins as usual.
+// SUI Coin<T> transfer (USDC etc.). The network fee is paid from the wallet's native SUI.
 async function deliverSuiToken(order: GasFeeOrder, coinType: string, decimals: number, journal?: DeliveryJournal): Promise<string> {
-  const { Ed25519Keypair } = await import('@mysten/sui/keypairs/ed25519')
-  const { Transaction } = await import('@mysten/sui/transactions')
-
   // toFixed avoids float drift before scaling to base units (mirrors the Aptos path).
   const amount = BigInt(Math.round(Number(Number(order.gasAmountNative).toFixed(decimals)) * 10 ** decimals))
-  if (amount <= 0n) throw new Error(`deliverSuiToken: non-positive amount for ${order.gasAmountNative}`)
-
-  const seed = decryptGasSeed()
-  let privateKeySeed: Buffer | null = null
-  try {
-    privateKeySeed = deriveSuiPrivateKeyForDelivery(seed)
-    const keypair = Ed25519Keypair.fromSecretKey(new Uint8Array(privateKeySeed))
-    const owner = keypair.getPublicKey().toSuiAddress()
-
-    const signed = await withSuiClientFailover(async (client) => {
-      // Collect coin objects of this type until they cover the amount (largest first
-      // keeps the merge set small; paginate in case holdings are fragmented).
-      const coins: Array<{ coinObjectId: string; balance: bigint }> = []
-      let cursor: string | null | undefined
-      do {
-        const page = await client.getCoins({ owner, coinType, ...(cursor ? { cursor } : {}) })
-        for (const c of page.data) coins.push({ coinObjectId: c.coinObjectId, balance: BigInt(c.balance) })
-        cursor = page.hasNextPage ? page.nextCursor : null
-      } while (cursor)
-      coins.sort((a, b) => (b.balance > a.balance ? 1 : b.balance < a.balance ? -1 : 0))
-
-      const picked: string[] = []
-      let covered = 0n
-      for (const c of coins) {
-        picked.push(c.coinObjectId)
-        covered += c.balance
-        if (covered >= amount) break
-      }
-      if (covered < amount) {
-        throw new Error(`deliverSuiToken: hot wallet holds ${covered} base units of ${coinType}, need ${amount}`)
-      }
-
-      const tx = new Transaction()
-      const primary = tx.object(picked[0]!)
-      if (picked.length > 1) tx.mergeCoins(primary, picked.slice(1).map((id) => tx.object(id)))
-      const [out] = tx.splitCoins(primary, [amount])
-      tx.transferObjects([out!], order.toAddress)
-      return tx.sign({ client, signer: keypair })
-    })
-    return await executeSuiJournaled(signed, journal)
-  } finally {
-    seed.fill(0)
-    if (privateKeySeed) privateKeySeed.fill(0)
-  }
+  return sendSuiFromHotWallet(order, coinType, amount, journal)
 }
 
 // ── Dry-run support ───────────────────────────────────────────────────────────

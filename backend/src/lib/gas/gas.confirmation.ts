@@ -86,19 +86,8 @@ async function checkSolanaTxConfirmed(txHash: string): Promise<boolean> {
 // ── SUI confirmation ──────────────────────────────────────────────────────────
 
 async function checkSuiTxConfirmed(txHash: string): Promise<boolean> {
-  const { suiRpcCall, SuiRpcBenignError } = await import('./suiWalletService')
-  try {
-    const result = await suiRpcCall<{ effects?: { status?: { status?: string } } }>(
-      'sui_getTransactionBlock',
-      [txHash, { showEffects: true }],
-      { benignErrorCodes: [-32000] }, // -32000 = not found yet
-    )
-    return result?.effects?.status?.status === 'success'
-  } catch (err) {
-    // "not found yet" → return false so the job retries on the next tick
-    if (err instanceof SuiRpcBenignError) return false
-    throw err
-  }
+  const { getSuiTxState } = await import('./suiNetwork')
+  return (await getSuiTxState(txHash)) === 'success' // not found yet → the job retries on the next tick
 }
 
 // ── Aptos confirmation ────────────────────────────────────────────────────────
@@ -301,20 +290,8 @@ async function getSolanaTxStatus(txHash: string): Promise<TxStatus> {
 }
 
 async function getSuiTxStatus(txHash: string): Promise<TxStatus> {
-  const { suiRpcCall, SuiRpcBenignError } = await import('./suiWalletService')
-  try {
-    const result = await suiRpcCall<{ effects?: { status?: { status?: string } } }>(
-      'sui_getTransactionBlock',
-      [txHash, { showEffects: true }],
-      { benignErrorCodes: [-32000] },
-    )
-    const st = result?.effects?.status?.status
-    if (!st) return { state: 'not_found' }
-    return { state: st === 'success' ? 'success' : 'reverted' }
-  } catch (err) {
-    if (err instanceof SuiRpcBenignError) return { state: 'not_found' }
-    throw err
-  }
+  const { getSuiTxState } = await import('./suiNetwork')
+  return { state: await getSuiTxState(txHash) }
 }
 
 async function getAptosTxStatus(txHash: string): Promise<TxStatus> {

@@ -19,6 +19,8 @@ export type ObservedTxState = 'success' | 'reverted' | 'mempool' | 'not_found' |
 
 /** Chains whose txs carry a hard validity window (blockhash / expiration) far shorter than this. */
 export const EXPIRY_PROOF_AFTER_MS = 15 * 60_000
+/** SUI can only expire a tx at the end of an epoch (24 h), so its proof takes a day plus a margin. */
+export const SUI_EXPIRY_PROOF_AFTER_MS = 25 * 60 * 60_000
 
 const EXPIRING_CHAINS = new Set(['SOL', 'TRON', 'APT', 'SUI', 'TON'])
 
@@ -49,7 +51,7 @@ export function classifyPriorAttempt(input: {
     input.state === 'not_found'
     && EXPIRING_CHAINS.has(input.chain)
     && input.attemptAgeMs !== null
-    && input.attemptAgeMs >= EXPIRY_PROOF_AFTER_MS
+    && input.attemptAgeMs >= (input.chain === 'SUI' ? SUI_EXPIRY_PROOF_AFTER_MS : EXPIRY_PROOF_AFTER_MS)
   ) {
     return 'dead'
   }

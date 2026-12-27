@@ -192,7 +192,7 @@ export const GAS_CHAINS: Record<GasChainId, GasChainConfig> = {
     validateAddress:     (addr) => SUI_RE.test(addr),
     getDepositAddress:   () => env.GAS_FEE_DEPOSIT_ADDRESS_SUI ?? getSuiHotWalletAddress() ?? undefined,
     getMarkupMultiplier: () => env.GAS_MARKUP_MULTIPLIER_SUI,
-    getRpcUrl:           () => env.SUI_RPC_URL,
+    getRpcUrl:           () => env.SUI_GRAPHQL_URL,
     deliveryImplemented: true,
   },
 }

@@ -258,9 +258,8 @@ async function tonFee(): Promise<NetworkFeeResult> {
 }
 
 // ── SUI ───────────────────────────────────────────────────────────────────────
-// suix_getReferenceGasPrice → price in MIST (1 SUI = 1e9 MIST)
-// Coin transfer computation budget: ~1,000 units
-// fee = gasPrice × 1,000 / 1e9 × SUI/USD
+// A transfer uses 1,000 computation units at the reference gas price (MIST, 1 SUI = 1e9) and pays storage
+// for the coin the recipient gets. Storage is the larger part: ~0.002 SUI (simulated on mainnet, Dec 2026).
 
 async function suiFee(): Promise<NetworkFeeResult> {
   const key = 'gas_usdt_fee:SUI'
@@ -269,30 +268,18 @@ async function suiFee(): Promise<NetworkFeeResult> {
 
   const defaultUsd = 0.01
   try {
-    const rpcUrl = GAS_CHAINS.SUI.getRpcUrl()
-    const res = await fetch(rpcUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'suix_getReferenceGasPrice', params: [] }),
-      signal: AbortSignal.timeout(10_000),
-    })
-    if (res.ok) {
-      const data = await res.json() as { result?: string }
-      if (data.result) {
-        const gasPriceMist = BigInt(data.result)
-        const COMPUTE_UNITS = 1_000n
-        const feeSui = Number(gasPriceMist * COMPUTE_UNITS) / 1e9
-        const suiUsd = await getUsdPrice('SUI')
-        if (suiUsd > 0) {
-          const feeUsd = feeSui * suiUsd
-          const result: NetworkFeeResult = {
-            feeUsd, feeNative: feeSui, nativeSymbol: 'SUI', isLive: true,
-            feeDisplay: fmtUsd(feeUsd), feeNativeDisplay: fmtNative(feeSui, 'SUI'),
-          }
-          await toCache(key, result)
-          return result
-        }
+    const { getSuiReferenceGasPrice } = await import('./suiNetwork')
+    const STORAGE_MIST = 1_976_000n
+    const feeSui = Number((await getSuiReferenceGasPrice()) * 1_000n + STORAGE_MIST) / 1e9
+    const suiUsd = await getUsdPrice('SUI')
+    if (suiUsd > 0) {
+      const feeUsd = feeSui * suiUsd
+      const result: NetworkFeeResult = {
+        feeUsd, feeNative: feeSui, nativeSymbol: 'SUI', isLive: true,
+        feeDisplay: fmtUsd(feeUsd), feeNativeDisplay: fmtNative(feeSui, 'SUI'),
       }
+      await toCache(key, result)
+      return result
     }
   } catch { /* fall through */ }
 

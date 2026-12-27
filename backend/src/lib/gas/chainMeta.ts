@@ -186,7 +186,7 @@ export const CHAIN_CAPABILITIES: Record<string, ChainCapabilities> = {
     supportsAutoDelivery:     true,  // @mysten/sui delivery implemented (requires blake2b-256)
     supportsStablecoins:      false,
     supportsRefunds:          false,
-    supportsConfirmation:     true,  // sui_getTransactionBlock effects.status check
+    supportsConfirmation:     true,  // transaction status over GraphQL
     supportsDepositAddress:   true,  // address correct when blake2b-256 available
     supportsMonitoring:       true,
     supportsRpcHealthCheck:   true,
@@ -301,7 +301,7 @@ export const CHAIN_READINESS_MATRIX: ChainReadinessEntry[] = [
     recommendedState: 'beta',
     deliveryReady: true,
     blockers: [],
-    notes: 'Delivery + sui_getTransactionBlock confirmation implemented. REQUIRES blake2b-256 (Node 20 + OpenSSL 3) — run deploy:verify before activating. Admin must: (1) POST /admin/gas/hot-wallets chain=SUI, (2) fund with SUI, (3) activate hot wallet row, (4) set GasChainConfig backendChainId=SUI + isActive=true + readinessState=beta.',
+    notes: 'Delivery and confirmation implemented over GraphQL. REQUIRES blake2b-256 (Node 20 + OpenSSL 3) — run deploy:verify before activating. Admin must: (1) POST /admin/gas/hot-wallets chain=SUI, (2) fund with SUI, (3) activate hot wallet row, (4) set GasChainConfig backendChainId=SUI + isActive=true + readinessState=beta.',
   },
 ]
 
@@ -330,7 +330,7 @@ export const UNSUPPORTED_FEATURES: UnsupportedFeatureEntry[] = [
   {
     feature: 'Tx confirmation check',
     affectedChains: [],
-    reason: 'Implemented for all chains: SOL uses getSignatureStatuses, SUI uses sui_getTransactionBlock, TON uses instant-finality confirmation.',
+    reason: 'Implemented for all chains: SOL uses getSignatureStatuses, SUI uses the transaction status over GraphQL, TON uses instant-finality confirmation.',
     resolution: 'N/A — complete.',
   },
   {

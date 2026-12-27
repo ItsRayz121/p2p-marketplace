@@ -108,7 +108,7 @@ async function checkEnvVars(): Promise<void> {
     ['AVALANCHE_RPC_URL', env.AVALANCHE_RPC_URL],
     ['SOL_RPC_URL',       env.SOL_RPC_URL],
     ['TON_ENDPOINT_URL',  env.TON_ENDPOINT_URL],
-    ['SUI_RPC_URL',       env.SUI_RPC_URL],
+    ['SUI_GRAPHQL_URL',   env.SUI_GRAPHQL_URL],
   ] as [string, string][]
 
   for (const [key, val] of rpcUrls) {

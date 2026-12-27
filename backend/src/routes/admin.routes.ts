@@ -9182,7 +9182,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
 
     const ENV_VAR: Record<string, string> = {
-      SOL: 'SOL_RPC_URL', TON: 'TON_ENDPOINT_URL', SUI: 'SUI_RPC_URL',
+      SOL: 'SOL_RPC_URL', TON: 'TON_ENDPOINT_URL', SUI: 'SUI_GRAPHQL_URL',
       TRON: 'TRON_FULLNODE_URL', APT: 'APT_RPC_URL',
     }
 

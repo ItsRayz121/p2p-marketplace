@@ -63,7 +63,7 @@ const RPC_FOR_CHAIN: Record<string, string> = {
   AVAX:  env.AVALANCHE_RPC_URL,
   TRON:  env.TRON_FULLNODE_URL,
   SOL:   env.SOL_RPC_URL,
-  SUI:   env.SUI_RPC_URL,
+  SUI:   env.SUI_GRAPHQL_URL,
   TON:   env.TON_ENDPOINT_URL,
   APT:   env.APTOS_FULLNODE_URL,
 }

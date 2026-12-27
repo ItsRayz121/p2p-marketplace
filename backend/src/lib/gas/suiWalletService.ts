@@ -1,10 +1,10 @@
 /**
- * SUI wallet service — SLIP-0010 ed25519, blake2b-256 address, JSON-RPC balance.
+ * SUI wallet service — SLIP-0010 ed25519, blake2b-256 address, balance and dry run.
  *
  * Derivation path: m/44'/784'/0'/0'/0'  (Mysten standard for SUI)
  * Address format:  0x + hex(blake2b-256( 0x00 || public_key ))[0:64]
  *                  (signature_scheme_flag = 0x00 for ed25519)
- * Chain status:    beta — delivery enabled via @mysten/sui
+ * Network access:  suiNetwork.ts (GraphQL)
  *
  * Address hashing — IMPORTANT:
  *   The address MUST be derived with the SAME blake2b-256 the delivery keypair
@@ -24,138 +24,16 @@
  *   - Stored address is public data (safe to cache).
  */
 
-import { env } from '../env'
 import { redis } from '../redis'
-import { logger } from '../logger'
 import { decryptGasSeed, gasWalletIsConfigured } from './gasWalletService'
 import { deriveSlip10Ed25519, ed25519PublicKeyFromSeed } from './nonEvmDerivation'
+import { getSuiCoinBalance, prepareSuiTransfer, suiGraphql } from './suiNetwork'
+import { SUI_COIN_TYPE } from './suiTx'
 import type { RpcHealthResult } from './gas.balance'
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const SUI_SLIP10_PATH = "m/44'/784'/0'/0'/0'"
-
-// Built-in public SUI mainnet JSON-RPC endpoints, tried (in order) after the
-// operator-configured SUI_RPC_URL / SUI_RPC_URL_FALLBACK. All keyless. The
-// Mysten public fullnode alone is not reliable from shared cloud egress IPs
-// (per-IP rate limiting → sustained HTTP 429), which silently froze SUI balance
-// refresh + RPC health for weeks. Failing over across independent providers is
-// the permanent fix.
-const SUI_PUBLIC_FALLBACK_RPCS = [
-  'https://fullnode.mainnet.sui.io',
-  'https://sui-rpc.publicnode.com',
-  'https://sui-mainnet.public.blastapi.io',
-  'https://sui-mainnet-endpoint.blockvision.org',
-  'https://rpc-mainnet.suiscan.xyz',
-  'https://sui-mainnet-rpc.allthatnode.com',
-] as const
-
-/**
- * Ordered, de-duplicated list of SUI JSON-RPC endpoints to try:
- *   1. operator primary (SUI_RPC_URL);
- *   2. operator-supplied extras (SUI_RPC_URL_FALLBACK, comma-separated);
- *   3. built-in keyless public endpoints (independent providers).
- * A rate-limited or down primary no longer takes SUI offline — the caller walks
- * this list until one endpoint answers.
- */
-export function getSuiRpcEndpoints(): string[] {
-  const extras = (env.SUI_RPC_URL_FALLBACK ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-  const ordered = [env.SUI_RPC_URL, ...extras, ...SUI_PUBLIC_FALLBACK_RPCS]
-  return [...new Set(ordered)]
-}
-
-interface SuiRpcCallOpts {
-  /** Per-request timeout (ms). Default 10s. */
-  timeoutMs?: number
-  /**
-   * JSON-RPC error codes that are a valid "answer" for this method (e.g. -32000
-   * "not found" for a tx lookup) — returned to the caller instead of triggering
-   * failover to the next endpoint.
-   */
-  benignErrorCodes?: number[]
-}
-
-class SuiRpcBenignError extends Error {
-  constructor(public readonly code: number, message: string) {
-    super(message)
-    this.name = 'SuiRpcBenignError'
-  }
-}
-
-/**
- * Call a SUI JSON-RPC method with automatic failover across getSuiRpcEndpoints().
- * A network error, timeout, HTTP 429/5xx, or non-benign JSON-RPC error moves on
- * to the next endpoint. Throws the last error only when every endpoint fails.
- */
-export async function suiRpcCall<T = unknown>(
-  method: string,
-  params: unknown[],
-  opts: SuiRpcCallOpts = {},
-): Promise<T> {
-  const { timeoutMs = 10_000, benignErrorCodes = [] } = opts
-  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
-  let lastErr: unknown
-
-  for (const url of getSuiRpcEndpoints()) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-        signal: AbortSignal.timeout(timeoutMs),
-      })
-      if (!res.ok) {
-        // 429 / 5xx → try the next provider; 4xx (other) is unlikely to differ
-        // but we still fail over since a bad gateway can masquerade as 400.
-        lastErr = new Error(`SUI RPC ${method} HTTP ${res.status} @ ${url}`)
-        continue
-      }
-      const data = (await res.json()) as { result?: T; error?: { message?: string; code?: number } }
-      if (data.error) {
-        const code = data.error.code ?? 0
-        const msg = data.error.message ?? JSON.stringify(data.error)
-        if (benignErrorCodes.includes(code)) throw new SuiRpcBenignError(code, msg)
-        lastErr = new Error(`SUI RPC ${method} error ${code}: ${msg} @ ${url}`)
-        continue
-      }
-      return data.result as T
-    } catch (err) {
-      if (err instanceof SuiRpcBenignError) throw err
-      lastErr = err
-    }
-  }
-
-  logger.error(
-    { method, err: lastErr instanceof Error ? lastErr.message : String(lastErr) },
-    '[sui-rpc] all endpoints failed',
-  )
-  throw lastErr instanceof Error ? lastErr : new Error(`SUI RPC ${method} failed on all endpoints`)
-}
-
-export { SuiRpcBenignError }
-
-const SUI_GRAPHQL_URL = 'https://graphql.mainnet.sui.io/graphql'
-
-/**
- * Read-only SUI query. The public nodes switched JSON-RPC off in 2026 and point to GraphQL or gRPC, so
- * balance and health reads use this. Sending SUI still goes through suiRpcCall / SuiClient, which only
- * works with a SUI_RPC_URL whose provider kept JSON-RPC: keep the SUI network off until that is moved too.
- */
-async function suiGraphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-  const res = await fetch(SUI_GRAPHQL_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query, variables }),
-    signal: AbortSignal.timeout(8_000),
-  })
-  if (!res.ok) throw new Error(`SUI GraphQL HTTP ${res.status}`)
-  const json = (await res.json()) as { data?: T | null; errors?: Array<{ message?: string }> }
-  if (json.errors?.length || !json.data) throw new Error(`SUI GraphQL: ${json.errors?.[0]?.message ?? 'no data'}`)
-  return json.data
-}
 
 // SUI address regex: 0x + 64 hex chars
 const SUI_ADDR_RE = /^0x[0-9a-fA-F]{64}$/
@@ -274,7 +152,7 @@ export function validateSuiAtStartup(): {
 const SUI_BALANCE_CACHE_TTL_S = 60
 
 /**
- * Fetch SUI native balance over GraphQL (see suiGraphql). A 60s Redis cache absorbs bursts (admin panel + dry
+ * Fetch SUI native balance (coins plus address balance). A 60s Redis cache absorbs bursts (admin panel + dry
  * runs + monitor) so we don't invite rate limiting on the public providers.
  * Returns balance in SUI (not MIST; 1 SUI = 10^9 MIST).
  */
@@ -285,12 +163,7 @@ export async function getSuiBalance(address: string): Promise<number> {
     if (cached !== null) return parseFloat(cached)
   } catch { /* redis miss is non-fatal */ }
 
-  const data = await suiGraphql<{ address?: { balance?: { totalBalance?: string } | null } | null }>(
-    'query($a: SuiAddress!) { address(address: $a) { balance(coinType: "0x2::sui::SUI") { totalBalance } } }',
-    { a: address },
-  )
-  const mist = parseInt(data.address?.balance?.totalBalance ?? '0', 10)
-  const sui = mist / 1e9 // MIST → SUI
+  const sui = Number(await getSuiCoinBalance(address)) / 1e9 // MIST → SUI
 
   try { await redis.set(cacheKey, String(sui), 'EX', SUI_BALANCE_CACHE_TTL_S) } catch { /* non-fatal */ }
   return sui
@@ -342,6 +215,11 @@ export async function dryRunSuiDelivery(toAddress: string, amountSui: number): P
       hotWalletBalance = await getSuiBalance(hotWalletAddress)
       if (hotWalletBalance < amountSui) {
         error = `Insufficient balance: ${hotWalletBalance} SUI < ${amountSui} SUI required`
+      } else {
+        // The network runs the exact payout without committing it.
+        await prepareSuiTransfer({
+          sender: hotWalletAddress, to: toAddress, coinType: SUI_COIN_TYPE, amount: BigInt(Math.round(amountSui * 1e9)),
+        })
       }
     } catch (err) {
       error = err instanceof Error ? err.message : String(err)
