@@ -18,8 +18,22 @@ import { getAptosHotWalletAddress } from './aptosWalletService'
 import { GAS_CHAINS } from './gas.chains'
 import { WITHDRAW_DEST_KEY } from './gas.revenue'
 
-/** Allowed clock difference between our server time and block time. */
-export const ORDER_CREATION_SKEW_MS = 2 * 60 * 1000
+/**
+ * Allowed clock difference between our server time and block time. Keep it to seconds: everyone
+ * can see payments arrive on-chain, and a wide window lets a stranger open an order AFTER seeing
+ * someone else's payment and claim it. A real customer always has the order before paying.
+ */
+export const ORDER_CREATION_SKEW_MS = 5 * 1000
+
+/**
+ * One spelling per transaction. Hex hashes mean the same in any letter case, but the database
+ * compares text, so `0xAB…` and `0xab…` would count as two payments. Base58/base64 hashes
+ * (Solana, Sui, TON) are case-sensitive and stay as they are.
+ */
+export function canonicalTxHash(hash: string): string {
+  const v = hash.trim()
+  return /^(0x)?[0-9a-f]{64}$/i.test(v) ? v.toLowerCase() : v
+}
 
 /** Same ±1% tolerance the matcher uses for amounts. */
 export const AMOUNT_TOLERANCE = 0.01

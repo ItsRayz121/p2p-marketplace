@@ -39,7 +39,7 @@ vi.mock('../gas.chains', () => ({
   paymentNetworkSettlementChain: () => 'BSC',
 }))
 
-import { amountWithinTolerance, clearInternalSendersCache, isInternalSender, getInternalSenders, normalizeAddress, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
+import { amountWithinTolerance, canonicalTxHash, clearInternalSendersCache, isInternalSender, getInternalSenders, normalizeAddress, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
 import { attributeParkedPayment, matchAndDeliverGasPayment } from '../gas.matching'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
@@ -62,13 +62,21 @@ beforeEach(() => {
 })
 
 describe('pure guards', () => {
-  it('rejects a transfer made before the order existed (beyond 2 min skew)', () => {
+  it('rejects a transfer made before the order existed (beyond the clock skew)', () => {
     const created = new Date(T0)
     expect(paidAfterOrderCreated(T0 + 1000, created)).toBe(true)
-    expect(paidAfterOrderCreated(T0 - 60_000, created)).toBe(true)
-    expect(paidAfterOrderCreated(T0 - 3 * 60_000, created)).toBe(false)
+    expect(paidAfterOrderCreated(T0 - 3_000, created)).toBe(true)
+    // An order opened 10 s after someone else's payment appeared on-chain can't claim it.
+    expect(paidAfterOrderCreated(T0 - 10_000, created)).toBe(false)
     expect(paidAfterOrderCreated(T0 - 30 * 86_400_000, created)).toBe(false)
     expect(paidAfterOrderCreated(null, created)).toBe(true)
+  })
+
+  it('gives a hex hash one spelling and leaves case-sensitive hashes alone', () => {
+    const h = 'ab'.repeat(32)
+    expect(canonicalTxHash(' 0x' + h.toUpperCase() + ' ')).toBe('0x' + h)
+    expect(canonicalTxHash(h.toUpperCase())).toBe(h)
+    expect(canonicalTxHash('5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb')).toBe('5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnb')
   })
 
   it('checks amounts within ±1%', () => {
@@ -109,7 +117,7 @@ describe('matchAndDeliverGasPayment', () => {
     await matchAndDeliverGasPayment(params())
     const queries = findMany.mock.calls.map((c) => (c[0] as { where: { createdAt?: { lte: Date } } }).where)
     expect(queries.length).toBeGreaterThan(0)
-    for (const w of queries) expect(w.createdAt?.lte.getTime()).toBe(T0 + 2 * 60_000)
+    for (const w of queries) expect(w.createdAt?.lte.getTime()).toBe(T0 + 5_000)
   })
 
   it.each(['poller', 'webhook'] as const)('parks a transfer whose time is unknown instead of releasing gas (%s)', async (source) => {

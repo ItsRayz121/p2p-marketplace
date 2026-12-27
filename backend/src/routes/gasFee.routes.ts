@@ -22,7 +22,7 @@ import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { isRefundEligible, refundWaitRemainingMs } from '../lib/gas/gas.refundWindow'
 import { buildGasExplorerTxUrl } from '../lib/gas/gasExplorer'
 import { onPaymentDetected } from '../lib/gas/gas.matching'
-import { getInternalSenders, isInternalSender, paidAfterOrderCreated } from '../lib/gas/gas.paymentGuards'
+import { canonicalTxHash, getInternalSenders, isInternalSender, paidAfterOrderCreated } from '../lib/gas/gas.paymentGuards'
 import { createAdminNotif } from '../services/adminNotification.service'
 import {
   gasCancelIdentity,
@@ -3094,7 +3094,8 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const parsed = verifyPaymentSchema.safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'txHash is required', 400)
 
-    const { txHash } = parsed.data
+    // One spelling per hash, or the same payment could be claimed again in another letter case.
+    const txHash = canonicalTxHash(parsed.data.txHash)
 
     // Rate limit: 5 verify attempts per order per 10 minutes
     const rlKey = `gas_verify_rl:${orderRef}`
@@ -3274,26 +3275,27 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     }
 
     // ── Whose payment: orders carry unique amounts, and ±1% spans many of them. If
-    // another open order's amount is closer to this transfer, it is that customer's
-    // payment, not this one's (stops claiming someone else's fresh transfer). The
-    // poller still credits it to the right order.
+    // another order's amount is closer to this transfer, or a live one is exactly as close, we
+    // can't say it is this one's (stops claiming someone else's fresh transfer). An expired order
+    // of the same size is ignored: customers often order again after a timeout. The poller credits it to the
+    // right order, or parks it for staff when two orders have the same amount.
     const myDiff = Math.abs(matchedAmount - paymentAmountFloat)
-    if (myDiff > 0) {
-      const closer = await db.gasFeeOrder.findFirst({
-        where: {
-          id: { not: order.id },
-          paymentNetwork: order.paymentNetwork,
-          status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
-          paymentTxHash: null,
-          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-          paymentAmount: { gt: matchedAmount - myDiff, lt: matchedAmount + myDiff },
-        },
-        select: { id: true },
-      })
-      if (closer) {
-        logger.warn({ orderRef, txHash, matchedAmount, paymentAmountFloat }, 'verify-payment: rejected — transfer matches another open order more closely')
-        throw new AppError('VERIFICATION_ERROR', `This transfer's amount belongs to a different order. Send exactly ${paymentAmountFloat.toFixed(4)} USDT for this one.`, 400)
-      }
+    const closer = await db.gasFeeOrder.findFirst({
+      where: {
+        id: { not: order.id },
+        paymentNetwork: order.paymentNetwork,
+        paymentTxHash: null,
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+        OR: [
+          { status: { in: ['payment_pending', 'payment_uploaded', 'expired'] }, paymentAmount: { gt: matchedAmount - myDiff, lt: matchedAmount + myDiff } },
+          { status: { in: ['payment_pending', 'payment_uploaded'] }, expiresAt: { gt: new Date() }, paymentAmount: { gte: (matchedAmount - myDiff).toFixed(4), lte: (matchedAmount + myDiff).toFixed(4) } },
+        ],
+      },
+      select: { id: true },
+    })
+    if (closer) {
+      logger.warn({ orderRef, txHash, matchedAmount, paymentAmountFloat }, 'verify-payment: rejected — transfer fits another order as well or better')
+      throw new AppError('VERIFICATION_ERROR', `This transfer could belong to a different order, so it was not linked automatically. If you sent it, it will be matched within a few minutes, or contact support with order ${orderRef}.`, 400)
     }
 
     // ── Who paid: the platform's own wallets never pay for customer orders ──────

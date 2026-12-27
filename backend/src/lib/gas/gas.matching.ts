@@ -18,7 +18,7 @@ import { createAdminNotif } from '../../services/adminNotification.service'
 import { appendLedgerEntry } from './gas.ledger'
 import { fromDbChain, paymentNetworkSettlementChain } from './gas.chains'
 import { AppError } from '../errors'
-import { AMOUNT_TOLERANCE, amountWithinTolerance, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
+import { AMOUNT_TOLERANCE, amountWithinTolerance, canonicalTxHash, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
 import type { GasChainId } from './gas.chains'
 
 // Orders carry a UNIQUE paymentAmount (assigned on a 0.001 grid). An incoming
@@ -108,7 +108,8 @@ export interface MatchParams {
 // Returns { matched } so callers (e.g. the webhook) can decide whether to also
 // record the transfer as an external hot-wallet deposit fallback.
 export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchResult> {
-  const { paymentNetwork, txHash, incoming, confirmations, senderAddress, depositAddress, graceCutoff, source } = p
+  const { paymentNetwork, incoming, confirmations, senderAddress, depositAddress, graceCutoff, source } = p
+  const txHash = canonicalTxHash(p.txHash)
 
   // Duplicate guard: skip if already attributed to an order past the verification
   // stage. We must NOT skip payment_uploaded orders whose paymentTxHash was set by

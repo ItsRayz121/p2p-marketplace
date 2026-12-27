@@ -401,7 +401,7 @@ async function verifyTronTx(
       // Convert the hex to_address (41…) to base58 (T…) using TronWeb for
       // a proper format-agnostic comparison with the buyer's wallet address.
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const TW = require('tronweb') as { address: { fromHex(h: string): string } }
+      const { TronWeb: TW } = require('tronweb') as { TronWeb: { address: { fromHex(h: string): string } } }
       let actualReceiver58: string
       try { actualReceiver58 = TW.address.fromHex(toHex) } catch { actualReceiver58 = toHex }
 
@@ -448,7 +448,7 @@ async function verifyTronTx(
     let tcAddrBase58: string
     try {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const TW = require('tronweb') as { address: { fromHex(h: string): string } }
+      const { TronWeb: TW } = require('tronweb') as { TronWeb: { address: { fromHex(h: string): string } } }
       contractAddrBase58 = TW.address.fromHex(contractAddrHex)
       tcAddrBase58 = tc.address.startsWith('T') && tc.address.length === 34
         ? tc.address

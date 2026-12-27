@@ -55,7 +55,7 @@ async function sendTrc20UsdtRefund(toAddress: string, amountUsdt: Decimal): Prom
     const privateKey = deriveTronPrivateKeyHex(seed, HOT_WALLET_INDEX)
 
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const TronWeb = require('tronweb')
+    const { TronWeb } = require('tronweb')
     const tronWeb = new TronWeb({
       fullHost: env.TRON_FULLNODE_URL,
       headers: env.TRONGRID_API_KEY ? { 'TRON-PRO-API-KEY': env.TRONGRID_API_KEY } : {},
@@ -199,7 +199,7 @@ export async function getSenderAddressFromTx(
         const ownerHex = data.raw_data?.contract?.[0]?.parameter?.value?.owner_address
         if (!ownerHex) return null
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const TronWeb = require('tronweb')
+        const { TronWeb } = require('tronweb')
         return TronWeb.address.fromHex(ownerHex) as string
       }
       case 'BSC':      return evmSenderFromTx(chain, bsc,       env.BSC_RPC_URL,       txHash)

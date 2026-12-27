@@ -1,5 +1,5 @@
 import { csvCell } from '../lib/csv'
-import { clearInternalSendersCache } from '../lib/gas/gas.paymentGuards'
+import { canonicalTxHash, clearInternalSendersCache } from '../lib/gas/gas.paymentGuards'
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
 import { findSharedContacts } from '../lib/sharedContacts'
 import { randomUUID } from 'node:crypto'
@@ -7352,10 +7352,10 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ── POST /admin/gas/orders/:id/mark-payment — manually confirm payment received ────
 
-  app.post('/admin/gas/orders/:id/mark-payment', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  app.post('/admin/gas/orders/:id/mark-payment', { preHandler: adminStepUp }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const body = req.body as { txHash?: string }
-    const txHash = body?.txHash?.trim() || null
+    const txHash = body?.txHash?.trim() ? canonicalTxHash(body.txHash) : null
 
     const order = await db.gasFeeOrder.findUnique({ where: { id } })
     if (!order) throw Errors.NOT_FOUND('Gas fee order')
