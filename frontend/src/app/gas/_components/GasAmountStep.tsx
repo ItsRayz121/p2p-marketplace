@@ -14,7 +14,7 @@ export function GasAmountStep() {
     selectedChain, selectedToken, setPhase,
     amount, setAmount, amountError, setAmountError,
     validateAmountField,
-    priceUsd, pricePkr, gasValueUsd, usdPkrRate,
+    priceUsd, pricePkr, gasValueUsd, usdPkrRate, platformFeeUsdt,
     amountNum, maxUsd, minAmount, usdExceeded,
   } = useGasCtx()
 
@@ -55,6 +55,7 @@ export function GasAmountStep() {
           symbol={selectedToken.symbol}
           priceUsd={priceUsd}
           pkrPerUsd={usdPkrRate}
+          platformFeeUsd={platformFeeUsdt}
           onUse={(native) => { setAmount(native); validateAmountField(native) }}
           onClose={() => setCalcOpen(false)}
         />

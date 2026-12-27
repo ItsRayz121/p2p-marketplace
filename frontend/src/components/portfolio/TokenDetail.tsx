@@ -5,7 +5,7 @@ import type {
   Currency, EventRevision, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioEventType, PortfolioPosition, PortfolioPriceView,
 } from '@/lib/portfolio/types'
 import { newlyOversold } from '@/lib/portfolio/oversold'
-import { AMOUNT_RE, formatDecimal, formatQuantity, formatSigned, isZeroAmount } from '@/lib/portfolio/format'
+import { AMOUNT_RE, formatDecimal, formatQuantity, formatSigned, isZeroAmount, toPlainAmount } from '@/lib/portfolio/format'
 import { parseSourceUrl, sourceHostname } from '@/lib/portfolio/customAsset'
 import { VOID_TEXT } from '@/lib/portfolio/importText'
 import { PRICE_SOURCE_CHOICES, priceAge, priceSourceLabel, type PriceSourceChoice } from '@/lib/portfolio/priceStatus'
@@ -123,7 +123,7 @@ function PriceForm({ assetName, defaultCurrency, onSubmit, onCancel }: { assetNa
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const v = value.trim()
+    const v = toPlainAmount(value)
     if (!AMOUNT_RE.test(v) || isZeroAmount(v)) { setError('Enter a price greater than zero, for example 1200.'); return }
     setError(null)
     setBusy(true)
