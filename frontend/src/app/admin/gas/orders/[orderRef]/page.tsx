@@ -143,7 +143,7 @@ function paymentNetworkChain(network: string | null, fallback: string): string {
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[36%_minmax(0,1fr)] items-start gap-2 py-2 border-b border-border last:border-0">
+    <div className="grid grid-cols-[36%_minmax(0,1fr)] items-start gap-2 py-1.5 border-b border-border last:border-0">
       <span className="text-xs sm:text-sm text-text-muted font-medium">{label}</span>
       <span className="min-w-0 text-xs sm:text-sm text-text-primary [overflow-wrap:anywhere]">{children}</span>
     </div>
@@ -153,7 +153,7 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
 function TxLink({ chain, hash }: { chain: string; hash: string }) {
   const url = explorerTxUrl(chain, hash)
   return (
-    <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+    <span className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs">
       <a
         href={url}
         target="_blank"
@@ -424,7 +424,7 @@ export default function GasOrderDetailPage() {
   const isOrderExpired = order.expiresAt ? new Date(order.expiresAt) < new Date() : false
 
   return (
-    <div className="max-w-2xl mx-auto sm:px-4 sm:py-4">
+    <div className="max-w-6xl mx-auto [overflow-wrap:anywhere]">
       {/* Back link */}
       <Link
         href={PAYMENT_ORDERS_ROUTE}
@@ -437,7 +437,7 @@ export default function GasOrderDetailPage() {
       </Link>
 
       {/* Header */}
-      <div className="flex items-start justify-between mb-6">
+      <div className="flex flex-wrap gap-2 items-start justify-between mb-3">
         <div>
           <h1 className="text-xl font-bold text-text-primary font-mono">{order.orderRef}</h1>
           <p className="text-sm text-text-muted mt-0.5">Gas Fee Order</p>
@@ -656,151 +656,158 @@ export default function GasOrderDetailPage() {
       )}
 
       {/* Order Details */}
-      <div className="rounded-xl border border-border bg-card p-5">
-        <SectionHeading>Order</SectionHeading>
-        <div>
-          <InfoRow label="Reference">{order.orderRef}</InfoRow>
-          <InfoRow label="Chain">
-            <span className="font-medium">{chainName}</span>
-            <span className="ml-2 text-xs text-text-muted font-mono">({order.chain})</span>
-          </InfoRow>
-          <InfoRow label="Tier">{order.tier ?? '—'}</InfoRow>
-          <InfoRow label={`${nativeSymbol} Amount`}>
-            {parseFloat(order.gasAmountNative).toFixed(6)} {nativeSymbol}
-          </InfoRow>
-          <InfoRow label="Price at Order">
-            {order.priceAtOrder ? `${parseFloat(order.priceAtOrder).toFixed(4)} USD/${nativeSymbol}` : '—'}
-          </InfoRow>
-        </div>
-
-        <SectionHeading>Payment</SectionHeading>
-        <div>
-          <InfoRow label="Method">
-            <span className="inline-flex items-center gap-2">
-              {order.paymentCoin && order.paymentCoin !== 'PKR'
-                ? <TokenChainLogo tokenSymbol={order.paymentCoin} chain={order.paymentNetwork === 'TRC20' ? 'TRON' : order.chain} size="sm" />
-                : <EntityLogo type="payment_method" slug={order.pkrPaymentMethod ?? 'PKR'} size="sm" />}
-              <span>{order.paymentCoin ?? 'USDT'}{order.paymentNetwork && order.paymentCoin !== 'PKR' ? ` · ${order.paymentNetwork}` : ''}</span>
-            </span>
-          </InfoRow>
-          <InfoRow label="Amount">{parseFloat(order.paymentAmount).toFixed(2)} {order.paymentCoin ?? 'USDT'}</InfoRow>
-          {order.paymentCoin === 'PKR' && (
-            <>
-              <InfoRow label="PKR Amount">PKR {order.pkrAmount ? parseFloat(order.pkrAmount).toFixed(0) : '—'}</InfoRow>
-              <InfoRow label="PKR Method">{order.pkrPaymentMethod?.replace('_', ' ') ?? '—'}</InfoRow>
-            </>
-          )}
-          {isExchangeOrder && (
-            <>
-              <InfoRow label="Exchange">{order.exchangeName ?? '—'}</InfoRow>
-              <InfoRow label="Our UID (paid to)">{order.exchangeAccountUid ?? '—'}</InfoRow>
-              <InfoRow label="Customer UID">{order.exchangeUserUid ?? '—'}</InfoRow>
-              {order.exchangeOrderId && <InfoRow label="Transfer order ID">{order.exchangeOrderId}</InfoRow>}
-            </>
-          )}
-          <InfoRow label="Network">{order.paymentNetwork ?? '—'}</InfoRow>
-          <InfoRow label="Payment Tx">
-            {order.paymentTxHash
-              ? <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.paymentTxHash} />
-              : '—'}
-          </InfoRow>
-          {order.paymentSenderAddress && (
-            <InfoRow label="Paid From">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono text-xs break-all">{order.paymentSenderAddress}</span>
-                <CopyButton text={order.paymentSenderAddress} size="sm" />
-              </span>
-            </InfoRow>
-          )}
-          {order.refundTxHash && (
-            <InfoRow label="Refund Tx">
-              <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.refundTxHash} />
-            </InfoRow>
-          )}
-          {order.refundAmount && (
-            <InfoRow label="Refund Amount">{parseFloat(order.refundAmount).toFixed(2)} USDT</InfoRow>
-          )}
-          {order.paymentProofUrl && (
-            <InfoRow label="Payment Proof">
-              <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-xs">
-                View Screenshot ↗
-              </a>
-            </InfoRow>
-          )}
-          {order.verifiedAmount && order.verifiedAsset && (
-            <InfoRow label="Verified Amount">
-              <span className="text-green-700 dark:text-green-300 font-semibold">{parseFloat(order.verifiedAmount).toFixed(4)} {order.verifiedAsset}</span>
-            </InfoRow>
-          )}
-          {order.verifiedConfirmations != null && (
-            <InfoRow label="Confirmations">{order.verifiedConfirmations} blocks</InfoRow>
-          )}
-          {order.paymentVerifiedAt && (
-            <InfoRow label="Verified At">{fmtDateTime(order.paymentVerifiedAt)}</InfoRow>
-          )}
-        </div>
-
-        <SectionHeading>Delivery</SectionHeading>
-        <div>
-          <InfoRow label="Destination">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="font-mono text-xs break-all">{order.toAddress}</span>
-              <CopyButton text={order.toAddress} size="sm" />
-            </span>
-          </InfoRow>
-          <InfoRow label="Delivery method">
-            {order.deliveryMode === 'manual'
-              ? <span className="text-warning font-medium">Manual — sent from an external wallet by an admin</span>
-              : order.deliveryTxHash ? 'Automated (hot wallet)' : '—'}
-          </InfoRow>
-          {order.deliveryNote && <InfoRow label="Delivery note">{order.deliveryNote}</InfoRow>}
-          <InfoRow label="From Wallet">
-            {order.deliveryMode === 'manual' ? (
-              <span className="text-text-muted italic">External wallet (not a platform hot wallet)</span>
-            ) : order.fromHotWallet ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono text-xs">{order.fromHotWallet}</span>
-                <CopyButton text={order.fromHotWallet} size="sm" />
-              </span>
-            ) : '—'}
-          </InfoRow>
-          <InfoRow label="Delivery Tx">
-            {order.deliveryTxHash ? <TxLink chain={order.chain} hash={order.deliveryTxHash} /> : '—'}
-          </InfoRow>
-          <InfoRow label="Confirmed On-Chain">
-            {order.deliveryTxHash ? (
-              order.deliveryConfirmed
-                ? <span className="text-success font-medium">Yes</span>
-                : <span className="text-warning font-medium">Pending</span>
-            ) : '—'}
-          </InfoRow>
-          <InfoRow label="Delivered At">{fmtDateTime(order.deliveredAt)}</InfoRow>
-        </div>
-
-        {order.failureReason && (
-          <>
-            <SectionHeading>Failure</SectionHeading>
-            <div className="rounded-lg bg-danger/10 p-3 text-sm text-danger font-mono">
-              {order.failureReason}
+      <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
+        <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+          <section className="min-w-0">
+            <SectionHeading>Order</SectionHeading>
+            <div>
+              <InfoRow label="Reference">{order.orderRef}</InfoRow>
+              <InfoRow label="Chain">
+                <span className="font-medium">{chainName}</span>
+                <span className="ml-2 text-xs text-text-muted font-mono">({order.chain})</span>
+              </InfoRow>
+              <InfoRow label="Tier">{order.tier ?? '—'}</InfoRow>
+              <InfoRow label={`${nativeSymbol} Amount`}>
+                {parseFloat(order.gasAmountNative).toFixed(6)} {nativeSymbol}
+              </InfoRow>
+              <InfoRow label="Price at Order">
+                {order.priceAtOrder ? `${parseFloat(order.priceAtOrder).toFixed(4)} USD/${nativeSymbol}` : '—'}
+              </InfoRow>
             </div>
-          </>
-        )}
+          </section>
+          <section className="min-w-0">
+            <SectionHeading>Payment</SectionHeading>
+            <div>
+              <InfoRow label="Method">
+                <span className="inline-flex items-center gap-2">
+                  {order.paymentCoin && order.paymentCoin !== 'PKR'
+                    ? <TokenChainLogo tokenSymbol={order.paymentCoin} chain={order.paymentNetwork === 'TRC20' ? 'TRON' : order.chain} size="sm" />
+                    : <EntityLogo type="payment_method" slug={order.pkrPaymentMethod ?? 'PKR'} size="sm" />}
+                  <span>{order.paymentCoin ?? 'USDT'}{order.paymentNetwork && order.paymentCoin !== 'PKR' ? ` · ${order.paymentNetwork}` : ''}</span>
+                </span>
+              </InfoRow>
+              <InfoRow label="Amount">{parseFloat(order.paymentAmount).toFixed(2)} {order.paymentCoin ?? 'USDT'}</InfoRow>
+              {order.paymentCoin === 'PKR' && (
+                <>
+                  <InfoRow label="PKR Amount">PKR {order.pkrAmount ? parseFloat(order.pkrAmount).toFixed(0) : '—'}</InfoRow>
+                  <InfoRow label="PKR Method">{order.pkrPaymentMethod?.replace('_', ' ') ?? '—'}</InfoRow>
+                </>
+              )}
+              {isExchangeOrder && (
+                <>
+                  <InfoRow label="Exchange">{order.exchangeName ?? '—'}</InfoRow>
+                  <InfoRow label="Our UID (paid to)">{order.exchangeAccountUid ?? '—'}</InfoRow>
+                  <InfoRow label="Customer UID">{order.exchangeUserUid ?? '—'}</InfoRow>
+                  {order.exchangeOrderId && <InfoRow label="Transfer order ID">{order.exchangeOrderId}</InfoRow>}
+                </>
+              )}
+              <InfoRow label="Network">{order.paymentNetwork ?? '—'}</InfoRow>
+              <InfoRow label="Payment Tx">
+                {order.paymentTxHash
+                  ? <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.paymentTxHash} />
+                  : '—'}
+              </InfoRow>
+              {order.paymentSenderAddress && (
+                <InfoRow label="Paid From">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="font-mono text-xs break-all">{order.paymentSenderAddress}</span>
+                    <CopyButton text={order.paymentSenderAddress} size="sm" />
+                  </span>
+                </InfoRow>
+              )}
+              {order.refundTxHash && (
+                <InfoRow label="Refund Tx">
+                  <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.refundTxHash} />
+                </InfoRow>
+              )}
+              {order.refundAmount && (
+                <InfoRow label="Refund Amount">{parseFloat(order.refundAmount).toFixed(2)} USDT</InfoRow>
+              )}
+              {order.paymentProofUrl && (
+                <InfoRow label="Payment Proof">
+                  <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-xs">
+                    View Screenshot ↗
+                  </a>
+                </InfoRow>
+              )}
+              {order.verifiedAmount && order.verifiedAsset && (
+                <InfoRow label="Verified Amount">
+                  <span className="text-green-700 dark:text-green-300 font-semibold">{parseFloat(order.verifiedAmount).toFixed(4)} {order.verifiedAsset}</span>
+                </InfoRow>
+              )}
+              {order.verifiedConfirmations != null && (
+                <InfoRow label="Confirmations">{order.verifiedConfirmations} blocks</InfoRow>
+              )}
+              {order.paymentVerifiedAt && (
+                <InfoRow label="Verified At">{fmtDateTime(order.paymentVerifiedAt)}</InfoRow>
+              )}
+            </div>
+          </section>
+          <section className="min-w-0">
+            <SectionHeading>Delivery</SectionHeading>
+            <div>
+              <InfoRow label="Destination">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="font-mono text-xs break-all">{order.toAddress}</span>
+                  <CopyButton text={order.toAddress} size="sm" />
+                </span>
+              </InfoRow>
+              <InfoRow label="Delivery method">
+                {order.deliveryMode === 'manual'
+                  ? <span className="text-warning font-medium">Manual — sent from an external wallet by an admin</span>
+                  : order.deliveryTxHash ? 'Automated (hot wallet)' : '—'}
+              </InfoRow>
+              {order.deliveryNote && <InfoRow label="Delivery note">{order.deliveryNote}</InfoRow>}
+              <InfoRow label="From Wallet">
+                {order.deliveryMode === 'manual' ? (
+                  <span className="text-text-muted italic">External wallet (not a platform hot wallet)</span>
+                ) : order.fromHotWallet ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="font-mono text-xs">{order.fromHotWallet}</span>
+                    <CopyButton text={order.fromHotWallet} size="sm" />
+                  </span>
+                ) : '—'}
+              </InfoRow>
+              <InfoRow label="Delivery Tx">
+                {order.deliveryTxHash ? <TxLink chain={order.chain} hash={order.deliveryTxHash} /> : '—'}
+              </InfoRow>
+              <InfoRow label="Confirmed On-Chain">
+                {order.deliveryTxHash ? (
+                  order.deliveryConfirmed
+                    ? <span className="text-success font-medium">Yes</span>
+                    : <span className="text-warning font-medium">Pending</span>
+                ) : '—'}
+              </InfoRow>
+              <InfoRow label="Delivered At">{fmtDateTime(order.deliveredAt)}</InfoRow>
+            </div>
 
-        <SectionHeading>Account</SectionHeading>
-        <div>
-          <InfoRow label="User">
-            {order.user
-              ? `${order.user.username} (${order.user.email})`
-              : <span className="text-text-muted italic">Guest</span>}
-          </InfoRow>
-        </div>
+            {order.failureReason && (
+              <>
+                <SectionHeading>Failure</SectionHeading>
+                <div className="rounded-lg bg-danger/10 p-3 text-sm text-danger font-mono">
+                  {order.failureReason}
+                </div>
+              </>
+            )}
+          </section>
+          <section className="min-w-0">
+            <SectionHeading>Account</SectionHeading>
+            <div>
+              <InfoRow label="User">
+                {order.user
+                  ? `${order.user.username} (${order.user.email})`
+                  : <span className="text-text-muted italic">Guest</span>}
+              </InfoRow>
+            </div>
 
-        <SectionHeading>Timestamps</SectionHeading>
-        <div>
-          <InfoRow label="Created">{fmtDateTime(order.createdAt)}</InfoRow>
-          <InfoRow label="Expires">{fmtDateTime(order.expiresAt)}</InfoRow>
-          <InfoRow label="Delivered">{fmtDateTime(order.deliveredAt)}</InfoRow>
-          <InfoRow label="Refunded">{fmtDateTime(order.refundedAt)}</InfoRow>
+            <SectionHeading>Timestamps</SectionHeading>
+            <div>
+              <InfoRow label="Created">{fmtDateTime(order.createdAt)}</InfoRow>
+              <InfoRow label="Expires">{fmtDateTime(order.expiresAt)}</InfoRow>
+              <InfoRow label="Delivered">{fmtDateTime(order.deliveredAt)}</InfoRow>
+              <InfoRow label="Refunded">{fmtDateTime(order.refundedAt)}</InfoRow>
+            </div>
+          </section>
         </div>
 
         {order.audit && order.audit.length > 0 && (

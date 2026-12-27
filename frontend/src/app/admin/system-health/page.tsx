@@ -41,7 +41,7 @@ function Card({ title, hint, children, right }: { title: string; hint?: React.Re
 function Tile({ label, ok, detail }: { label: string; ok: boolean | null; detail?: string }) {
   const status: Traffic = ok === null ? 'yellow' : ok ? 'green' : 'red'
   return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 bg-surface-alt rounded-lg p-2 min-w-0">
+    <div className="flex flex-col items-start gap-1.5 bg-surface-alt rounded-lg p-2 min-w-0">
       <Dot status={status} />
       <div className="min-w-0">
         <p className="text-xs font-semibold text-text-primary">{label}</p>
@@ -248,84 +248,87 @@ export default function SystemHealthPage() {
         </div>
       )}
 
-      {sys && chains && (
-        <Card title="Chain health" hint={<Hint title="Chain health">RPC shows network access. Wallet shows the monitored balance status. Open a row for block height, latency and delivery support. Neither check guarantees a payout.</Hint>}
-          right={<span className="text-xs text-text-muted">{chains.filter(c => c.status === 'green').length}/{chains.length} RPCs healthy</span>}>
-          <div className="grid grid-cols-3 px-1 pb-1 text-xs text-text-muted"><span>Network</span><span>RPC</span><span>Wallet</span></div>
-          <div className="divide-y divide-border">
-            {[...chains].sort((a, b) => Number(a.status === 'green') - Number(b.status === 'green')).map(c => {
-              const wallet = sys.walletHealth.find(w => w.chain === (c.chain === 'ETHEREUM' ? 'ETH' : c.chain))
-              const state = wallet?.isPaused ? 'paused' : wallet?.status
-              return (
-                <details key={c.chain}>
-                  <summary className="grid grid-cols-3 items-center min-h-11 px-1 cursor-pointer text-xs text-text-secondary gap-y-1">
-                    <span className="font-semibold text-text-primary pr-1">{c.name}</span>
-                    <span className="flex items-center gap-1.5"><Dot status={c.status} />{!c.reachable ? 'Offline' : c.isStale ? 'Stale' : 'Online'}</span>
-                    <span className={cn('flex justify-between gap-1 capitalize', state === 'paused' || state === 'low' ? 'text-amber-700 dark:text-amber-300' : 'text-text-secondary')}>
-                      {state ?? 'Unknown'}<span aria-hidden="true">⌄</span>
-                    </span>
-                  </summary>
-                  <div className="rounded-lg bg-surface-alt p-2 text-xs text-text-secondary space-y-1">
-                    <p>Block {c.blockNumber?.toLocaleString() ?? '—'} · {c.reachable ? c.latencyMs + ' ms' : 'No response'}</p>
-                    <p>Delivery {c.deliveryImplemented ? 'supported' : 'unsupported'} · Global switch {sys.globallyPaused ? 'off' : 'on'}</p>
-                    {wallet && <p>Balance {wallet.balance ?? '—'} {wallet.nativeSymbol} · {wallet.lastRefreshedAt ? fmtDate(wallet.lastRefreshedAt) : 'No reading'}</p>}
-                    {c.error && <p className="text-red-600 dark:text-red-300">{c.error}</p>}
-                  </div>
-                </details>
-              )
-            })}
-          </div>
-        </Card>
-      )}
-
-      {/* Core services */}
-      {sys && (
-        <Card title="Core Services">
-          <div className="grid grid-cols-3 gap-2">
-            <Tile label="Redis" ok={sys.redis.ok} detail={sys.redis.error ?? 'Connected'} />
-            <Tile label="Signing key" ok={sys.mnemonic.configured} detail={sys.mnemonic.configured ? 'Configured' : 'Not configured'} />
-            <Tile label="Gas switch" ok={sys.globallyPaused ? null : true} detail={sys.globallyPaused ? 'Paused' : 'Enabled'} />
-          </div>
-          {sys.staleRates.length > 0 && (
-            <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
-              ⚠ Stale price rates: {sys.staleRates.join(', ')}
-            </p>
-          )}
-        </Card>
-      )}
-
-      {sys && sys.queueHealth.some(q => q.failed > 0) && (
-        <Card title="Failed jobs" hint={<Hint title="Failed jobs">W means waiting, A means active and F means failed. Open a queue to review errors before retrying or clearing it.</Hint>}>
-          <div className="space-y-2">
-            {sys.queueHealth.filter(q => q.failed > 0).map(q => <QueueRow key={q.name} q={q} onChanged={() => void fetchAll()} />)}
-          </div>
-        </Card>
-      )}
-
-      {/* Payment detection pollers */}
-      {poller && poller.length > 0 && (
-        <Card title="Payment Detection Pollers">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            {poller.map((n) => (
-              <div key={n.network} className="bg-surface-alt rounded-lg p-3">
-                <div className="flex items-center gap-2 mb-1.5">
-                  <Dot status={n.status} />
-                  <span className="text-sm font-bold text-text-primary">{n.network}</span>
-                  {!n.configured && <span className="text-[10px] text-red-500 font-medium">unconfigured</span>}
-                </div>
-                <dl className="text-[11px] text-text-muted space-y-0.5">
-                  <div className="flex justify-between"><dt>Last scan</dt><dd className="text-text-secondary">{ago(n.ageSeconds)}</dd></div>
-                  <div className="flex justify-between"><dt>Last success</dt><dd className="text-text-secondary">{ago(n.successAgeSeconds)}</dd></div>
-                  {n.syncedBlock !== null && (
-                    <div className="flex justify-between"><dt>Block</dt><dd className="text-text-secondary">{n.syncedBlock.toLocaleString()}</dd></div>
-                  )}
-                </dl>
-                {n.lastError && <p className="mt-1.5 text-[10px] text-red-500 line-clamp-2" title={n.lastError}>{n.lastError}</p>}
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        {sys && chains && (
+          <Card title="Chain health" hint={<Hint title="Chain health">RPC shows network access. Wallet shows the monitored balance status. Open a row for block height, latency and delivery support. Neither check guarantees a payout.</Hint>}
+            right={<span className="text-xs text-text-muted">{chains.filter(c => c.status === 'green').length}/{chains.length} RPCs healthy</span>}>
+            <div className="grid grid-cols-3 px-1 pb-1 text-xs text-text-muted"><span>Network</span><span>RPC</span><span>Wallet</span></div>
+            <div className="divide-y divide-border">
+              {[...chains].sort((a, b) => Number(a.status === 'green') - Number(b.status === 'green')).map(c => {
+                const wallet = sys.walletHealth.find(w => w.chain === (c.chain === 'ETHEREUM' ? 'ETH' : c.chain))
+                const state = wallet?.isPaused ? 'paused' : wallet?.status
+                return (
+                  <details key={c.chain}>
+                    <summary className="grid grid-cols-3 items-center min-h-11 lg:min-h-9 px-1 cursor-pointer text-xs text-text-secondary gap-y-1">
+                      <span className="font-semibold text-text-primary pr-1">{c.name}</span>
+                      <span className="flex items-center gap-1.5"><Dot status={c.status} />{!c.reachable ? 'Offline' : c.isStale ? 'Stale' : 'Online'}</span>
+                      <span className={cn('flex justify-between gap-1 capitalize', state === 'paused' || state === 'low' ? 'text-amber-700 dark:text-amber-300' : 'text-text-secondary')}>
+                        {state ?? 'Unknown'}<span aria-hidden="true">⌄</span>
+                      </span>
+                    </summary>
+                    <div className="rounded-lg bg-surface-alt p-2 text-xs text-text-secondary space-y-1">
+                      <p>Block {c.blockNumber?.toLocaleString() ?? '—'} · {c.reachable ? c.latencyMs + ' ms' : 'No response'}</p>
+                      <p>Delivery {c.deliveryImplemented ? 'supported' : 'unsupported'} · Global switch {sys.globallyPaused ? 'off' : 'on'}</p>
+                      {wallet && <p>Balance {wallet.balance ?? '—'} {wallet.nativeSymbol} · {wallet.lastRefreshedAt ? fmtDate(wallet.lastRefreshedAt) : 'No reading'}</p>}
+                      {c.error && <p className="text-red-600 dark:text-red-300">{c.error}</p>}
+                    </div>
+                  </details>
+                )
+              })}
+            </div>
+          </Card>
+        )}
+        <div className="min-w-0 space-y-3">
+          {/* Core services */}
+          {sys && (
+            <Card title="Core Services">
+              <div className="grid grid-cols-3 gap-2">
+                <Tile label="Redis" ok={sys.redis.ok} detail={sys.redis.error ?? 'Connected'} />
+                <Tile label="Signing key" ok={sys.mnemonic.configured} detail={sys.mnemonic.configured ? 'Configured' : 'Not configured'} />
+                <Tile label="Gas switch" ok={sys.globallyPaused ? null : true} detail={sys.globallyPaused ? 'Paused' : 'Enabled'} />
               </div>
-            ))}
-          </div>
-        </Card>
-      )}
+              {sys.staleRates.length > 0 && (
+                <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
+                  ⚠ Stale price rates: {sys.staleRates.join(', ')}
+                </p>
+              )}
+            </Card>
+          )}
+
+          {sys && sys.queueHealth.some(q => q.failed > 0) && (
+            <Card title="Failed jobs" hint={<Hint title="Failed jobs">W means waiting, A means active and F means failed. Open a queue to review errors before retrying or clearing it.</Hint>}>
+              <div className="space-y-2">
+                {sys.queueHealth.filter(q => q.failed > 0).map(q => <QueueRow key={q.name} q={q} onChanged={() => void fetchAll()} />)}
+              </div>
+            </Card>
+          )}
+
+          {/* Payment detection pollers */}
+          {poller && poller.length > 0 && (
+            <Card title="Payment Detection Pollers">
+              <div className="grid grid-cols-2 gap-2">
+                {poller.map((n) => (
+                  <div key={n.network} className="bg-surface-alt rounded-lg p-3">
+                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                      <Dot status={n.status} />
+                      <span className="text-sm font-bold text-text-primary">{n.network}</span>
+                      {!n.configured && <span className="text-[10px] text-red-500 font-medium">unconfigured</span>}
+                    </div>
+                    <dl className="text-[11px] text-text-muted space-y-0.5">
+                      <div className="flex justify-between"><dt>Last scan</dt><dd className="text-text-secondary">{ago(n.ageSeconds)}</dd></div>
+                      <div className="flex justify-between"><dt>Last success</dt><dd className="text-text-secondary">{ago(n.successAgeSeconds)}</dd></div>
+                      {n.syncedBlock !== null && (
+                        <div className="flex justify-between"><dt>Block</dt><dd className="text-text-secondary">{n.syncedBlock.toLocaleString()}</dd></div>
+                      )}
+                    </dl>
+                    {n.lastError && <p className="mt-1.5 text-[10px] text-red-500 line-clamp-2" title={n.lastError}>{n.lastError}</p>}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
 
       {/* Payment detection providers — per-network, with active provider + fallbacks */}
       {detection && detection.length > 0 && (
