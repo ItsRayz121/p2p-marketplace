@@ -1,3 +1,4 @@
+import { recordWalletSample, walletBlocked } from '../lib/gas/walletSafety'
 import { csvCell } from '../lib/csv'
 import { canonicalTxHash, clearInternalSendersCache } from '../lib/gas/gas.paymentGuards'
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify'
@@ -406,6 +407,7 @@ export async function adminRoutes(app: FastifyInstance) {
           id: true,
           email: true,
           username: true,
+          avatarUrl: true,
           fullName: true,
           role: true,
           kycStatus: true,
@@ -5299,12 +5301,12 @@ export async function adminRoutes(app: FastifyInstance) {
           // Live USD balance below pause threshold — definitive auto-pause
           status = 'paused'
           pauseReason = 'low_balance'
+        } else if (isPaused || (pauseThresholdUsd !== null && await walletBlocked(w.chain, w.address, pauseThresholdUsd))) {
+          // A cached balance may outlive the most recent successful monitor check.
+          status = rpcError ? 'rpc_error' : 'unavailable'
         } else if (alertThresholdUsd !== null && balanceUsd <= alertThresholdUsd) {
           status = 'low'
         }
-        // else: healthy (default)
-        // NOTE: when balanceUsd IS computable and above thresholds we intentionally
-        // ignore any stale gas_wallet_paused key — the live threshold check wins.
 
         return {
           chain:                w.chain,
@@ -5366,10 +5368,12 @@ export async function adminRoutes(app: FastifyInstance) {
     const { redis: redisClient } = await import('../lib/redis')
 
     const wallets = await db.gasHotWallet.findMany()
+    const thresholds = await db.gasChainConfig.findMany({ select: { backendChainId: true, pauseThresholdUsd: true } })
     const walletsWithBalance = await Promise.all(
       wallets.map(async (w) => {
         const balanceCached = await redisClient.get(`gas_wallet_balance:${w.chain}`)
-        const isPaused = await redisClient.get(`gas_wallet_paused:${w.chain}`)
+        const threshold = thresholds.find(c => c.backendChainId === w.chain)?.pauseThresholdUsd ?? null
+        const isPaused = await walletBlocked(w.chain, w.address, threshold)
         return {
           ...w,
           balanceTRX: balanceCached ? parseFloat(balanceCached) : null,
@@ -5946,6 +5950,7 @@ export async function adminRoutes(app: FastifyInstance) {
       balance = await getHotWalletBalance(chainId, wallet.address)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
+      await recordWalletSample(chain, wallet.address, null)
       await redisClient.set(`gas_wallet_error:${chain}`, msg.slice(0, 200), 'EX', 7200)
       throw new AppError('BALANCE_FETCH_FAILED', `Failed to fetch ${chain} balance: ${msg}`, 502)
     }
@@ -5970,6 +5975,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const pauseThresholdUsd = dbThreshold?.pauseThresholdUsd ?? null
     const usdPrice = await getNativeUsdPrice(chainId).catch(() => 0)
     const balanceUsd = usdPrice > 0 ? balance * usdPrice : null
+    await recordWalletSample(chain, wallet.address, balanceUsd)
+    if (balanceUsd === null) await redisClient.del(`gas_wallet_balance_usd:${chain}`)
     if (balanceUsd !== null) {
       await redisClient.set(`gas_wallet_balance_usd:${chain}`, String(balanceUsd.toFixed(4)), 'EX', 1800)
     }
@@ -7386,9 +7393,12 @@ export async function adminRoutes(app: FastifyInstance) {
       throw new AppError('CONFLICT', `Order is in '${order.status}' — can only confirm payment for pending, uploaded, verified, or expired orders`, 409)
     }
 
+    if (txHash && order.paymentTxHash && canonicalTxHash(order.paymentTxHash) !== txHash) {
+      throw new AppError('CONFLICT', 'The submitted transaction changed. Review the payment before confirming.', 409)
+    }
     const wasAutoVerified = order.status === 'payment_verified'
     const claimed = await db.gasFeeOrder.updateMany({
-      where: { id, status: { in: ['payment_pending', 'payment_uploaded', 'payment_verified', 'expired'] } },
+      where: { id, status: order.status, paymentTxHash: order.paymentTxHash },
       data:  { status: 'payment_detected', ...(txHash ? { paymentTxHash: txHash } : {}) },
     })
     if (claimed.count === 0) {
@@ -7648,7 +7658,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const chainConfigs = await db.gasChainConfig.findMany({
       select: { slug: true, backendChainId: true, alertThresholdUsd: true, pauseThresholdUsd: true, readinessState: true, isActive: true },
     })
-    const chainConfigMap = Object.fromEntries(chainConfigs.map((c) => [c.slug, c]))
+    const chainConfigMap = Object.fromEntries(chainConfigs.map((c) => [c.backendChainId ?? c.slug, c]))
 
     // ── 5. RPC health for all supported chains (parallel, best-effort) ────────
     const rpcResults = await Promise.allSettled(
@@ -7695,9 +7705,10 @@ export async function adminRoutes(app: FastifyInstance) {
         ])
         const balance    = balStr    ? parseFloat(balStr)    : null
         const balanceUsd = balUsdStr ? parseFloat(balUsdStr) : null
-        const isPaused   = !!pausedStr
         const cfg = GAS_CHAINS[chainId]
-        const chainCfg = chainConfigMap[dbChain === 'ETH' ? 'ETH' : dbChain]
+        const chainCfg = chainConfigMap[dbChain]
+        const isPaused = !!pausedStr || (chainCfg?.pauseThresholdUsd != null &&
+          await walletBlocked(dbChain, w.address, chainCfg.pauseThresholdUsd))
         const usdPrice = await getNativeUsdPrice(chainId).catch(() => 0)
         const alertThresholdUsd = chainCfg?.alertThresholdUsd ?? null
         const pauseThresholdUsd = chainCfg?.pauseThresholdUsd ?? null

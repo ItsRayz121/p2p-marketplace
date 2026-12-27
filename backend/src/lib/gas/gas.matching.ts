@@ -125,10 +125,25 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
     return { matched: true, orderId: alreadyUsed.id, orderRef: alreadyUsed.orderRef, reason: 'duplicate' }
   }
 
-  // Money from the platform's own wallets (or an owner-listed address) is a top-up,
-  // never a customer payment. Without this, a top-up of the hot wallet is credited to
-  // whatever open order happens to have the same amount.
-  if (isInternalSender(senderAddress, await getInternalSenders())) {
+  // Preserve the transfer for review, but group alerts by incident.
+  async function hold(reason: string, message: string) {
+    await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, reason)
+    await recordGasAudit({ txHash }, { source, event: 'parked', paymentNetwork, txHash, detectedAmount: incoming, reason })
+    void createAdminNotif({
+      category: 'GAS', title: 'Gas payment held for review',
+      body: `${paymentNetwork} · ${incoming.toFixed(4)} USDT. ${message} Check the payment in the flagged list before releasing gas.`,
+      repeatKey: `gas-review:${paymentNetwork}:${reason}`, href: '/admin/gas/flagged',
+      metadata: { reason, txHash, paymentNetwork },
+    })
+    return { matched: false, reason }
+  }
+  if (!Number.isFinite(incoming) || incoming <= 0 || !txHash) {
+    return { matched: false, reason: 'invalid_transfer' }
+  }
+  if (!senderAddress?.trim()) return hold('missing_sender', 'The payer could not be identified.')
+  const internal = await getInternalSenders().catch(() => null)
+  if (!internal) return hold('sender_check_unavailable', 'The internal wallet list could not be verified.')
+  if (isInternalSender(senderAddress, internal)) {
     await recordGasAudit({ txHash }, {
       source, event: 'internal_transfer_skipped', paymentNetwork, txHash, detectedAmount: incoming,
       ...(senderAddress ? { fromAddress: senderAddress } : {}), toAddress: depositAddress,
@@ -141,7 +156,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   // A payment can't be older than the order it pays for. Orders created after this
   // transfer are excluded from every pass below.
   const blockTimestampMs = await p.getBlockTimestampMs().catch(() => null)
-  if (blockTimestampMs === null || !Number.isFinite(blockTimestampMs)) {
+  if (blockTimestampMs === null || !Number.isSafeInteger(blockTimestampMs) || blockTimestampMs <= 0 || blockTimestampMs > Date.now() + 60_000) {
     // Without the time we can't rule out an old transfer being replayed against a newer
     // order, so never release gas on it. The money is parked and staff are told, not lost.
     await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, 'unknown_block_time')
@@ -157,15 +172,18 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
     })
     return { matched: false, reason: 'unknown_block_time' }
   }
+  if (!Number.isSafeInteger(confirmations) || confirmations < 1) {
+    return hold('unconfirmed', 'Confirmation is pending.')
+  }
   const createdBefore = latestPayableCreatedAt(blockTimestampMs)
   const createdFilter = createdBefore ? { createdAt: { lte: createdBefore } } : {}
 
-  const lo = (incoming * 0.99).toFixed(4)
-  const hi = (incoming * 1.01).toFixed(4)
+  const lo = (incoming / (1 + AMOUNT_TOLERANCE)).toFixed(4)
+  const hi = (incoming / (1 - AMOUNT_TOLERANCE)).toFixed(4)
 
   // ── Pass 1: payment_uploaded order where the user submitted this exact tx hash ──
   const txHashUploadedOrder = await db.gasFeeOrder.findFirst({
-    where: { status: 'payment_uploaded', paymentNetwork, paymentTxHash: txHash, ...createdFilter },
+    where: { status: 'payment_uploaded', paymentCoin: 'USDT', paymentNetwork, paymentTxHash: txHash, ...createdFilter },
   })
   // The submitted hash must also carry the order's amount: a matching hash alone used
   // to release any order size.
@@ -174,12 +192,26 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
       source, event: 'rejected', matchPass: 'tx_hash', paymentNetwork, txHash, detectedAmount: incoming,
       expectedAmount: Number(txHashUploadedOrder.paymentAmount), reason: 'amount_mismatch',
     })
-    await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, 'tx_hash_amount_mismatch')
-    return { matched: false, reason: 'tx_hash_amount_mismatch' }
+    return hold('tx_hash_amount_mismatch', 'The submitted transaction amount differs from the order.')
   }
   if (txHashUploadedOrder) {
+    if (blockTimestampMs >= txHashUploadedOrder.expiresAt.getTime()) {
+      return hold('late_payment', 'The transfer arrived after expiry.')
+    }
+    // A submitted hash is public. Require a unique best fit, just as the
+    // self-service verifier does, even when the hash is already on an order.
+    const delta = Math.abs(incoming - Number(txHashUploadedOrder.paymentAmount))
+    const competing = await db.gasFeeOrder.findFirst({
+      where: {
+        id: { not: txHashUploadedOrder.id }, paymentNetwork, paymentCoin: 'USDT',
+        status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
+        paymentAmount: { gte: (incoming - delta).toFixed(4), lte: (incoming + delta).toFixed(4) },
+        paymentTxHash: null, expiresAt: { gt: new Date(blockTimestampMs) }, ...createdFilter,
+      }, select: { id: true },
+    })
+    if (competing) return hold('ambiguous_submitted_hash', 'Another order also fits the submitted transaction.')
     const claimed = await db.gasFeeOrder.updateMany({
-      where: { id: txHashUploadedOrder.id, status: 'payment_uploaded' },
+      where: { id: txHashUploadedOrder.id, status: 'payment_uploaded', paymentTxHash: txHash },
       data: {
         status: 'payment_detected',
         paymentVerifiedAt: new Date(),
@@ -210,10 +242,10 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   const exactCandidates = await db.gasFeeOrder.findMany({
     where: {
       status: { in: ['payment_pending', 'payment_uploaded'] },
-      paymentNetwork,
+      paymentNetwork, paymentCoin: 'USDT',
       paymentAmount: { gte: exLo, lte: exHi },
       paymentTxHash: null,
-      expiresAt: { gt: new Date() },
+      expiresAt: { gt: new Date(Math.max(Date.now(), blockTimestampMs)) },
       ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
@@ -221,6 +253,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   })
   if (exactCandidates.length === 1) {
     const ord = exactCandidates[0]!
+    if (!amountWithinTolerance(incoming, Number(ord.paymentAmount))) return hold('amount_mismatch', 'Check the exact payment amount.')
     const claimed = await db.gasFeeOrder.updateMany({
       where: { id: ord.id, status: { in: ['payment_pending', 'payment_uploaded'] }, paymentTxHash: null },
       data: {
@@ -244,21 +277,16 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
     }
     return { matched: true, orderId: ord.id, orderRef: ord.orderRef }
   }
-  if (exactCandidates.length > 1) {
-    await parkUnattributed(txHash, incoming, paymentNetwork, depositAddress, 'ambiguous_exact_collision')
-    await recordGasAudit({ txHash }, { source, event: 'parked', paymentNetwork, txHash, detectedAmount: incoming, reason: 'ambiguous_exact_collision' })
-    logger.warn({ txHash, incoming, paymentNetwork }, 'gas.matching: exact amount matched multiple orders — parked')
-    return { matched: false, reason: 'ambiguous_exact_collision' }
-  }
+  if (exactCandidates.length > 1) return hold('ambiguous_exact_collision', 'Several orders have this exact amount.')
 
   // ── Pass 2: tolerant amount-based match ───────────────────────────────────────
   const candidates = await db.gasFeeOrder.findMany({
     where: {
       status: { in: ['payment_pending', 'payment_uploaded'] },
-      paymentNetwork,
+      paymentNetwork, paymentCoin: 'USDT',
       paymentAmount: { gte: lo, lte: hi },
       paymentTxHash: null,
-      expiresAt: { gt: new Date() },
+      expiresAt: { gt: new Date(Math.max(Date.now(), blockTimestampMs)) },
       ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
@@ -281,6 +309,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
 
   const activeOrder = candidates[0]
   if (activeOrder) {
+    if (!amountWithinTolerance(incoming, Number(activeOrder.paymentAmount))) return hold('amount_mismatch', 'Check the payment amount.')
     const claimed = await db.gasFeeOrder.updateMany({
       where: { id: activeOrder.id, status: { in: ['payment_pending', 'payment_uploaded'] }, paymentTxHash: null },
       data: {
@@ -306,19 +335,23 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   }
 
   // ── Pass 3: grace match — recently-expired order where payment arrived on time ──
-  const expiredOrder = await db.gasFeeOrder.findFirst({
+  const expiredOrders = await db.gasFeeOrder.findMany({
+    take: 2,
     where: {
       status: 'expired',
-      paymentNetwork,
+      paymentNetwork, paymentCoin: 'USDT',
       paymentAmount: { gte: lo, lte: hi },
-      expiresAt: { gte: graceCutoff },
+      expiresAt: { gte: graceCutoff, gt: new Date(blockTimestampMs) },
       paymentTxHash: null,
       ...createdFilter,
     },
     orderBy: { createdAt: 'asc' },
   })
 
+  if (expiredOrders.length > 1) return hold('ambiguous_grace', 'Several expired orders fit the payment.')
+  const expiredOrder = expiredOrders[0]
   if (expiredOrder) {
+    if (!amountWithinTolerance(incoming, Number(expiredOrder.paymentAmount))) return hold('amount_mismatch', 'Check the payment amount.')
     const paidBeforeExpiry = blockTimestampMs < expiredOrder.expiresAt.getTime()
 
     if (paidBeforeExpiry) {
@@ -460,13 +493,20 @@ export async function onPaymentDetected(
   source: 'poller' | 'webhook',
 ): Promise<void> {
   await clearParked(txHash) // an earlier sighting may have parked it; it must not be attributable again
+  let queued = false
   // Queue delivery FIRST and await it — this is the money path, not fire-and-forget.
   // The worker claims payment_detected → sending via CAS, so a duplicate enqueue is safe.
   try {
     await queues.gasFee.add('deliver', { orderId }, { priority: 1 })
+    queued = true
     await recordGasAudit({ orderId, txHash }, { source, event: 'delivery_queued', paymentNetwork, txHash, detail: 'gasFee deliver job enqueued' })
   } catch (err) {
     await recordGasAudit({ orderId, txHash }, { source, event: 'delivery_queue_failed', paymentNetwork, txHash, reason: (err as Error)?.message ?? 'enqueue failed' })
+    void createAdminNotif({
+      category: 'GAS', title: 'Paid gas order needs attention',
+      body: `Payment recorded for ${orderRef}, but delivery could not be queued. Check its current status before retrying.`,
+      href: `/admin/gas/orders/${orderRef}`, repeatKey: `gas-enqueue:${orderId}`, email: true,
+    })
     logger.error({ err, orderId }, 'gas.matching: failed to queue delivery — will retry next tick (order stays payment_detected)')
   }
 
@@ -488,6 +528,7 @@ export async function onPaymentDetected(
       relatedOrderId: orderId,
     }).catch((e) => logger.warn({ err: e, orderId }, 'Failed to write order_payment ledger entry'))
 
+    if (!queued) return
     void createAdminNotif({
       category: 'GAS',
       title: `Payment Detected — ${incoming.toFixed(2)} USDT (${paymentNetwork})`,

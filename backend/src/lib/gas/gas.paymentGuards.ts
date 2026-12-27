@@ -43,11 +43,10 @@ export const INTERNAL_SENDERS_KEY = 'gas_internal_sender_addresses'
 
 /**
  * True when the transfer could be a payment for an order created at `createdAt`.
- * `blockTimestampMs` null means the time is unknown. This helper lets it through; the matcher
- * parks such a transfer before it gets here.
+ * Missing or invalid block times require review.
  */
 export function paidAfterOrderCreated(blockTimestampMs: number | null, createdAt: Date): boolean {
-  if (blockTimestampMs === null) return true
+  if (blockTimestampMs === null || !Number.isFinite(blockTimestampMs)) return false
   return blockTimestampMs >= createdAt.getTime() - ORDER_CREATION_SKEW_MS
 }
 
@@ -109,6 +108,8 @@ export async function getInternalSenders(): Promise<Set<string>> {
     for (const r of rows) for (const a of parseAddressList(r.value)) set.add(a)
   } catch (err) {
     logger.warn({ err }, 'gas.paymentGuards: could not read internal sender addresses')
+    // Never cache an incomplete list or credit a possible treasury top-up.
+    throw err
   }
   cache = { at: Date.now(), set }
   return set

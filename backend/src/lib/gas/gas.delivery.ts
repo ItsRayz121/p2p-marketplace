@@ -603,15 +603,8 @@ async function deliverSol(order: GasFeeOrder, _hdIndex = HOT_WALLET_INDEX, journ
 // associated token account when missing — the hot wallet pays the ~0.002 SOL rent.
 async function deliverSolToken(order: GasFeeOrder, mintAddress: string, decimals: number, journal?: DeliveryJournal): Promise<string> {
   const { Connection, Keypair, PublicKey, Transaction } = await import('@solana/web3.js')
-  const {
-    TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID,
-    getAssociatedTokenAddressSync,
-    createAssociatedTokenAccountIdempotentInstruction,
-    createTransferCheckedInstruction,
-  } = await import('@solana/spl-token')
-
-  // toFixed avoids float drift before scaling to base units (mirrors the Aptos path).
-  const amount = BigInt(Math.round(Number(Number(order.gasAmountNative).toFixed(decimals)) * 10 ** decimals))
+  const { buildTokenTransfer } = await import('./solanaTokenTransfer')
+  const amount = parseUnits(String(order.gasAmountNative), decimals)
   if (amount <= 0n) throw new Error(`deliverSolToken: non-positive amount for ${order.gasAmountNative}`)
 
   const seed = decryptGasSeed()
@@ -628,27 +621,24 @@ async function deliverSolToken(order: GasFeeOrder, mintAddress: string, decimals
     // the mint's owner so ATA derivation and the transfer target the right one.
     const mintInfo = await connection.getAccountInfo(mint)
     if (!mintInfo) throw new Error(`deliverSolToken: mint ${mintAddress} not found on-chain`)
-    const programId = mintInfo.owner.equals(TOKEN_2022_PROGRAM_ID) ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID
+    const programId = mintInfo.owner
 
     const accts = await connection.getParsedTokenAccountsByOwner(keypair.publicKey, { mint })
-    let source = getAssociatedTokenAddressSync(mint, keypair.publicKey, false, programId)
+    let source: InstanceType<typeof PublicKey> | undefined
     let sourceBalance = -1n
     for (const { pubkey, account } of accts.value) {
       const raw = BigInt(account.data.parsed?.info?.tokenAmount?.amount ?? '0')
       if (raw > sourceBalance) { sourceBalance = raw; source = pubkey }
     }
-    if (sourceBalance < amount) {
+    if (!source || sourceBalance < amount) {
       // deliverToken() already gated on the aggregate balance, so this only fires
       // when funds are fragmented across token accounts — surface it clearly.
       throw new Error(`deliverSolToken: largest hot-wallet token account holds ${sourceBalance < 0n ? 0n : sourceBalance} base units, need ${amount}`)
     }
 
-    // allowOwnerOffCurve so PDA recipients (e.g. exchange deposit addresses) work.
-    const destAta = getAssociatedTokenAddressSync(mint, recipient, true, programId)
+    const instructions = buildTokenTransfer({ programId, source, mint, recipient, payer: keypair.publicKey, amount, decimals })
     const { blockhash } = await connection.getLatestBlockhash('confirmed')
-    const tx = new Transaction({ recentBlockhash: blockhash, feePayer: keypair.publicKey })
-      .add(createAssociatedTokenAccountIdempotentInstruction(keypair.publicKey, destAta, recipient, mint, programId))
-      .add(createTransferCheckedInstruction(source, mint, destAta, keypair.publicKey, amount, decimals, [], programId))
+    const tx = new Transaction({ recentBlockhash: blockhash, feePayer: keypair.publicKey }).add(...instructions)
 
     tx.sign(keypair)
     return await journalAndSendSolana(connection, tx, journal)
@@ -898,7 +888,8 @@ export async function deliverGas(order: GasFeeOrder, hdIndex = HOT_WALLET_INDEX,
     // Any non-native token routes to token delivery. Match on !== 'native' (not
     // === 'token') so UI-created tokens carrying named standards (erc20, bep20,
     // trc20, fa, …) are not misrouted to the native-coin delivery path below.
-    if (tokenCfg && tokenCfg.tokenType !== 'native') {
+    if (!tokenCfg) throw new Error('deliverGas: token configuration unavailable')
+    if (tokenCfg.tokenType !== 'native') {
       if (!tokenCfg.contractAddress) throw new Error(`deliverGas: token ${tokenCfg.symbol} has no contract address`)
       if (!tokenDeliverySupported(order.chain)) throw new Error(`deliverGas: token delivery not supported on ${order.chain}`)
       if (!tokenCfg.deliveryLive) throw new Error(`deliverGas: token delivery is not live for ${tokenCfg.symbol}`)

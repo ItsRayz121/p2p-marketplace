@@ -1,3 +1,4 @@
+import { fixedInterval } from './intervals'
 import { runTopicDigest } from '../services/topicIdeas.service'
 import { Worker, type Processor } from 'bullmq'
 import { redis } from '../lib/redis'
@@ -47,6 +48,7 @@ export function createWorker(queueName: string, processor: Processor<any, any, s
   const worker = new Worker(queueName, processor, {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     connection: redis as any, // bullmq bundles its own ioredis — types diverge but runtime is compatible
+    settings: { repeatStrategy: fixedInterval },
     limiter: { max: options?.max ?? 10, duration: options?.duration ?? 1000 },
   })
 

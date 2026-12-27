@@ -10,6 +10,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
+import { UserAvatar } from '@/components/ui/UserAvatar'
 import { Users, ChevronRight, Send } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -135,7 +136,8 @@ export default function UsersPage() {
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap gap-3">
         <div className="flex-1 min-w-48">
           <Input
-            placeholder="Search username, name, email, Telegram @handle, user ID, referral code, IP..."
+            placeholder="Search users"
+            aria-label="Search by username, name, email, Telegram, user ID, referral code or IP"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') runSearchNow() }}
@@ -143,6 +145,7 @@ export default function UsersPage() {
         </div>
         <Button onClick={runSearchNow} loading={searching}>Search</Button>
         <select
+          aria-label="Filter by role"
           value={roleFilter}
           onChange={(e) => { setRoleFilter(e.target.value); setPage(1) }}
           className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
@@ -155,6 +158,7 @@ export default function UsersPage() {
           <option value="super_admin">Super Admin</option>
         </select>
         <select
+          aria-label="Filter by KYC"
           value={kycFilter}
           onChange={(e) => { setKycFilter(e.target.value); setPage(1) }}
           className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
@@ -197,8 +201,10 @@ export default function UsersPage() {
                     className="hover:bg-surface/50 transition-colors cursor-pointer"
                   >
                     <td className="px-4 py-3" data-label="User">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 sm:justify-start justify-end flex-wrap">
+                      <div className="flex items-center gap-2.5">
+                        <UserAvatar name={u.username || u.fullName || 'User'} avatarUrl={u.avatarUrl} size="md" />
+                        <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 justify-start flex-wrap">
                           <Link
                             href={`/admin/users/${u.id}`}
                             onClick={(e) => e.stopPropagation()}
@@ -222,6 +228,7 @@ export default function UsersPage() {
                               ? `@${u.telegramUsername}`
                               : 'Telegram — no email yet'}
                         </p>
+                        </div>
                       </div>
                     </td>
                     <td className="px-4 py-3" data-label="Role">

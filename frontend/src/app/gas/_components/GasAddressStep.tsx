@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { useGasCtx, PHASE } from './GasContext'
@@ -17,25 +18,31 @@ export function GasAddressStep() {
 
   return (
     <div className="p-5 space-y-4">
-      <CardHeader onBack={() => setPhase(PHASE.AMOUNT)} title={`Enter ${selectedChain.networkLabel} Address`} />
-
-      <p className="text-xs text-text-muted">The wallet address that needs {selectedToken.symbol} for gas.</p>
+      <CardHeader onBack={() => setPhase(PHASE.AMOUNT)} title="Gas destination" />
 
       <div>
-        <label className="block text-xs font-semibold text-text-secondary mb-1.5">{selectedChain.name} Wallet Address</label>
+        <div className="mb-1.5 flex items-center gap-1.5">
+          <label htmlFor="gas-wallet" className="text-xs font-semibold text-text-secondary">{selectedChain.networkLabel} wallet address</label>
+          <Hint title="Avoid wallet scams">Copy the address from your wallet’s Receive screen. A lookalike in transaction history can belong to a scammer. Never fund a wallet if someone else gave you its recovery phrase.</Hint>
+        </div>
         <Input
+          id="gas-wallet" autoCapitalize="none" autoComplete="off" spellCheck={false}
+          aria-invalid={Boolean(addressError)} aria-describedby="gas-address-feedback"
           placeholder={selectedChain.addressType === 'TRC20' ? 'T... (34 characters)' : selectedChain.addressType === 'EVM' ? '0x... (42 characters)' : 'Enter wallet address'}
           value={address}
           onChange={e => { setAddress(e.target.value); if (addressError) validateAddressField(e.target.value) }}
           onBlur={() => validateAddressField(address)}
         />
-        {addressError && <p className="text-xs text-red-500 mt-1">{addressError}</p>}
-        {address && !addressError && validateAddress(address, selectedChain.addressType) && (
-          <p className="text-xs text-green-600 dark:text-green-400 mt-1 flex items-center gap-1">
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-            Valid {selectedChain.networkLabel} address
-          </p>
-        )}
+        <div id="gas-address-feedback" className="mt-2 text-xs" aria-live="polite">
+          {addressError ? <p className="text-red-500">{addressError}</p> :
+            address && validateAddress(address, selectedChain.addressType) ? (
+              <div className="rounded-lg border border-border px-3 py-2 space-y-1.5">
+                <p className="font-semibold text-text-primary">Check the full address on {selectedChain.name}</p>
+                <bdi dir="ltr" className="block break-all font-mono text-sm text-text-primary select-all">{address}</bdi>
+                <p className="text-text-secondary">Compare with your wallet’s Receive screen. Recent transfers can contain lookalikes.</p>
+              </div>
+            ) : <p className="text-text-muted">Only fund a wallet you control. Never use a stranger’s recovery phrase.</p>}
+        </div>
       </div>
 
       {/* Order Summary */}
@@ -111,7 +118,7 @@ export function GasAddressStep() {
 
       <Button
         className="w-full"
-        disabled={!validateAddress(address, selectedChain.addressType)}
+        disabled={Boolean(addressError) || !validateAddress(address, selectedChain.addressType)}
         onClick={() => { if (validateAddressField(address)) setPhase(PHASE.PAY_METHOD) }}
       >
         Proceed to Payment <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>

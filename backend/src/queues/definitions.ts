@@ -1,8 +1,11 @@
+import { fixedInterval } from './intervals'
 import { Queue } from 'bullmq'
 import { redis } from '../lib/redis'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const connection = redis as any
+
+const settings = { repeatStrategy: fixedInterval }
 
 const defaultJobOptions = {
   attempts: 3,
@@ -28,14 +31,14 @@ export const QUEUE_NAMES = {
 } as const
 
 export const queues = {
-  ocr: new Queue(QUEUE_NAMES.OCR, { connection, defaultJobOptions }),
-  gasFee: new Queue(QUEUE_NAMES.GAS_FEE, { connection, defaultJobOptions: { ...defaultJobOptions, backoff: { type: 'exponential', delay: 10000 } } }),
-  tradeEscalation: new Queue(QUEUE_NAMES.TRADE_ESCALATION, { connection, defaultJobOptions }),
-  badgeRecalculate: new Queue(QUEUE_NAMES.BADGE_RECALCULATE, { connection, defaultJobOptions }),
-  rateUpdater: new Queue(QUEUE_NAMES.RATE_UPDATER, { connection, defaultJobOptions }),
-  referralPayout: new Queue(QUEUE_NAMES.REFERRAL_PAYOUT, { connection, defaultJobOptions }),
+  ocr: new Queue(QUEUE_NAMES.OCR, { connection, settings, defaultJobOptions }),
+  gasFee: new Queue(QUEUE_NAMES.GAS_FEE, { connection, settings, defaultJobOptions: { ...defaultJobOptions, backoff: { type: 'exponential', delay: 10000 } } }),
+  tradeEscalation: new Queue(QUEUE_NAMES.TRADE_ESCALATION, { connection, settings, defaultJobOptions }),
+  badgeRecalculate: new Queue(QUEUE_NAMES.BADGE_RECALCULATE, { connection, settings, defaultJobOptions }),
+  rateUpdater: new Queue(QUEUE_NAMES.RATE_UPDATER, { connection, settings, defaultJobOptions }),
+  referralPayout: new Queue(QUEUE_NAMES.REFERRAL_PAYOUT, { connection, settings, defaultJobOptions }),
   moralisSubscribe: new Queue(QUEUE_NAMES.MORALIS_SUBSCRIBE, {
-    connection,
+    connection, settings,
     defaultJobOptions: {
       ...defaultJobOptions,
       attempts: 6, // a few extra to ride out longer Moralis outages
@@ -43,7 +46,7 @@ export const queues = {
     },
   }),
   gasWebhook: new Queue(QUEUE_NAMES.GAS_WEBHOOK, {
-    connection,
+    connection, settings,
     defaultJobOptions: {
       attempts: 4,
       backoff: { type: 'exponential', delay: 15_000 },
@@ -56,18 +59,18 @@ export const queues = {
   // job with a `chain` payload rather than running inline — real event-driven
   // usage, not a pure sweep, so this stays on BullMQ.
   gasReconciliation: new Queue(QUEUE_NAMES.GAS_RECONCILIATION, {
-    connection,
+    connection, settings,
     defaultJobOptions: { ...defaultJobOptions, attempts: 1, removeOnComplete: { count: 30 }, removeOnFail: { count: 50 } },
   }),
   gasMerchantSettlement: new Queue(QUEUE_NAMES.GAS_MERCHANT_SETTLEMENT, {
-    connection,
+    connection, settings,
     defaultJobOptions: { ...defaultJobOptions, attempts: 2, removeOnComplete: { count: 50 }, removeOnFail: { count: 100 } },
   }),
-  ctmDisputeEscalation: new Queue(QUEUE_NAMES.CTM_DISPUTE_ESCALATION, { connection, defaultJobOptions }),
+  ctmDisputeEscalation: new Queue(QUEUE_NAMES.CTM_DISPUTE_ESCALATION, { connection, settings, defaultJobOptions }),
   // Broadcast fan-out (bell + throttled Telegram). attempts:1 — a partial resend
   // would double-DM users, so we never auto-retry; failures are logged + alerted.
   announcementBroadcast: new Queue(QUEUE_NAMES.ANNOUNCEMENT_BROADCAST, {
-    connection,
+    connection, settings,
     defaultJobOptions: { attempts: 1, removeOnComplete: { count: 50 }, removeOnFail: { count: 100 } },
   }),
 }

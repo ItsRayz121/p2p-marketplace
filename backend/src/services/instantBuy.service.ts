@@ -2,7 +2,6 @@ import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { AppError, Errors } from '../lib/errors'
 import { generateOrderRef } from '../lib/hash'
-import { queues } from '../queues/definitions'
 import { assertCloudinaryUrl } from '../lib/upload'
 
 // ─── createOrder ──────────────────────────────────────────────────────────────
@@ -207,18 +206,17 @@ export async function uploadPaymentProof(orderId: string, userId: string, proofU
 
   assertCloudinaryUrl(proofUrl, 'proofUrl')
 
-  const updated = await db.instantBuyOrder.update({
-    where: { id: orderId },
+  // Route directly to the reviewer. No external image service or background
+  // job is needed, and a late upload must not overwrite a settled order.
+  const changed = await db.instantBuyOrder.updateMany({
+    where: { id: orderId, userId, status: 'payment_pending' },
     data: {
-      status: 'payment_uploaded',
-      paymentProofUrl: proofUrl,
+      status: 'admin_review', paymentProofUrl: proofUrl,
+      verificationStatus: 'layer1_failed', ocrConfidence: null, ocrExtractedAmount: null,
     },
   })
-
-  // Queue OCR verification
-  await queues.ocr.add('verify', { orderId })
-
-  return updated
+  if (!changed.count) throw new AppError('CONFLICT', 'Order status changed. Refresh the order.', 409)
+  return db.instantBuyOrder.findUniqueOrThrow({ where: { id: orderId } })
 }
 
 // ─── confirmCryptoDeposit ─────────────────────────────────────────────────────

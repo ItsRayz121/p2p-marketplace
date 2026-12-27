@@ -143,9 +143,9 @@ function paymentNetworkChain(network: string | null, fallback: string): string {
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4 py-3 border-b border-border last:border-0">
-      <span className="sm:w-44 shrink-0 text-sm text-text-muted font-medium">{label}</span>
-      <span className="text-sm text-text-primary">{children}</span>
+    <div className="grid grid-cols-[36%_minmax(0,1fr)] items-start gap-2 py-2 border-b border-border last:border-0">
+      <span className="text-xs sm:text-sm text-text-muted font-medium">{label}</span>
+      <span className="min-w-0 text-xs sm:text-sm text-text-primary [overflow-wrap:anywhere]">{children}</span>
     </div>
   )
 }
@@ -170,7 +170,7 @@ function TxLink({ chain, hash }: { chain: string; hash: string }) {
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-1 mt-6 first:mt-0">
+    <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-1 mt-4 first:mt-0">
       {children}
     </h2>
   )
@@ -424,7 +424,7 @@ export default function GasOrderDetailPage() {
   const isOrderExpired = order.expiresAt ? new Date(order.expiresAt) < new Date() : false
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl mx-auto sm:px-4 sm:py-4">
       {/* Back link */}
       <Link
         href={PAYMENT_ORDERS_ROUTE}
@@ -467,8 +467,8 @@ export default function GasOrderDetailPage() {
               </p>
             </div>
           )}
-          <div className="flex gap-3 items-start">
-            <div className="flex-1">
+          <div className="flex flex-wrap gap-2 items-start">
+            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
               <p className={`text-sm font-semibold mb-0.5 ${isOrderExpired ? 'text-red-900 dark:text-red-200' : 'text-amber-900 dark:text-amber-200'}`}>{isExchangeOrder ? 'Exchange Transfer Submitted' : 'PKR Payment Proof Submitted'}</p>
               <p className={`text-xs ${isOrderExpired ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}`}>
                 {isOrderExpired ? 'Order expired — cannot approve. Reject to close this order.' : (isExchangeOrder ? `Find the transfer from UID ${order.exchangeUserUid ?? ''} in your ${order.exchangeName ?? 'exchange'} history, check the amount against the screenshot, then approve or reject.` : 'Verify the screenshot below, then approve or reject.')}
@@ -525,7 +525,7 @@ export default function GasOrderDetailPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <p className="text-xs font-semibold text-purple-800 dark:text-purple-300">
-                User submitted a transaction hash for manual review. Verify the tx on-chain then confirm or reject below.
+                Verify {order.paymentAmount} {order.paymentCoin} on {order.paymentNetwork} before release.
               </p>
             </div>
           )}
@@ -539,21 +539,21 @@ export default function GasOrderDetailPage() {
               </p>
             </div>
           )}
-          <div className="flex gap-3 items-start">
-            <div className="flex-1">
+          <div className="flex flex-wrap gap-2 items-start">
+            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
               <p className={`text-sm font-semibold mb-0.5 ${
                 isUsdtProofPending ? 'text-purple-900 dark:text-purple-200' : isOrderExpired ? 'text-amber-900 dark:text-amber-200' : 'text-blue-900 dark:text-blue-200'
               }`}>
-                {isUsdtProofPending ? 'TX Hash Submitted — Pending Review' : isOrderExpired ? 'Order Expired' : 'Awaiting Payment'}
+                {isUsdtProofPending ? 'Submitted transaction' : isOrderExpired ? 'Order Expired' : 'Awaiting Payment'}
               </p>
               <p className={`text-xs font-mono ${
                 isUsdtProofPending ? 'text-purple-700 dark:text-purple-300' : isOrderExpired ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300'
               }`}>
                 {isUsdtProofPending && order.paymentTxHash
-                  ? `${order.paymentTxHash.slice(0, 20)}…${order.paymentTxHash.slice(-10)}`
+                  ? order.paymentTxHash
                   : isOrderExpired
-                  ? 'If payment was received off-chain, mark it to release gas. Otherwise cancel.'
-                  : 'If you have received payment or auto-detection failed, mark it as received to release gas.'}
+                  ? 'Check settlement before releasing gas.'
+                  : 'Verify receipt in the receiving account before release.'}
               </p>
             </div>
             <Button variant="primary" size="sm" onClick={() => setMarkPaymentOpen(true)}>
@@ -979,7 +979,13 @@ export default function GasOrderDetailPage() {
       >
         <div className="space-y-4">
           <p className="text-sm text-text-muted">
-            Confirm you have received payment for order <span className="font-mono font-medium">{order.orderRef}</span>. Gas delivery will be queued immediately.
+            <strong className="text-text-primary">{order.paymentAmount} {order.paymentCoin} · {order.paymentNetwork}</strong>
+            <span className="block font-mono text-xs mt-1">{order.orderRef}</span>
+            <span className="block mt-2">Release {order.gasAmountNative} {nativeSymbol} to</span>
+            <bdi dir="ltr" className="block break-all font-mono text-xs text-text-primary">{order.toAddress}</bdi>
+          </p>
+          <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+            Verify the recipient and settled amount in your account. Screenshots and hashes alone cannot prove payment.
           </p>
           <div>
             <label className="block text-xs font-medium text-text-muted mb-1">

@@ -1,3 +1,4 @@
+import { legacyWalletBlocked, walletBlocked } from '../lib/gas/walletSafety'
 import type { FastifyInstance } from 'fastify'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
@@ -191,11 +192,18 @@ export async function merchantGasRoutes(app: FastifyInstance) {
       }
     })
 
+    const [wallets, configs] = await Promise.all([
+      db.gasHotWallet.findMany({ where: { isActive: true }, select: { chain: true, address: true } }),
+      db.gasChainConfig.findMany({ select: { backendChainId: true, pauseThresholdUsd: true, isActive: true, isArchived: true } }),
+    ])
     const chains = await Promise.all(
       SUPPORTED_GAS_CHAINS.map(async (chainId) => {
         const config = GAS_CHAINS[chainId]
         const depositAddress = config.getDepositAddress()
-        const isPaused = await redis.get(`gas_wallet_paused:${toDbChain(chainId)}`)
+        const id = toDbChain(chainId)
+        const cfg = configs.find(c => c.backendChainId === id)
+        const isPaused = (cfg && (!cfg.isActive || cfg.isArchived)) ||
+          await walletBlocked(id, wallets.find(w => w.chain === id)?.address, cfg?.pauseThresholdUsd ?? null)
         return {
           id:           chainId,
           nativeSymbol: config.nativeSymbol,
@@ -248,7 +256,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     const hotWallet = await db.gasHotWallet.findFirst({
       where: { chain: toDbChain(chain), isActive: true },
     })
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${toDbChain(chain)}`)
+    const isAutoPaused = await legacyWalletBlocked(toDbChain(chain), hotWallet?.address)
     if (!hotWallet || isAutoPaused) {
       throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chain}. Please try again later.`, 503)
     }

@@ -40,9 +40,11 @@ vi.mock('../gas.chains', () => ({
 }))
 
 import { amountWithinTolerance, canonicalTxHash, clearInternalSendersCache, isInternalSender, getInternalSenders, normalizeAddress, paidAfterOrderCreated, parseAddressList } from '../gas.paymentGuards'
+import { createAdminNotif } from '../../../services/adminNotification.service'
+import { db } from '../../prisma'
 import { attributeParkedPayment, matchAndDeliverGasPayment } from '../gas.matching'
 
-const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
+const T0 = Date.now() - 60_000
 
 function params(over: Partial<Parameters<typeof matchAndDeliverGasPayment>[0]> = {}) {
   return {
@@ -59,6 +61,7 @@ beforeEach(() => {
   configRows.length = 0
   parked.length = 0; findUnique.mockReset(); enqueue.mockReset()
   clearInternalSendersCache()
+  vi.mocked(createAdminNotif).mockClear()
 })
 
 describe('pure guards', () => {
@@ -69,7 +72,7 @@ describe('pure guards', () => {
     // An order opened 10 s after someone else's payment appeared on-chain can't claim it.
     expect(paidAfterOrderCreated(T0 - 10_000, created)).toBe(false)
     expect(paidAfterOrderCreated(T0 - 30 * 86_400_000, created)).toBe(false)
-    expect(paidAfterOrderCreated(null, created)).toBe(true)
+    expect(paidAfterOrderCreated(null, created)).toBe(false)
   })
 
   it('gives a hex hash one spelling and leaves case-sensitive hashes alone', () => {
@@ -99,6 +102,17 @@ describe('pure guards', () => {
 })
 
 describe('matchAndDeliverGasPayment', () => {
+  it.each([
+    { input: { senderAddress: '' }, reason: 'missing_sender' },
+    { input: { confirmations: 0 }, reason: 'unconfirmed' },
+    { input: { confirmations: NaN }, reason: 'unconfirmed' },
+    { input: { incoming: Infinity }, reason: 'invalid_transfer' },
+  ])('does not credit $reason', async ({ input, reason }) => {
+    expect((await matchAndDeliverGasPayment(params(input))).reason).toBe(reason)
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
   it('never credits a top-up from the owner wallet to an open order', async () => {
     configRows.push({ key: 'gas_internal_sender_addresses', value: OWNER })
     findMany.mockResolvedValue([{ id: 'o1', orderRef: 'ORD1', chain: 'BSC', paymentAmount: 70, createdAt: new Date(T0 - 60_000) }])
@@ -136,6 +150,39 @@ describe('matchAndDeliverGasPayment', () => {
     const r = await matchAndDeliverGasPayment(params({ incoming: 5 }))
     expect(r).toEqual({ matched: false, reason: 'tx_hash_amount_mismatch' })
     expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('holds and alerts on unavailable sender configuration and retries the lookup', async () => {
+    vi.mocked(db.platformConfig.findMany).mockRejectedValueOnce(new Error('offline'))
+    expect((await matchAndDeliverGasPayment(params())).reason).toBe('sender_check_unavailable')
+    expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({ repeatKey: 'gas-review:BEP20:sender_check_unavailable' }))
+    expect(updateMany).not.toHaveBeenCalled()
+    configRows.push({ key: 'gas_internal_sender_addresses', value: CUSTOMER })
+    expect((await matchAndDeliverGasPayment(params())).reason).toBe('internal_sender')
+  })
+
+  it('does not choose between two expired orders', async () => {
+    findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'a' }, { id: 'b' }])
+    expect((await matchAndDeliverGasPayment(params())).reason).toBe('ambiguous_grace')
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('requires an unambiguous payment even with a submitted hash', async () => {
+    findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'a', paymentAmount: 70, expiresAt: new Date(T0 + 60000),
+    }).mockResolvedValueOnce({ id: 'b' })
+    expect((await matchAndDeliverGasPayment(params())).reason).toBe('ambiguous_submitted_hash')
+    expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('alerts instead of reporting delivery queued if the job cannot be added', async () => {
+    findMany.mockResolvedValueOnce([{ id: 'a', orderRef: 'GF-a', chain: 'BSC', paymentAmount: 70 }])
+    updateMany.mockResolvedValueOnce({ count: 1 })
+    enqueue.mockRejectedValueOnce(new Error('queue offline'))
+    await matchAndDeliverGasPayment(params())
+    expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({ repeatKey: 'gas-enqueue:a' }))
+    expect(createAdminNotif).not.toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Payment Detected') }))
   })
 
   it('still credits a normal customer payment', async () => {

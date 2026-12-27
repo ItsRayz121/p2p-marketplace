@@ -95,9 +95,12 @@ async function tryMatchGasPaymentFromWebhook(event: NormalizedDepositEvent): Pro
     const { formatUnits } = await import('viem')
     incoming = parseFloat(formatUnits(BigInt(event.amount), decimals))
   } catch {
-    incoming = parseFloat(event.amount)
+    // Only raw base units are authoritative. Let the RPC poller reconcile
+    // malformed provider events rather than interpreting a different unit.
+    logger.warn({ paymentNetwork, txHash: event.txHash }, 'Invalid USDT transfer amount')
+    return true
   }
-  if (!(incoming > 0)) return false
+  if (!Number.isFinite(incoming) || incoming <= 0) return true
 
   // Confirmation gate — CRITICAL. Moralis fires the stream twice per tx:
   //   confirmed:false → normalizeMoralisEvent stamps confirmations=0
@@ -106,7 +109,7 @@ async function tryMatchGasPaymentFromWebhook(event: NormalizedDepositEvent): Pro
   // orphan it). It IS a gas payment to our deposit address, so return true to
   // suppress the external-deposit fallback, but defer attribution to the
   // confirmed event (or the RPC poller, which has its own confirmation gate).
-  if (event.confirmations < 1) {
+  if (!Number.isSafeInteger(event.confirmations) || event.confirmations < 1) {
     logger.info({ txHash: event.txHash, paymentNetwork }, 'Webhook: USDT gas payment seen unconfirmed — deferring release until confirmed')
     return true
   }

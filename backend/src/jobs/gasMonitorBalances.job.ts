@@ -1,3 +1,4 @@
+import { recordWalletSample } from '../lib/gas/walletSafety'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { env } from '../lib/env'
@@ -27,10 +28,18 @@ async function monitorAptosGasBalance(): Promise<void> {
   try {
     apt = await getAptosNativeBalance(address)
   } catch (err) {
+    await recordWalletSample('APT', address, null)
     logger.warn({ err: extractErrorMessage(err) }, '[gas-monitor] Aptos APT balance fetch failed — will retry next run')
     return
   }
 
+  // Aptos uses its own rate entry and has no native GAS_CHAINS mapping.
+  const aptRateRaw = await redis.get('rate:APT').catch(() => null)
+  let aptPrice = 0
+  if (aptRateRaw) {
+    try { aptPrice = (JSON.parse(aptRateRaw) as { usdPrice?: number }).usdPrice ?? 0 } catch { /* invalid rate */ }
+  }
+  await recordWalletSample('APT', address, aptPrice > 0 ? apt * aptPrice : null)
   await redis.set('gas_aptos_apt_balance', String(apt), 'EX', 1800)
 
   // Detect inbound APT deposits and write ledger entries so they appear in Wallet Activity.
@@ -41,12 +50,7 @@ async function monitorAptosGasBalance(): Promise<void> {
     const prevBalance = parseFloat(prevStr)
     const delta = apt - prevBalance
     if (delta > APT_DUST_THRESHOLD) {
-      const aptRateRaw = await redis.get('rate:APT').catch(() => null)
-      let aptUsdPrice = 0
-      if (aptRateRaw) {
-        try { aptUsdPrice = (JSON.parse(aptRateRaw) as { usdPrice?: number }).usdPrice ?? 0 } catch { /* ignore */ }
-      }
-      const usdAmount = aptUsdPrice > 0 ? delta * aptUsdPrice : 0
+      const usdAmount = aptPrice > 0 ? delta * aptPrice : 0
       const bucketMs = Math.floor(Date.now() / (2 * 60_000)) * (2 * 60_000)
       const sourceKey = `BALANCE_DIFF:APT:${address.toLowerCase()}:APT:${bucketMs}`
 
@@ -149,6 +153,16 @@ async function monitorChain(
   const pausedKey     = `gas_wallet_paused:${dbChain}`
   const errorKey      = `gas_wallet_error:${dbChain}`
 
+  const alertKey = `gas-monitor-unavailable:${dbChain}`
+  function reportUnavailable(reason: string) {
+    if (thresholds.pauseThresholdUsd === null) return
+    void createAdminNotif({
+      category: 'GAS', title: `${dbChain} gas orders paused`,
+      body: `${reason} Check the wallet and price feed. New orders require a fresh reading above the pause threshold.`,
+      repeatKey: alertKey, href: '/admin/system-health',
+    })
+  }
+
   let balance: number
   let attempts: number
   try {
@@ -158,6 +172,8 @@ async function monitorChain(
   } catch (err) {
     const msg = extractErrorMessage(err)
     logger.error({ err, chain, rpcError: msg }, 'Gas hot wallet balance fetch failed after all retries')
+    await recordWalletSample(dbChain, address, null)
+    reportUnavailable('Wallet balance unavailable.')
     await redis.set(errorKey, msg, 'EX', ERROR_TTL_S)
     return
   }
@@ -169,8 +185,15 @@ async function monitorChain(
     logger.warn({ chain, attempts }, 'Gas hot wallet balance fetch succeeded after retry')
   }
 
-  const usdPrice = await getNativeUsdPrice(chain)
-  const balanceUsd = usdPrice > 0 ? balance * usdPrice : null
+  const usdPrice = await getNativeUsdPrice(chain).catch(() => 0)
+  const balanceUsd = usdPrice > 0 && Number.isFinite(balance * usdPrice) ? balance * usdPrice : null
+  await recordWalletSample(dbChain, address, balanceUsd)
+  if (balanceUsd === null) {
+    await redis.del(balanceUsdKey)
+    reportUnavailable('Wallet valuation unavailable.')
+  } else if (thresholds.pauseThresholdUsd !== null) {
+    await clearRepeat(alertKey)
+  }
 
   logger.debug({
     chain,
@@ -227,7 +250,7 @@ async function monitorChain(
     return
   }
 
-  // Cannot compute USD balance — clear pause and bail
+  // Missing prices invalidate the sample even if the legacy pause flag expires.
   if (balanceUsd === null) {
     logger.warn({ chain }, 'USD price unavailable — skipping threshold check')
     return
@@ -263,6 +286,7 @@ export async function runGasMonitorBalances(): Promise<void> {
   const wallets = await db.gasHotWallet.findMany({ where: { isActive: true } })
 
   if (wallets.length === 0) {
+    await monitorAptosGasBalance()
     logger.warn('No active gas hot wallets configured — skipping balance monitor')
     return
   }

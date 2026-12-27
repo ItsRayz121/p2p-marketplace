@@ -23,7 +23,7 @@ const depositSchema = z.object({
 // The frontend entry points were redirected, but new-order creation stayed
 // reachable by any authenticated client with no in-app admin review path.
 // Quote/create are blocked below; everything an already-existing order needs
-// (proof upload, deposit confirmation, webhook matching, OCR, admin
+// (proof upload, deposit confirmation, webhook matching, manual admin
 // approve/reject) is left working so nothing already in flight is stranded.
 const RETIRED = {
   success: false,

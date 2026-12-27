@@ -70,6 +70,12 @@ beforeAll(async () => { await import('viem/chains') }, 180_000)
 beforeEach(() => { rows = []; enqueue.mockClear() })
 
 describe('verify-payment', () => {
+  it('rejects settlement after expiry even before the expiry sweep runs', async () => {
+    rows = [order('late', { expiresAt: new Date(PAID_AT - 1000) })]
+    expect((await verify('GF-late', HASH)).statusCode).toBe(409)
+    expect(enqueue).not.toHaveBeenCalled()
+  })
+
   it('releases gas once for a real payment', async () => {
     rows = [order('a')]
     expect((await verify('GF-a', HASH)).statusCode).toBe(200)

@@ -1,3 +1,5 @@
+import { assertAddressAllowed } from '../lib/blockedAddresses'
+import { legacyWalletBlocked, walletBlocked } from '../lib/gas/walletSafety'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, optionalAuth, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
@@ -14,7 +16,7 @@ import { GAS_CHAINS, type GasChainId, toDbChain } from '../lib/gas/gas.chains'
 import { ensureCustomEvmChainsLoaded, getCustomEvmChainSync, isCustomEvmChainSync } from '../lib/gas/customEvmChains'
 import { getChainCapabilities, isPubliclyVisible, isOrderable, READINESS_BADGE, type ChainReadinessState } from '../lib/gas/chainMeta'
 import { flagIfRisky } from '../lib/gas/gas.risk'
-import { gasOrderGate } from '../lib/payoutGuard'
+import { assertPayoutsOpen, gasOrderGate } from '../lib/payoutGuard'
 import { getUsdtNetworkFeeUsd } from '../lib/gas/gas.fees'
 import { tokenDeliverySupported } from '../lib/gas/gas.delivery'
 import { getAptosHotWalletAddress } from '../lib/gas/aptosWalletService'
@@ -362,7 +364,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
             // Aptos has no GAS_CHAINS native-delivery config — it's reachable for
             // (live) fungible-asset token delivery via its derived hot wallet.
             const aptosAddr = getAptosHotWalletAddress()
-            const isPaused  = await redis.get('gas_wallet_paused:APT')
+            const isPaused  = await walletBlocked('APT', aptosAddr ?? undefined, c.pauseThresholdUsd)
             isAvailable = !!(aptosAddr && !isPaused)
           } else {
             const legacyId = c.backendChainId === 'ETH' ? 'ETHEREUM' : c.backendChainId
@@ -370,13 +372,13 @@ export async function gasFeeRoutes(app: FastifyInstance) {
             if (chainCfg) {
               const depositAddress = chainCfg.getDepositAddress()
               const hotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
-              const isPaused = await redis.get(`gas_wallet_paused:${c.backendChainId}`)
+              const isPaused = await walletBlocked(c.backendChainId, hotWallet?.address, c.pauseThresholdUsd)
               isAvailable = !!(depositAddress && hotWallet && !isPaused)
             } else if (isCustomEvmChainSync(c.backendChainId)) {
               // Admin-added EVM chain: delivery-only (users pay on the existing payment
               // rails), so it needs an active hot wallet and no auto-pause — no deposit address.
               const hotWallet = await db.gasHotWallet.findFirst({ where: { chain: c.backendChainId, isActive: true } })
-              const isPaused = await redis.get(`gas_wallet_paused:${c.backendChainId}`)
+              const isPaused = await walletBlocked(c.backendChainId, hotWallet?.address, c.pauseThresholdUsd)
               isAvailable = !!(hotWallet && !isPaused)
             }
           }
@@ -739,7 +741,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const hotWallet = await db.gasHotWallet.findFirst({
       where: { chain: toDbChain(legacyId as GasChainId), isActive: true },
     })
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${chainCfg.backendChainId}`)
+    const isAutoPaused = await walletBlocked(chainCfg.backendChainId, hotWallet?.address, chainCfg.pauseThresholdUsd)
     if (!hotWallet || isAutoPaused) {
       throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}. Please try again later.`, 503)
     }
@@ -983,7 +985,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     }
 
     const hotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(chain), isActive: true } })
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${toDbChain(chain)}`)
+    const isAutoPaused = await legacyWalletBlocked(toDbChain(chain), hotWallet?.address)
     if (!hotWallet || isAutoPaused) {
       throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chain}. Please try again later.`, 503)
     }
@@ -1333,7 +1335,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // Aptos has no GasHotWallet row — its hot wallet is the derived FA address.
     const aptosHotAddr = chainCfg.backendChainId === 'APT' ? getAptosHotWalletAddress() : null
     const hotWallet: { address: string } | null = dbHotWallet ?? (aptosHotAddr ? { address: aptosHotAddr } : null)
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${chainCfg.backendChainId}`)
+    const isAutoPaused = await walletBlocked(chainCfg.backendChainId, hotWallet?.address, chainCfg.pauseThresholdUsd)
     if (!hotWallet || isAutoPaused) throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}. Please try again later.`, 503)
 
     const resolvedPkr = resolveTokenConfig(tokenCfg, chainCfg)
@@ -1585,7 +1587,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const dbHotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
     const aptosHotAddr = chainCfg.backendChainId === 'APT' ? getAptosHotWalletAddress() : null
     const hotWallet: { address: string } | null = dbHotWallet ?? (aptosHotAddr ? { address: aptosHotAddr } : null)
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${chainCfg.backendChainId}`)
+    const isAutoPaused = await walletBlocked(chainCfg.backendChainId, hotWallet?.address, chainCfg.pauseThresholdUsd)
     if (!hotWallet || isAutoPaused) throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}. Please try again later.`, 503)
 
     const resolved = resolveTokenConfig(tokenCfg, chainCfg)
@@ -1865,7 +1867,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // Aptos has no GasHotWallet row — its hot wallet is the derived FA address.
     const aptosHotAddr = chainCfg.backendChainId === 'APT' ? getAptosHotWalletAddress() : null
     const hotWallet: { address: string } | null = dbHotWallet ?? (aptosHotAddr ? { address: aptosHotAddr } : null)
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${chainCfg.backendChainId}`)
+    const isAutoPaused = await walletBlocked(chainCfg.backendChainId, hotWallet?.address, chainCfg.pauseThresholdUsd)
     if (!hotWallet || isAutoPaused) throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}. Please try again later.`, 503)
 
     const resolvedCrypto = resolveTokenConfig(tokenCfg, chainCfg)
@@ -2296,7 +2298,10 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const dbHotWallet = await db.gasHotWallet.findFirst({ where: { chain: toDbChain(legacyId as GasChainId), isActive: true } })
     const aptosHotAddr = chainCfg.backendChainId === 'APT' ? getAptosHotWalletAddress() : null
     const hotWallet: { address: string } | null = dbHotWallet ?? (aptosHotAddr ? { address: aptosHotAddr } : null)
-    if (!hotWallet) throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}.`, 503)
+    await assertPayoutsOpen('Gas orders')
+    await assertAddressAllowed(args.toAddress, args.userId, 'A free gas delivery')
+    if (!chainCfg.isActive || chainCfg.isArchived || tokenCfg.isArchived || !hotWallet ||
+        await walletBlocked(chainCfg.backendChainId, hotWallet.address, chainCfg.pauseThresholdUsd)) throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chainCfg.name}.`, 503)
 
     const dbChainEnum = chainCfg.backendChainId as 'TRON' | 'BSC' | 'ETH' | 'SOL' | 'MATIC' | 'ARB' | 'BASE' | 'OP' | 'AVAX' | 'TON' | 'SUI'
     const orderRef = generateOrderRef('GF')
@@ -3162,7 +3167,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // Check confirmation count
     const currentBlock = await client.getBlockNumber()
     const confirmations = Number(currentBlock) - Number(receipt.blockNumber)
-    if (confirmations < netDef.requiredConfirmations) {
+    if (!Number.isSafeInteger(confirmations) || confirmations < netDef.requiredConfirmations) {
       throw new AppError('VERIFICATION_ERROR', `Transaction needs ${netDef.requiredConfirmations} confirmations but only has ${confirmations}. Please wait a moment and try again.`, 400)
     }
 
@@ -3184,7 +3189,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     let matchedAmount: number | null = null
     let senderAddress: string | undefined
     for (const log of transferLogs) {
-      if (!log.topics[2]) continue
+      if (!log.topics[1] || !log.topics[2]) continue
       const toAddr = '0x' + log.topics[2].slice(26).toLowerCase()
       if (toAddr !== depositAddress) continue
 
@@ -3240,7 +3245,16 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     }
 
     // ── Who paid: the platform's own wallets never pay for customer orders ──────
-    if (isInternalSender(senderAddress, await getInternalSenders())) {
+    const internal = await getInternalSenders().catch(() => null)
+    if (!internal || !senderAddress) {
+      void createAdminNotif({
+        category: 'GAS', title: 'Gas sender verification unavailable',
+        body: 'Payment verification is on hold. Check the internal sender list and network provider.',
+        href: '/admin/system-health', repeatKey: 'gas-sender-verification',
+      })
+      throw new AppError('VERIFICATION_ERROR', 'Could not verify the payment sender. Please try again shortly.', 503)
+    }
+    if (isInternalSender(senderAddress, internal)) {
       logger.warn({ orderRef, txHash, senderAddress }, 'verify-payment: rejected — transfer came from a platform/owner wallet')
       throw new AppError('VERIFICATION_ERROR', 'This transaction was not sent by you. Please submit the hash of your own payment.', 400)
     }
@@ -3260,8 +3274,8 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       logger.warn({ orderRef, txHash, blockTimestampMs, orderCreatedAt: order.createdAt }, 'verify-payment: rejected — transfer is older than the order')
       throw new AppError('VERIFICATION_ERROR', 'This transaction was made before this order was created, so it cannot pay for it.', 400)
     }
-    if (order.status === 'expired' && blockTimestampMs >= order.expiresAt.getTime()) {
-      throw new AppError('VERIFICATION_ERROR', 'Your transaction was confirmed after the order expired. Please create a new order.', 409)
+    if (blockTimestampMs >= order.expiresAt.getTime()) {
+      throw new AppError('VERIFICATION_ERROR', 'Payment arrived after expiry. Contact support with your order reference before paying again.', 409)
     }
 
     // ── Attribute order — set payment_detected and auto-deliver ─────────────────
@@ -3295,6 +3309,6 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     logger.info({ orderRef, txHash, amount: matchedAmount, network: order.paymentNetwork, confirmations }, 'verify-payment: user self-reported — verified on-chain, payment_detected, delivery queued')
 
-    return reply.send({ success: true, data: { status: 'payment_detected', message: 'Payment verified! Releasing your gas now.' } })
+    return reply.send({ success: true, data: { status: 'payment_detected', message: 'Payment verified. Check your order for delivery status.' } })
   })
 }

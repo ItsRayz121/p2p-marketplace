@@ -307,7 +307,7 @@ async function scanViaMoralis(
     const confirmations = currentBlock - t.blockNumber
     if (confirmations < cfg.minConfirmations) continue
     let incoming: number
-    try { incoming = Number(BigInt(t.rawValue)) / Math.pow(10, t.decimals || cfg.usdtDecimals) } catch { continue }
+    try { incoming = Number(BigInt(t.rawValue)) / Math.pow(10, cfg.usdtDecimals) } catch { continue }
     if (!(incoming > 0)) continue
     await matchAndDeliverGasPayment({
       source: 'poller',

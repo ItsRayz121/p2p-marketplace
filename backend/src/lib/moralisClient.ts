@@ -198,13 +198,15 @@ export async function getWalletErc20Transfers(opts: {
     }
     const json = (await res.json()) as {
       result?: Array<{
-        transaction_hash?: string; from_address?: string; to_address?: string
+        transaction_hash?: string; from_address?: string; to_address?: string; address?: string
         value?: string; token_decimals?: string | number
         block_number?: string | number; block_timestamp?: string
       }>
     }
     const rows = json.result ?? []
     return rows.flatMap((r) => {
+      // Verify each result even though the request also filters by contract.
+      if (r.address?.toLowerCase() !== opts.contractAddress.toLowerCase()) return []
       if (!r.transaction_hash || !r.value) return []
       const decimals = Number(r.token_decimals)
       const blockNumber = Number(r.block_number)

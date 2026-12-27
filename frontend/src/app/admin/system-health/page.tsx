@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { adminApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
 import { fmtDate, humanize } from '@/lib/fmt'
@@ -28,8 +28,8 @@ function Dot({ status }: { status: Traffic }) {
 
 function Card({ title, hint, children, right }: { title: string; hint?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="bg-surface border border-border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-3">
+    <section className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+      <div className="flex flex-wrap gap-1 items-center justify-between mb-2">
         <h2 className="text-sm font-bold text-text-primary">{title}{hint && <span className="ml-1.5 inline-flex align-middle">{hint}</span>}</h2>
         {right}
       </div>
@@ -41,11 +41,11 @@ function Card({ title, hint, children, right }: { title: string; hint?: React.Re
 function Tile({ label, ok, detail }: { label: string; ok: boolean | null; detail?: string }) {
   const status: Traffic = ok === null ? 'yellow' : ok ? 'green' : 'red'
   return (
-    <div className="flex items-center gap-3 bg-surface-alt rounded-lg px-3 py-2.5">
+    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 bg-surface-alt rounded-lg p-2 min-w-0">
       <Dot status={status} />
       <div className="min-w-0">
         <p className="text-xs font-semibold text-text-primary">{label}</p>
-        {detail && <p className="text-[11px] text-text-muted truncate">{detail}</p>}
+        {detail && <p className="text-[11px] text-text-muted break-words">{detail}</p>}
       </div>
     </div>
   )
@@ -63,6 +63,7 @@ function QueueRow({ q, onChanged }: { q: QueueHealthRow; onChanged: () => void }
   const hasFailures = q.failed > 0
 
   async function retry() {
+    if (!window.confirm(`Retry failed jobs in ${q.name}? Check payment records first to avoid repeating a transfer.`)) return
     setBusy('retry'); setMsg(null)
     try {
       const r = await adminApi.retryQueueFailed(q.name)
@@ -72,6 +73,7 @@ function QueueRow({ q, onChanged }: { q: QueueHealthRow; onChanged: () => void }
     finally { setBusy(null) }
   }
   async function clean() {
+    if (!window.confirm(`Clear failed job records in ${q.name}? This removes the failure history.`)) return
     setBusy('clean'); setMsg(null)
     try {
       const r = await adminApi.cleanQueueFailed(q.name)
@@ -83,13 +85,15 @@ function QueueRow({ q, onChanged }: { q: QueueHealthRow; onChanged: () => void }
 
   return (
     <div className={cn('rounded-lg border', hasFailures ? 'border-red-500/30 bg-red-500/10' : 'border-border bg-surface-alt')}>
-      <div className="flex items-center gap-3 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <button
+          aria-expanded={hasFailures ? open : undefined}
+          disabled={!hasFailures}
           onClick={() => hasFailures && setOpen((o) => !o)}
-          className={cn('text-left flex-1 min-w-0', hasFailures && 'cursor-pointer')}
+          className={cn('text-left flex-1 min-w-[8rem]', hasFailures && 'cursor-pointer')}
           title={hasFailures ? 'Click to view failed-job errors' : undefined}
         >
-          <span className="text-xs font-semibold text-text-primary">{q.name}</span>
+          <span className="text-xs font-semibold text-text-primary">{q.name}{hasFailures && <span className="ml-1 text-red-600 dark:text-red-300">{open ? '▴' : '▾'}</span>}</span>
           {q.lastError && !open && (
             <p className="text-[10px] text-red-500 truncate" title={q.lastError}>{q.lastError}</p>
           )}
@@ -100,14 +104,14 @@ function QueueRow({ q, onChanged }: { q: QueueHealthRow; onChanged: () => void }
           <span className={cn(hasFailures ? 'text-red-500' : 'text-text-muted')} title="Failed after all retries">
             f <b>{q.failed < 0 ? '—' : q.failed}</b>
           </span>
-          {hasFailures && (
+          {hasFailures && open && (
             <div className="flex items-center gap-1">
               <button onClick={retry} disabled={busy !== null}
-                className="px-2 py-0.5 rounded border border-amber-500/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-500/15 disabled:opacity-50">
+                className="px-2 min-h-9 rounded border border-amber-500/50 text-amber-800 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-500/15 disabled:opacity-50">
                 {busy === 'retry' ? '…' : 'Retry'}
               </button>
               <button onClick={clean} disabled={busy !== null}
-                className="px-2 py-0.5 rounded border border-border text-text-muted text-[10px] font-bold hover:bg-surface disabled:opacity-50">
+                className="px-2 min-h-9 rounded border border-border text-text-muted text-[10px] font-bold hover:bg-surface disabled:opacity-50">
                 {busy === 'clean' ? '…' : 'Clear'}
               </button>
             </div>
@@ -143,7 +147,10 @@ export default function SystemHealthPage() {
   const [error, setError] = useState<string | null>(null)
   const [lastRefreshed, setLastRefreshed] = useState<string | null>(null)
 
+  const fetching = useRef(false)
   const fetchAll = useCallback(async () => {
+    if (fetching.current) return
+    fetching.current = true
     try {
       const [p, d, c, s] = await Promise.all([
         adminApi.getPollerHealth(),
@@ -160,6 +167,7 @@ export default function SystemHealthPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load system health')
     } finally {
+      fetching.current = false
       setLoading(false)
     }
   }, [])
@@ -185,7 +193,7 @@ export default function SystemHealthPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="space-y-3 max-w-6xl [overflow-wrap:anywhere]">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <PageHeader
@@ -193,7 +201,7 @@ export default function SystemHealthPage() {
           hint={<Hint title="System Health">Payment pollers, RPC connectivity, hot wallets and job queues. Refreshes every 30s. A failed connection is tried again on its own, and other providers take over, before anything is called critical.</Hint>}
         />
         <div className="flex items-center gap-3">
-          {lastRefreshed && <span className="text-xs text-text-muted">Updated {fmtDate(lastRefreshed)}</span>}
+
           <button
             onClick={() => void fetchAll()}
             className="px-3 py-1.5 rounded-lg border border-border text-sm text-text-secondary hover:bg-surface-alt transition-colors"
@@ -203,8 +211,13 @@ export default function SystemHealthPage() {
         </div>
       </div>
 
+      {error && <p role="alert" className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">Refresh failed. Showing the last available readings. {error}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-text-muted">
+        {lastRefreshed && <span>Updated {new Date(lastRefreshed).toLocaleTimeString()}</span>}
+        {sys && <span className={cn('font-semibold', sys.globallyPaused && 'text-amber-700 dark:text-amber-300')}>{sys.globallyPaused ? 'Gas paused' : 'Gas switch enabled'}</span>}
+      </div>
       {/* Overall status banner */}
-      {sys && (
+      {sys && !error && (
         <div
           className={cn(
             'rounded-xl p-4 border',
@@ -216,7 +229,7 @@ export default function SystemHealthPage() {
           <div className="flex items-center gap-2.5">
             <Dot status={sys.overallHealthy ? 'green' : 'red'} />
             <span className={cn('text-sm font-bold', sys.overallHealthy ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300')}>
-              {sys.overallHealthy ? 'All systems operational' : `${sys.criticalIssues.length} critical issue${sys.criticalIssues.length === 1 ? '' : 's'}`}
+              {sys.overallHealthy ? 'No critical alerts' : `${sys.criticalIssues.length} critical issue${sys.criticalIssues.length === 1 ? '' : 's'}`}
             </span>
           </div>
           {(sys.notes ?? []).length > 0 && (
@@ -235,13 +248,43 @@ export default function SystemHealthPage() {
         </div>
       )}
 
+      {sys && chains && (
+        <Card title="Chain health" hint={<Hint title="Chain health">RPC shows network access. Wallet shows the monitored balance status. Open a row for block height, latency and delivery support. Neither check guarantees a payout.</Hint>}
+          right={<span className="text-xs text-text-muted">{chains.filter(c => c.status === 'green').length}/{chains.length} RPCs healthy</span>}>
+          <div className="grid grid-cols-3 px-1 pb-1 text-xs text-text-muted"><span>Network</span><span>RPC</span><span>Wallet</span></div>
+          <div className="divide-y divide-border">
+            {[...chains].sort((a, b) => Number(a.status === 'green') - Number(b.status === 'green')).map(c => {
+              const wallet = sys.walletHealth.find(w => w.chain === (c.chain === 'ETHEREUM' ? 'ETH' : c.chain))
+              const state = wallet?.isPaused ? 'paused' : wallet?.status
+              return (
+                <details key={c.chain}>
+                  <summary className="grid grid-cols-3 items-center min-h-11 px-1 cursor-pointer text-xs text-text-secondary gap-y-1">
+                    <span className="font-semibold text-text-primary pr-1">{c.name}</span>
+                    <span className="flex items-center gap-1.5"><Dot status={c.status} />{!c.reachable ? 'Offline' : c.isStale ? 'Stale' : 'Online'}</span>
+                    <span className={cn('flex justify-between gap-1 capitalize', state === 'paused' || state === 'low' ? 'text-amber-700 dark:text-amber-300' : 'text-text-secondary')}>
+                      {state ?? 'Unknown'}<span aria-hidden="true">⌄</span>
+                    </span>
+                  </summary>
+                  <div className="rounded-lg bg-surface-alt p-2 text-xs text-text-secondary space-y-1">
+                    <p>Block {c.blockNumber?.toLocaleString() ?? '—'} · {c.reachable ? c.latencyMs + ' ms' : 'No response'}</p>
+                    <p>Delivery {c.deliveryImplemented ? 'supported' : 'unsupported'} · Global switch {sys.globallyPaused ? 'off' : 'on'}</p>
+                    {wallet && <p>Balance {wallet.balance ?? '—'} {wallet.nativeSymbol} · {wallet.lastRefreshedAt ? fmtDate(wallet.lastRefreshedAt) : 'No reading'}</p>}
+                    {c.error && <p className="text-red-600 dark:text-red-300">{c.error}</p>}
+                  </div>
+                </details>
+              )
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Core services */}
       {sys && (
         <Card title="Core Services">
           <div className="grid grid-cols-3 gap-2">
             <Tile label="Redis" ok={sys.redis.ok} detail={sys.redis.error ?? 'Connected'} />
-            <Tile label="Gas Mnemonic" ok={sys.mnemonic.configured} detail={sys.mnemonic.configured ? 'Configured' : 'Not configured'} />
-            <Tile label="Gas Delivery" ok={!sys.globallyPaused} detail={sys.globallyPaused ? 'Globally paused' : 'Active'} />
+            <Tile label="Signing key" ok={sys.mnemonic.configured} detail={sys.mnemonic.configured ? 'Configured' : 'Not configured'} />
+            <Tile label="Gas switch" ok={sys.globallyPaused ? null : true} detail={sys.globallyPaused ? 'Paused' : 'Enabled'} />
           </div>
           {sys.staleRates.length > 0 && (
             <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">
@@ -251,8 +294,16 @@ export default function SystemHealthPage() {
         </Card>
       )}
 
+      {sys && sys.queueHealth.some(q => q.failed > 0) && (
+        <Card title="Failed jobs" hint={<Hint title="Failed jobs">W means waiting, A means active and F means failed. Open a queue to review errors before retrying or clearing it.</Hint>}>
+          <div className="space-y-2">
+            {sys.queueHealth.filter(q => q.failed > 0).map(q => <QueueRow key={q.name} q={q} onChanged={() => void fetchAll()} />)}
+          </div>
+        </Card>
+      )}
+
       {/* Payment detection pollers */}
-      {poller && (
+      {poller && poller.length > 0 && (
         <Card title="Payment Detection Pollers">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {poller.map((n) => (
@@ -277,7 +328,7 @@ export default function SystemHealthPage() {
       )}
 
       {/* Payment detection providers — per-network, with active provider + fallbacks */}
-      {detection && (
+      {detection && detection.length > 0 && (
         <Card
           title="Payment Detection Providers"
           hint={<Hint title="Payment Detection Providers">Which provider sees incoming USDT right now. A network is healthy as long as at least one provider can detect; the others are its backup.</Hint>}
@@ -324,66 +375,21 @@ export default function SystemHealthPage() {
         </Card>
       )}
 
-      {/* RPC / chain connectivity */}
-      {chains && (
-        <Card
-          title="RPC Connectivity"
-          right={
-            <span className="text-[11px] text-text-muted">
-              {chains.filter((c) => c.status === 'green').length}/{chains.length} healthy
-            </span>
-          }
-        >
-          <div className="overflow-x-auto -mx-1">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-text-muted text-left">
-                  <th className="font-medium px-1 py-1.5">Chain</th>
-                  <th className="font-medium px-1 py-1.5">Status</th>
-                  <th className="font-medium px-1 py-1.5 text-right">Block</th>
-                  <th className="font-medium px-1 py-1.5 text-right">Latency</th>
-                  <th className="font-medium px-1 py-1.5">Delivery</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {chains.map((c) => (
-                  <tr key={c.chain}>
-                    <td className="px-1 py-1.5 text-text-primary font-medium">{c.name}</td>
-                    <td className="px-1 py-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <Dot status={c.status} />
-                        <span className="text-text-secondary">{c.reachable ? (c.isStale ? 'stale' : 'reachable') : 'unreachable'}</span>
-                      </div>
-                      {c.error && <span className="text-[10px] text-red-500 line-clamp-1" title={c.error}>{c.error}</span>}
-                    </td>
-                    <td className="px-1 py-1.5 text-right text-text-secondary">{c.blockNumber?.toLocaleString() ?? '—'}</td>
-                    <td className="px-1 py-1.5 text-right text-text-secondary">{c.latencyMs}ms</td>
-                    <td className="px-1 py-1.5">
-                      <span className={cn('text-[11px]', c.deliveryImplemented ? 'text-emerald-600 dark:text-emerald-400' : 'text-text-muted')}>
-                        {c.deliveryImplemented ? 'live' : 'n/a'}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
       {/* Hot wallet health */}
       {sys && sys.walletHealth.length > 0 && (
-        <Card title="Hot Wallet Balances">
+        <details className="rounded-xl border border-border bg-surface p-3">
+          <summary className="cursor-pointer text-sm font-bold text-text-primary">Wallet balances ({sys.walletHealth.length})</summary>
+          <div className="mt-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {sys.walletHealth.map((w) => {
-              const status: Traffic = w.status === 'healthy' ? 'green' : w.status === 'low' ? 'yellow' : w.status === 'paused' ? 'red' : 'yellow'
+              const status: Traffic = w.isPaused ? 'red' : w.status === 'healthy' ? 'green' : w.status === 'low' ? 'yellow' : w.status === 'paused' ? 'red' : 'yellow'
               return (
                 <div key={w.chain} className="flex items-center justify-between bg-surface-alt rounded-lg px-3 py-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <Dot status={status} />
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-text-primary">{w.chain}</p>
-                      <p className="text-[11px] text-text-muted capitalize">{humanize(w.status)}</p>
+                      <p className="text-[11px] text-text-muted capitalize">{w.isPaused ? 'Paused' : humanize(w.status)}</p>
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">
@@ -396,25 +402,15 @@ export default function SystemHealthPage() {
               )
             })}
           </div>
-        </Card>
+          </div>
+        </details>
       )}
 
       {/* Job queues */}
-      {sys && sys.queueHealth.length > 0 && (
-        <Card title="Job Queues (BullMQ)">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 mb-3 text-[11px] text-text-muted">
-            <span title="Jobs queued and waiting for a free worker to pick them up.">
-              <b className="text-text-secondary">Waiting</b> — queued, not started
-            </span>
-            <span title="Jobs currently being processed by a worker right now.">
-              <b className="text-text-secondary">Active</b> — running now
-            </span>
-            <span title="Jobs that exhausted all retry attempts and threw an error. Expand a row to see the error; use Retry to re-run them.">
-              <b className="text-red-500">Failed</b> — errored after all retries
-            </span>
-          </div>
+      {sys && sys.queueHealth.some(q => q.failed <= 0) && (
+        <Card title="Job queues" hint={<Hint title="Queue counts">W means waiting, A means active and F means failed. A dash means the count is unavailable.</Hint>}>
           <div className="space-y-1.5">
-            {sys.queueHealth.map((q) => (
+            {sys.queueHealth.filter(q => q.failed <= 0).map((q) => (
               <QueueRow key={q.name} q={q} onChanged={() => void fetchAll()} />
             ))}
           </div>

@@ -67,6 +67,12 @@ describe.skipIf(!RPC)('admin-added EVM chain: real delivery on a local chain', (
     await ensureCustomEvmChainsLoaded(true)
   })
 
+  it('never falls back to a native payout for a missing token configuration', async () => {
+    const { deliverGas } = await import('../gas.delivery')
+    const order = { chain: 'PHAROS', gasTokenConfigId: 'missing' } as import('@prisma/client').GasFeeOrder
+    await expect(deliverGas(order)).rejects.toThrow(/token configuration unavailable/)
+  })
+
   it('resolves the chain from its admin config', async () => {
     const { getCustomEvmChain } = await import('../customEvmChains')
     const c = await getCustomEvmChain('PHAROS')
