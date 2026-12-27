@@ -179,8 +179,8 @@ export default function UsersPage() {
         />
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
-          <div className="[overflow-wrap:anywhere]">
-            <table className="w-full text-sm lg:text-xs xl:text-sm [&_td_span]:whitespace-normal">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm lg:text-xs xl:text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-2 py-2 font-medium text-text-muted">User</th>
@@ -200,10 +200,10 @@ export default function UsersPage() {
                     onClick={() => router.push(`/admin/users/${u.id}`)}
                     className="hover:bg-surface/50 transition-colors cursor-pointer"
                   >
-                    <td className="px-2 py-2" data-label="User">
+                    <td className="px-2 py-2 [overflow-wrap:anywhere]" data-label="User">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar name={u.username || u.fullName || 'User'} avatarUrl={u.avatarUrl} size="md" />
-                        <div className="min-w-0">
+                        <div className="min-w-0 lg:min-w-32">
                         <div className="flex items-center gap-1.5 justify-start flex-wrap">
                           <Link
                             href={`/admin/users/${u.id}`}
@@ -264,7 +264,7 @@ export default function UsersPage() {
                     <td className="px-2 py-2 text-text-secondary" data-label="Trades">{u.tradeCount ?? 0}</td>
                     <td className="px-2 py-2 text-text-secondary" data-label="Joined">{fmtDate(u.createdAt)}</td>
                     <td className="px-2 py-2 text-right stack-hide">
-                      <ChevronRight size={16} className="text-text-muted inline-block" />
+                      <ChevronRight size={16} className="text-text-muted inline-block max-w-none" />
                     </td>
                   </tr>
                 ))}

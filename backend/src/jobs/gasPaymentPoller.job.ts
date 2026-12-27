@@ -787,11 +787,10 @@ async function scanEvmExplorer(cfg: NetworkConfig, open: OpenOrders | null): Pro
     if (!t.to || t.to.toLowerCase() !== depositAddress.toLowerCase()) continue
     if (t.contractAddress && t.contractAddress.toLowerCase() !== cfg.usdtContract.toLowerCase()) continue
 
-    const decimals = t.tokenDecimal ? Number(t.tokenDecimal) : cfg.usdtDecimals
     const raw = t.value
     if (!raw) continue
     let incoming: number
-    try { incoming = Number(BigInt(raw)) / Math.pow(10, decimals) } catch { continue }
+    try { incoming = Number(BigInt(raw)) / Math.pow(10, cfg.usdtDecimals) } catch { continue }
     if (!(incoming > 0)) continue
 
     const tsMs = t.timeStamp ? Number(t.timeStamp) * 1000 : null
@@ -886,12 +885,11 @@ async function scanTron(open: OpenOrders | null): Promise<void> {
     // Defensive: ensure it's the USDT contract (only_to + contract_address already filter).
     if (t.token_info?.address && t.token_info.address !== USDT_TRC20_CONTRACT) continue
 
-    const decimals = t.token_info?.decimals ?? USDT_TRC20_DECIMALS
     const raw = t.value
     if (!raw) continue
     let incoming: number
     try {
-      incoming = Number(BigInt(raw)) / Math.pow(10, decimals)
+      incoming = Number(BigInt(raw)) / Math.pow(10, USDT_TRC20_DECIMALS)
     } catch {
       continue
     }

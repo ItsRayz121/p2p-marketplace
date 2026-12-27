@@ -424,7 +424,7 @@ export default function GasOrderDetailPage() {
   const isOrderExpired = order.expiresAt ? new Date(order.expiresAt) < new Date() : false
 
   return (
-    <div className="max-w-6xl mx-auto [overflow-wrap:anywhere]">
+    <div className="max-w-6xl mx-auto">
       {/* Back link */}
       <Link
         href={PAYMENT_ORDERS_ROUTE}
@@ -448,10 +448,10 @@ export default function GasOrderDetailPage() {
       </div>
 
       {actionSuccess && (
-        <div className="mb-4 p-3 rounded-lg bg-success/10 text-success text-sm">{actionSuccess}</div>
+        <div className="mb-4 p-3 rounded-lg bg-success/10 text-success text-sm [overflow-wrap:anywhere]">{actionSuccess}</div>
       )}
       {actionError && (
-        <div className="mb-4 p-3 rounded-lg bg-danger/10 text-danger text-sm">{actionError}</div>
+        <div className="mb-4 p-3 rounded-lg bg-danger/10 text-danger text-sm [overflow-wrap:anywhere]">{actionError}</div>
       )}
 
       {/* Actions — PKR proof review */}
@@ -498,8 +498,8 @@ export default function GasOrderDetailPage() {
               . Click <strong>Release Gas</strong> to queue delivery.
             </p>
           </div>
-          <div className="flex gap-3 items-start">
-            <div className="flex-1">
+          <div className="flex flex-wrap gap-2 items-start">
+            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
               <p className="text-sm font-semibold mb-0.5 text-green-900 dark:text-green-200">Payment Verified — Ready to Release Gas</p>
               {order.paymentTxHash && (
                 <p className="text-xs font-mono text-green-700 dark:text-green-300">
@@ -580,8 +580,8 @@ export default function GasOrderDetailPage() {
               {' '}If left unresolved it auto-refunds when the order expires.
             </p>
           </div>
-          <div className="flex gap-3 items-start">
-            <div className="flex-1">
+          <div className="flex flex-wrap gap-2 items-start">
+            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
               <p className="text-sm font-semibold mb-0.5 text-amber-900 dark:text-amber-200">Paid — Awaiting Gas Delivery</p>
               <p className="text-xs text-amber-700 dark:text-amber-300">
                 {parseFloat(order.gasAmountNative).toFixed(6)} {nativeSymbol} to {order.toAddress.slice(0, 10)}…
@@ -657,7 +657,7 @@ export default function GasOrderDetailPage() {
 
       {/* Order Details */}
       <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
-        <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
           <section className="min-w-0">
             <SectionHeading>Order</SectionHeading>
             <div>
@@ -784,7 +784,7 @@ export default function GasOrderDetailPage() {
             {order.failureReason && (
               <>
                 <SectionHeading>Failure</SectionHeading>
-                <div className="rounded-lg bg-danger/10 p-3 text-sm text-danger font-mono">
+                <div className="rounded-lg bg-danger/10 p-3 text-sm text-danger font-mono [overflow-wrap:anywhere]">
                   {order.failureReason}
                 </div>
               </>
@@ -820,7 +820,7 @@ export default function GasOrderDetailPage() {
                   : /failed|parked|unattributed|rejected/.test(a.event) ? 'border-danger/30 bg-danger/5'
                   : 'border-border bg-surface'
                 return (
-                  <div key={i} className={`rounded-lg border p-2.5 text-xs ${tone}`}>
+                  <div key={i} className={`rounded-lg border p-2.5 text-xs [overflow-wrap:anywhere] ${tone}`}>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="font-bold uppercase tracking-wide">{a.event.replace(/_/g, ' ')}</span>
                       <span className="text-text-muted">{a.source} · {fmtDateTime(a.ts)}</span>
