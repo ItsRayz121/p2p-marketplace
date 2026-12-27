@@ -15,6 +15,7 @@
  * reconstructable from the GasCancellationEvent log if the cache is lost.
  */
 
+import { ipLimitKey } from '../clientIpKey'
 import { db } from '../prisma'
 import { redis } from '../redis'
 import { logger as log } from '../logger'
@@ -41,7 +42,7 @@ export function gasCancelIdentity(
 ): CancelIdentity {
   if (userId) return { identity: `user:${userId}`, userId, ipAddress: ip ?? null }
   const addr = ip ?? 'unknown'
-  return { identity: `ip:${addr}`, userId: null, ipAddress: addr }
+  return { identity: `ip:${ipLimitKey(ip)}`, userId: null, ipAddress: addr }
 }
 
 function cooldownMsForCount(countIncludingThis: number): number {

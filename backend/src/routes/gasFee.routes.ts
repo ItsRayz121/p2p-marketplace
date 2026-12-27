@@ -22,6 +22,8 @@ import { notifyMerchantWebhook } from '../lib/gas/gas.merchant'
 import { isRefundEligible, refundWaitRemainingMs } from '../lib/gas/gas.refundWindow'
 import { buildGasExplorerTxUrl } from '../lib/gas/gasExplorer'
 import { onPaymentDetected } from '../lib/gas/gas.matching'
+import { assertGuestDestinationLimit, withinGuestSpendLimit } from '../lib/gas/gas.guestLimits'
+import { ipLimitKey } from '../lib/clientIpKey'
 import { canonicalTxHash, getInternalSenders, isInternalSender, paidAfterOrderCreated } from '../lib/gas/gas.paymentGuards'
 import { createAdminNotif } from '../services/adminNotification.service'
 import {
@@ -767,7 +769,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // IP rate limit
     const clientIp = req.ip ?? 'unknown'
     const clockHour = Math.floor(Date.now() / 3_600_000)
-    const rlKey = `gas_rl:${clientIp}:${clockHour}`
+    const rlKey = `gas_rl:${ipLimitKey(clientIp)}:${clockHour}`
     const rlCount = await redis.incr(rlKey)
     if (rlCount === 1) await redis.expire(rlKey, 3600)
     if (rlCount > 10) {
@@ -790,29 +792,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     const userId = req.user?.id ?? null
 
-    // Guest daily spend check
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      const currentSpend = parseFloat((await redis.get(spendKey)) ?? '0')
-      if (currentSpend + paymentAmount > env.GAS_GUEST_DAILY_LIMIT_USD) {
-        throw new AppError(
-          'GUEST_LIMIT_EXCEEDED',
-          `Guest orders are limited to $${env.GAS_GUEST_DAILY_LIMIT_USD} per day. Please create an account for higher limits.`,
-          400,
-        )
-      }
-    }
-
-    // Same-destination daily limit (guests)
-    if (!userId) {
-      const todayStart = new Date()
-      todayStart.setHours(0, 0, 0, 0)
-      const destCount = await db.gasFeeOrder.count({ where: { toAddress, createdAt: { gte: todayStart } } })
-      if (destCount >= 2) {
-        throw new AppError('DEST_LIMIT_EXCEEDED', 'Maximum 2 gas orders to the same destination per day for guest users.', 400)
-      }
-    }
+    await assertGuestDestinationLimit(userId, toAddress)
 
     // Create order — use chain enum from backendChainId
     const dbChainEnum = chainCfg.backendChainId as 'TRON' | 'BSC' | 'ETH' | 'SOL' | 'MATIC' | 'ARB' | 'BASE' | 'OP' | 'AVAX' | 'TON' | 'SUI'
@@ -909,7 +889,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     const order = await (async () => {
       try {
-        return await db.gasFeeOrder.create({
+        return await withinGuestSpendLimit(userId, clientIp, finalPaymentAmount, () => db.gasFeeOrder.create({
           data: {
             orderRef,
             trackingToken,
@@ -935,7 +915,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
             status:         'payment_pending',
             expiresAt,
           },
-        })
+        }))
       } catch (e) {
         if (promoRes) await releaseReservation(promoRes)
         await releaseShareReward(share.rewardId)
@@ -950,12 +930,6 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     await queues.gasFee.add('expire-order', { orderId: order.id }, { delay: 5 * 60 * 1000, jobId: `gas-expire-${order.id}` })
 
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      await redis.incrbyfloat(spendKey, finalPaymentAmount)
-      await redis.expire(spendKey, 86400)
-    }
     if (idempKey) {
       await redis.setex(`idem:gasfee:${idempKey}`, 86400, order.id)
     }
@@ -1016,7 +990,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
     const clientIp = req.ip ?? 'unknown'
     const clockHour = Math.floor(Date.now() / 3_600_000)
-    const rlKey = `gas_rl:${clientIp}:${clockHour}`
+    const rlKey = `gas_rl:${ipLimitKey(clientIp)}:${clockHour}`
     const rlCount = await redis.incr(rlKey)
     if (rlCount === 1) await redis.expire(rlKey, 3600)
     if (rlCount > 10) throw new AppError('RATE_LIMITED', 'Maximum 10 gas fee orders per hour per IP', 429)
@@ -1048,24 +1022,13 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const platformMarginUsdt = Math.max(0, Math.round((paymentAmount - gasAmountUSD) * 100) / 100)
 
     const userId = req.user?.id ?? null
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      const currentSpend = parseFloat((await redis.get(spendKey)) ?? '0')
-      if (currentSpend + paymentAmount > env.GAS_GUEST_DAILY_LIMIT_USD) {
-        throw new AppError('GUEST_LIMIT_EXCEEDED', `Guest orders are limited to $${env.GAS_GUEST_DAILY_LIMIT_USD} per day.`, 400)
-      }
-      const todayStart = new Date()
-      todayStart.setHours(0, 0, 0, 0)
-      const destCount = await db.gasFeeOrder.count({ where: { toAddress, createdAt: { gte: todayStart } } })
-      if (destCount >= 2) throw new AppError('DEST_LIMIT_EXCEEDED', 'Maximum 2 gas orders to the same destination per day for guest users.', 400)
-    }
+    await assertGuestDestinationLimit(userId, toAddress)
 
     const orderRef      = generateOrderRef('GF')
     const trackingToken = generateTrackingToken()
     const expiresAt     = new Date(Date.now() + 5 * 60 * 1000)
 
-    const order = await db.gasFeeOrder.create({
+    const order = await withinGuestSpendLimit(userId, clientIp, paymentAmount, () => db.gasFeeOrder.create({
       data: {
         orderRef,
         trackingToken,
@@ -1085,16 +1048,10 @@ export async function gasFeeRoutes(app: FastifyInstance) {
         status:         'payment_pending',
         expiresAt,
       },
-    })
+    }))
 
     await queues.gasFee.add('expire-order', { orderId: order.id }, { delay: 5 * 60 * 1000, jobId: `gas-expire-${order.id}` })
 
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      await redis.incrbyfloat(spendKey, paymentAmount)
-      await redis.expire(spendKey, 86400)
-    }
     if (idempotencyKey) {
       await redis.setex(`idem:gasfee:${idempotencyKey}`, 86400, order.id)
     }
@@ -1928,7 +1885,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // IP rate limit
     const clientIp  = req.ip ?? 'unknown'
     const clockHour = Math.floor(Date.now() / 3_600_000)
-    const rlKey     = `gas_rl:${clientIp}:${clockHour}`
+    const rlKey     = `gas_rl:${ipLimitKey(clientIp)}:${clockHour}`
     const rlCount   = await redis.incr(rlKey)
     if (rlCount === 1) await redis.expire(rlKey, 3600)
     if (rlCount > 10) throw new AppError('RATE_LIMITED', 'Maximum 10 gas fee orders per hour per IP', 429)
@@ -1943,17 +1900,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     }
 
     const userId = req.user?.id ?? null
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      const cur = parseFloat((await redis.get(spendKey)) ?? '0')
-      if (cur + baseCharge > env.GAS_GUEST_DAILY_LIMIT_USD) {
-        throw new AppError('GUEST_LIMIT_EXCEEDED', `Guest orders are limited to $${env.GAS_GUEST_DAILY_LIMIT_USD} per day.`, 400)
-      }
-      const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-      const destCount = await db.gasFeeOrder.count({ where: { toAddress, createdAt: { gte: todayStart } } })
-      if (destCount >= 2) throw new AppError('DEST_LIMIT_EXCEEDED', 'Maximum 2 gas orders to the same destination per day for guest users.', 400)
-    }
+    await assertGuestDestinationLimit(userId, toAddress)
 
     const dbChainEnum   = chainCfg.backendChainId as 'TRON' | 'BSC' | 'ETH' | 'SOL' | 'MATIC' | 'ARB' | 'BASE' | 'OP' | 'AVAX' | 'TON' | 'SUI'
     const orderRef      = generateOrderRef('GF')
@@ -2049,7 +1996,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const order = await (async () => {
       try {
         const paymentAmount = await assignUniqueGasPaymentAmount(paymentNetwork, discountedBase)
-        return await db.gasFeeOrder.create({
+        return await withinGuestSpendLimit(userId, clientIp, paymentAmount, () => db.gasFeeOrder.create({
           data: {
             orderRef,
             trackingToken,
@@ -2074,7 +2021,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
             status:           'payment_pending',
             expiresAt,
           },
-        })
+        }))
       } catch (e) {
         if (promoRes) await releaseReservation(promoRes)
         await releaseShareReward(share.rewardId)
@@ -2088,12 +2035,6 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     }
 
     if (idempKey) await redis.setex(`idem:gasfee:crypto:${idempKey}`, 86400, order.id)
-    if (!userId) {
-      const today    = new Date().toISOString().slice(0, 10)
-      const spendKey = `gas_guest_spend:${clientIp}:${today}`
-      await redis.incrbyfloat(spendKey, Number(order.paymentAmount))
-      await redis.expire(spendKey, 86400)
-    }
     await queues.gasFee.add('expire-order', { orderId: order.id }, { delay: 15 * 60 * 1000, jobId: `gas-expire-${order.id}` })
 
     flagIfRisky(order, clientIp).catch(() => {})
@@ -2252,7 +2193,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     const parsed = z.object({ code: z.string().trim().min(2).max(40) }).safeParse(req.body)
     if (!parsed.success) return reply.send({ success: true, data: { counted: false } })
     const code = parsed.data.code.toUpperCase()
-    const fresh = await redis.set(`refclick:${req.ip ?? 'unknown'}:${code}`, '1', 'EX', 3600, 'NX')
+    const fresh = await redis.set(`refclick:${ipLimitKey(req.ip)}:${code}`, '1', 'EX', 3600, 'NX')
     const counted = fresh === 'OK' ? await recordReferralClick(code) : false
     return reply.send({ success: true, data: { counted } })
   })
@@ -2815,7 +2756,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     // Rate limit: 3 custom requests per IP per day
     const clientIp = req.ip ?? 'unknown'
     const today = new Date().toISOString().slice(0, 10)
-    const rlKey = `gas_custom_req:${clientIp}:${today}`
+    const rlKey = `gas_custom_req:${ipLimitKey(clientIp)}:${today}`
     const rlCount = await redis.incr(rlKey)
     if (rlCount === 1) await redis.expire(rlKey, 86400)
     if (rlCount > 3) {

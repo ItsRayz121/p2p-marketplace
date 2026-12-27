@@ -18,6 +18,7 @@
  * counters back. Reservation only happens when flag gas_promo_enabled is ON; with
  * the flag OFF this module is never invoked and gas orders behave exactly as today.
  */
+import { ipLimitKey } from '../clientIpKey'
 import { db } from '../prisma'
 import { AppError } from '../errors'
 import { logger } from '../logger'
@@ -293,7 +294,7 @@ export async function releaseReservation(resolution: PromoResolution): Promise<v
  * cancellation identity convention: authenticated → user:<id>, guest → ip:<addr>.
  */
 export function promoIdentity(userId: string | null, ip: string | undefined): string {
-  return userId ? `user:${userId}` : `ip:${ip ?? 'unknown'}`
+  return userId ? `user:${userId}` : `ip:${ipLimitKey(ip)}`
 }
 
 /**

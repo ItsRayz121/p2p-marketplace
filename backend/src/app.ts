@@ -15,6 +15,7 @@ import { registerRoutes } from './routes/index'
 import { AppError } from './lib/errors'
 import { csrfHook } from './lib/csrf'
 import { requestContext, resolveClientIp } from './lib/requestContext'
+import { ipLimitKey } from './lib/clientIpKey'
 import { rateLimitErrorResponse } from './lib/rateLimitResponse'
 import { verifyAccessToken } from './lib/jwt'
 
@@ -118,7 +119,7 @@ export async function buildApp() {
         if (payload) return `u:${payload.userId}:${cls}`
       }
       const ip = resolveClientIp(req.headers as Record<string, unknown>, req.ip) ?? req.ip
-      return `ip:${ip}:${cls}`
+      return `ip:${ipLimitKey(ip)}:${cls}`
     },
     max: (req) => (isReadMethod(req.method) ? 1000 : 200),
     errorResponseBuilder: rateLimitErrorResponse,
@@ -150,7 +151,7 @@ export async function buildApp() {
     const { cls, max } = fallbackBudget(req.method, pathname)
     const auth = req.headers.authorization
     const payload = auth?.startsWith('Bearer ') ? verifyAccessToken(auth.slice(7)) : null
-    const who = payload ? `u:${payload.userId}` : `ip:${resolveClientIp(req.headers as Record<string, unknown>, req.ip) ?? req.ip}`
+    const who = payload ? `u:${payload.userId}` : `ip:${ipLimitKey(resolveClientIp(req.headers as Record<string, unknown>, req.ip) ?? req.ip)}`
     const res = fallbackLimiter.hit(`${who}:${cls}`, max)
     if (Date.now() - fallbackWarnedAt > 60_000) {
       fallbackWarnedAt = Date.now()

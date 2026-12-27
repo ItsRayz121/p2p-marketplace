@@ -12,7 +12,10 @@
 
 import { db } from '../prisma'
 import { redis } from '../redis'
+import { env } from '../env'
 import { logger } from '../logger'
+import { ipLimitKey } from '../clientIpKey'
+import { normalizeAddress } from './gas.paymentGuards'
 import type { GasFeeOrder } from '@prisma/client'
 
 // ── Known exchange deposit address prefixes (first 10 chars) ──────────────────
@@ -49,10 +52,13 @@ function thisHour() {
 // ── Score calculator ──────────────────────────────────────────────────────────
 
 export async function scoreOrder(
-  order: Pick<GasFeeOrder, 'id' | 'toAddress' | 'ipAddress' | 'gasAmountUSD'>,
+  order: Pick<GasFeeOrder, 'id' | 'userId' | 'toAddress' | 'gasAmountUSD'>,
   ip: string,
 ): Promise<{ score: number; reasons: string[] }> {
   const reasons: string[] = []
+  // One spelling per wallet and one key per visitor, as in the guest limits.
+  const dest = normalizeAddress(order.toAddress)
+  const who = ipLimitKey(ip)
   let score = 0
 
   // Signal 1: Known exchange hot wallet destination
@@ -62,8 +68,8 @@ export async function scoreOrder(
   }
 
   // Signal 2: High destination frequency (> 5 unique IPs → same address in 1h)
-  const destIpKey = `gas_risk:dest_ips:${order.toAddress}:${thisHour()}`
-  await redis.pfadd(destIpKey, ip) // HyperLogLog for cardinality
+  const destIpKey = `gas_risk:dest_ips:${dest}:${thisHour()}`
+  await redis.pfadd(destIpKey, who) // HyperLogLog for cardinality
   await redis.expire(destIpKey, 3600)
   const uniqueIpCount = await redis.pfcount(destIpKey)
   if (uniqueIpCount > 5) {
@@ -72,7 +78,7 @@ export async function scoreOrder(
   }
 
   // Signal 3: Same IP → same destination more than 3 times in 1h
-  const ipDestKey = `gas_risk:ip_dest:${ip}:${order.toAddress}:${thisHour()}`
+  const ipDestKey = `gas_risk:ip_dest:${who}:${dest}:${thisHour()}`
   const ipDestCount = await redis.incr(ipDestKey)
   await redis.expire(ipDestKey, 3600)
   if (ipDestCount > 3) {
@@ -81,14 +87,14 @@ export async function scoreOrder(
   }
 
   // Signal 4: Guest cycling at exactly $10/day (spending limit) from multiple IPs
-  const guestSpendKey = `guest_spend:${ip}:${todayDate()}`
+  const guestSpendKey = `gas_guest_spend:${who}:${todayDate()}`
   const guestSpend = parseFloat((await redis.get(guestSpendKey)) ?? '0')
-  if (!order.ipAddress && guestSpend >= 9.5) {
+  if (!order.userId && guestSpend >= env.GAS_GUEST_DAILY_LIMIT_USD * 0.95) {
     // Guest near daily cap — check if same destination hit from this IP before
-    const prevHitKey = `gas_risk:guest_cap_dest:${order.toAddress}:${todayDate()}`
+    const prevHitKey = `gas_risk:guest_cap_dest:${dest}:${todayDate()}`
     const prevHit = await redis.incr(prevHitKey)
     await redis.expire(prevHitKey, 86400)
-    if (prevHit > 2) {
+    if (prevHit >= 2) { // an address takes at most two guest orders a day
       reasons.push('GUEST_LIMIT_CYCLING')
       score += 20
     }
@@ -100,7 +106,7 @@ export async function scoreOrder(
 // ── Flag if risky ─────────────────────────────────────────────────────────────
 
 export async function flagIfRisky(
-  order: Pick<GasFeeOrder, 'id' | 'toAddress' | 'ipAddress' | 'gasAmountUSD'>,
+  order: Pick<GasFeeOrder, 'id' | 'userId' | 'toAddress' | 'gasAmountUSD'>,
   ip: string,
 ): Promise<void> {
   try {

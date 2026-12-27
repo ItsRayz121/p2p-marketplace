@@ -27,6 +27,7 @@
  * persist after a successful reserve, releaseReservation() rolls the counters
  * back. Reservation only happens when flag gas_free_code_enabled is ON.
  */
+import { ipLimitKey } from '../clientIpKey'
 import { db } from '../prisma'
 import type { Prisma } from '@prisma/client'
 import { AppError } from '../errors'
@@ -262,7 +263,7 @@ export async function releaseFreeCodeReservation(resolution: FreeCodeResolution)
  * always resolve to the user:<id> form in practice.
  */
 export function freeCodeIdentity(userId: string | null, ip: string | undefined): string {
-  return userId ? `user:${userId}` : `ip:${ip ?? 'unknown'}`
+  return userId ? `user:${userId}` : `ip:${ipLimitKey(ip)}`
 }
 
 /**
