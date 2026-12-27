@@ -27,8 +27,11 @@ import { TradeEventBubble, TradeNotice } from '@/components/chat/TradeEventBubbl
 import { presentTradeMessage } from '@/lib/tradeChat'
 import Link from 'next/link'
 import { Hint } from '@/components/ui/Hint'
-import { CopyButton } from '@/components/ui/CopyButton'
-import { Clock, MessageCircle, Star } from 'lucide-react'
+import type { TraderBadge } from '@/components/ui/TraderLevelCard'
+import { TradeHeaderCard } from '@/components/trade/TradeHeaderCard'
+import { TradeProgressTracker } from '@/components/trade/TradeProgressTracker'
+import { ctmProgress } from '@/lib/ctmProgress'
+import { Clock, Star } from 'lucide-react'
 
 /** Never surface an opaque payment-method ID to users — fall back to a label. */
 function prettyMethod(value?: string | null): string {
@@ -48,30 +51,6 @@ function accountMethodLabel(acc: { label?: string | null; bankName?: string | nu
 import NextImage from 'next/image'
 
 const STATUS_STEPS = ['awaiting_payment', 'payment_uploaded', 'payment_confirmed', 'seller_transferring', 'proof_submitted', 'completed']
-
-// Stepper labels for the CLASSIC flow (buyer pays first, then seller sends tokens).
-const STEP_INFO = [
-  { label: 'Trade Started', actor: null },
-  { label: 'Payment Sent', actor: 'Buyer' },
-  { label: 'Payment Confirmed', actor: 'Seller' },
-  { label: 'Tokens Sent', actor: 'Seller' },
-  { label: 'Tokens Received', actor: 'Buyer' },
-  { label: 'Completed', actor: null },
-]
-
-// Stepper labels for the TAKER-FIRST flow (seller sends tokens first, buyer pays
-// only after the tokens are confirmed). Same six rungs, but the token leg and the
-// payment leg swap places — so the labels must swap too, otherwise the stepper
-// mislabels each rung (e.g. showing "Payment Sent" while the seller is actually
-// sending tokens). Order mirrors TAKER_FIRST in lib/ctmSettlementFlow.ts.
-const STEP_INFO_TAKER_FIRST = [
-  { label: 'Trade Started', actor: null },
-  { label: 'Tokens Sent', actor: 'Seller' },
-  { label: 'Tokens Received', actor: 'Buyer' },
-  { label: 'Payment Sent', actor: 'Buyer' },
-  { label: 'Payment Confirmed', actor: 'Seller' },
-  { label: 'Completed', actor: null },
-]
 
 const DISPUTE_REASONS = ['proof_fake', 'not_received', 'amount_mismatch', 'wrong_token', 'seller_unresponsive', 'buyer_unresponsive', 'other']
 
@@ -202,8 +181,8 @@ interface Trade {
   escrowAddress?: string; escrowAmount?: string; escrowCurrency?: string
   escrowTxHash?: string; escrowConfirmedAt?: string
   token: { name: string; symbol: string; logoUrl?: string; riskTier: string; explorerUrl?: string }
-  buyer: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; tradeStats?: AvatarStats | null }
-  seller: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; tradeStats?: AvatarStats | null }
+  buyer: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; kycLevel?: string; tradeStats?: AvatarStats | null }
+  seller: { id: string; username: string; fullName: string | null; avatarUrl?: string | null; kycLevel?: string; tradeStats?: AvatarStats | null }
   listing?: { side: string }
   proofs: Array<{ id: string; proofType: string; fileUrl?: string; txHash?: string; txVerificationStatus?: string | null; uploadedBy: string; description?: string; createdAt: string }>
   dispute?: TradeDispute | null
@@ -479,8 +458,6 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
     ? `${Number(trade.usdtAmount).toLocaleString(undefined, { maximumFractionDigits: 3 })} USDT`
     : '— USDT'
   const payAmountLabel = isUsdtTrade ? usdtAmountLabel : `PKR ${Number(trade.fiatAmount).toLocaleString()}`
-  const usdtAmountLabelShort = usdtAmountLabel
-  const payAmountLabelShort = payAmountLabel
   // Dispute-resume: the ladder runs off the REAL rung, not the parked `disputed`
   // status — so an open dispute no longer kills every step card. Identical to
   // `trade.status` for every trade that isn't disputed. The status badge, the
@@ -928,6 +905,8 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
   )
 
   const counterpartyUser = isBuyer ? trade.seller : isSeller ? trade.buyer : null
+  const counterpartyBadge = counterpartyUser ? (counterpartyUser.tradeStats?.badge ?? 'new') as TraderBadge : null
+  const tokenAmountLabel = `${Number(trade.tokenAmount).toLocaleString(undefined, { maximumFractionDigits: 8 })} ${trade.token.symbol}`
   const completedCounterparty = isBuyer
     ? (trade.seller.fullName || trade.seller.username)
     : (trade.buyer.fullName || trade.buyer.username)
@@ -954,48 +933,30 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
       {/* Rating lives at the BOTTOM now (as an optional collapsible "Complete &
           Rate" step), so there's no pinned completed banner at the top. */}
 
-      {/* Header — trade identity only, in two lines. The progress bar and step
-          cards below already say whose turn it is, so there is no status pill. */}
-      <div className="mb-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {/* Who first, then what: the same order as the USDT trade room. An admin looking in sees the token. */}
-          {counterpartyUser
-            ? <UserAvatar name={completedCounterparty} avatarUrl={counterpartyUser.avatarUrl} size="md" {...avatarLook(counterpartyUser.tradeStats)} />
-            : <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2 lg:justify-start">
-              <h1 className="min-w-0 truncate font-bold text-text-primary text-base sm:text-lg leading-tight">
-                {counterpartyUser ? completedCounterparty : `${trade.tokenAmount} ${trade.token.symbol}`}
-              </h1>
-              <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-text-muted font-mono">
-                #{trade.displayRef ?? trade.tradeRef.slice(-8)}
-                <CopyButton text={trade.displayRef ?? trade.tradeRef} size="sm" label="Copy trade ID" />
-              </span>
-            </div>
-            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-text-muted">
-              {counterpartyUser && (
-                <>
-                  <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" />
-                  <span className="shrink-0 font-semibold text-text-primary">{trade.tokenAmount} {trade.token.symbol}</span>
-                  <span>=</span>
-                </>
-              )}
-              <span className="truncate">{payAmountLabelShort}</span>
-            </p>
-          </div>
-          {/* Mobile: chat lives in Messages, so the room has no Chat tab. */}
-          <button
-            type="button"
-            onClick={openChat}
-            aria-pressed={mobileTab === 'chat'}
-            aria-label="Open chat"
-            className="lg:hidden relative flex-shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-text-secondary hover:text-primary hover:border-primary/40"
-          >
-            <MessageCircle size={17} aria-hidden />
-            {unreadChat && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border-2 border-surface" />}
-          </button>
-        </div>
-      </div>
+      {/* Who you trade with, then the trade ID and chat: the same card as the USDT room.
+          An admin looking in is trading with nobody, so they see the token instead. */}
+      <TradeHeaderCard
+        avatar={counterpartyUser
+          ? <UserAvatar name={completedCounterparty} avatarUrl={counterpartyUser.avatarUrl} size="sm" tier={counterpartyBadge} {...avatarLook(counterpartyUser.tradeStats)} />
+          : <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="md" />}
+        name={counterpartyUser ? completedCounterparty : tokenAmountLabel}
+        badge={counterpartyBadge}
+        kycVerified={counterpartyUser?.kycLevel === 'basic' || counterpartyUser?.kycLevel === 'enhanced'}
+        aside={counterpartyUser ? (
+          <>
+            <span className="inline-flex items-center gap-0.5 whitespace-nowrap font-bold text-text-primary">
+              <EntityLogo type="token" slug={trade.token.symbol} logoUrl={trade.token.logoUrl} size="xs" className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              {tokenAmountLabel}
+            </span>
+            <span className="whitespace-nowrap text-text-muted">= {payAmountLabel}</span>
+          </>
+        ) : <span className="whitespace-nowrap">{payAmountLabel}</span>}
+        tradeId={trade.displayRef ?? trade.tradeRef}
+        chatLabel="Open chat"
+        chatOpen={mobileTab === 'chat'}
+        unreadChat={unreadChat}
+        onOpenChat={openChat}
+      />
 
       {mobileTab === 'chat' && (
         <button type="button" onClick={() => setMobileTab('trade')} className="lg:hidden mb-3 text-xs font-medium text-primary hover:underline">
@@ -1018,41 +979,7 @@ function CtmTradeRoomPageInner({ params }: { params: Promise<{ ref: string }> })
             </div>
           )}
 
-          {/* Progress bar — steps only (mirrors the USDT room). All six steps fit
-              on screen: compact circles + connectors that flex to fill, labels
-              sized to wrap to at most two short lines on phones. */}
-          <div className="bg-surface shadow-card border border-border rounded-xl p-3 sm:p-4">
-            <div className="flex items-start">
-              {STATUS_STEPS.map((s, i) => {
-                const isLast = i === STATUS_STEPS.length - 1
-                // Taker-first trades reorder the token/payment legs, so pick the
-                // matching label set — otherwise each rung reads as the wrong step.
-                const stepInfo = (trade.takerFirst ? STEP_INFO_TAKER_FIRST : STEP_INFO)[i]!
-                return (
-                  <div key={s} className={`flex items-start ${isLast ? 'flex-shrink-0' : 'flex-1'}`}>
-                    <div className="flex flex-col items-center flex-shrink-0 w-11 sm:w-16">
-                      <div className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full text-[10px] sm:text-xs flex items-center justify-center font-bold flex-shrink-0 ${i < stepIndex ? 'bg-green-500 text-white' : i === stepIndex ? 'bg-primary text-white' : 'bg-surface-alt text-text-muted'}`}>
-                        {i < stepIndex ? '✓' : i + 1}
-                      </div>
-                      <div className="mt-1.5 w-full text-center">
-                        <p className={`text-[8.5px] sm:text-[10px] leading-tight ${i === stepIndex ? 'text-primary font-semibold' : i < stepIndex ? 'text-green-600 dark:text-green-400 font-medium' : 'text-text-muted'}`}>
-                          {stepInfo.label}
-                        </p>
-                        {stepInfo.actor && (
-                          <span className={`text-[8px] sm:text-[9px] mt-0.5 inline-block px-1 py-0.5 rounded font-medium ${i <= stepIndex ? (stepInfo.actor === 'Buyer' ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400' : 'bg-orange-500/15 text-orange-600 dark:text-orange-400') : 'bg-surface-alt text-text-muted'}`}>
-                            {stepInfo.actor}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {!isLast && (
-                      <div className={`h-0.5 flex-1 min-w-[3px] mt-3 mx-0.5 ${i < stepIndex ? 'bg-green-500' : 'bg-border'}`} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <TradeProgressTracker {...ctmProgress(takerFirst, rung)} />
 
           {error && <div className="bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30 rounded-xl p-3 text-sm">{error}</div>}
 

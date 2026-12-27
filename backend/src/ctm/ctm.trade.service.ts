@@ -119,8 +119,8 @@ export async function getTradeByRef(tradeRef: string, userId: string, role: stri
     where: { tradeRef },
     include: {
       token: true,
-      buyer: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } },
-      seller: { select: { id: true, username: true, fullName: true, avatarUrl: true, tradeStats: AVATAR_STATS } },
+      buyer: { select: { id: true, username: true, fullName: true, avatarUrl: true, kycLevel: true, tradeStats: AVATAR_STATS } },
+      seller: { select: { id: true, username: true, fullName: true, avatarUrl: true, kycLevel: true, tradeStats: AVATAR_STATS } },
       listing: true,
       request: true,
       proofs: { orderBy: { createdAt: 'asc' } },

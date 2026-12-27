@@ -14,20 +14,19 @@ import { useFileUpload } from '@/hooks/useFileUpload'
 import { UploadProgress } from '@/components/ui/UploadProgress'
 import { useOfflineDetection } from '@/hooks/useOfflineDetection'
 import { CountdownTimer } from '@/components/ui/CountdownTimer'
-import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Modal } from '@/components/ui/Modal'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
-import { BadgeChip } from '@/components/ui/TraderLevelCard'
 import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { TrustpilotPrompt } from '@/components/providers/TrustpilotPrompt'
+import { TradeHeaderCard } from '@/components/trade/TradeHeaderCard'
+import { TradeProgressTracker } from '@/components/trade/TradeProgressTracker'
 import { CopyButton } from '@/components/ui/CopyButton'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { EntityLogo } from '@/components/ui/EntityLogo'
-import { getTradeStatus } from '@/lib/tradeStatus'
 import { currentStep as flowCurrentStep, flowOrder, disputeLock } from '@/lib/settlementFlow'
 import { ladderStatus, canPartiesStillSettle } from '@/lib/disputeResume'
 import type { FlowAction, FlowActor } from '@/lib/settlementFlow'
@@ -50,9 +49,7 @@ import {
   CheckCircle2,
   ShieldCheck,
   WifiOff,
-  BadgeCheck,
   Clock,
-  MessageCircle,
   Star,
 } from 'lucide-react'
 import { plural } from '@/lib/fmt'
@@ -860,67 +857,33 @@ export default function TradePage() {
         </div>
       )}
 
-      {/* Header — title row, then a single wrapping meta row that keeps the
-          status badge inline next to the streak chip so it reads as one tidy
-          block (no lone "status" row dangling on its own line on mobile). */}
-      {/* Compact header: who (name + level on one line), the trade ref with copy,
-          then one small stats line. The no-custody note lives behind the ? icon. */}
-      <div className="mb-4">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="sm" tier={counterpartyBadge} {...avatarLook(counterpartyStats)} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <h1 className="text-base sm:text-lg font-bold text-text-primary truncate">{counterparty}</h1>
-              <BadgeChip badge={counterpartyBadge} />
-            </div>
-            <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap text-[11px] text-text-muted leading-tight">
-              {counterpartyStats && (
-                <span>
-                  {counterpartyStats.completedTrades} {plural(counterpartyStats.completedTrades, 'trade')} ·{' '}
-                  <span className={completionRateColor(Number(counterpartyStats.completionRate) ?? 0)}>
-                    {((Number(counterpartyStats.completionRate) ?? 0) * 100).toFixed(0)}%
-                  </span>
-                </span>
-              )}
-              {counterpartyKycVerified && (
-                <span className="inline-flex items-center gap-0.5 text-success font-medium" title="KYC verified">
-                  <BadgeCheck size={11} aria-hidden /> KYC
-                </span>
-              )}
-            </div>
-          </div>
-          {/* Mobile: chat lives in Messages, so the trade page has no Chat tab. */}
-          <button
-            type="button"
-            onClick={openChat}
-            aria-pressed={mobileTab === 'chat'}
-            aria-label={`Chat with ${counterparty}`}
-            className="lg:hidden relative flex-shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-text-secondary hover:text-primary hover:border-primary/40"
-          >
-            <MessageCircle size={17} aria-hidden />
-            {unreadChat && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-danger border-2 border-surface" />}
-          </button>
-        </div>
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className="inline-flex items-center gap-0.5 text-[11px] text-text-muted font-mono">
-            #{trade.orderRef || trade.id.slice(-6).toUpperCase()}
-            <CopyButton text={trade.orderRef || trade.id} size="sm" label="Copy trade ID" />
-          </span>
-          {(() => {
-            const s = getTradeStatus(trade.status)
-            // Taker-first reorders the legs, so the generic label ("Proof Uploaded")
-            // would contradict the step strip; use the strip's own wording.
-            const label = trade.takerFirst && trade.status !== 'payment_pending' ? (TIMELINE_LABELS_TAKER_FIRST[trade.status] ?? s.label) : s.label
-            return <Badge variant={s.variant} icon={s.icon} size="sm">{label}</Badge>
-          })()}
-          {!['crypto_released', 'cancelled', 'expired', 'disputed', 'dispute_resolved'].includes(trade.status) && (
-            <Hint title="How this trade works" label="How this trade works">
-              <p className="flex items-start gap-1.5"><ShieldCheck size={14} className="text-primary flex-shrink-0 mt-0.5" aria-hidden />RupChain never holds the money in this trade: you pay each other directly.</p>
-              <p>Only confirm once it has arrived in your own account or wallet. If something goes wrong, open a dispute.</p>
-            </Hint>
-          )}
-        </div>
-      </div>
+      {/* Who you trade with, then the trade ID and chat. The progress strip and step
+          cards below say where the trade stands, so there is no status badge. */}
+      <TradeHeaderCard
+        avatar={<UserAvatar name={counterparty} avatarUrl={counterpartyUser?.avatarUrl} size="sm" tier={counterpartyBadge} {...avatarLook(counterpartyStats)} />}
+        name={counterparty}
+        badge={counterpartyBadge}
+        kycVerified={counterpartyKycVerified}
+        aside={counterpartyStats && (
+          <>
+            <span className="whitespace-nowrap">{counterpartyStats.completedTrades} {plural(counterpartyStats.completedTrades, 'trade')} ·</span>
+            <span className={`whitespace-nowrap font-bold ${completionRateColor(Number(counterpartyStats.completionRate) ?? 0)}`}>
+              {((Number(counterpartyStats.completionRate) ?? 0) * 100).toFixed(0)}%
+            </span>
+          </>
+        )}
+        tradeId={trade.orderRef || trade.id}
+        hint={!['crypto_released', 'cancelled', 'expired', 'disputed', 'dispute_resolved'].includes(trade.status) && (
+          <Hint title="How this trade works" label="How this trade works">
+            <p className="flex items-start gap-1.5"><ShieldCheck size={14} className="text-primary flex-shrink-0 mt-0.5" aria-hidden />RupChain never holds the money in this trade: you pay each other directly.</p>
+            <p>Only confirm once it has arrived in your own account or wallet. If something goes wrong, open a dispute.</p>
+          </Hint>
+        )}
+        chatLabel={`Chat with ${counterparty}`}
+        chatOpen={mobileTab === 'chat'}
+        unreadChat={unreadChat}
+        onOpenChat={openChat}
+      />
 
       {mobileTab === 'chat' && (
         <button type="button" onClick={() => setMobileTab('trade')} className="lg:hidden mb-3 text-xs font-medium text-primary hover:underline">
@@ -948,37 +911,10 @@ export default function TradePage() {
             </div>
           )}
 
-          {/* Progress bar — full-width, flex-distributed so all steps fit any
-              screen without a sideways scroll (connectors flex to fill). */}
-          <div className="bg-surface rounded-xl border border-border shadow-card p-3 sm:p-4">
-            <div className="flex items-start min-w-0">
-              {TIMELINE_STEPS.map((step, i) => {
-                const { Icon } = step
-                const isLast = i === TIMELINE_STEPS.length - 1
-                return (
-                  <div key={step.key} className={`flex items-start min-w-0 ${isLast ? '' : 'flex-1'}`}>
-                    <div className="flex flex-col items-center flex-shrink-0">
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        i < currentStep ? 'bg-success text-white'
-                          : i === currentStep ? 'bg-primary text-white ring-4 ring-primary/15'
-                          : 'bg-surface-alt text-text-muted border border-border'
-                      }`}>
-                        {i < currentStep ? <CheckCircle2 size={14} aria-hidden /> : <Icon size={14} aria-hidden />}
-                      </div>
-                      <p className={`mt-1.5 w-12 sm:w-16 text-center text-[10px] leading-tight break-words ${
-                        i === currentStep ? 'text-primary font-semibold'
-                          : i < currentStep ? 'text-success font-medium'
-                          : 'text-text-muted'
-                      }`}>{trade.takerFirst ? (TIMELINE_LABELS_TAKER_FIRST[step.key] ?? step.label) : step.label}</p>
-                    </div>
-                    {!isLast && (
-                      <div className={`h-0.5 flex-1 min-w-[2px] mt-4 mx-0.5 sm:mx-1 ${i < currentStep ? 'bg-success' : 'bg-border'}`} />
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          <TradeProgressTracker
+            steps={trade.takerFirst ? TIMELINE_STEPS.map((s) => ({ ...s, label: TIMELINE_LABELS_TAKER_FIRST[s.key] ?? s.label })) : TIMELINE_STEPS}
+            current={currentStep}
+          />
 
           {trade.dispute && (
             <DisputeNotice
