@@ -136,7 +136,7 @@ export async function getAptosSenderFromTx(txHash: string): Promise<string | nul
  * Send a USDT refund on Aptos from the gas hot wallet to `toAddress`.
  * Returns the on-chain transaction hash. Throws on any failure.
  */
-export async function sendAptosUsdtRefund(toAddress: string, amountUsdt: Decimal): Promise<string> {
+export async function sendAptosUsdtRefund(toAddress: string, amountUsdt: Decimal, beforeSend: () => Promise<void>): Promise<string> {
   if (!validateAptosAddress(toAddress)) {
     throw new Error(`sendAptosUsdtRefund: invalid Aptos address ${toAddress}`)
   }
@@ -175,6 +175,7 @@ export async function sendAptosUsdtRefund(toAddress: string, amountUsdt: Decimal
         },
       })
 
+      await beforeSend()
       const pending = await aptos.signAndSubmitTransaction({ signer: account, transaction: txn })
       await aptos.waitForTransaction({ transactionHash: pending.hash })
       return pending.hash

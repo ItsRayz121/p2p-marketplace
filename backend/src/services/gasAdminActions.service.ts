@@ -128,6 +128,10 @@ export async function retryGasDelivery(id: string, actor: AdminActor): Promise<{
     })
   }
 
+  if (pre.status === 'failed' && pre.failureReason?.startsWith('refund_unconfirmed')) {
+    throw new AppError('CONFLICT', 'The refund for this order may already have been sent, so gas cannot be sent too. Check the hot wallet history first.', 409)
+  }
+
   // CAS: transition failed/awaiting_refund → payment_detected so the delivery
   // worker can re-claim it. For awaiting_refund we also clear the refund window.
   // Concurrent retries find count=0 on the second call and fall through below.

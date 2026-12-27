@@ -248,7 +248,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     const hotWallet = await db.gasHotWallet.findFirst({
       where: { chain: toDbChain(chain), isActive: true },
     })
-    const isAutoPaused = await redis.get(`gas_wallet_paused:${chain}`)
+    const isAutoPaused = await redis.get(`gas_wallet_paused:${toDbChain(chain)}`)
     if (!hotWallet || isAutoPaused) {
       throw new AppError('GAS_UNAVAILABLE', `Gas is temporarily unavailable for ${chain}. Please try again later.`, 503)
     }

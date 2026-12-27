@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const m = vi.hoisted(() => ({
   paused: false,
+  failNextSave: false,
   claims: new Map<string, string>(),
   order: {} as Record<string, unknown>,
   send: vi.fn(async (..._a: unknown[]) => '0xrefund'),
@@ -10,13 +11,17 @@ vi.mock('../../lib/prisma', () => ({
   db: {
     gasFeeOrder: {
       findUnique: async () => ({ ...m.order }),
-      update: async ({ data }: { data: Record<string, unknown> }) => Object.assign(m.order, data),
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        if (m.failNextSave) { m.failNextSave = false; throw new Error('db down') }
+        return Object.assign(m.order, data)
+      },
     },
   },
 }))
 vi.mock('../../lib/redis', () => ({
   redis: {
     set: async (k: string, v: string) => (m.claims.has(k) ? null : (m.claims.set(k, v), 'OK')),
+    get: async (k: string) => m.claims.get(k) ?? null,
     del: async (k: string) => m.claims.delete(k),
   },
 }))
@@ -39,6 +44,7 @@ const job = (data: Record<string, unknown> = {}) =>
 beforeEach(() => {
   vi.clearAllMocks()
   m.paused = false
+  m.failNextSave = false
   m.claims.clear()
   m.order = { id: 'o1', orderRef: 'G1', status: 'refund_pending', chain: 'BSC', paymentNetwork: 'BEP20', paymentTxHash: '0xpay', paymentAmount: 2 }
 })
@@ -64,7 +70,23 @@ describe('processGasRefund', () => {
     expect(m.send).toHaveBeenCalledTimes(1)
   })
 
-  it('lets the retry run after a failed send', async () => {
+  it.each([['the reply is lost', true], ['the result cannot be saved', false]])('never pays twice when %s', async (_n, lostReply) => {
+    m.send.mockImplementationOnce(async (...a: unknown[]) => {
+      await (a[a.length - 1] as (h: string) => Promise<void>)('0xrefund')
+      if (lostReply) throw new Error('timeout')
+      m.failNextSave = true
+      return '0xrefund'
+    })
+    await processGasRefund(job())
+    expect(m.order.status).toBe('failed')
+    expect(m.order.failureReason).toMatch(/^refund_unconfirmed.*0xrefund/)
+    m.order.status = 'refund_pending' // whatever queues it again, the marker holds
+    await processGasRefund(job())
+    expect(m.send).toHaveBeenCalledTimes(1)
+    expect(m.order.status).toBe('failed')
+  })
+
+  it('lets the retry run after a send that failed before leaving', async () => {
     m.send.mockRejectedValueOnce(new Error('rpc'))
     await expect(processGasRefund(job())).rejects.toThrow('rpc')
     await processGasRefund(job())

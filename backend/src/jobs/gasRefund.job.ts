@@ -34,6 +34,29 @@ type RefundJob = Job<{ orderId: string; toAddressOverride?: string; networkOverr
 const CLAIM_TTL_SECS = 15 * 60
 
 /**
+ * Set just before a refund is sent and kept: while it is there the refund may already be paid, so no
+ * job sends it again. Only an admin starting the refund again, after checking the wallet, clears it.
+ */
+export const refundSentKey = (orderId: string) => `gas:refund-sent:${orderId}`
+const SENT_TTL_SECS = 180 * 24 * 60 * 60
+
+/** Stop and ask a person: the refund may have gone out. */
+async function markRefundUnconfirmed(order: { id: string; orderRef: string; paymentAmount: unknown }, sent: string, error: string): Promise<void> {
+  const tx = sent === '1' ? 'transaction hash unknown' : `transaction ${sent}`
+  await db.gasFeeOrder.update({
+    where: { id: order.id },
+    data: { status: 'failed', failureReason: `refund_unconfirmed: the refund may already have been sent (${tx}). Check the hot wallet history before refunding or retrying. ${error}`.slice(0, 480) },
+  })
+  void createAdminNotif({
+    category: 'GAS',
+    title: `Check a refund by hand: ${order.orderRef}`,
+    body: `The refund of ${String(order.paymentAmount)} USDT for order ${order.orderRef} may already have been sent (${tx}), but we got no clear answer.\n\nNothing will be sent again automatically. Look in the hot wallet history first. Refund again only if it is not there.\n\n${error}`,
+    href: `/admin/gas/orders/${order.orderRef}`,
+    telegram: true,
+  })
+}
+
+/**
  * Put this same job back to wait. It keeps its id, so an admin who sends the refund to another address
  * replaces it (the admin route removes `gas-refund-<id>`) and an order never has two refund jobs.
  */
@@ -72,6 +95,11 @@ async function refundOrder(job: RefundJob) {
   if (await isPayoutsPaused()) {
     logger.warn({ orderId }, 'processGasRefund: payouts are paused, refund held')
     return waitAndRecheck(job)
+  }
+  const sentBefore = await redis.get(refundSentKey(orderId))
+  if (sentBefore) {
+    logger.error({ orderId, sentBefore }, 'processGasRefund: an earlier refund send has no known outcome, not sending again')
+    return markRefundUnconfirmed(order, sentBefore, 'The worker stopped while sending.')
   }
   // A delivery broadcast that never confirmed may STILL land (stuck in a mempool). Refunding
   // the customer while it can land would pay them twice — refund only when it is PROVEN dead.
@@ -170,11 +198,17 @@ async function refundOrder(job: RefundJob) {
     throw new Error('SENDER_ADDRESS_UNRESOLVABLE')
   }
 
+  let sent: string | null = null
+  const beforeSend = async (txHash?: string) => {
+    await redis.set(refundSentKey(orderId), txHash ?? '1', 'EX', SENT_TTL_SECS)
+    sent = txHash ?? '1'
+  }
   try {
-    const refundTxHash = plan.kind === 'aptos'
-      ? await sendAptosUsdtRefund(senderAddress, order.paymentAmount)
-      : await sendUsdtRefund(plan.chain, senderAddress, order.paymentAmount)
+    const refundTxHash: string = plan.kind === 'aptos'
+      ? await sendAptosUsdtRefund(senderAddress, order.paymentAmount, beforeSend)
+      : await sendUsdtRefund(plan.chain, senderAddress, order.paymentAmount, beforeSend)
 
+    sent = refundTxHash
     await db.gasFeeOrder.update({
       where: { id: orderId },
       data: {
@@ -220,6 +254,9 @@ async function refundOrder(job: RefundJob) {
     const errMsg = err instanceof Error ? err.message : String(err)
 
     logger.error({ orderId, attempt: attemptNumber, err: errMsg, chain: order.chain }, 'Gas refund send failed')
+
+    // The money may be out (timeout, or saving the result failed): never send it a second time.
+    if (sent) return markRefundUnconfirmed(order, sent, errMsg)
 
     if (attemptNumber >= maxAttempts) {
       await db.gasFeeOrder.update({

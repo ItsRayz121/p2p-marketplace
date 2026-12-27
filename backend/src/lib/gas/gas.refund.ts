@@ -1,5 +1,5 @@
 import type { Decimal } from '@prisma/client/runtime/library'
-import { createPublicClient, createWalletClient, http, parseUnits } from 'viem'
+import { createPublicClient, createWalletClient, encodeFunctionData, http, keccak256, parseUnits } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
 import { arbitrum, avalanche, base, bsc, mainnet, optimism, polygon } from 'viem/chains'
 import type { Chain } from 'viem'
@@ -12,6 +12,14 @@ import {
   HOT_WALLET_INDEX,
 } from './gasWalletService'
 import { getWorkingRpcUrl, getRpcUrlsInOrder } from './rpcFallback'
+import { getTransactionCount } from '../evmRpc'
+import { withHotWalletLock } from '../hotWalletLock'
+
+/**
+ * Called right before a refund leaves the process, with its hash when that is known. Any error
+ * after this call means the money MAY have gone out, so the refund must not be sent again.
+ */
+export type BeforeRefundSend = (txHash?: string) => Promise<void>
 
 // ERC20/BEP20 minimal ABI — only the transfer function we need
 const ERC20_TRANSFER_ABI = [
@@ -49,7 +57,7 @@ function usdtDecimals(chain: GasChainId): number {
 
 // ── TRON TRC20 USDT refund ────────────────────────────────────────────────────
 
-async function sendTrc20UsdtRefund(toAddress: string, amountUsdt: Decimal): Promise<string> {
+async function sendTrc20UsdtRefund(toAddress: string, amountUsdt: Decimal, beforeSend: BeforeRefundSend): Promise<string> {
   const seed = decryptGasSeed()
   try {
     const privateKey = deriveTronPrivateKeyHex(seed, HOT_WALLET_INDEX)
@@ -65,6 +73,7 @@ async function sendTrc20UsdtRefund(toAddress: string, amountUsdt: Decimal): Prom
     // USDT TRC20 has 6 decimals
     const sunAmount = Math.round(Number(amountUsdt) * 1_000_000)
     const contract = await tronWeb.contract().at(USDT_TRC20)
+    await beforeSend()
     const result = await contract.transfer(toAddress, sunAmount).send()
     if (!result) throw new Error('TronWeb TRC20 transfer returned falsy result')
     return result as string
@@ -76,6 +85,7 @@ async function sendTrc20UsdtRefund(toAddress: string, amountUsdt: Decimal): Prom
 // ── EVM USDT refund (shared logic) ───────────────────────────────────────────
 
 async function sendEvmUsdtRefund(
+  chain: GasChainId,
   viemChain: Chain,
   rpcUrl: string,
   privateKey: string,
@@ -83,18 +93,23 @@ async function sendEvmUsdtRefund(
   decimals: number,
   toAddress: string,
   amountUsdt: Decimal,
+  beforeSend: BeforeRefundSend,
 ): Promise<string> {
   const account = privateKeyToAccount(privateKey as `0x${string}`)
   const client = createWalletClient({ chain: viemChain, transport: http(rpcUrl), account })
   const amount = parseUnits(Number(amountUsdt).toFixed(decimals), decimals)
-  const hash = await client.writeContract({
-    account,
-    address: contractAddress,
-    abi: ERC20_TRANSFER_ABI,
-    functionName: 'transfer',
-    args: [toAddress as `0x${string}`, amount],
+  const data = encodeFunctionData({ abi: ERC20_TRANSFER_ABI, functionName: 'transfer', args: [toAddress as `0x${string}`, amount] })
+  // Same lock as gas delivery and withdrawals: two sends at once would share a nonce and one would vanish.
+  return withHotWalletLock(chain, async () => {
+    const nonce = await getTransactionCount(rpcUrl, chain, account.address, 'pending')
+    // Estimates gas, so a refund that cannot succeed (no USDT, no gas) fails here, before anything is sent.
+    const prepared = await client.prepareTransactionRequest({ account, chain: viemChain, nonce, to: contractAddress, data } as never)
+    const serialized = await client.signTransaction(prepared as never)
+    const hash = keccak256(serialized)
+    await beforeSend(hash)
+    await createPublicClient({ chain: viemChain, transport: http(rpcUrl, { retryCount: 0 }) }).sendRawTransaction({ serializedTransaction: serialized })
+    return hash
   })
-  return hash
 }
 
 // Helper: derive EVM key, resolve working RPC, send refund, zero seed
@@ -105,12 +120,14 @@ async function evmUsdtRefund(
   contractAddress: `0x${string}`,
   toAddress: string,
   amountUsdt: Decimal,
+  beforeSend: BeforeRefundSend,
 ): Promise<string> {
   const rpcUrl = await getWorkingRpcUrl(chain, primaryRpcUrl)
   const seed = decryptGasSeed()
   try {
     const key = deriveEvmPrivateKeyHex(seed, HOT_WALLET_INDEX)
     return await sendEvmUsdtRefund(
+      chain,
       viemChain,
       rpcUrl,
       key,
@@ -118,6 +135,7 @@ async function evmUsdtRefund(
       usdtDecimals(chain),
       toAddress,
       amountUsdt,
+      beforeSend,
     )
   } finally {
     seed.fill(0)
@@ -130,24 +148,25 @@ export async function sendUsdtRefund(
   chain: GasChainId,
   toAddress: string,
   amountUsdt: Decimal,
+  beforeSend: BeforeRefundSend,
 ): Promise<string> {
   switch (chain) {
     case 'TRON':
-      return sendTrc20UsdtRefund(toAddress, amountUsdt)
+      return sendTrc20UsdtRefund(toAddress, amountUsdt, beforeSend)
     case 'BSC':
-      return evmUsdtRefund(chain, bsc,       env.BSC_RPC_URL,       USDT_BEP20, toAddress, amountUsdt)
+      return evmUsdtRefund(chain, bsc,       env.BSC_RPC_URL,       USDT_BEP20, toAddress, amountUsdt, beforeSend)
     case 'ETHEREUM':
-      return evmUsdtRefund(chain, mainnet,   env.ETHEREUM_RPC_URL,  USDT_ERC20, toAddress, amountUsdt)
+      return evmUsdtRefund(chain, mainnet,   env.ETHEREUM_RPC_URL,  USDT_ERC20, toAddress, amountUsdt, beforeSend)
     case 'BASE':
-      return evmUsdtRefund(chain, base,      env.BASE_RPC_URL,      USDT_BASE,  toAddress, amountUsdt)
+      return evmUsdtRefund(chain, base,      env.BASE_RPC_URL,      USDT_BASE, toAddress, amountUsdt, beforeSend)
     case 'ARB':
-      return evmUsdtRefund(chain, arbitrum,  env.ARBITRUM_RPC_URL,  USDT_ARB,   toAddress, amountUsdt)
+      return evmUsdtRefund(chain, arbitrum,  env.ARBITRUM_RPC_URL,  USDT_ARB, toAddress, amountUsdt, beforeSend)
     case 'OP':
-      return evmUsdtRefund(chain, optimism,  env.OPTIMISM_RPC_URL,  USDT_OP,    toAddress, amountUsdt)
+      return evmUsdtRefund(chain, optimism,  env.OPTIMISM_RPC_URL,  USDT_OP, toAddress, amountUsdt, beforeSend)
     case 'MATIC':
-      return evmUsdtRefund(chain, polygon,   env.POLYGON_RPC_URL,   USDT_MATIC, toAddress, amountUsdt)
+      return evmUsdtRefund(chain, polygon,   env.POLYGON_RPC_URL,   USDT_MATIC, toAddress, amountUsdt, beforeSend)
     case 'AVAX':
-      return evmUsdtRefund(chain, avalanche, env.AVALANCHE_RPC_URL, USDT_AVAX,  toAddress, amountUsdt)
+      return evmUsdtRefund(chain, avalanche, env.AVALANCHE_RPC_URL, USDT_AVAX, toAddress, amountUsdt, beforeSend)
     default:
       throw new Error(`sendUsdtRefund: unsupported chain ${chain}`)
   }

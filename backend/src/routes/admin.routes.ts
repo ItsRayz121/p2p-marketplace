@@ -5060,6 +5060,14 @@ export async function adminRoutes(app: FastifyInstance) {
       )
     }
 
+    // A refund that may already be paid: only start again once the order says so and an admin has seen it.
+    const { redis: redisForRefund } = await import('../lib/redis')
+    const { refundSentKey } = await import('../jobs/gasRefund.job')
+    const sentBefore = await redisForRefund.get(refundSentKey(id))
+    if (sentBefore && order.status !== 'failed') {
+      throw new AppError('CONFLICT', 'A refund for this order is being sent right now. Wait a minute and refresh.', 409)
+    }
+
     // Move to refund_pending and enqueue the same automated refund job the system
     // uses on delivery failure. The gasFee queue retains completed/failed jobs, so a
     // plain re-add with the existing jobId would no-op a re-attempt — remove the
@@ -5080,6 +5088,7 @@ export async function adminRoutes(app: FastifyInstance) {
     }
     // If this was sitting in the post-failure window, cancel its pending safety-net auto-refund.
     try { await queues.gasFee.remove(`gas-auto-refund-${id}`) } catch { /* non-fatal */ }
+    if (sentBefore) await redisForRefund.del(refundSentKey(id))
     const jobId = `gas-refund-${id}`
     try { await queues.gasFee.remove(jobId) } catch { /* active or absent — add() stays a safe no-op */ }
     await queues.gasFee.add(
