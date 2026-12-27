@@ -196,7 +196,7 @@ describe('token detail', () => {
   })
   it.each([
     ['text quantity', 'Quantity', 'abc'], ['zero quantity', 'Quantity', '0'], ['exponent', 'Quantity', '1e3'],
-    ['comma decimal', 'Quantity', '1,5'], ['negative', 'Quantity', '-2'],
+    ['mixed separators', 'Quantity', '1.234,56'], ['negative', 'Quantity', '-2'],
   ])('rejects %s without calling the API', async (_l, label, bad) => {
     const user = await openMec()
     await user.click(await screen.findByRole('button', { name: '+ Add record' }))
@@ -213,7 +213,7 @@ describe('token detail', () => {
     expect(screen.queryByLabelText('Date and time')).toBeNull() // defaults to now, no big date field
     await user.type(screen.getByLabelText('Quantity'), '1')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText(/Enter the amount as a plain number/)).toBeInTheDocument()
+    expect(await screen.findByText(/Enter the rate or the amount paid/)).toBeInTheDocument()
     await user.type(screen.getByLabelText('Amount paid (PKR)'), '10')
     await user.click(screen.getByRole('radio', { name: 'Other date' }))
     const when = screen.getByLabelText('Date and time')

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import type { Currency, PortfolioEvent, PortfolioEventInput, PortfolioEventType, PriceBasis } from '@/lib/portfolio/types'
 import { D } from '@/lib/portfolio/engine/decimal'
 import { convertAmount } from '@/lib/portfolio/engine/currency'
-import { AMOUNT_RE, formatDecimal, formatQuantity, isZeroAmount } from '@/lib/portfolio/format'
+import { AMOUNT_RE, formatDecimal, formatQuantity, isZeroAmount, toPlainAmount } from '@/lib/portfolio/format'
 import { InfoTip } from './InfoTip'
 
 export const RECORD_ONLY_NOTICE =
@@ -109,6 +109,11 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
   const [moreOpen, setMoreOpen] = useState(Boolean(initial?.fee && !isZeroAmount(initial.fee)) || Boolean(initial?.note) || Boolean(prefill))
 
   const trade = type !== 'OPENING'
+  const plainQuantity = toPlainAmount(quantity)
+  const plainTotal = toPlainAmount(consideration)
+  // A message goes away as soon as its field is edited, instead of staying until the next save.
+  const clearErrors = (...fields: Field[]) =>
+    setErrors((prev) => (fields.some((k) => prev[k]) ? Object.fromEntries(Object.entries(prev).filter(([k]) => !fields.includes(k as Field))) : prev))
   // The RupChain price is offered for a new buy/sell dated about now, in the currency that price is quoted in.
   const whenMs = Date.parse(when)
   const nowish = !Number.isNaN(whenMs) && whenMs <= Date.now() + 5 * 60 * 1000 && Date.now() - whenMs <= PLATFORM_PRICE_WINDOW_MS
@@ -117,25 +122,28 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
   const usePlatform = offerPlatform && basisChoice === 'platform'
   const AMOUNT_OK = (v: string) => AMOUNT_RE.test(v) && !isZeroAmount(v)
   // quantity x RupChain price, exact, to 8 places (the same precision quantities are shown with).
-  const platformTotal = usePlatform && AMOUNT_OK(quantity.trim()) ? new D(quantity.trim()).times(platformPrice!).toDecimalPlaces(8).toFixed() : null
+  const platformTotal = usePlatform && AMOUNT_OK(plainQuantity) ? new D(plainQuantity).times(platformPrice!).toDecimalPlaces(8).toFixed() : null
   // What the user's own total works out to per token, shown so the two prices can be compared.
-  const ownUnit = trade && !usePlatform && AMOUNT_OK(quantity.trim()) && AMOUNT_RE.test(consideration.trim()) && !isZeroAmount(consideration.trim())
-    ? new D(consideration.trim()).div(quantity.trim()).toDecimalPlaces(8).toFixed().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+  const ownUnit = trade && !usePlatform && AMOUNT_OK(plainQuantity) && AMOUNT_RE.test(plainTotal) && !isZeroAmount(plainTotal)
+    ? new D(plainTotal).div(plainQuantity).toDecimalPlaces(8).toFixed().replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
     : null
   // What this entry comes to in the other currency, from RupChain's own rate. Only for entries dated now:
   // an older date has no rate stored, and today's rate is never passed off as the rate of that day.
   const otherQuote: Currency = quote === 'PKR' ? 'USDT' : 'PKR'
-  const enteredTotal = usePlatform ? platformTotal : AMOUNT_RE.test(consideration.trim()) ? consideration.trim() : null
+  const enteredTotal = usePlatform ? platformTotal : AMOUNT_RE.test(plainTotal) ? plainTotal : null
   const converted = trade && enteredTotal && usdtPkr && nowish ? convertAmount(enteredTotal, quote, otherQuote, usdtPkr) : null
   const conversionNote: string | null = !trade || !enteredTotal || initial ? null
     : converted !== null ? `About ${otherQuote} ${formatDecimal(converted, otherQuote === 'USDT' ? 4 : 2)} at today's RupChain rate (${formatDecimal(usdtPkr!)} PKR per USDT).`
     : !nowish && !prefill ? `No exchange rate is stored for past dates, so this entry will be shown in ${quote} only.`
     : null
-  const totalFor = (q: string, r: string) => (AMOUNT_OK(q.trim()) && AMOUNT_RE.test(r.trim()) ? new D(q.trim()).times(r.trim()).toDecimalPlaces(8).toFixed() : '')
-  const changeQuantity = (q: string) => { setQuantity(q); if (rate !== null) setConsideration(totalFor(q, rate)) }
-  const changeRate = (r: string) => { setRate(r); setConsideration(totalFor(quantity, r)) }
-  const changeTotal = (v: string) => { setRate(null); setConsideration(v) }
-  const pickDay = (daysAgo: number) => { setShowWhen(false); setDay(daysAgo); setWhen(localValue(new Date(Date.now() - daysAgo * 86_400_000))) }
+  const totalFor = (typedQuantity: string, typedRate: string) => {
+    const q = toPlainAmount(typedQuantity), r = toPlainAmount(typedRate)
+    return AMOUNT_OK(q) && AMOUNT_RE.test(r) ? new D(q).times(r).toDecimalPlaces(8).toFixed() : ''
+  }
+  const changeQuantity = (q: string) => { clearErrors('quantity', 'consideration'); setQuantity(q); if (rate !== null) setConsideration(totalFor(q, rate)) }
+  const changeRate = (r: string) => { clearErrors('consideration'); setRate(r); setConsideration(totalFor(quantity, r)) }
+  const changeTotal = (v: string) => { clearErrors('consideration'); setRate(null); setConsideration(v) }
+  const pickDay = (daysAgo: number) => { clearErrors('occurredAt'); setShowWhen(false); setDay(daysAgo); setWhen(localValue(new Date(Date.now() - daysAgo * 86_400_000))) }
   const amountLabel = type === 'BUY' ? `Amount paid (${quote})` : `Amount received (${quote})`
 
   async function submit(e: FormEvent) {
@@ -143,8 +151,8 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
     if (busy) return
     setFormError(null)
     const errs: Partial<Record<Field, string>> = {}
-    const q = quantity.trim(), f = fee.trim(), b = basis.trim()
-    const c = usePlatform ? (platformTotal ?? '') : consideration.trim()
+    const q = plainQuantity, f = toPlainAmount(fee), b = toPlainAmount(basis)
+    const c = usePlatform ? (platformTotal ?? '') : plainTotal
 
     const ts = new Date(when).getTime()
     if (!when || Number.isNaN(ts)) errs.occurredAt = 'Enter a valid date and time.'
@@ -152,7 +160,9 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
 
     if (!AMOUNT_RE.test(q) || isZeroAmount(q)) errs.quantity = 'Enter a quantity greater than zero, for example 12.5.'
     if (trade) {
-      if (!AMOUNT_RE.test(c)) errs.consideration = 'Enter the amount as a plain number, for example 25000.'
+      // With a good rate but no usable quantity, the total is blank only because of the quantity.
+      const waitingForQuantity = Boolean(errs.quantity) && (usePlatform || (rate !== null && AMOUNT_RE.test(toPlainAmount(rate))))
+      if (!AMOUNT_RE.test(c) && !waitingForQuantity) errs.consideration = `Enter the rate or the amount ${type === 'BUY' ? 'paid' : 'received'}, for example 0.535 or 1605.`
       if (f && !AMOUNT_RE.test(f)) errs.fee = 'Enter the fee as a plain number, or leave it blank.'
     } else if (!zeroCost && b && !AMOUNT_RE.test(b)) {
       errs.basis = 'Enter the total cost as a plain number, or leave it blank if unknown.'
@@ -285,7 +295,7 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
             </div>
           )}
           {offerPlatform && platformPrice !== undefined && (
-            <button type="button" onClick={() => setBasisChoice(usePlatform ? 'own' : 'platform')} className="-mt-2 self-start text-xs font-medium text-primary hover:underline">
+            <button type="button" onClick={() => { clearErrors('consideration'); setBasisChoice(usePlatform ? 'own' : 'platform') }} className="-mt-2 self-start text-xs font-medium text-primary hover:underline">
               {usePlatform ? 'Enter my own rate' : `Use RupChain price (${quote} ${formatQuantity(platformPrice)})`}
             </button>
           )}
@@ -298,12 +308,12 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
               <label htmlFor={id('basis')} className="text-sm font-medium text-text-primary">Total cost ({quote}), optional</label>
               {currencyToggle}
             </div>
-            <input id={id('basis')} type="text" inputMode="decimal" autoComplete="off" disabled={zeroCost} value={zeroCost ? '' : basis} onChange={(e) => setBasis(e.target.value)} className={inputCls(!!errors.basis)} {...d('basis')} />
+            <input id={id('basis')} type="text" inputMode="decimal" autoComplete="off" disabled={zeroCost} value={zeroCost ? '' : basis} onChange={(e) => { clearErrors('basis'); setBasis(e.target.value) }} className={inputCls(!!errors.basis)} {...d('basis')} />
             <p id={`${id('basis')}-help`} className="text-xs text-text-muted">Leave blank if unknown. It is never counted as zero.</p>
             {errors.basis && <p id={`${id('basis')}-error`} role="alert" className="text-sm text-danger">{errors.basis}</p>}
           </div>
           <label className="flex items-center gap-2 text-sm text-text-primary">
-            <input type="checkbox" checked={zeroCost} onChange={(e) => setZeroCost(e.target.checked)} />
+            <input type="checkbox" checked={zeroCost} onChange={(e) => { clearErrors('basis'); setZeroCost(e.target.checked) }} />
             These units cost me nothing
           </label>
         </>
@@ -321,7 +331,7 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
       )}
       {showWhen && (
         <Row id={id('occurredAt')} label={type === 'OPENING' ? 'Held since (before your first record)' : 'Date and time'} error={errors.occurredAt}>
-          <input id={id('occurredAt')} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={inputCls(!!errors.occurredAt)} {...d('occurredAt', false)} />
+          <input id={id('occurredAt')} type="datetime-local" value={when} onChange={(e) => { clearErrors('occurredAt'); setWhen(e.target.value) }} className={inputCls(!!errors.occurredAt)} {...d('occurredAt', false)} />
         </Row>
       )}
 
@@ -336,7 +346,7 @@ export function EventForm({ assetName, defaultType = 'BUY', defaultCurrency = 'P
         <div className="space-y-4">
           {trade && (
             <Row id={id('fee')} label={`Fee (${quote}), optional`} error={errors.fee} help={type === 'BUY' ? 'Added to your cost.' : 'Deducted from what you received.'}>
-              <input id={id('fee')} type="text" inputMode="decimal" autoComplete="off" value={fee} onChange={(e) => setFee(e.target.value)} className={inputCls(!!errors.fee)} {...d('fee')} />
+              <input id={id('fee')} type="text" inputMode="decimal" autoComplete="off" value={fee} onChange={(e) => { clearErrors('fee'); setFee(e.target.value) }} className={inputCls(!!errors.fee)} {...d('fee')} />
             </Row>
           )}
           <Row id={id('note')} label="Note, optional">

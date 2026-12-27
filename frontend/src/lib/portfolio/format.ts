@@ -34,4 +34,24 @@ export const isNegative = (value: string) => value.startsWith('-') && /[1-9]/.te
 
 /** Same shape the server enforces for amounts: plain decimal string, bounded digits. */
 export const AMOUNT_RE = /^\d{1,28}(\.\d{1,18})?$/
+/**
+ * Reads an amount the way people type it and returns the plain form AMOUNT_RE accepts:
+ * ".535" -> "0.535", "5." -> "5", "25,000.50" and "1,25,000" lose their grouping commas, a lone
+ * comma that cannot be grouping is a decimal point ("0,535"), and Urdu/Arabic digits become 0-9.
+ * Anything else comes back unchanged (trimmed), so it still fails AMOUNT_RE.
+ */
+export function toPlainAmount(typed: string): string {
+  const raw = typed.trim()
+  let s = raw
+    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+    .replace(/\u066b/g, '.')
+    .replace(/\u066c/g, ',')
+    .replace(/\s/g, '')
+  if (/^[1-9]\d{0,2}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(s)) s = s.replace(/,/g, '')
+  else if (/^\d*,\d+$/.test(s)) s = s.replace(',', '.')
+  if (/^\.\d+$/.test(s)) s = `0${s}`
+  else if (/^\d+\.$/.test(s)) s = s.slice(0, -1)
+  return AMOUNT_RE.test(s) ? s : raw
+}
 export const isZeroAmount = (s: string) => /^0+(\.0+)?$/.test(s)

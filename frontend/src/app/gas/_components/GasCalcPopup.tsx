@@ -13,12 +13,17 @@ function fmt(n: number, max: number): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: max })
 }
 
+/** Rounded to the cent like the charge itself. */
+const usdt2 = (n: number) => (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 export function GasCalcPopup({
-  symbol, priceUsd, pkrPerUsd, onUse, onClose,
+  symbol, priceUsd, pkrPerUsd, platformFeeUsd, onUse, onClose,
 }: {
   symbol: string
   priceUsd: number
   pkrPerUsd: number
+  /** The fee checkout adds on top of the token value (it already covers the network fee). */
+  platformFeeUsd: number
   onUse: (native: string) => void
   onClose: () => void
 }) {
@@ -35,8 +40,10 @@ export function GasCalcPopup({
     if (unit === 'NATIVE') native = n
     else if (unit === 'USDT') native = n / priceUsd
     else native = pkrPerToken > 0 ? n / pkrPerToken : 0
-    return { native, usd: native * priceUsd, pkr: native * pkrPerToken }
-  }, [amount, unit, priceUsd, pkrPerToken, hasRate])
+    const usd = native * priceUsd
+    const totalUsd = usd + platformFeeUsd
+    return { native, usd, pkr: native * pkrPerToken, totalUsd, totalPkr: totalUsd * pkrPerUsd }
+  }, [amount, unit, priceUsd, pkrPerToken, pkrPerUsd, platformFeeUsd, hasRate])
 
   const units: { key: Unit; label: string }[] = [
     { key: 'NATIVE', label: symbol },
@@ -99,10 +106,18 @@ export function GasCalcPopup({
               {unit !== 'PKR' && (
                 <Row label="≈ PKR" value={out ? `PKR ${fmt(out.pkr, 0)}` : '—'} />
               )}
+              <Row label="Platform fee" value={`${platformFeeUsd.toFixed(2)} USDT`} />
+              <div className="flex items-start justify-between border-t border-border pt-2">
+                <span className="text-sm font-semibold text-text-primary">You pay</span>
+                <div data-testid="calc-total" className="text-right tabular-nums">
+                  <p className="text-sm font-bold text-primary">{out && out.native > 0 ? `${usdt2(out.totalUsd)} USDT` : '—'}</p>
+                  {out && out.native > 0 && pkrPerUsd > 0 && <p className="text-xs text-text-muted">≈ PKR {fmt(out.totalPkr, 0)}</p>}
+                </div>
+              </div>
             </div>
 
             <p className="text-[11px] text-text-muted">
-              1 {symbol} ≈ {fmt(priceUsd, priceUsd < 1 ? 4 : 2)} USDT · PKR {fmt(pkrPerToken, 0)}. Final cost includes network + platform fee.
+              1 {symbol} ≈ {fmt(priceUsd, priceUsd < 1 ? 4 : 2)} USDT · PKR {fmt(pkrPerToken, 0)}.
             </p>
 
             <div className="flex gap-2">
