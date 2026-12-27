@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { humanize } from '@/lib/fmt'
 
 import { useEffect, useState, useCallback } from 'react'
@@ -64,11 +65,11 @@ export default function AdminBlogListPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <PageHeader
           title="Blog"
-          subtitle={<>Write and publish articles to drive search traffic.</>}
+          hint={<Hint title="Token drafts">&ldquo;Token drafts&rdquo; creates a draft article, with image prompts, for every listed token that has none. It never publishes and never changes an article you edited.</Hint>}
         />
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="grid w-full grid-cols-2 gap-2 text-center sm:flex sm:w-auto">
           <button type="button" onClick={() => void syncTokenArticles()} disabled={syncing} className="px-4 py-2 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
-            {syncing ? 'Creating…' : 'Create drafts and image prompts'}
+            {syncing ? 'Creating…' : 'Token drafts'}
           </button>
           <Link href="/admin/blog/new" className="px-4 py-2 rounded-lg bg-primary text-white text-sm font-bold hover:bg-primary-hover">
             + New Post

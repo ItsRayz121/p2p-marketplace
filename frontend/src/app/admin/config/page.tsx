@@ -167,7 +167,7 @@ function Accordion({ title, subtitle, open, onToggle, children, badge, hint }: {
   children: React.ReactNode; badge?: React.ReactNode; hint?: React.ReactNode
 }) {
   return (
-    <Section title={title} summary={subtitle} badge={badge} hint={hint} open={open} onToggle={onToggle}>
+    <Section title={title} summary={subtitle && <span className="block truncate sm:whitespace-normal">{subtitle}</span>} badge={badge} hint={hint} open={open} onToggle={onToggle}>
       {children}
     </Section>
   )
@@ -828,7 +828,7 @@ export default function ConfigPage() {
     <div className="space-y-4 max-w-3xl">
       <PageHeader
         title="Platform Configuration"
-        subtitle={<>Super admin only</>}
+        subtitle="Super admin only"
       />
 
       {toast && (
@@ -840,7 +840,7 @@ export default function ConfigPage() {
       {/* ══ Non-Custodial P2P ═════════════════════════════════════════════════ */}
       <Accordion
         title="Non-Custodial P2P"
-        subtitle="Master switch for non-custodial mode (identity, KYC tiers, verified-receipt, caps)"
+        subtitle="Identity, KYC tiers and trade caps"
         open={ncOpen}
         onToggle={() => setNcOpen((v) => !v)}
         badge={ncEnabled ? <Badge variant="success" size="sm">ON</Badge> : <Badge variant="outline" size="sm">OFF</Badge>}
@@ -901,7 +901,7 @@ export default function ConfigPage() {
       {/* ══ Availability & verification hours ═════════════════════════════════ */}
       <Accordion
         title="Hours & Level-2 Affiliates"
-        subtitle="Trader active hours, your manual-verification (sleeping) hours, and the second affiliate level"
+        subtitle="Active hours and second affiliate level"
         open={hoursOpen}
         onToggle={() => setHoursOpen((v) => !v)}
         badge={mvOffEnabled ? <Badge variant="success" size="sm">Offline window ON</Badge> : <Badge variant="outline" size="sm">Offline window OFF</Badge>}
@@ -1023,7 +1023,7 @@ export default function ConfigPage() {
       {/* ══ Marketing & Growth ════════════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">Each switch is OFF by default. Turning one ON activates that feature platform-wide; turning it OFF instantly disables it. Discounts &amp; rewards only ever come from the platform margin — never the base gas cost.</Hint>}
         title="Marketing & Growth"
-        subtitle="Master switches for gas promo codes, referrals, giveaways and admin free-gas"
+        subtitle="Promo codes, referrals, giveaways"
         open={mktOpen}
         onToggle={() => setMktOpen((v) => !v)}
         badge={
@@ -1136,7 +1136,7 @@ export default function ConfigPage() {
       {/* ══ New & Beta Features ═══════════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">Each switch is OFF by default. Turning one ON activates that feature platform-wide and takes effect within ~15s; turning it OFF instantly disables it. Run staging QA before enabling anything that moves funds.</Hint>}
         title="New & Beta Features"
-        subtitle="Recently shipped features — each OFF by default until you enable it here"
+        subtitle="New features, off until you turn them on"
         open={betaOpen}
         onToggle={() => setBetaOpen((v) => !v)}
         badge={
@@ -1322,7 +1322,7 @@ export default function ConfigPage() {
       {/* ══ Media Retention & Storage ═════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">Payment proofs + trade-chat images are only useful while an order is live or could still be disputed/refunded. When ON, a daily sweep deletes that media across <strong>every payment-proof surface</strong> — USDT marketplace, CTM marketplace, gas orders (CryptoGasPies) and instant-buy — for orders in a <strong>settled state</strong> older than the window below. It <strong>never</strong> touches an order with an <strong>open dispute or pending refund</strong>, and it <strong>never</strong> touches <strong>KYC documents</strong>, <strong> admin uploads (logos)</strong> or support-chat images. Cloudinary charges nothing per delete, so this is pure storage saving.</Hint>}
         title="Media Retention & Storage"
-        subtitle="Auto-delete old trade images to reclaim Cloudinary storage (KYC is never touched)"
+        subtitle="Deletes old trade images, never KYC"
         open={mediaOpen}
         onToggle={() => setMediaOpen((v) => !v)}
         badge={mediaEnabled ? <Badge variant="success" size="sm">ON · {mediaDays || '30'}d</Badge> : <Badge variant="outline" size="sm">OFF</Badge>}
@@ -1362,7 +1362,7 @@ export default function ConfigPage() {
       {/* ══ Pricing Guardrails ════════════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">New / edited listings must price within ±X% of <strong>our own marketplace</strong> average (USDT: average of active USDT ads · CTM: average of that token&apos;s listings). This blocks deceptive off-market prices. Set to <strong>0</strong> to disable a guardrail. When a coin/token has no listings yet, the first listings set the market and are not restricted.</Hint>}
         title="Pricing Guardrails"
-        subtitle="Max % a listing's price may deviate from the marketplace average (anti-scam)"
+        subtitle="How far a price may be from the average"
         open={pricingOpen}
         onToggle={() => setPricingOpen((v) => !v)}
         badge={<Badge variant="success" size="sm">±{usdtMargin || '5'}% / ±{ctmMargin || '5'}%</Badge>}
@@ -1397,7 +1397,7 @@ export default function ConfigPage() {
       {/* ══ Trade Limits ══════════════════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">Caps how many in-progress trades a user can be part of at once (buyer OR seller, USDT + CTM combined). This stops one person collecting payment from several counterparties without delivering. Checked for <strong>both</strong> parties when a trade opens. Set to <strong>0</strong> for unlimited.</Hint>}
         title="Trade Limits"
-        subtitle="Max simultaneous active trades per user (anti-scam concurrency cap)"
+        subtitle="Active trades one person can have"
         open={limitsOpen}
         onToggle={() => setLimitsOpen((v) => !v)}
         badge={<Badge variant="success" size="sm">{maxConcurrent || '3'} / {maxConcurrentDispute || '1'}</Badge>}
@@ -1426,7 +1426,7 @@ export default function ConfigPage() {
       {/* ══ Gas Order Limits ══════════════════════════════════════════════════ */}
       <Accordion hint={<Hint title="About this section">Counts orders that are unpaid, paid and awaiting delivery, or being sent. Delivered, expired, cancelled and refunded orders free up a slot. Higher trader ranks can hold more at once. Guests are not affected (they have per-IP and daily-spend limits). Allowed range is 1–50.</Hint>}
         title="Gas Order Limits"
-        subtitle="How many gas orders a signed-in user can have in progress at once, by rank"
+        subtitle="Open gas orders per person, by rank"
         open={gasLimitsOpen}
         onToggle={() => setGasLimitsOpen((v) => !v)}
         badge={<Badge variant="success" size="sm">{GAS_LIMIT_RANKS.map((r) => gasLimits[r.badge] || r.fallback).join(' / ')}</Badge>}
@@ -1454,7 +1454,7 @@ export default function ConfigPage() {
       {/* ══ Branchless Wallets ════════════════════════════════════════════════ */}
       <Accordion
         title="Branchless Wallets"
-        subtitle="Mobile wallet accounts shown to PKR customers (JazzCash, Easypaisa)"
+        subtitle="JazzCash and Easypaisa accounts"
         open={walletOpen}
         onToggle={() => setWalletOpen((v) => !v)}
         badge={(jcConfigured || epConfigured) ? <Badge variant="success" size="sm">Active</Badge> : <Badge variant="outline" size="sm">None set</Badge>}
@@ -1505,7 +1505,7 @@ export default function ConfigPage() {
       {/* ══ EMIs / Fintechs ══════════════════════════════════════════════════ */}
       <Accordion
         title="EMIs / Fintechs"
-        subtitle="Digital banking accounts shown to PKR customers (Nayapay, Sadapay)"
+        subtitle="NayaPay and SadaPay accounts"
         open={emiOpen}
         onToggle={() => setEmiOpen((v) => !v)}
         badge={(npConfigured || spConfigured) ? <Badge variant="success" size="sm">Active</Badge> : <Badge variant="outline" size="sm">None set</Badge>}
@@ -1556,7 +1556,7 @@ export default function ConfigPage() {
       {/* ══ Commercial Banks ══════════════════════════════════════════════════ */}
       <Accordion
         title="Commercial Banks"
-        subtitle="Bank account shown to PKR customers paying via bank transfer"
+        subtitle="Bank account for transfers"
         open={bankOpen}
         onToggle={() => setBankOpen((v) => !v)}
         badge={bkConfigured ? <Badge variant="success" size="sm">Configured</Badge> : <Badge variant="outline" size="sm">Not set</Badge>}
@@ -1600,7 +1600,7 @@ export default function ConfigPage() {
       {/* ══ Crypto Deposit Addresses ══════════════════════════════════════════ */}
       <Accordion
         title="Crypto Deposit Addresses"
-        subtitle="Platform wallet addresses where customers send USDT to pay for gas orders"
+        subtitle="Where customers send USDT for gas"
         open={cryptoOpen}
         onToggle={() => setCryptoOpen((v) => !v)}
         badge={(bep20Set || aptosSet) ? <Badge variant="success" size="sm">Configured</Badge> : <Badge variant="outline" size="sm">Not set</Badge>}
@@ -1656,7 +1656,7 @@ export default function ConfigPage() {
       {/* ══ Homepage Top Offers ═══════════════════════════════════════════════ */}
       <Accordion
         title="Homepage Top Offers"
-        subtitle="Control which USDT offers are featured in the homepage Top Offers section"
+        subtitle="Offers shown on the homepage"
         open={offersOpen}
         onToggle={() => setOffersOpen((v) => !v)}
         badge={<Badge variant="success" size="sm">{offersMode === 'top' ? 'Top recommended' : offersMode === 'latest' ? 'Latest' : 'Manually pinned'}</Badge>}

@@ -35,14 +35,12 @@ export default function AdminPortfolioInterestPage() {
     <div className="max-w-4xl space-y-4">
       <PageHeader
         title="Listing interest"
-        hint={<Hint title="Listing interest">Tokens that people tracking a portfolio have asked RupChain to list, as anonymous totals. Tokens people added are listed one by one below, without who added them.</Hint>}
+        hint={<Hint title="Listing interest">Tokens that people tracking a portfolio have asked RupChain to list, as anonymous totals. Tokens people added are listed one by one below, without who added them.
+          <p>Suggestions appear once at least {report?.threshold ?? 20} people ask for the same token. Counts are rounded down to a multiple of 5 and refresh about once an hour.</p>
+          <p>This is interest people agreed to share. It is not market volume and does not approve a listing.</p>
+          <p>Opening this page is recorded in the audit log.</p>
+        </Hint>}
       />
-
-      <div className="rounded-xl border border-border bg-surface p-4 text-xs text-text-muted space-y-1">
-        <p>Suggestions: only tokens suggested by at least {report?.threshold ?? 20} people are shown. Counts are rounded down to a multiple of 5 and refresh about once an hour.</p>
-        <p>This is self-reported interest from people who agreed to share it. It is not market volume, and it does not approve a listing: a listing still needs the normal operational and risk review.</p>
-        <p>Each time this page is opened it is recorded in the audit log.</p>
-      </div>
 
       {loading ? (
         <p role="status" className="text-sm text-text-muted">Loading…</p>

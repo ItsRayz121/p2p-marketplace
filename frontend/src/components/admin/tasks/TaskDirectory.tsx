@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useMemo, useState } from 'react'
 import { ChevronDown, Search } from 'lucide-react'
 import { adminPlatformTaskApi, PLATFORMS, type AdminPlatformTask, type TaskLifecycle } from '@/lib/platformTasks'
@@ -48,7 +49,7 @@ export function TaskDirectory({ tasks, life, platform, q, setFilter, onEdit, onR
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lifecycle">
+        <div className="admin-toolbar gap-1.5" role="group" aria-label="Lifecycle">
           {LIFE_FILTERS.map((s) => (
             <button key={s.key} type="button" aria-pressed={life === s.key} onClick={() => setFilter({ life: s.key })}
               className={cn('rounded-lg border px-3 py-1.5 text-sm font-medium', life === s.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt')}>{s.label}</button>
@@ -117,11 +118,11 @@ export function TaskDirectory({ tasks, life, platform, q, setFilter, onEdit, onR
           </div>
         )}
       </div>
-      <p className="text-[11px] text-text-muted">Pausing stops new members from joining; existing submissions stay in the review queue. Archiving keeps all history.</p>
+      <p className="text-xs text-text-muted">Pause or archive? <Hint title="Pause and archive">Pausing stops new members from joining; what was already sent in stays in the review queue. Archiving closes the task and keeps its history.</Hint></p>
 
       <div className="rounded-xl border border-border bg-surface">
         <button type="button" aria-expanded={official} onClick={() => setOfficial((o) => !o)} className="flex w-full items-center justify-between px-4 py-3 text-left">
-          <span><span className="text-sm font-semibold text-text-primary">Official community channels</span><span className="block text-xs text-text-secondary">One-click tasks for the channels configured on the Community page. Each channel can have one task.</span></span>
+          <span><span className="text-sm font-semibold text-text-primary">Official community channels</span><span className="block text-xs text-text-secondary">One-click tasks, one per channel.</span></span>
           <ChevronDown className={cn('h-4 w-4 text-text-muted transition-transform', official && 'rotate-180')} aria-hidden />
         </button>
         {official && <div className="border-t border-border p-4"><CommunityTaskStarter tasks={tasks} onCreated={onReload} /></div>}

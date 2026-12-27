@@ -39,6 +39,8 @@ import { getTransactionByHash, getTransactionReceipt, getBlockNumber } from '../
 import { Prisma } from '@prisma/client'
 import { getWithdrawalTierConfig, upsertWithdrawalTierConfig } from '../services/withdrawal-risk.service'
 import { getNativeUsdPrice, testRpcHealth, getHotWalletBalance } from '../lib/gas/gas.balance'
+import { sortHealthIssues } from '../lib/gas/systemHealth'
+import { isCloudflareIp } from '../lib/cloudflareIps'
 import { getAllTreasuryAddresses, getTreasuryBalance } from '../lib/gas/gas.treasury'
 import { getLedgerEntries, getLedgerSummary, appendLedgerEntry, nativeSymbol } from '../lib/gas/gas.ledger'
 import { getWalletTokenBalances } from '../lib/moralisClient'
@@ -999,11 +1001,12 @@ export async function adminRoutes(app: FastifyInstance) {
     return reply.send({ success: true })
   })
 
-  // Scammer list: everyone on a trading hold plus everyone with an open dispute
-  // against them, so admins see risky accounts before a hold is even applied.
+  // Scammer list: accounts on hold or banned, accounts tied to a blocked wallet address, and everyone
+  // with an open dispute against them, so admins see risky accounts before a hold is even applied.
   app.get('/admin/scammer-list', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
-    const [held, usdt, ctm] = await Promise.all([
-      db.user.findMany({ where: { tradingHold: true }, select: { id: true } }),
+    const [linked, held, usdt, ctm] = await Promise.all([
+      getLinkedAccounts(),
+      db.user.findMany({ where: { OR: [{ tradingHold: true }, { isBanned: true }] }, select: { id: true } }),
       db.dispute.findMany({ where: { status: { not: 'resolved' } }, select: { openedById: true, createdAt: true, trade: { select: { id: true, buyerId: true, sellerId: true } } } }),
       db.ctmDispute.findMany({ where: { status: { not: 'resolved' } }, select: { openedById: true, createdAt: true, trade: { select: { id: true, tradeRef: true, buyerId: true, sellerId: true } } } }),
     ])
@@ -1016,7 +1019,10 @@ export async function adminRoutes(app: FastifyInstance) {
     for (const d of usdt) addDispute(d.openedById === d.trade.buyerId ? d.trade.sellerId : d.trade.buyerId, { market: 'usdt', tradeId: d.trade.id, tradeRef: null, openedAt: d.createdAt })
     for (const d of ctm) addDispute(d.openedById === d.trade.buyerId ? d.trade.sellerId : d.trade.buyerId, { market: 'ctm', tradeId: d.trade.id, tradeRef: d.trade.tradeRef, openedAt: d.createdAt })
 
-    const ids = Array.from(new Set([...held.map((h) => h.id), ...disputes.keys()]))
+    const suspects = new Map(linked
+      .filter((g) => g.addresses.some((a) => a.blocked))
+      .flatMap((g) => g.members.filter((m) => !m.isStaff).map((m) => [m.id, m.link] as const)))
+    const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...disputes.keys()]))
     const users = ids.length === 0 ? [] : await db.user.findMany({
       where: { id: { in: ids } },
       select: { id: true, username: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true },
@@ -1024,6 +1030,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const rows = users.map((u) => ({
       ...u,
       openDisputes: disputes.get(u.id) ?? [],
+      blockedAddressLink: suspects.get(u.id) ?? null,
     })).sort((a, b) => Number(b.tradingHold) - Number(a.tradingHold) || b.openDisputes.length - a.openDisputes.length)
     return reply.send({ success: true, data: rows })
   })
@@ -1548,6 +1555,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
     // Filter: at least one user in the group is referred by another in the same group
     const suspicious = flagged.filter((group) => {
+      if (isCloudflareIp(group.ip)) return false // the site's own proxy, shared by everyone
       const idSet = new Set(group.userIds)
       return group.referredByIds.some((rid) => rid && idSet.has(rid))
     })
@@ -7645,7 +7653,12 @@ export async function adminRoutes(app: FastifyInstance) {
     // ── 5. RPC health for all supported chains (parallel, best-effort) ────────
     const rpcResults = await Promise.allSettled(
       SUPPORTED_GAS_CHAINS.map(async (chainId) => {
-        const rpc = await testRpcHealth(chainId)
+        // One dropped connection is not an outage: look again before reporting it.
+        let rpc = await testRpcHealth(chainId)
+        if (!rpc.reachable) {
+          await new Promise((r) => setTimeout(r, 1_500))
+          rpc = await testRpcHealth(chainId)
+        }
         const pausedKey = `gas_wallet_paused:${chainId === 'ETHEREUM' ? 'ETH' : chainId}`
         const isPaused = !!(await redisClient.get(pausedKey))
         return { chainId, rpc, isPaused }
@@ -7843,21 +7856,18 @@ export async function adminRoutes(app: FastifyInstance) {
     })()
 
     // ── Final assembly ────────────────────────────────────────────────────────
-    const criticalIssues: string[] = []
-    if (!redisOk) criticalIssues.push('Redis unreachable')
-    if (globallyPaused) criticalIssues.push('Gas system globally paused')
-    if (!mnemonicConfigured) criticalIssues.push('Gas mnemonic not configured — delivery requires mnemonic')
-    for (const w of walletHealth) {
-      if (w.status === 'paused') criticalIssues.push(`${w.chain} wallet auto-paused (below pause threshold)`)
-    }
-    for (const [chainId, rpc] of Object.entries(rpcMap)) {
-      if (!rpc.reachable) criticalIssues.push(`${chainId} RPC unreachable: ${rpc.error}`)
-    }
-    for (const report of chainDepositRefundReadiness) {
-      if (!report.depositReady) {
-        criticalIssues.push(`${report.chain} deposit address not configured`)
-      }
-    }
+    const { critical: criticalIssues, notes } = sortHealthIssues({
+      redisOk,
+      mnemonicConfigured,
+      globallyPaused,
+      activeChains: new Set(chainConfigs.filter((c) => c.isActive).map((c) => {
+        const id = c.backendChainId ?? c.slug
+        return id === 'ETH' ? 'ETHEREUM' : id
+      })),
+      wallets: walletHealth,
+      rpc: rpcMap,
+      deposits: chainDepositRefundReadiness,
+    })
 
     return reply.send({
       success: true,
@@ -7865,6 +7875,7 @@ export async function adminRoutes(app: FastifyInstance) {
         generatedAt:       new Date().toISOString(),
         overallHealthy:    criticalIssues.length === 0,
         criticalIssues,
+        notes,
         redis: { ok: redisOk, error: redisError ?? null },
         mnemonic: {
           configured: mnemonicConfigured,

@@ -76,6 +76,10 @@ export function EntityLogo({
 
   const sizeClass = SIZE[size]
 
+  // Until the uploaded logo has arrived, show the bundled mark behind it instead of a blank white circle.
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
+  const waitingArt = localUrl && resolvedUrl !== localUrl && loadedUrl !== resolvedUrl ? localUrl : null
+
   function handleImgError() {
     if (resolvedUrl) setFailedUrls((prev) => new Set([...prev, resolvedUrl!]))
   }
@@ -83,6 +87,10 @@ export function EntityLogo({
   if (resolvedUrl) {
     return (
       <img
+        // A cached image can finish before React attaches onLoad, so check on mount too.
+        ref={(el) => { if (el?.complete && el.naturalWidth > 0 && loadedUrl !== resolvedUrl) setLoadedUrl(resolvedUrl) }}
+        onLoad={() => setLoadedUrl(resolvedUrl)}
+        style={waitingArt ? { backgroundImage: `url(${waitingArt})`, backgroundSize: 'cover' } : undefined}
         loading="lazy"
         decoding="async"
         src={resolvedUrl}

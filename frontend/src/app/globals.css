@@ -255,12 +255,14 @@
 /* A <select> sizes to its longest option; never let that push past the screen. */
 .admin-tables select { max-width: 100%; }
 
-/* ─── Admin tables become stacked cards below 1024 px ─────────────────────────
+/* ─── Admin tables become compact cards below 1024 px ─────────────────────────
    Every real table in the admin panel (not sr-only ones, not [data-no-stack])
-   turns each row into a card: one "Label   value" line per cell. Labels come
-   from the column headers via data-label, set by AdminTableLabels.tsx. Cells
-   spanning several columns (empty states, expanded detail rows) get no label
-   and use the full card width. The markup and handlers are unchanged. */
+   turns each row into a compact block separated by a line: the first cell is the
+   title, a single action button sits beside it, the other cells follow three per
+   line as "label over value". Labels come from the column headers via data-label,
+   set by AdminTableLabels.tsx. Other cells without a label (several actions, empty
+   states, expanded detail rows) use the full width. Markup and handlers are
+   unchanged. */
 @media (max-width: 1023.98px) {
   .admin-tables table:not(.sr-only):not([data-no-stack]) { display: block; width: 100%; min-width: 0 !important; }
   .admin-tables table:not(.sr-only):not([data-no-stack]) > thead {
@@ -270,94 +272,95 @@
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot { display: block; width: 100%; }
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr,
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr {
-    display: block; padding: 0.625rem 0.75rem; border: 1px solid rgb(var(--color-border));
-    border-radius: 0.75rem; background: rgb(var(--color-surface)); margin-bottom: 0.5rem;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.375rem 0.625rem;
+    padding: 0.625rem 0.75rem; background: rgb(var(--color-surface));
   }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem;
-    width: 100% !important; max-width: none !important; padding: 0.25rem 0 !important;
-    border: 0 !important; text-align: right; white-space: normal !important; overflow-wrap: anywhere;
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr + tr { border-top: 1px solid rgb(var(--color-border)); }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td,
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr > td {
+    display: block; min-width: 0; width: auto !important; max-width: none !important; padding: 0 !important;
+    border: 0 !important; text-align: left; white-space: normal !important; overflow-wrap: anywhere;
+    font-size: 0.8125rem; line-height: 1.25rem;
   }
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label]::before {
-    content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left;
-    font-size: 0.75rem; line-height: 1.25rem; color: rgb(var(--color-text-muted));
+    content: attr(data-label); display: block;
+    font-size: 0.6875rem; font-weight: 400; line-height: 1rem; color: rgb(var(--color-text-muted));
   }
+  /* Title line, and cells that hold only controls. */
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:first-child,
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:not([data-label]),
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""] { justify-content: flex-start; text-align: left; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""] { grid-column: 1 / -1; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:first-child::before,
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""]::before { content: none; }
+  /* One action button: on the title line, at the right. */
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 3; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) {
+    grid-column: 3; grid-row: 1; justify-self: end;
+  }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .justify-end { justify-content: flex-start; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .items-end { align-items: flex-start; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .text-right { text-align: left; }
+  /* Second lines (emails, ids) stay on one line; the detail page has them in full. */
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label] p.text-text-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* A bare rank number or a decorative chevron says nothing once the row is a card. */
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label] > code { display: block; max-width: 100%; padding-inline: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label="#"],
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td.stack-hide,
   .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:empty { display: none; }
   /* Wrappers no longer need to scroll sideways. */
-  .admin-tables div:has(> table:not(.sr-only):not([data-no-stack])) { overflow-x: visible; background: none; border: 0; box-shadow: none; }
+  .admin-tables div:has(> table:not(.sr-only):not([data-no-stack])) { overflow-x: visible; background: none; }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr,
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 4; }
+  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) { grid-column: 4; }
 }
 
-/* ─── Single-line scroll strip for admin tab / filter / action rows ───────────
-   Admin sub-tab rows (Disputes filters, Referrals tabs, KYC filters, Gas page
-   header actions, etc.) used flex-wrap, so on a phone they wrapped onto a 2nd/
-   3rd line or overflowed the page. `.admin-toolbar` keeps them on ONE line and
-   scrolls horizontally instead, with the scrollbar hidden. Children never
-   shrink/wrap, so each control stays fully tappable. */
-.admin-toolbar {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+/* ─── Admin tabs and filters: equal boxes on phones, never a sideways scroll ──
+   .box-tabs    wraps a tab bar (see BoxTabs.tsx)
+   .admin-toolbar is a row of filter buttons, sometimes with a search or select
+   On phones both become rows of three equal boxes; a short last row stretches so
+   no gap is left. From 640px they are normal rows that wrap. */
+.admin-toolbar { display: flex; flex-wrap: wrap; }
+@media (max-width: 639.98px) {
+  .box-tabs > *, .admin-toolbar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.375rem; width: 100%; max-width: none; }
+  .box-tabs > * { min-width: 0; border: 0; background: none; padding: 0; }
+  .box-tabs > * > *, .admin-toolbar > * { grid-column: span 6; min-width: 0; margin: 0; }
+  .box-tabs > * > :is(a, button), .admin-toolbar > :is(a, button) {
+    grid-column: span 2; display: flex; align-items: center; justify-content: center; gap: 0.25rem;
+    min-height: 2.5rem; padding: 0.25rem 0.375rem; border: 1px solid rgb(var(--color-border)); border-radius: 0.625rem;
+    font-size: 0.75rem; line-height: 1.05rem; text-align: center; white-space: normal;
+  }
+  .admin-toolbar > select { grid-column: span 3; }
+  :is(.box-tabs > *, .admin-toolbar) > :is(a, button):last-child:nth-child(3n + 1) { grid-column: span 6; }
+  :is(.box-tabs > *, .admin-toolbar) > :is(a, button):nth-last-child(2):nth-child(3n + 1),
+  :is(.box-tabs > *, .admin-toolbar) > :is(a, button):last-child:nth-child(3n + 2),
+  /* exactly four: two and two */
+  :is(.box-tabs > *, .admin-toolbar) > :is(a, button):first-child:nth-last-child(4),
+  :is(.box-tabs > *, .admin-toolbar) > :is(a, button):first-child:nth-last-child(4) ~ :is(a, button) { grid-column: span 3; }
+  .box-tabs > * > :is([aria-selected="true"], [aria-current="page"]) {
+    border-color: transparent; background: hsl(180 82% 24.3%); color: #fff !important; /* same dark teal in both themes; beats html.dark .text-primary */
+  }
+
+  /* .admin-filters: a search with its button on one line, selects two per line. */
+  .admin-filters { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+  .admin-filters > * { grid-column: span 6; min-width: 0; width: 100%; }
+  .admin-filters > :is(select, input) { grid-column: span 3; }
+  .admin-filters > :first-child:has(+ button), .admin-filters > div:first-child:has(+ select:last-child) { grid-column: span 4; }
+  .admin-filters > :first-child + button, .admin-filters > div:first-child + select:last-child { grid-column: span 2; }
+
+  /* One density for every admin page: phones get tighter boxes than desktop. */
+  .admin-tables :is(.p-5, .p-6) { padding: 0.875rem; }
+  .admin-tables .p-4 { padding: 0.75rem; }
+  .admin-tables .px-5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+  .admin-tables .py-4 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+  .admin-tables :is(.space-y-5, .space-y-6) > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
 }
-.admin-toolbar::-webkit-scrollbar { display: none; }
-.admin-toolbar > * { flex-shrink: 0; white-space: nowrap; }
 
 /* Generic scrollbar-hide helper for any horizontal strip. */
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-
-/* ─── Wide admin tables → stacked cards on mobile ─────────────────────────────
-   Add `stack-sm` to a <table> and `data-label="Column"` to each <td>. On phones
-   (<640px) the header hides and every row becomes a labeled card so all columns
-   are visible WITHOUT horizontal scrolling. Desktop is untouched (normal table
-   from sm+). Cells with rich/multi-line content should wrap that content in a
-   single child element so it aligns on the right of the label. */
-@media (max-width: 639.98px) {
-  table.stack-sm thead { display: none; }
-  table.stack-sm,
-  table.stack-sm tbody { display: block; width: 100%; }
-  table.stack-sm tr {
-    display: block;
-    border: 1px solid rgb(var(--color-border));
-    border-radius: 0.75rem;
-    margin: 0 0.5rem 0.6rem;
-    padding: 0.1rem 0.85rem;
-    background: rgb(var(--color-surface));
-  }
-  table.stack-sm td {
-    display: flex;
-    align-items: start;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.45rem 0 !important;
-    text-align: right;
-    border: 0 !important;
-    /* Long unbreakable strings (emails, addresses, hashes) wrap inside the card
-       instead of overflowing — scoped to card mode so desktop tables are
-       unaffected. Inherited by child <p>/<a>. */
-    overflow-wrap: anywhere;
-  }
-  table.stack-sm td + td { border-top: 1px solid rgb(var(--color-border) / 0.55) !important; }
-  table.stack-sm td::before {
-    content: attr(data-label);
-    font-weight: 600;
-    font-size: 0.75rem;
-    color: rgb(var(--color-text-muted));
-    text-align: left;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  /* Action cells (no data-label) drop the label and right-align their control. */
-  table.stack-sm td:not([data-label])::before { content: ""; }
-  table.stack-sm td:empty { display: none; }
-  /* Opt a cell out of the card entirely on mobile (e.g. a decorative chevron). */
-  table.stack-sm td.stack-hide { display: none !important; }
-}
 
 /* ─── Reduced motion ──────────────────────────────────────────────────────────
    Respect the OS "reduce motion" setting (vestibular safety, WCAG). Neutralises

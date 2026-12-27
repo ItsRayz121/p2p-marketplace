@@ -336,15 +336,15 @@ function PollerHealthCard() {
             <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-warning" /> Delayed</span>
             <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-danger" /> Offline</span>
           </span>
-          <span className="text-xs text-text-muted">auto-refreshes every 60s</span>
+          <span className="text-xs text-text-muted">updates every minute</span>
         </div>
       </div>
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {(data ?? []).map((n) => {
           const lag = n.currentBlock != null && n.syncedBlock != null ? n.currentBlock - n.syncedBlock : null
           return (
-            <div key={n.network} className="rounded-lg border border-border p-3 space-y-1.5">
-              <div className="flex items-center justify-between">
+            <div key={n.network} className="min-w-0 rounded-lg border border-border p-2 space-y-1 sm:p-3 sm:space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
                 <span className="font-semibold text-sm text-text-primary">{n.network}</span>
                 <span className="inline-flex items-center gap-1.5 text-xs">
                   <span className={`w-2 h-2 rounded-full ${STATUS_DOT[n.status]}`} />
@@ -567,12 +567,12 @@ function GasAdminPageInner() {
     <div className="space-y-5">
       {/* ── Global Pause Banner ──────────────────────────────────────────────── */}
       {globalPaused && (
-        <div className="flex items-center gap-3 px-5 py-4 bg-red-600 text-white rounded-xl shadow-md">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5 sm:py-4 bg-red-600 text-white rounded-xl shadow-md">
           <svg className="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <div className="flex-1 min-w-0">
-            <p className="font-bold">All payouts are paused: gas, refunds and withdrawals.</p>
+            <p className="font-bold max-sm:text-sm">All payouts are paused: gas, refunds and withdrawals.</p>
             {globalPauseReason && <p className="text-sm opacity-90 mt-0.5 break-words">Reason: {globalPauseReason}</p>}
             {heldOrders > 0 && <p className="text-sm opacity-90 mt-0.5">{heldOrders} paid order{heldOrders === 1 ? '' : 's'} waiting.</p>}
           </div>
@@ -581,7 +581,7 @@ function GasAdminPageInner() {
               size="sm"
               variant="secondary"
               onClick={() => setConfirmGlobalPause(false)}
-              className="bg-white text-red-700 hover:bg-red-50 border-white font-semibold flex-shrink-0"
+              className="bg-white text-red-700 hover:bg-red-50 border-white font-semibold flex-shrink-0 max-sm:w-full"
             >
               Resume Delivery
             </Button>
@@ -593,7 +593,7 @@ function GasAdminPageInner() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <PageHeader
           title="Gas Fee Operations"
-          subtitle={<>Hot wallets, chain health and operational controls</>}
+          subtitle="Hot wallets and chain health"
         />
         {/* Mobile: an even 2-column grid so every action is visible and aligned
             (was a hidden horizontal-scroll strip that clipped the later buttons).
@@ -605,10 +605,10 @@ function GasAdminPageInner() {
             </Button>
           )}
           <Link href="/admin/gas/requests" className="w-full lg:w-auto">
-            <Button size="sm" variant="ghost" fullWidth className="lg:w-auto">Custom Requests</Button>
+            <Button size="sm" variant="ghost" fullWidth className="max-lg:border max-lg:border-border lg:w-auto">Custom Requests</Button>
           </Link>
           <Link href="/admin/gas/diagnostics" className="w-full lg:w-auto">
-            <Button size="sm" variant="ghost" fullWidth className="lg:w-auto">Token Diagnostics</Button>
+            <Button size="sm" variant="ghost" fullWidth className="max-lg:border max-lg:border-border lg:w-auto">Token Diagnostics</Button>
           </Link>
           <Link href="/admin/gas/chains" className="w-full lg:w-auto">
             <Button size="sm" variant="secondary" fullWidth className="lg:w-auto">Chain &amp; Token Config</Button>
@@ -677,8 +677,8 @@ function GasAdminPageInner() {
       {(stats?.pendingCustomRequests ?? 0) > 0 && (
         <div className="flex items-center gap-3 px-4 py-3 bg-blue-500/10 border border-blue-500/30 rounded-xl text-sm text-blue-800 dark:text-blue-300">
           <svg className="w-5 h-5 flex-shrink-0 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" /></svg>
-          <span><strong>{stats!.pendingCustomRequests} custom gas request{stats!.pendingCustomRequests > 1 ? 's' : ''} pending review.</strong> Users have submitted unsupported chain requests.</span>
-          <Link href="/admin/gas/requests" className="ml-auto text-xs font-bold border border-blue-500/50 rounded-lg px-2.5 py-1 hover:bg-blue-500/15">
+          <span><strong>{stats!.pendingCustomRequests} custom gas request{stats!.pendingCustomRequests > 1 ? 's' : ''} pending review.</strong></span>
+          <Link href="/admin/gas/requests" className="ml-auto shrink-0 whitespace-nowrap text-xs font-bold border border-blue-500/50 rounded-lg px-2.5 py-1 hover:bg-blue-500/15">
             Review →
           </Link>
         </div>
@@ -768,7 +768,7 @@ function GasAdminPageInner() {
 
       {/* ── Hot Wallet Cards ─────────────────────────────────────────────────── */}
       {(stats?.wallets?.length ?? 0) > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
           {stats!.wallets.map((w) => (
             <WalletCard
               key={w.chain}

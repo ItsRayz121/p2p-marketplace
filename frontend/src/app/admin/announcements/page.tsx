@@ -112,40 +112,34 @@ export default function AdminAnnouncementsPage() {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={2000}
-            rows={4}
+            rows={3}
             placeholder="Write the announcement users will see…"
             className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40 resize-y"
           />
           <p className="text-[11px] text-text-muted mt-1 text-right">{body.length}/2000</p>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-text-secondary mb-1">Link (optional)</label>
+          <label className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-text-secondary">Link (optional) <Hint title="Link">A page on this site (/gas) or a full URL. It becomes an &ldquo;Open&rdquo; button.</Hint></label>
           <input
             value={linkUrl}
             onChange={(e) => setLinkUrl(e.target.value)}
             placeholder="/gas  or  https://…"
             className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
-          <p className="text-[11px] text-text-muted mt-1">Internal path (/gas) or full URL. Becomes an “Open” button.</p>
         </div>
 
         {/* Channels */}
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-2">Channels</label>
-          <div className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-3">
             {CHANNELS.map((ch) => (
-              <label key={ch.id} className="flex items-start gap-2.5 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={channels.includes(ch.id)}
-                  onChange={() => toggleChannel(ch.id)}
-                  className="mt-0.5 rounded"
-                />
-                <span>
-                  <span className="text-sm font-medium text-text-primary">{ch.label}</span>
-                  <span className="block text-[11px] text-text-muted">{ch.hint}</span>
-                </span>
-              </label>
+              <div key={ch.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
+                <label className="flex min-w-0 cursor-pointer select-none items-center gap-2.5 text-sm font-medium text-text-primary">
+                  <input type="checkbox" checked={channels.includes(ch.id)} onChange={() => toggleChannel(ch.id)} className="rounded" />
+                  {ch.label}
+                </label>
+                <Hint title={ch.label}>{ch.hint}</Hint>
+              </div>
             ))}
           </div>
         </div>
@@ -207,7 +201,7 @@ export default function AdminAnnouncementsPage() {
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-text-primary">{a.title}</p>
-                      <p className="text-xs text-text-muted mt-0.5 line-clamp-2">{a.body}</p>
+                      <p className="text-xs text-text-muted mt-0.5 line-clamp-1 sm:line-clamp-2">{a.body}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       {a.channels.map((c) => (
@@ -217,7 +211,7 @@ export default function AdminAnnouncementsPage() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-3 mt-2 flex-wrap">
+                  <div className="flex items-center justify-between gap-3 mt-1 flex-wrap">
                     <p className="text-[11px] text-text-muted">
                       {new Date(a.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                       {a.sentByAdmin?.username ? ` · by ${a.sentByAdmin.username}` : ''}

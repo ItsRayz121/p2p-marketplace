@@ -106,10 +106,10 @@ function Inner() {
   const kpis: Array<{ label: string; value: string; sub: string; href: string; tone?: string }> = [
     { label: 'Campaigns & codes', value: String(data.totals.campaigns), sub: `${activeCampaigns} active · ${expiredCampaigns} expired · ${disabledCampaigns} disabled`, href: '#campaigns' },
     { label: 'Redemptions', value: String(data.totals.redemptions), sub: `${rangeLabel} · promo ${p.promo_code.redemptions}, free ${p.free_code.redemptions + p.direct_free_gas.redemptions + p.giveaway.redemptions}`, href: '#trend' },
-    { label: 'Attributable completed orders', value: String(data.totals.completedOrders), sub: `${data.totals.refundedOrders} refunded/reversed — excluded from margin`, href: '/admin/payment-orders?status=delivered' },
-    { label: 'Actual reward cost', value: usd(data.totals.rewardCostUsdt), sub: 'Delivered orders only · not the committed budget', href: '#spend', tone: 'text-warning' },
-    { label: 'Attributable gross margin', value: usd(data.totals.grossMarginUsdt), sub: 'Platform margin before discounts · payment volume excluded', href: '#programs' },
-    { label: 'Net contribution (tracked)', value: usd(data.totals.netTrackedContributionUsdt), sub: `Promo codes + Share & Earn · after ${usd(data.totals.freeProgramCostUsdt)} free-program cost: ${usd(data.totals.netAfterFreeProgramsUsdt)}`, href: '#programs', tone: data.totals.netTrackedContributionUsdt < 0 ? 'text-danger' : 'text-success' },
+    { label: 'Completed orders', value: String(data.totals.completedOrders), sub: `${data.totals.refundedOrders} refunded/reversed — excluded from margin`, href: '/admin/payment-orders?status=delivered' },
+    { label: 'Reward cost', value: usd(data.totals.rewardCostUsdt), sub: 'Delivered orders only · not the committed budget', href: '#spend', tone: 'text-warning' },
+    { label: 'Gross margin', value: usd(data.totals.grossMarginUsdt), sub: 'Platform margin before discounts · payment volume excluded', href: '#programs' },
+    { label: 'Net contribution', value: usd(data.totals.netTrackedContributionUsdt), sub: `Promo codes + Share & Earn · after ${usd(data.totals.freeProgramCostUsdt)} free-program cost: ${usd(data.totals.netAfterFreeProgramsUsdt)}`, href: '#programs', tone: data.totals.netTrackedContributionUsdt < 0 ? 'text-danger' : 'text-success' },
   ]
 
   const spendRows = [
@@ -127,7 +127,7 @@ function Inner() {
           title="Promotions"
           hint={<Hint title="Promotions">Every reward program in one place — what it cost, what it redeemed, and what it contributed.</Hint>}
         />
-        <div role="group" aria-label="Date range" className="inline-flex rounded-xl border border-border bg-surface p-1">
+        <div role="group" aria-label="Date range" className="admin-toolbar gap-1 sm:inline-flex sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:p-1">
           {RANGES.map((r) => (
             <button
               key={r.v}
@@ -145,16 +145,16 @@ function Inner() {
       <PromotionsNav active="overview" />
 
       {/* KPI cards — each opens the relevant records */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 xl:grid-cols-6">
         {kpis.map((k) => (
           <Link
             key={k.label}
             href={k.href.startsWith('#') ? `/admin/promotions${params.toString() ? `?${params.toString()}` : ''}${k.href}` : k.href}
             className="rounded-xl border border-border bg-surface p-4 shadow-card transition-all hover:border-primary/40 hover:shadow-card-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{k.label}</p>
-            <p className={cn('mt-1 text-2xl font-bold tabular-nums text-text-primary', k.tone)}>{k.value}</p>
-            <p className="mt-1 text-[11px] leading-snug text-text-muted">{k.sub}</p>
+            <p className="truncate text-[11px] font-medium text-text-muted sm:whitespace-normal">{k.label}</p>
+            <p className={cn('mt-0.5 text-lg font-bold tabular-nums text-text-primary sm:mt-1 sm:text-2xl', k.tone)}>{k.value}</p>
+            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-text-muted sm:mt-1 sm:line-clamp-none">{k.sub}</p>
           </Link>
         ))}
       </div>
@@ -175,8 +175,10 @@ function Inner() {
         </section>
 
         <section id="spend" className="scroll-mt-4 rounded-xl border border-border bg-surface p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-text-primary">Actual spend vs budget</h2>
-          <p className="mb-3 text-xs text-text-muted">Spent = reserved against the cap so far. Committed budget is the cap, not money spent.</p>
+          <h2 className="text-sm font-semibold text-text-primary">Spend and budget
+            <Hint className="ml-1.5" title="Spend and budget">Spent is what has been set aside from the budget so far. The budget is the most a program may spend, not money already gone.</Hint>
+          </h2>
+          <div className="mb-3" />
           <ul className="space-y-3">
             {spendRows.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-4">

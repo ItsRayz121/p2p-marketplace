@@ -183,7 +183,7 @@ export async function mayDeliverGas(orderId: string): Promise<boolean> {
     }),
     getNumberConfig('payout_guard_same_address', 4),
     getNumberConfig('payout_guard_same_amount_buyers', 5),
-    getNumberConfig('payout_guard_hourly_usd', 100),
+    getNumberConfig('payout_guard_hourly_usd', 50),
   ])
   const all = [...recent.filter((o) => !isAdminGrant(o) && !released.has(o.id)), order].map(toPayout)
   const pattern = findGasPattern(all, { sameAddress, sameAmountBuyers, hourlyUsd })

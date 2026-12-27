@@ -10,7 +10,7 @@ const TABS = [
 /** Switches between the two marketplace dispute pages (separate workflows, shared layout). */
 export function DisputeMarketTabs({ active, counts }: { active: 'usdt' | 'ctm'; counts?: Partial<Record<'usdt' | 'ctm', number>> }) {
   return (
-    <nav aria-label="Marketplace" className="inline-flex rounded-xl border border-border bg-surface p-1 gap-1">
+    <nav aria-label="Marketplace" className="flex gap-1 rounded-xl border border-border bg-surface p-1 [&>*]:flex-1 sm:inline-flex sm:[&>*]:flex-none">
       {TABS.map((t) => {
         const n = counts?.[t.key]
         return (
@@ -19,7 +19,7 @@ export function DisputeMarketTabs({ active, counts }: { active: 'usdt' | 'ctm'; 
             href={t.href}
             aria-current={active === t.key ? 'page' : undefined}
             className={cn(
-              'inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors',
+              'inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors',
               active === t.key ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-surface-alt',
             )}
           >

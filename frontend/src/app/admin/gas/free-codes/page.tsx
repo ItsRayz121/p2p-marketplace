@@ -181,7 +181,7 @@ export default function GasFreeCodesPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+    <div className="max-w-5xl mx-auto sm:px-4 sm:py-6 space-y-5">
       <PromotionsNav active="rewards" current="/admin/gas/free-codes" />
       <div className="flex items-center gap-3">
         <PageHeader className="flex-1"
@@ -294,10 +294,10 @@ export default function GasFreeCodesPage() {
                     <p className="text-xs text-text-muted mt-0.5">{c.kolLabel} · {c.amountNative} {c.tokenSymbol ?? '—'} on {c.chainName ?? '—'}</p>
                   </div>
                   {isSuperAdmin && (
-                    <div className="flex gap-2 flex-wrap">
-                      <Button size="sm" variant="ghost" onClick={() => bumpAmount(c)} disabled={busyId === c.id}>Edit Amount</Button>
-                      <Button size="sm" variant="ghost" onClick={() => bumpSlots(c)} disabled={busyId === c.id}>Edit Slots</Button>
-                      <Button size="sm" variant="ghost" onClick={() => bumpBudget(c)} disabled={busyId === c.id}>Edit Budget</Button>
+                    <div className="grid w-full grid-cols-4 gap-1.5 [&>button]:border [&>button]:border-border [&>button]:px-1 sm:flex sm:w-auto sm:gap-2 sm:[&>button]:px-3">
+                      <Button size="sm" variant="ghost" onClick={() => bumpAmount(c)} disabled={busyId === c.id}>Amount</Button>
+                      <Button size="sm" variant="ghost" onClick={() => bumpSlots(c)} disabled={busyId === c.id}>Slots</Button>
+                      <Button size="sm" variant="ghost" onClick={() => bumpBudget(c)} disabled={busyId === c.id}>Budget</Button>
                       <Button size="sm" variant={c.isActive ? 'secondary' : 'primary'} onClick={() => toggleActive(c)} disabled={busyId === c.id}>
                         {c.isActive ? 'Disable' : 'Enable'}
                       </Button>

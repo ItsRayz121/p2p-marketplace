@@ -17,6 +17,17 @@ export default function AdminNotificationsPage() {
   )
 }
 
+/** One line on phones (tap to read the rest), the full text from tablet up. */
+function NotifBody({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+      className={cn('mt-0.5 block w-full whitespace-pre-line break-words text-left text-xs text-text-muted sm:line-clamp-none', !open && 'line-clamp-1')}>
+      {text}
+    </button>
+  )
+}
+
 function Inner() {
   const router = useRouter()
   const params = useSearchParams()
@@ -130,7 +141,7 @@ function Inner() {
         <NotificationPreferences />
       ) : (
         <>
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center gap-2 sm:justify-end">
             {unreadCount > 0 && (
               <button
                 onClick={markAllRead}
@@ -167,7 +178,7 @@ function Inner() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 px-2 shrink-0">
+            <div className="flex items-center gap-2 px-2 py-1 shrink-0">
               <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer select-none">
                 <input type="checkbox" checked={unreadOnly} onChange={() => { setUnreadOnly((u) => !u); setPage(1) }} className="rounded" />
                 Unread only
@@ -197,18 +208,18 @@ function Inner() {
                   const unreadIds = items.filter((x) => !x.isRead).map((x) => x.id)
                   const href = resolveNotifHref(n)
                   return (
-                    <div key={key} className={cn('flex items-start gap-4 px-5 py-4 transition-colors', unreadIds.length ? 'bg-blue-500/10' : 'hover:bg-surface')}>
-                      <div className="mt-1.5 shrink-0" aria-hidden>
+                    <div key={key} className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 px-3 py-2.5 transition-colors sm:gap-x-4 sm:px-5 sm:py-4', unreadIds.length ? 'bg-blue-500/10' : 'hover:bg-surface')}>
+                      <div className="mt-1.5" aria-hidden>
                         <div className={cn('w-2 h-2 rounded-full', unreadIds.length ? 'bg-primary' : 'bg-surface-alt')} />
                       </div>
-                      <span className={cn('mt-0.5 shrink-0 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide', GROUP_COLOR[g])}>{GROUP_LABEL[g]}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-text-primary">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold leading-snug text-text-primary sm:text-sm">
                           {n.title}
                           {items.length > 1 && <span className="ml-2 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-semibold text-text-secondary" title="Repeated within 15 minutes">×{items.length}</span>}
                         </p>
-                        <p className="text-xs text-text-muted mt-0.5">{n.body}</p>
-                        <p className="text-[11px] text-text-muted mt-1.5">
+                        <NotifBody text={n.body} />
+                        <p className="mt-1 text-[11px] text-text-muted">
+                          <span className={cn('mr-1.5 rounded px-1.5 py-px text-[10px] font-semibold', GROUP_COLOR[g])}>{GROUP_LABEL[g]}</span>
                           {new Date(n.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
                           {items.length > 1 && ` · first at ${new Date(items[items.length - 1]!.createdAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}`}
                         </p>

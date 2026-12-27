@@ -5,10 +5,12 @@ import { authenticate, requireRole } from '../middleware/auth.middleware'
 import { AppError } from '../lib/errors'
 import { resolveClientIp } from '../lib/requestContext'
 import { logger } from '../lib/logger'
+import { isPlausibleEmail } from '../lib/newsletterEmail'
+import { db } from '../lib/prisma'
 import {
   createPost, updatePost, deletePost, listAdmin, getAdminById,
   listPublic, getPublicBySlug, recordView, subscribeNewsletter,
-  listSubscribers, listAllSubscribers,
+  listSubscribers, listAllSubscribers, removeJunkSubscribers,
 } from '../services/blog.service'
 import { syncTokenArticles } from '../services/tokenArticles.service'
 import { getTopicIdeas } from '../services/topicIdeas.service'
@@ -98,11 +100,13 @@ export async function blogRoutes(app: FastifyInstance) {
   })
 
   // Public newsletter opt-in from the blog sidebar (CSRF-exempt; guest form).
-  app.post('/blog/subscribe', async (req, reply) => {
+  app.post('/blog/subscribe', { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
     const parsed = z
       .object({ email: z.string().min(3).max(200), source: z.string().max(120).optional() })
       .safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Enter a valid email address', 400)
+    // Before the country lookup, so junk never costs an outside request.
+    if (!isPlausibleEmail(parsed.data.email)) throw new AppError('VALIDATION_ERROR', 'Enter a valid email address', 400)
     const ip = resolveClientIp(req.headers as Record<string, unknown>, req.ip)
     let country: string | undefined
     try {
@@ -147,6 +151,13 @@ export async function blogRoutes(app: FastifyInstance) {
       .header('Content-Type', 'text/csv; charset=utf-8')
       .header('Content-Disposition', `attachment; filename="newsletter-subscribers-${new Date().toISOString().slice(0, 10)}.csv"`)
       .send(csv)
+  })
+
+  // Delete addresses that cannot be real people (scanner input, test domains).
+  app.delete('/blog/subscribers/junk', { preHandler: adminGuard }, async (req, reply) => {
+    const removed = await removeJunkSubscribers()
+    await db.auditLog.create({ data: { actorId: req.user!.id, action: 'NEWSLETTER_JUNK_REMOVED', targetType: 'NewsletterSubscriber', targetId: 'junk', metadata: { removed } } })
+    return reply.send({ success: true, data: { removed } })
   })
 
   // Create the missing token articles as drafts. Never publishes and never touches an

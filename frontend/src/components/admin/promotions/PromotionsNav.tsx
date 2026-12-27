@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
-import { ScrollTabs } from '@/components/ui/ScrollTabs'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 export type PromoTab = 'overview' | 'promo' | 'giveaways' | 'rewards'
 
@@ -32,8 +32,8 @@ export function PromotionsNav({ active, current }: { active: PromoTab; current?:
   const sub = active === 'giveaways' ? GIVEAWAY_SUBTABS : active === 'rewards' ? REWARD_SUBTABS : null
   return (
     <div className="space-y-3">
-      <ScrollTabs>
-        <nav aria-label="Promotions sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+      <BoxTabs>
+        <nav aria-label="Promotions sections" className="flex flex-wrap gap-1 border-b border-border">
           {TABS.filter((t) => !t.superOnly || role === 'super_admin').map((t) => (
             <Link
               key={t.key}
@@ -48,9 +48,9 @@ export function PromotionsNav({ active, current }: { active: PromoTab; current?:
             </Link>
           ))}
         </nav>
-      </ScrollTabs>
+      </BoxTabs>
       {sub && (
-        <div role="group" aria-label="Section views" className="inline-flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-1">
+        <div role="group" aria-label="Section views" className="admin-toolbar gap-1 sm:inline-flex sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:p-1">
           {sub
             .filter((s) => role === 'super_admin' || (s.href !== '/admin/gas/free-gas' && s.href !== '/admin/gas/free-codes'))
             .map((s) => (

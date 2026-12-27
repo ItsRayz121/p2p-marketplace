@@ -359,7 +359,7 @@ export default function AdminCtmTradesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-bold text-text-primary">CTM Trades ({total})</h1>
-        <div className="flex flex-wrap gap-2 items-center">
+        <div className="admin-filters flex flex-wrap gap-2 items-center">
           <input
             type="text"
             placeholder="Ref, token, buyer/seller username or email…"
@@ -444,7 +444,7 @@ export default function AdminCtmTradesPage() {
                       <span className="text-text-muted"> → </span>
                       <Link href={`/admin/users/${t.seller.id}`} className="text-text-primary hover:text-primary hover:underline">{t.seller.username}</Link>
                     </p>
-                    {t.token && <p className="text-text-muted text-xs">{t.token.symbol}</p>}
+                    {t.token && <p className="text-text-muted text-xs max-lg:hidden">{t.token.symbol}</p>}
                   </td>
                   <td className="px-4 py-3 text-text-primary font-medium">
                     PKR {Number(t.fiatAmount).toLocaleString()}
@@ -455,7 +455,7 @@ export default function AdminCtmTradesPage() {
                       {t.status.replace(/_/g, ' ')}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 text-xs text-text-muted">
+                  <td className={`px-4 py-3 text-xs text-text-muted ${['completed','cancelled','expired','dispute_resolved'].includes(t.status) ? 'max-lg:!hidden' : ''}`}>
                     {['completed','cancelled','expired','dispute_resolved'].includes(t.status)
                       ? '—'
                       : timeLeftLabel(t.expiresAt)}

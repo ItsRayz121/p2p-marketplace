@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from '@/lib/api'
 import { toast } from '@/lib/toast'
@@ -55,13 +56,14 @@ export function ShopSafetyControls() {
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-text-primary">Listing boosts</h2>
-            <p className="mt-0.5 text-xs text-text-secondary">When paused, nobody can buy a boost or be charged. Boosts already running keep going unless you refund them.</p>
+            <h2 className="text-sm font-bold text-text-primary">Listing boosts
+              <Hint className="ml-1.5" title="Listing boosts">When this is off, nobody can buy a boost or be charged. Boosts already running keep going unless you refund them.</Hint>
+            </h2>
           </div>
           <Switch on={boost.enabled} busy={busy === 'boost'} onClick={() => void flip(!boost.enabled)} label="Boosting enabled" />
         </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-          <p className="text-xs text-text-muted">{boost.activeBoosts} running now</p>
+          <p className="text-xs text-text-muted">{boost.activeBoosts ?? 0} running now</p>
           <button type="button" onClick={() => void refund()} disabled={busy === 'refund' || boost.activeBoosts === 0}
             className="rounded-lg border border-danger px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/5 disabled:opacity-50">
             {busy === 'refund' ? 'Refunding…' : 'End all & refund unused'}

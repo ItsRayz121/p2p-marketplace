@@ -27,10 +27,10 @@ export function ReviewTargetControl({ hours, onSaved }: { hours: number; onSaved
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save() }} className="flex items-center gap-2 text-xs text-text-secondary">
-      <label htmlFor="review-target" title="Submissions waiting longer than this are flagged as overdue">Review target</label>
+      <label htmlFor="review-target" title="Submissions waiting longer than this are flagged as overdue"><span className="sm:hidden">Target</span><span className="hidden sm:inline">Review target</span></label>
       <input id="review-target" type="number" inputMode="numeric" min={1} max={720} value={value} onChange={(e) => setValue(e.target.value)}
-        aria-invalid={!valid} className="w-16 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary aria-[invalid=true]:border-danger" />
-      <span>hours</span>
+        aria-invalid={!valid} className="w-14 rounded-lg sm:w-16 border border-border bg-surface px-2 py-1.5 text-sm text-text-primary aria-[invalid=true]:border-danger" />
+      <span><span className="sm:hidden">h</span><span className="hidden sm:inline">hours</span></span>
       {dirty && (
         <button type="submit" disabled={saving} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
           {saving ? 'Saving…' : 'Save'}

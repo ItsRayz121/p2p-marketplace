@@ -3274,6 +3274,8 @@ export const adminApi = {
       generatedAt: string
       overallHealthy: boolean
       criticalIssues: string[]
+      /** Problems on networks that are switched off. Nothing to do now. */
+      notes: string[]
       redis: { ok: boolean; error: string | null }
       mnemonic: { configured: boolean; addresses: Record<string, string> | null }
       globallyPaused: boolean
@@ -3827,6 +3829,8 @@ export interface NewsletterSubscriber {
   ipAddress: string | null
   confirmed: boolean
   createdAt: string
+  /** Test domain or scanner input: nobody can receive mail there. */
+  looksFake: boolean
 }
 
 export interface TopicIdea { query: string; countries: string[]; sources: string[]; isNew: boolean; coveredBy: { id: string; title: string } | null; page: { path: string; answers: boolean } | null }
@@ -3864,7 +3868,9 @@ export const blogApi = {
   adminSyncTokenArticles: () =>
     apiRequest<{ created: string[]; upgraded: string[]; unchanged: string[]; images: string[] }>('/blog/admin/token-articles/sync', { method: 'POST' }),
   adminSubscribers: (params?: Record<string, string | number | undefined>) =>
-    apiRequest<{ subscribers: NewsletterSubscriber[]; total: number; page: number; pageSize: number }>('/blog/subscribers' + buildQs(params)),
+    apiRequest<{ subscribers: NewsletterSubscriber[]; total: number; junkTotal: number; page: number; pageSize: number }>('/blog/subscribers' + buildQs(params)),
+  adminRemoveJunkSubscribers: () =>
+    apiRequest<{ removed: number }>('/blog/subscribers/junk', { method: 'DELETE' }),
 }
 
 // ─── Community Token Market ───────────────────────────────────────────────────
@@ -4376,5 +4382,7 @@ export interface ScammerListRow {
   tradingHold: boolean
   tradingHoldReason: string | null
   tradingHoldSince: string | null
+  /** Tied to a blocked wallet address: used it, shares IP and name with someone who did, or only the name. */
+  blockedAddressLink: 'address' | 'ip' | 'name' | null
   openDisputes: Array<{ market: 'usdt' | 'ctm'; tradeId: string; tradeRef: string | null; openedAt: string }>
 }

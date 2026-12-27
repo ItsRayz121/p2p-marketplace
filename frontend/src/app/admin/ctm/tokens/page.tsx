@@ -271,7 +271,7 @@ export default function AdminCtmTokensPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-text-primary">CTM Tokens ({total})</h1>
-        <div className="flex gap-2 flex-wrap">
+        <div className="admin-filters flex gap-2 flex-wrap">
           <input type="text" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary w-40 focus:outline-none" />
           <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary focus:outline-none">
             <option value="">All statuses</option>
@@ -328,7 +328,7 @@ export default function AdminCtmTokensPage() {
                   <td className="px-4 py-3 text-text-muted">{t.totalTrades}</td>
                   <td className="px-4 py-3"><span className={`text-xs font-medium ${t.isListingEnabled ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{t.isListingEnabled ? 'Enabled' : 'Disabled'}</span></td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex gap-2 lg:justify-end">
                       <button onClick={() => {
                         setEditToken(t)
                         setEditForm({

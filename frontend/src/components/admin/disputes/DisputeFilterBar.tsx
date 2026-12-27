@@ -20,7 +20,7 @@ export function DisputeFilterBar({
   onChange: (f: DisputeFilter) => void
 }) {
   return (
-    <div role="group" aria-label="Dispute status" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Dispute status" className="admin-toolbar gap-2">
       {DISPUTE_FILTERS.map((f) => (
         <button
           key={f.key}

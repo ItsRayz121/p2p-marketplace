@@ -151,6 +151,7 @@ describe('admin page', () => {
     expect(within(table).getByText('30')).toBeInTheDocument()
     expect(within(table).getByText('Rising')).toBeInTheDocument()
     expect(screen.getByText(/4 more tokens have some interest but are below the minimum and not shown/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Listing interest' }))
     expect(screen.getByText(/does not approve a listing/)).toBeInTheDocument()
     expect(screen.getByText(/recorded in the audit log/)).toBeInTheDocument()
   })

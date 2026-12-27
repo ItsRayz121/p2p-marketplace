@@ -1,4 +1,5 @@
 ﻿'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback } from 'react'
 import { adminApi } from '@/lib/api'
 import { fmtDate, fmtDateTime } from '@/lib/fmt'
@@ -358,18 +359,19 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
   return (
     <div className="space-y-5">
       <p className="text-text-muted text-sm">
-        Under $100 → auto-sent on-chain instantly · $100+ → single admin approval
+        Each withdrawal waits for your approval.
+        <Hint className="ml-1.5" title="Withdrawals">A withdrawal is only sent without you if automatic approval is turned on in the withdrawal settings. While it is off, every one waits here as Pending.</Hint>
       </p>
 
       {/* Status filter tabs */}
-      <div className="admin-toolbar gap-1 p-1 bg-surface rounded-xl border border-border max-w-full">
+      <div className="admin-toolbar max-w-full gap-1 sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:p-1">
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.value}
             onClick={() => { setStatusFilter(tab.value); setPage(1); setLoading(true) }}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               statusFilter === tab.value
-                ? 'bg-surface text-text-primary shadow-sm border border-border'
+                ? 'bg-primary text-white'
                 : 'text-text-muted hover:text-text-primary'
             }`}
           >
@@ -387,7 +389,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm stack-sm">
+            <table className="w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
@@ -449,7 +451,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-text-secondary" data-label="Address">
-                      {w.toAddress ? <span className="block break-all max-w-[12rem]">{w.toAddress}</span> : '—'}
+                      {w.toAddress ? <span className="block max-w-[12rem] break-all max-lg:truncate" title={w.toAddress}>{w.toAddress}</span> : '—'}
                     </td>
                     <td className="px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(w.status, !!w.txHash)} size="sm">

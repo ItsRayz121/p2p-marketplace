@@ -341,7 +341,7 @@ export default function AdminLogosPage() {
   const editingEntry = isEditing ? entries.find((e) => e.id === editingId) : null
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
+    <div className="max-w-4xl mx-auto sm:px-4 sm:py-8 space-y-8">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <PageHeader
@@ -358,25 +358,24 @@ export default function AdminLogosPage() {
         >
           <div>
             <h2 className="font-semibold text-blue-900 dark:text-blue-200">Search Logos from Web</h2>
-            <p className="text-xs text-blue-700 dark:text-blue-300 mt-0.5">Find a logo by brand name or domain.</p>
           </div>
           <span className={`text-blue-700 dark:text-blue-300 shrink-0 transition-transform ${searchOpen ? 'rotate-180' : ''}`}>▾</span>
         </button>
 
         {searchOpen && (<>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            placeholder="e.g. Meezan Bank, meezanbank.com, SadaPay…"
-            className="flex-1 border border-blue-500/40 rounded-lg px-3 py-2 text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-blue-400/40"
+            placeholder="Meezan Bank or meezanbank.com"
+            className="min-w-0 flex-1 basis-40 border border-blue-500/40 rounded-lg px-3 py-2 text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-blue-400/40"
           />
           <button
             onClick={handleSearch}
             disabled={!searchQuery.trim()}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 transition-colors whitespace-nowrap"
+            className="w-full sm:w-auto bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-40 transition-colors whitespace-nowrap"
           >
             Find Logos
           </button>
@@ -398,7 +397,7 @@ export default function AdminLogosPage() {
               </div>
             )}
             <p className="text-xs text-blue-600 dark:text-blue-400 mt-2">
-              Faded cards = logo not found at that source. Only visible cards have a real logo.
+              Faded cards have no logo at that source.
             </p>
           </div>
         )}
@@ -489,7 +488,7 @@ export default function AdminLogosPage() {
             type="url"
             value={formUrl}
             onChange={(e) => setFormUrl(e.target.value)}
-            placeholder="https://… paste URL or use Search above, or upload below"
+            placeholder="https://…"
             className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
@@ -508,7 +507,7 @@ export default function AdminLogosPage() {
         {/* Upload */}
         <div>
           <label className="block text-xs font-medium text-text-muted mb-1">
-            Or upload a file (PNG / JPG / SVG / WebP · max 2 MB)
+            Or upload an image (max 2 MB)
           </label>
           <input
             type="file"
@@ -555,18 +554,19 @@ export default function AdminLogosPage() {
             onClick={() => setRegistryOpen((v) => !v)}
             aria-expanded={registryOpen}
             aria-controls="logo-registry-body"
-            className="flex-1 min-w-[8rem] text-left"
+            className="min-w-0 flex-1 text-left"
           >
             <h2 className="font-semibold text-text-primary">
               Registry <span className="text-text-muted font-normal">({filtered.length} entries)</span>
             </h2>
           </button>
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
             {registryOpen && (<>
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="border border-border rounded-lg px-3 py-1.5 text-sm bg-surface text-text-primary focus:outline-none"
+              aria-label="Type"
+              className="order-last min-w-0 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm bg-surface text-text-primary focus:outline-none sm:order-none sm:basis-auto"
             >
               <option value="">All types</option>
               {ENTITY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -576,7 +576,7 @@ export default function AdminLogosPage() {
               value={filterSlug}
               onChange={(e) => setFilterSlug(e.target.value)}
               placeholder="Search slug…"
-              className="border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 w-36"
+              className="order-last min-w-0 flex-1 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 sm:order-none sm:w-36 sm:flex-none sm:basis-auto"
             />
             </>)}
             <button
@@ -610,7 +610,7 @@ export default function AdminLogosPage() {
                   <th className="px-4 py-3 text-left font-medium w-14">Logo</th>
                   <th className="px-4 py-3 text-left font-medium">Type</th>
                   <th className="px-4 py-3 text-left font-medium">Slug</th>
-                  <th className="px-4 py-3 text-left font-medium hidden md:table-cell">URL</th>
+                  <th className="px-4 py-3 text-left font-medium">URL</th>
                   <th className="px-4 py-3 text-left font-medium w-36">Actions</th>
                 </tr>
               </thead>
@@ -641,7 +641,7 @@ export default function AdminLogosPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono font-medium text-text-primary">{entry.slug}</td>
-                    <td className="px-4 py-3 hidden md:table-cell">
+                    <td className="px-4 py-3 max-lg:!hidden">
                       <a
                         href={entry.logoUrl}
                         target="_blank"

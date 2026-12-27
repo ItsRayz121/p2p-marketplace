@@ -63,7 +63,7 @@ export default function AdminShareRewardsPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
+    <div className="max-w-4xl mx-auto sm:px-4 sm:py-6 space-y-4">
       <PromotionsNav active="rewards" current="/admin/gas/share-rewards" />
       <PageHeader
         title={<>Share &amp; Earn posts</>}
@@ -72,7 +72,7 @@ export default function AdminShareRewardsPage() {
 
       <XVerificationSettings />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="admin-toolbar gap-1.5">
         {FILTERS.map((f) => (
           <button
             key={f}

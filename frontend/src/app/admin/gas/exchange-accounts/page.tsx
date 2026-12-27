@@ -104,14 +104,14 @@ export default function GasExchangeAccountsPage() {
   if (error) return <ErrorState title={error} onRetry={load} />
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-6 space-y-5">
-      <div className="flex items-center gap-3 flex-wrap">
+    <div className="max-w-3xl mx-auto space-y-5 sm:px-4 sm:py-6">
+      <div className="flex items-center gap-2 sm:gap-3">
         <Link href="/admin/gas" className="text-text-muted hover:text-text-primary" aria-label="Back to gas orders"><ArrowLeft size={18} /></Link>
         <PageHeader className="flex-1 min-w-0"
           title="Exchange Accounts"
           hint={<Hint title="Exchange Accounts">The exchange UIDs customers send USDT to when they pick &ldquo;Exchange transfer&rdquo; on the gas page. Only active rows are shown to customers.</Hint>}
         />
-        <Button variant="secondary" size="sm" onClick={() => void load()}><RefreshCw size={14} className="mr-1" />Refresh</Button>
+        <Button variant="secondary" size="sm" onClick={() => void load()} aria-label="Refresh"><RefreshCw size={14} className="sm:mr-1" /><span className="hidden sm:inline">Refresh</span></Button>
         {isSuperAdmin && <Button size="sm" onClick={() => setShowCreate((v) => !v)}><Plus size={14} className="mr-1" />Add</Button>}
       </div>
 
@@ -163,9 +163,9 @@ export default function GasExchangeAccountsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border divide-y divide-border">
           {(accounts ?? []).map((a) => (
-            <div key={a.id} className="p-4 flex items-center gap-3 flex-wrap">
+            <div key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4 sm:flex sm:items-center">
               <EntityLogo type="exchange" slug={a.exchange} size="lg" className="w-9 h-9 rounded-lg flex-shrink-0" />
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 sm:flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-bold text-text-primary">{a.displayName}</p>
                   <Badge variant={a.isActive ? 'success' : 'default'} size="sm">{a.isActive ? 'Active' : 'Hidden'}</Badge>
@@ -178,12 +178,12 @@ export default function GasExchangeAccountsPage() {
                     <Button size="sm" variant="secondary" onClick={() => setEditingId(null)}>Cancel</Button>
                   </div>
                 ) : (
-                  <p className="text-xs font-mono text-text-secondary mt-0.5 break-all">UID {a.accountUid}</p>
+                  <p className="mt-0.5 break-all font-mono text-sm text-text-secondary">UID {a.accountUid}</p>
                 )}
-                {a.note && <p className="text-xs text-text-muted mt-0.5">{a.note}</p>}
+                {a.note && <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">{a.note}</p>}
               </div>
               {isSuperAdmin && editingId !== a.id && (
-                <div className="flex items-center gap-2">
+                <div className="col-span-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex">
                   <Button size="sm" variant="secondary" onClick={() => { setEditingId(a.id); setEditUid(a.accountUid) }}>Edit UID</Button>
                   <Button size="sm" variant="secondary" loading={busyId === a.id} onClick={() => void toggleActive(a)}>{a.isActive ? 'Hide' : 'Show'}</Button>
                   <Button size="sm" variant="ghost" onClick={() => void remove(a)} aria-label={`Delete ${a.displayName}`}><Trash2 size={14} /></Button>

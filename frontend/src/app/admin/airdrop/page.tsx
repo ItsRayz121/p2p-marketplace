@@ -106,17 +106,17 @@ export default function AdminAirdropPage() {
   if (loading) return <LoadingState />
 
   return (
-    <div className="max-w-5xl mx-auto p-4 space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6 sm:p-4">
       <PageHeader
-        title={<>Airdrop — Seasons & TGE</>}
+        title="Airdrop and TGE"
         hint={<Hint title="Airdrop — Seasons & TGE">Manage points seasons and compute the share-of-pool token allocation for the token generation event. Setting a pool + exporting the allocation table is the last step before the manual on-chain distribution — nothing here deploys a token or moves value.</Hint>}
       />
 
       <ShopSafetyControls />
 
       {/* Create season */}
-      <div className="rounded-xl border border-border bg-surface p-4 flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-[200px]">
+      <div className="rounded-xl border border-border bg-surface p-4 flex items-end gap-2 sm:gap-3">
+        <div className="min-w-0 flex-1">
           <label className="block text-xs font-medium text-text-muted mb-1">New season name</label>
           <input
             value={newName}
@@ -130,8 +130,9 @@ export default function AdminAirdropPage() {
           disabled={busy || !newName.trim()}
           className="px-4 py-2 text-sm font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover disabled:opacity-50"
         >
-          Start season (closes current)
+          Start
         </button>
+        <Hint className="self-center sm:self-end" title="Start a season">Starting a new season closes the current one.</Hint>
       </div>
 
       {/* Seasons */}
@@ -139,7 +140,7 @@ export default function AdminAirdropPage() {
         {seasons.map((s) => (
           <div key={s.id} className="rounded-xl border border-border bg-surface p-4">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex-1 min-w-[160px]">
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-text-primary">{s.name}</span>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${s.status === 'active' ? 'text-emerald-500 bg-emerald-500/10' : 'text-text-muted bg-surface-alt'}`}>
@@ -151,14 +152,14 @@ export default function AdminAirdropPage() {
                 </p>
               </div>
 
-              <div>
+              <div className="w-full sm:w-auto">
                 <label className="block text-xs font-medium text-text-muted mb-1">Token pool</label>
                 <div className="flex items-center gap-2">
                   <input
                     defaultValue={s.tokenPool ?? ''}
                     onChange={(e) => setPoolInputs((p) => ({ ...p, [s.id]: e.target.value }))}
                     placeholder="e.g. 45000000"
-                    className="w-40 px-3 py-2 rounded-lg border border-border bg-surface-alt text-sm text-text-primary"
+                    className="min-w-0 flex-1 px-3 py-2 rounded-lg border sm:w-40 sm:flex-none border-border bg-surface-alt text-sm text-text-primary"
                   />
                   <button onClick={() => savePool(s.id)} disabled={busy} className="px-3 py-2 text-xs font-semibold rounded-lg border border-border hover:bg-surface-alt disabled:opacity-50">
                     Save
@@ -166,8 +167,8 @@ export default function AdminAirdropPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 self-end">
-                <button onClick={() => viewAllocations(s.id)} disabled={busy} className="px-3 py-2 text-xs font-semibold rounded-lg bg-fuchsia-500/10 text-fuchsia-500 hover:bg-fuchsia-500/20 disabled:opacity-50">
+              <div className="flex w-full items-center gap-2 self-end [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none">
+                <button onClick={() => viewAllocations(s.id)} disabled={busy} className="px-3 py-2 text-xs font-semibold rounded-lg border border-border text-text-primary hover:bg-surface-alt disabled:opacity-50">
                   View allocations
                 </button>
                 {s.status === 'active' && (

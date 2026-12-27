@@ -52,6 +52,7 @@ export function ResponsiveTable<T>({
   onRowClick,
   className,
   caption,
+  dense = false,
 }: {
   rows: T[]
   columns: Column<T>[]
@@ -62,6 +63,8 @@ export function ResponsiveTable<T>({
   onRowClick?: (row: T) => void
   className?: string
   caption?: string
+  /** Cards as rows of three boxes, label over value (admin pages). */
+  dense?: boolean
 }) {
   const view = useView(breakpoint)
   if (rows.length === 0 && empty) return <>{empty}</>
@@ -109,16 +112,16 @@ export function ResponsiveTable<T>({
             className={cn('rounded-xl border border-border bg-surface p-3 text-sm', onRowClick && 'cursor-pointer active:bg-surface-alt')}
           >
             {primary && <div className="mb-2 min-w-0 break-words font-medium text-text-primary">{primary.cell(r)}</div>}
-            <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+            <dl className={cn('grid gap-x-3 gap-y-1.5', dense ? 'grid-cols-3' : 'grid-cols-[minmax(0,auto)_minmax(0,1fr)]')}>
               {fields.map((c) => (
-                <div key={c.key} className="contents">
+                <div key={c.key} className={dense ? 'min-w-0' : 'contents'}>
                   <dt className="text-xs text-text-muted">{c.header}</dt>
-                  <dd className="min-w-0 break-words text-right text-text-primary">{c.cell(r)}</dd>
+                  <dd className={cn('min-w-0 break-words text-text-primary', !dense && 'text-right')}>{c.cell(r)}</dd>
                 </div>
               ))}
             </dl>
             {actions.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3" onClick={(e) => e.stopPropagation()}>
+              <div className={cn('flex flex-wrap gap-2', dense ? 'mt-2' : 'mt-3 border-t border-border pt-3')} onClick={(e) => e.stopPropagation()}>
                 {actions.map((c) => <div key={c.key} className="contents">{c.cell(r)}</div>)}
               </div>
             )}

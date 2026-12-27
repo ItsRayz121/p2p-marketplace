@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useCallback, useEffect, useState } from 'react'
 import { Search } from 'lucide-react'
 import { adminPlatformTaskApi, type RewardsPage, type RewardRow } from '@/lib/platformTasks'
@@ -53,14 +54,14 @@ export function RewardsTab({ state, type, q, setFilter, onChanged }: {
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-surface p-4 shadow-card"><p className="text-xs font-semibold text-text-secondary">Points credited</p><p className="mt-1 text-2xl font-bold tabular-nums text-text-primary">{(data?.totals.pointsCredited ?? 0).toLocaleString()}</p><p className="text-[11px] text-text-muted">All time</p></div>
-        <div className="rounded-xl border border-border bg-surface p-4 shadow-card"><p className="text-xs font-semibold text-text-secondary">USDT awaiting payment</p><p className="mt-1 text-2xl font-bold tabular-nums text-warning">${(data?.totals.usdtAwaitingPayment ?? 0).toFixed(2)}</p><p className="text-[11px] text-text-muted">Unpaid balance, right now</p></div>
-        <div className="rounded-xl border border-border bg-surface p-4 shadow-card"><p className="text-xs font-semibold text-text-secondary">USDT paid or credited</p><p className="mt-1 text-2xl font-bold tabular-nums text-text-primary">${(data?.totals.usdtSettled ?? 0).toFixed(2)}</p><p className="text-[11px] text-text-muted">All time</p></div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        <div className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4"><p className="text-xs font-semibold text-text-secondary">Points credited</p><p className="mt-0.5 text-base font-bold sm:mt-1 sm:text-2xl tabular-nums text-text-primary">{(data?.totals.pointsCredited ?? 0).toLocaleString()}</p><p className="text-[11px] text-text-muted">All time</p></div>
+        <div className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4"><p className="text-xs font-semibold text-text-secondary">USDT to pay</p><p className="mt-0.5 text-base font-bold sm:mt-1 sm:text-2xl tabular-nums text-warning">${(data?.totals.usdtAwaitingPayment ?? 0).toFixed(2)}</p><p className="text-[11px] text-text-muted">Unpaid balance, right now</p></div>
+        <div className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4"><p className="text-xs font-semibold text-text-secondary">USDT paid</p><p className="mt-0.5 text-base font-bold sm:mt-1 sm:text-2xl tabular-nums text-text-primary">${(data?.totals.usdtSettled ?? 0).toFixed(2)}</p><p className="text-[11px] text-text-muted">All time</p></div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Payment state">
+        <div className="admin-toolbar gap-1.5" role="group" aria-label="Payment state">
           {STATES.map((s) => (
             <button key={s.key} type="button" aria-pressed={state === s.key} onClick={() => setFilter({ state: s.key })}
               className={cn('rounded-lg border px-3 py-1.5 text-sm font-medium', state === s.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt')}>{s.label}</button>
@@ -91,11 +92,11 @@ export function RewardsTab({ state, type, q, setFilter, onChanged }: {
                   <tr key={r.id} className="align-top">
                     <td className="px-4 py-3 font-medium text-text-primary">{memberName(r.user)}</td>
                     <td className="px-3 py-3 text-text-secondary">{r.taskTitle}</td>
-                    <td className="px-3 py-3 font-mono text-[11px] text-text-muted">{r.id.slice(0, 10)}…</td>
+                    <td className="px-3 py-3 font-mono text-[11px] text-text-muted max-lg:!hidden">{r.id.slice(0, 10)}…</td>
                     <td className="px-3 py-3 text-right font-semibold tabular-nums text-text-primary whitespace-nowrap">{amountOf(r)}</td>
                     <td className="px-3 py-3 text-xs text-text-secondary whitespace-nowrap">{fmtDateTime(r.approvedAt)}</td>
                     <td className="px-3 py-3"><PaymentPill state={r.state} /></td>
-                    <td className="px-3 py-3 min-w-[240px]">
+                    <td className="px-3 py-3 max-lg:!col-span-full lg:min-w-[240px]">
                       {r.state === 'awaiting_payment' || r.state === 'processing' || r.state === 'failed' ? (
                         <div className="space-y-2">
                           <div className="flex items-start gap-2"><p className="break-all font-mono text-[11px] text-text-primary">{r.payoutNetwork}: {r.payoutAddress}</p>
@@ -115,7 +116,7 @@ export function RewardsTab({ state, type, q, setFilter, onChanged }: {
                             )}
                             <button type="button" disabled={busy === r.id} onClick={() => { const why = window.prompt('Why is this payout being cancelled? (the member will see this)'); if (why && why.trim().length >= 5) void act(r.id, () => adminPlatformTaskApi.cancelPayout(r.id, why.trim()), 'Payout cancelled') }} className="rounded-md border border-danger px-2.5 py-1.5 text-xs font-semibold text-danger disabled:opacity-50">Cancel payout</button>
                           </div>
-                          <p className="text-[11px] text-text-muted">Send the USDT yourself, then paste the real transaction hash. It can be used only once.</p>
+                          <p className="text-[11px] text-text-muted">Send it, then paste the hash. <Hint title="Marking a reward paid">Send the USDT yourself, then paste the real transaction hash here. Each hash can be used only once.</Hint></p>
                         </div>
                       ) : r.txHash ? (
                         <div className="text-[11px]"><p className="break-all font-mono text-text-primary">{r.txHash}</p>{r.paidAt && <p className="text-text-muted">Paid {fmtDateTime(r.paidAt)}</p>}</div>

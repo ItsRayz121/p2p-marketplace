@@ -1,3 +1,4 @@
+import { isPlausibleEmail } from '../lib/newsletterEmail'
 import sanitizeHtmlLib from 'sanitize-html'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
@@ -294,7 +295,7 @@ export async function subscribeNewsletter(
   meta?: { country?: string | undefined; ipAddress?: string | undefined },
 ): Promise<void> {
   const email = emailRaw.trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) {
+  if (!isPlausibleEmail(email)) {
     throw new AppError('VALIDATION_ERROR', 'Enter a valid email address', 400)
   }
   await db.newsletterSubscriber.upsert({
@@ -322,7 +323,18 @@ export async function listSubscribers(opts: { page?: number | undefined; pageSiz
     }),
     db.newsletterSubscriber.count({ where }),
   ])
-  return { subscribers, total, page, pageSize }
+  return { subscribers: subscribers.map((s) => ({ ...s, looksFake: !isPlausibleEmail(s.email) })), total, junkTotal: (await junkSubscriberIds()).length, page, pageSize }
+}
+
+async function junkSubscriberIds(): Promise<string[]> {
+  const all = await db.newsletterSubscriber.findMany({ select: { id: true, email: true } })
+  return all.filter((s) => !isPlausibleEmail(s.email)).map((s) => s.id)
+}
+
+/** Admin: delete the addresses no person can own (scanner input, test domains). Returns how many. */
+export async function removeJunkSubscribers(): Promise<number> {
+  const ids = await junkSubscriberIds()
+  return (await db.newsletterSubscriber.deleteMany({ where: { id: { in: ids } } })).count
 }
 
 /** Admin: every subscriber email + signup date + geo, for CSV export (no paging). */

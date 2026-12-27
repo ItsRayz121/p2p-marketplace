@@ -137,6 +137,26 @@ export async function suiRpcCall<T = unknown>(
 
 export { SuiRpcBenignError }
 
+const SUI_GRAPHQL_URL = 'https://graphql.mainnet.sui.io/graphql'
+
+/**
+ * Read-only SUI query. The public nodes switched JSON-RPC off in 2026 and point to GraphQL or gRPC, so
+ * balance and health reads use this. Sending SUI still goes through suiRpcCall / SuiClient, which only
+ * works with a SUI_RPC_URL whose provider kept JSON-RPC: keep the SUI network off until that is moved too.
+ */
+async function suiGraphql<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const res = await fetch(SUI_GRAPHQL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+    signal: AbortSignal.timeout(8_000),
+  })
+  if (!res.ok) throw new Error(`SUI GraphQL HTTP ${res.status}`)
+  const json = (await res.json()) as { data?: T | null; errors?: Array<{ message?: string }> }
+  if (json.errors?.length || !json.data) throw new Error(`SUI GraphQL: ${json.errors?.[0]?.message ?? 'no data'}`)
+  return json.data
+}
+
 // SUI address regex: 0x + 64 hex chars
 const SUI_ADDR_RE = /^0x[0-9a-fA-F]{64}$/
 
@@ -254,8 +274,7 @@ export function validateSuiAtStartup(): {
 const SUI_BALANCE_CACHE_TTL_S = 60
 
 /**
- * Fetch SUI native balance via SUI JSON-RPC, failing over across every endpoint
- * in getSuiRpcEndpoints(). A 60s Redis cache absorbs bursts (admin panel + dry
+ * Fetch SUI native balance over GraphQL (see suiGraphql). A 60s Redis cache absorbs bursts (admin panel + dry
  * runs + monitor) so we don't invite rate limiting on the public providers.
  * Returns balance in SUI (not MIST; 1 SUI = 10^9 MIST).
  */
@@ -266,11 +285,11 @@ export async function getSuiBalance(address: string): Promise<number> {
     if (cached !== null) return parseFloat(cached)
   } catch { /* redis miss is non-fatal */ }
 
-  const result = await suiRpcCall<{ totalBalance?: string }>(
-    'suix_getBalance',
-    [address, '0x2::sui::SUI'],
+  const data = await suiGraphql<{ address?: { balance?: { totalBalance?: string } | null } | null }>(
+    'query($a: SuiAddress!) { address(address: $a) { balance(coinType: "0x2::sui::SUI") { totalBalance } } }',
+    { a: address },
   )
-  const mist = parseInt(result?.totalBalance ?? '0', 10)
+  const mist = parseInt(data.address?.balance?.totalBalance ?? '0', 10)
   const sui = mist / 1e9 // MIST → SUI
 
   try { await redis.set(cacheKey, String(sui), 'EX', SUI_BALANCE_CACHE_TTL_S) } catch { /* non-fatal */ }
@@ -282,9 +301,9 @@ export async function getSuiBalance(address: string): Promise<number> {
 export async function checkSuiRpc(): Promise<RpcHealthResult> {
   const start = Date.now()
   try {
-    const result = await suiRpcCall<string>('sui_getLatestCheckpointSequenceNumber', [], { timeoutMs: 8_000 })
+    const data = await suiGraphql<{ checkpoint?: { sequenceNumber?: number } | null }>('{ checkpoint { sequenceNumber } }')
     const latencyMs = Date.now() - start
-    const checkpoint = result ? parseInt(result, 10) : undefined
+    const checkpoint = data.checkpoint?.sequenceNumber
     return { reachable: true, latencyMs, ...(checkpoint !== undefined ? { blockNumber: checkpoint } : {}) }
   } catch (err) {
     return { reachable: false, latencyMs: Date.now() - start, error: err instanceof Error ? err.message : String(err) }

@@ -15,7 +15,7 @@ import { ActivityTab } from '@/components/admin/tasks/ActivityTab'
 import { RANGES, rangeOf, useUrlState } from '@/components/admin/tasks/shared'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
-import { ScrollTabs } from '@/components/ui/ScrollTabs'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 const TABS = [
   { key: 'review', label: 'Review inbox' },
@@ -65,25 +65,25 @@ function Workspace() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start gap-3">
-        <PageHeader className="min-w-0 flex-1"
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:items-start sm:gap-3">
+        <PageHeader className="min-w-0 basis-full sm:flex-1 sm:basis-0"
           title="Community Tasks"
           hint={<Hint title="Community Tasks">Create tasks, review member submissions and proof, and track rewards.</Hint>}
         />
         <ReviewTargetControl hours={summary?.reviewTargetHours ?? 24} onSaved={refreshAll} />
-        <label className="flex items-center gap-2 text-xs text-text-secondary">
-          Period
+        <label className="flex min-w-0 items-center gap-2 text-xs text-text-secondary [&>select]:max-sm:w-[6.5rem]">
+          <span className="sr-only sm:not-sr-only">Period</span>
           <select value={range} onChange={(e) => url.set({ range: e.target.value === '30' ? null : e.target.value })} className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary">
-            {RANGES.map((r) => <option key={r.key} value={r.key}>Last {r.label}</option>)}
+            {RANGES.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
           </select>
         </label>
-        <button type="button" onClick={openNew} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:opacity-90">+ New task</button>
+        <button type="button" onClick={openNew} className="ml-auto whitespace-nowrap rounded-lg bg-primary px-3 py-2 text-sm sm:px-4 font-semibold text-white hover:opacity-90">+ New task</button>
       </div>
 
       <SummaryRow s={summary} rangeLabel={rangeLabel} go={go} />
 
-      <ScrollTabs>
-        <nav aria-label="Task sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+      <BoxTabs>
+        <nav aria-label="Task sections" className="flex flex-wrap gap-1 border-b border-border">
           {TABS.map((t) => (
             <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined} onClick={() => go(t.key)}
               className={cn('-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition-colors', tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-secondary hover:text-text-primary')}>
@@ -92,7 +92,7 @@ function Workspace() {
             </button>
           ))}
         </nav>
-      </ScrollTabs>
+      </BoxTabs>
 
       {tab === 'review' && (
         <ReviewInbox

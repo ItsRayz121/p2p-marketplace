@@ -207,7 +207,7 @@ export default function GasGiveawaysAdminPage() {
   const visibleCampaigns = !campaigns ? null : (!q ? campaigns : campaigns.filter((c) => `${c.code} ${c.kolLabel}`.toLowerCase().includes(q)))
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+    <div className="max-w-5xl mx-auto sm:px-4 sm:py-6 space-y-5">
       <PromotionsNav active="giveaways" current="/admin/gas/giveaways" />
       <div className="flex items-center gap-3">
         <PageHeader className="flex-1"
@@ -343,7 +343,7 @@ export default function GasGiveawaysAdminPage() {
                     {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 )}
-                <div className="flex-1 min-w-0">
+                <div className="min-w-0 flex-1 basis-3/4 sm:basis-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-bold text-text-primary">{c.code}</span>
                     <Badge variant={c.status === 'open' ? 'success' : c.status === 'drawn' ? 'warning' : c.status === 'sent' ? 'info' : 'default'}>{humanize(c.status)}</Badge>
@@ -358,7 +358,7 @@ export default function GasGiveawaysAdminPage() {
                   <Button size="sm" variant={c.selectedCount > 0 ? 'secondary' : 'primary'} onClick={() => draw(c)} disabled={busyId === c.id || c.entryCount === 0}>Draw winners</Button>
                 )}
                 {isSuperAdmin && !collapsed && c.status !== 'sent' && c.status !== 'closed' && (
-                  <Button size="sm" variant="ghost" onClick={() => closeCampaign(c)} disabled={busyId === c.id} title="Close this giveaway now">
+                  <Button size="sm" variant="ghost" onClick={() => closeCampaign(c)} disabled={busyId === c.id} className="border border-border sm:border-transparent" title="Close this giveaway now">
                     <XCircle className="w-4 h-4 mr-1" />Close
                   </Button>
                 )}
@@ -371,7 +371,7 @@ export default function GasGiveawaysAdminPage() {
                 <span className="text-xs font-mono text-text-secondary truncate flex-1">{giveawayLink(c.code)}</span>
                 <CopyButton text={giveawayLink(c.code)} />
               </div>
-              <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+              <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 text-xs sm:grid-cols-5 sm:gap-3">
                 <div><p className="text-text-muted">Amount/winner</p><p className="font-semibold text-text-primary">{c.amountNative}</p></div>
                 <div><p className="text-text-muted">Winners drawn</p><p className="font-semibold text-text-primary">{c.drawnCount} / {c.winnerCount}</p></div>
                 <div><p className="text-text-muted">Rewards sent</p><p className="font-semibold text-text-primary">{c.sentCount}{c.selectedCount > 0 ? <span className="text-warning"> · {c.selectedCount} pending</span> : null}</p></div>

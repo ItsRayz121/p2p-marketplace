@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 /**
  * Shared sub-navigation for the consolidated Gas "Wallet Activity" section.
@@ -14,11 +15,13 @@ const TABS = [
 
 export function GasSectionTabs({ active }: { active: 'activity' | 'analytics' }) {
   return (
+    <BoxTabs>
     <div className="flex items-center gap-1 border-b border-border">
       {TABS.map((t) => (
         <Link
           key={t.key}
           href={t.href}
+          aria-current={active === t.key ? 'page' : undefined}
           className={cn(
             'px-4 py-2 text-sm font-medium -mb-px border-b-2 transition-colors',
             active === t.key
@@ -30,5 +33,6 @@ export function GasSectionTabs({ active }: { active: 'activity' | 'analytics' })
         </Link>
       ))}
     </div>
+    </BoxTabs>
   )
 }

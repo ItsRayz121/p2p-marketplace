@@ -141,8 +141,8 @@ function StatCard({ label, primary, sub, badge }: {
 }) {
   return (
     <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-      <p className="text-xs text-text-muted uppercase tracking-wide mb-1">{label}</p>
-      <p className="text-2xl font-bold text-text-primary">{primary}</p>
+      <p className="mb-0.5 text-xs text-text-muted sm:mb-1">{label}</p>
+      <p className="text-lg font-bold sm:text-2xl text-text-primary">{primary}</p>
       {badge && (
         <span className={`inline-block mt-1 px-2 py-0.5 rounded text-xs font-medium ${badge.color}`}>
           {badge.text}
@@ -245,8 +245,8 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
 
   return (
     <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-1">
-        Withdrawal Destination (Your External Wallet)
+      <h2 className="text-sm font-semibold text-text-primary mb-1">
+        Your payout wallets
         <Hint className="ml-1.5" title="Withdrawal destination">Revenue is withdrawn from the hot wallet to these addresses. Set a wallet you control for each network.</Hint>
       </h2>
       {!isSuperAdmin && <p className="text-xs text-text-muted mb-3">Only a super-admin can change these.</p>}
@@ -257,9 +257,9 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
           const current = destinations[family]
           return (
             <div key={family} className="border border-border rounded-lg p-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-semibold text-text-primary uppercase">{family}</span>
-                <span className="text-[10px] text-text-muted">{FAMILY_LABEL[family]}</span>
+              <div className="mb-1 flex items-baseline justify-between gap-3">
+                <span className="shrink-0 text-xs font-semibold text-text-primary uppercase">{family}</span>
+                <span className="truncate text-[10px] text-text-muted" title={FAMILY_LABEL[family]}>{FAMILY_LABEL[family]}</span>
               </div>
               <p className="text-xs font-mono break-all mb-2">
                 {current
@@ -273,7 +273,7 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
                     value={editing[family]}
                     onChange={e => setEditing(s => ({ ...s, [family]: e.target.value }))}
                     placeholder={current ? 'Replace address…' : 'Paste your wallet address…'}
-                    className="flex-1 bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted text-xs font-mono"
+                    className="min-w-0 flex-1 bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted text-xs font-mono"
                   />
                   <Button variant="secondary" onClick={() => save(family)} disabled={saving === family || !(editing[family] ?? '').trim()}>
                     {saving === family ? 'Saving…' : 'Save'}
@@ -508,7 +508,7 @@ export default function PlatformRevenuePage() {
   const assets = [...(wConfig?.native ?? []), ...(wConfig?.withdrawable ?? [])]
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-8">
+    <div className="mx-auto max-w-7xl space-y-5 sm:space-y-8 sm:p-6">
       {/* Header */}
       <PageHeader
         title="Platform Revenue"
@@ -540,7 +540,7 @@ export default function PlatformRevenuePage() {
       )}
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         <StatCard label="Withdrawal Fees (All Time)" primary={`${fmtAmount(s.allTime.totalTokenFees)} USDT`} sub={`${fmtUsd(s.allTime.totalUsdFees)} · ${s.allTime.count} fee${s.allTime.count !== 1 ? 's' : ''}`} />
         <StatCard label="Today" primary={`${fmtAmount(s.today.totalTokenFees)} USDT`} sub={`${fmtUsd(s.today.totalUsdFees)} · ${s.today.count} fee${s.today.count !== 1 ? 's' : ''}`} />
         <StatCard label="This Week" primary={`${fmtAmount(s.thisWeek.totalTokenFees)} USDT`} sub={fmtUsd(s.thisWeek.totalUsdFees)} />
@@ -554,7 +554,7 @@ export default function PlatformRevenuePage() {
 
       {/* Withdraw to external wallet */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">
+        <h2 className="text-sm font-semibold text-text-primary mb-3">
           Withdraw from Hot Wallet
           <Hint kind="info" className="ml-1.5" title="How withdrawing works">
             <p>The hot wallet holds user balances as well as platform money. <strong>Available</strong> is what is left after user funds, pending user withdrawals, open gas orders and the network fee.</p>
@@ -566,6 +566,7 @@ export default function PlatformRevenuePage() {
           <p className="text-sm text-text-muted">Loading balances…</p>
         ) : (
           <ResponsiveTable
+ dense
             caption="Hot wallet balances"
             breakpoint="lg"
             rows={assets}
@@ -593,7 +594,7 @@ export default function PlatformRevenuePage() {
 
       {/* Withdrawal history */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide mb-3">Withdrawal History</h2>
+        <h2 className="text-sm font-semibold text-text-primary mb-3">Withdrawal History</h2>
         {sweepHistory.length === 0 ? (
           <p className="text-sm text-text-muted">No withdrawals yet.</p>
         ) : (
@@ -646,7 +647,7 @@ export default function PlatformRevenuePage() {
       {/* Breakdown tables */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-text-secondary mb-3 uppercase tracking-wide">Fees by Token</h2>
+          <h2 className="text-sm font-semibold text-text-secondary mb-3">Fees by Token</h2>
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-xs text-text-muted border-b border-border"><th className="text-left py-1.5">Token</th><th className="text-right py-1.5">Collected</th><th className="text-right py-1.5">USD</th><th className="text-right py-1.5">Count</th></tr></thead>
@@ -665,7 +666,7 @@ export default function PlatformRevenuePage() {
           </div>
         </div>
         <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-          <h2 className="text-sm font-semibold text-text-secondary mb-3 uppercase tracking-wide">Fees by Network</h2>
+          <h2 className="text-sm font-semibold text-text-secondary mb-3">Fees by Network</h2>
           <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead><tr className="text-xs text-text-muted border-b border-border"><th className="text-left py-1.5">Network</th><th className="text-right py-1.5">Collected</th><th className="text-right py-1.5">USD</th><th className="text-right py-1.5">Count</th></tr></thead>
@@ -687,7 +688,7 @@ export default function PlatformRevenuePage() {
 
       {/* 30-day chart */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-text-secondary mb-3 uppercase tracking-wide">Daily Fees — Last 30 Days</h2>
+        <h2 className="text-sm font-semibold text-text-secondary mb-3">Daily Fees — Last 30 Days</h2>
         <DailyChart data={s.dailyChart} />
         <p className="text-xs text-text-muted mt-2">Each bar = one day. Hover for exact amount.</p>
       </div>
@@ -695,7 +696,7 @@ export default function PlatformRevenuePage() {
       {/* Fee history */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-text-secondary uppercase tracking-wide">Fee Collection History</h2>
+          <h2 className="text-sm font-semibold text-text-primary">Fee Collection History</h2>
           <div className="flex flex-wrap gap-2 text-xs">
             <input type="text" placeholder="Token" value={feeToken} onChange={e => { setFeeToken(e.target.value.toUpperCase()); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted w-24" />
             <input type="text" placeholder="Network" value={feeChain} onChange={e => { setFeeChain(e.target.value.toUpperCase()); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted w-28" />

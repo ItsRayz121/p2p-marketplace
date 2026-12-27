@@ -14,7 +14,7 @@ import { PushToggle } from '@/components/ui/PushToggle'
 import { Mail, Send, Check } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
-import { ScrollTabs } from '@/components/ui/ScrollTabs'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 type Tab = 'profile' | 'security' | 'connections' | 'sessions' | 'notifications'
 
@@ -452,9 +452,8 @@ function ConnectionsTab() {
   return (
     <div className="space-y-6">
       <p className="text-sm text-text-muted">
-        Link your Telegram and email so admin alerts — new KYC/affiliate applications, disputes,
-        withdrawals, gas events and more — reach you <strong>outside</strong> the panel, in addition to
-        the in-app bell and this device&apos;s push. You&apos;ll only get alerts for your role&apos;s areas.
+        Get admin alerts outside the panel.
+        <Hint className="ml-1.5" title="Admin alerts">Link Telegram and email to hear about new applications, disputes, withdrawals and gas events, as well as in the bell here. You only get alerts for the areas your role covers.</Hint>
       </p>
 
       {/* ── Telegram ── */}
@@ -471,10 +470,11 @@ function ConnectionsTab() {
 
         {telegramLinked ? (
           <div className="space-y-3">
-            <p className="text-sm text-text-primary flex items-center gap-1.5">
-              <Check size={14} className="text-success" />
-              Linked{user?.telegramUsername ? <> as <strong>@{user.telegramUsername}</strong></> : null}.
-              Admin alerts for your role will arrive as a Telegram DM.
+            <p className="flex items-start gap-1.5 text-sm text-text-primary">
+              <Check size={14} className="mt-0.5 shrink-0 text-success" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                Linked{user?.telegramUsername ? <> as <strong>@{user.telegramUsername}</strong></> : null}. Alerts for your role arrive there.
+              </span>
             </p>
 
             {!tgUnlinkOpen ? (
@@ -665,11 +665,12 @@ function AdminSettingsInner() {
       />
 
       {/* Tabs */}
-      <ScrollTabs>
-        <div className="flex min-w-max flex-1 gap-1 rounded-xl bg-surface p-1">
+      <BoxTabs>
+        <div className="flex flex-wrap gap-1 rounded-xl bg-surface p-1">
           {tabs.map((t) => (
             <button
               key={t.id}
+              aria-current={activeTab === t.id ? 'page' : undefined}
               onClick={() => setActiveTab(t.id)}
               className={`flex-1 min-w-0 py-2 px-1.5 sm:px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
                 activeTab === t.id
@@ -681,7 +682,7 @@ function AdminSettingsInner() {
             </button>
           ))}
         </div>
-      </ScrollTabs>
+      </BoxTabs>
 
       {activeTab === 'profile' && <ProfileTab />}
       {activeTab === 'security' && <SecurityTab />}

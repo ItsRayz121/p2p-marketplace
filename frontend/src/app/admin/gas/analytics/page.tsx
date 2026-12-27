@@ -180,11 +180,11 @@ export default function GasAnalyticsPage() {
   if (error) return <ErrorState title={error} onRetry={fetchAll} />
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       <GasSectionTabs active="analytics" />
       <PageHeader
         title="Gas Analytics"
-        hint={<Hint title="Gas Analytics">Gas treasury runway, order volume, delivery costs and profitability by chain. Revenue and cost are counted on delivered orders (all payment methods).</Hint>}
+        hint={<Hint title="Gas Analytics">Burn per day is the 7-day average. Gas treasury runway, order volume, delivery costs and profitability by chain. Revenue and cost are counted on delivered orders (all payment methods).</Hint>}
       />
 
       {/* ── Runway Cards ─────────────────────────────────────────────────────── */}
@@ -193,18 +193,18 @@ export default function GasAnalyticsPage() {
         {runways.length === 0 ? (
           <p className="text-text-muted text-sm">No runway data — wallets may not have been fetched yet.</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {runways.map((r) => {
               const label = runwayLabel(r, 7)
               return (
                 <div key={r.chain} className={`border rounded-xl p-4 ${runwayColor(r.status)}`}>
-                  <p className="font-bold text-lg">{r.chain}</p>
-                  <p className={`font-semibold mt-1 ${label.sub ? 'text-base' : 'text-2xl'}`}>{label.main}</p>
+                  <p className="font-bold sm:text-lg">{r.chain}</p>
+                  <p className={`font-semibold sm:mt-1 ${label.sub ? 'text-sm sm:text-base' : 'text-lg sm:text-2xl'}`}>{label.main}</p>
                   {label.sub && <p className="text-xs mt-0.5 opacity-75">{label.sub}</p>}
                   <p className="text-xs mt-1 opacity-75">
                     {r.currentBalanceNative != null ? r.currentBalanceNative.toFixed(4) : 'Balance unavailable'} {r.currentBalanceNative != null ? r.nativeSymbol : ''}
                   </p>
-                  <p className="text-xs opacity-75">{r.burnRateNativePerDay.toFixed(4)}/day burn (7-day avg)</p>
+                  <p className="text-xs opacity-75">{r.burnRateNativePerDay.toFixed(4)}/day</p>
                 </div>
               )
             })}
@@ -214,10 +214,10 @@ export default function GasAnalyticsPage() {
 
       {/* ── Volume Chart ─────────────────────────────────────────────────────── */}
       <section className="space-y-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h2 className="text-base font-semibold text-text-primary">Order Volume</h2>
+        <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
+          <h2 className="col-span-3 text-base font-semibold text-text-primary">Order Volume</h2>
           <select
-            className="border border-border rounded-lg px-3 py-1.5 text-sm"
+            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
             value={volumeChain}
             onChange={(e) => setVolumeChain(e.target.value)}
           >
@@ -225,7 +225,7 @@ export default function GasAnalyticsPage() {
             {CHAINS.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
           <select
-            className="border border-border rounded-lg px-3 py-1.5 text-sm"
+            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
             value={volumeWindow}
             onChange={(e) => setVolumeWindow(Number(e.target.value))}
           >
@@ -236,7 +236,7 @@ export default function GasAnalyticsPage() {
           <button
             onClick={refreshVolume}
             disabled={volumeLoading}
-            className="text-sm text-primary underline disabled:opacity-50"
+            className="min-h-[36px] rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-alt disabled:opacity-50"
           >
             {volumeLoading ? 'Loading...' : 'Refresh'}
           </button>
@@ -251,25 +251,27 @@ export default function GasAnalyticsPage() {
 
       {/* ── Profitability Table ───────────────────────────────────────────────── */}
       <section className="space-y-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h2 className="text-base font-semibold text-text-primary">Profitability</h2>
+        <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
+          <h2 className="col-span-3 text-base font-semibold text-text-primary">Profitability</h2>
           <input
             type="date"
-            className="border border-border rounded-lg px-3 py-1.5 text-sm"
+            aria-label="Date"
+            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
             value={profitFrom}
             onChange={(e) => setProfitFrom(e.target.value)}
           />
-          <span className="text-text-muted text-sm">to</span>
+          <span className="hidden text-text-muted text-sm sm:inline">to</span>
           <input
             type="date"
-            className="border border-border rounded-lg px-3 py-1.5 text-sm"
+            aria-label="Date"
+            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
             value={profitTo}
             onChange={(e) => setProfitTo(e.target.value)}
           />
           <button
             onClick={refreshProfitability}
             disabled={profitLoading}
-            className="text-sm text-primary underline disabled:opacity-50"
+            className="min-h-[36px] rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-alt disabled:opacity-50"
           >
             {profitLoading ? 'Loading...' : 'Refresh'}
           </button>
@@ -315,10 +317,10 @@ export default function GasAnalyticsPage() {
 
       {/* ── Burn Rates ───────────────────────────────────────────────────────── */}
       <section className="space-y-3">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-between gap-3 [&>select]:w-auto sm:justify-start">
           <h2 className="text-base font-semibold text-text-primary">Burn Rates</h2>
           <select
-            className="border border-border rounded-lg px-3 py-1.5 text-sm"
+            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
             value={burnWindow}
             onChange={(e) => setBurnWindow(Number(e.target.value))}
           >

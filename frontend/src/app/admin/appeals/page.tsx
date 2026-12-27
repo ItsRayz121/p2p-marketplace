@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { adminApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -73,10 +74,11 @@ export default function AppealsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Appeals"
+        hint={<Hint title="What are appeals?">When an account is banned, suspended or restricted, the user can write here to ask for another look. Approve to lift the restriction, or reject with a reason. It stays empty while nobody has appealed.</Hint>}
         subtitle={<>{pendingCount} awaiting review · {total} total</>}
       />
 
-      <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap gap-3 items-center">
+      <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap gap-3 items-center">
         <div className="flex-1 min-w-48">
           <Input
             placeholder="Search by username or email..."

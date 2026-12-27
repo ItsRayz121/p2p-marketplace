@@ -103,8 +103,8 @@ export async function getMyTrades(userId: string, filters: { status?: string; ro
       orderBy: { createdAt: 'desc' },
       include: {
         token: { select: { id: true, slug: true, name: true, symbol: true, logoUrl: true } },
-        buyer: { select: { id: true, username: true } },
-        seller: { select: { id: true, username: true } },
+        buyer: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
+        seller: { select: { id: true, username: true, fullName: true, avatarUrl: true } },
         listing: { select: { id: true } },
       },
     }),

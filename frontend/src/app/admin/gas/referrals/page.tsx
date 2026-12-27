@@ -59,7 +59,7 @@ export default function GasReferralsAdminPage() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-6 space-y-5">
+    <div className="max-w-5xl mx-auto sm:px-4 sm:py-6 space-y-5">
       <div className="flex items-center gap-3">
         <button onClick={() => router.push('/admin/gas')} className="p-2 rounded-lg hover:bg-surface-alt"><ArrowLeft className="w-4 h-4" /></button>
         <PageHeader className="flex-1"

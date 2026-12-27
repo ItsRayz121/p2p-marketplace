@@ -9,6 +9,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
+import { Hint } from '@/components/ui/Hint'
 import { Fuel } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 
@@ -35,9 +36,9 @@ const URGENCY_LABELS: Record<string, string> = { low: 'Low', normal: 'Normal', u
 function DetailRow({ label, value }: { label: string; value: string | null }) {
   if (!value) return null
   return (
-    <div className="flex items-start gap-3 py-2 border-b border-border last:border-0">
-      <span className="w-32 shrink-0 text-xs text-text-muted font-medium">{label}</span>
-      <span className="text-xs text-text-primary break-words flex-1">{value}</span>
+    <div className="flex items-start gap-3 py-1.5 sm:py-2 border-b border-border last:border-0">
+      <span className="w-20 shrink-0 text-xs sm:w-32 text-text-muted font-medium">{label}</span>
+      <span className="min-w-0 flex-1 text-xs text-text-primary [overflow-wrap:anywhere]">{value}</span>
     </div>
   )
 }
@@ -76,7 +77,7 @@ function RequestCard({
               {URGENCY_LABELS[req.urgency] ?? req.urgency}
             </Badge>
           </div>
-          <p className="text-xs text-text-muted mt-0.5">{req.purpose.replace('_', ' ')} · {fmtDate(req.createdAt)}</p>
+          <p className="mt-0.5 truncate text-xs text-text-muted">{req.purpose.replace('_', ' ')} · {fmtDate(req.createdAt)}</p>
         </div>
         <Badge variant={statusVariant(req.status)} size="sm">{STATUS_LABELS[req.status]}</Badge>
         <svg className={`w-4 h-4 text-text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,14 +88,12 @@ function RequestCard({
       {/* Expanded detail */}
       {expanded && (
         <div className="border-t border-border px-5 py-4 space-y-4">
-          <div className="bg-surface rounded-xl p-4">
-            <DetailRow label="Blockchain"  value={req.blockchainName} />
-            <DetailRow label="Token"       value={req.token} />
-            <DetailRow label="Amount"      value={req.amount} />
+          <div>
             <DetailRow label="Purpose"     value={req.purpose.replace('_', ' ')} />
             <DetailRow label="Urgency"     value={URGENCY_LABELS[req.urgency] ?? req.urgency} />
             <DetailRow label="Details"     value={req.details} />
             <DetailRow label="Contact"     value={req.contactEmail} />
+            <DetailRow label="Sent"        value={fmtDate(req.createdAt)} />
             <DetailRow label="IP Address"  value={req.ipAddress} />
           </div>
 
@@ -110,6 +109,12 @@ function RequestCard({
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {req.contactEmail && (
+              <a href={`mailto:${req.contactEmail}?subject=${encodeURIComponent(`Your RupChain gas request: ${req.blockchainName}`)}`}
+                className="inline-flex min-h-[36px] items-center rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-alt">
+                Reply by email
+              </a>
+            )}
             {req.status === 'pending' && (
               <Button size="sm" variant="primary" disabled={saving} onClick={() => save('reviewing')}>
                 Start Reviewing
@@ -207,17 +212,17 @@ function GasRequestsInner() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">Custom Gas Requests</h1>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-text-primary sm:text-2xl">Custom Gas Requests <Hint title="Custom Gas Requests">People who asked for gas on a blockchain we do not support yet. Open one to read the details, reply by email, add notes and set its status.</Hint></h1>
           <p className="text-text-muted text-sm mt-0.5" aria-live="polite">
             {!data ? 'Loading…' : statusFilter === 'all'
-              ? `${total} total · User-submitted requests for unsupported blockchains`
-              : `${total} ${label.toLowerCase()} of ${counts?.all ?? total} total · User-submitted requests for unsupported blockchains`}
+              ? `${total} total`
+              : `${total} ${label.toLowerCase()} of ${counts?.all ?? total} total`}
           </p>
         </div>
         <Link href="/admin/gas">
-          <Button size="sm" variant="secondary">← Gas Operations</Button>
+          <Button size="sm" variant="secondary">← Gas<span className="hidden sm:inline">&nbsp;Operations</span></Button>
         </Link>
       </div>
 
@@ -234,7 +239,7 @@ function GasRequestsInner() {
       )}
 
       {/* Status filter tabs, each with its count over the full dataset */}
-      <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-toolbar gap-2" role="group" aria-label="Filter by status">
+      <div className="admin-toolbar gap-2" role="group" aria-label="Filter by status">
         {FILTERS.map((s) => (
           <button key={s} type="button" onClick={() => selectTab(s)} aria-pressed={statusFilter === s}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${

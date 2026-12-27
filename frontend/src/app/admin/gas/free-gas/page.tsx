@@ -120,11 +120,11 @@ export default function AdminFreeGasPage() {
   }
 
   if (!isSuperAdmin) {
-    return <div className="max-w-2xl mx-auto px-4 py-10 text-center text-sm text-text-muted">Super-admin access required.</div>
+    return <div className="max-w-2xl mx-auto sm:px-4 sm:py-10 text-center text-sm text-text-muted">Super-admin access required.</div>
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6 space-y-5">
+    <div className="max-w-2xl mx-auto sm:px-4 sm:py-6 space-y-5">
       <PromotionsNav active="rewards" current="/admin/gas/free-gas" />
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">

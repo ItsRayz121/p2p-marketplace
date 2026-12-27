@@ -1,4 +1,5 @@
 ﻿'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -82,7 +83,8 @@ export default function AuditLogPage() {
     <div className="space-y-5">
       <PageHeader
         title="Audit Log"
-        subtitle={<>{total.toLocaleString()} entries &mdash; immutable record of admin actions</>}
+        hint={<Hint title="Audit Log">What admins, users and the system did. Entries cannot be edited or deleted.</Hint>}
+        subtitle={<>{total.toLocaleString()} entries</>}
       />
 
       {entries.length === 0 ? (
@@ -94,7 +96,7 @@ export default function AuditLogPage() {
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Timestamp</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Admin</th>
+                  <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Action</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">IP</th>
                   <th className="px-4 py-3" />
@@ -150,7 +152,7 @@ export default function AuditLogPage() {
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <p className="text-text-muted">Admin</p>
+                  <p className="text-text-muted">User</p>
                   <Link href={`/admin/users/${selected.userId}`} className="font-medium text-text-primary hover:text-primary hover:underline">
                     {selected.user?.username || selected.userId}
                   </Link>

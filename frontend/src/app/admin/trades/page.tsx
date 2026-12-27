@@ -153,7 +153,7 @@ export default function TradesPage() {
       )}
 
       {/* Filters */}
-      <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap gap-3">
+      <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap gap-3">
         <div className="w-56">
           <Input
             placeholder="Search trade ID, buyer, seller…"
@@ -175,7 +175,7 @@ export default function TradesPage() {
           <option value="disputed">Disputed</option>
           <option value="cancelled">Cancelled</option>
         </select>
-        <div className="w-36">
+        <div className="w-36 max-sm:!col-span-3">
           <Input
             placeholder="Coin (e.g. USDT)"
             value={coinFilter}
@@ -210,7 +210,7 @@ export default function TradesPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm stack-sm">
+            <table className="w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Trade ID</th>

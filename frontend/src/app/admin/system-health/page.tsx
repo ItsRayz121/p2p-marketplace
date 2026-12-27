@@ -26,11 +26,11 @@ function Dot({ status }: { status: Traffic }) {
   return <span className={cn('inline-block w-2.5 h-2.5 rounded-full flex-shrink-0', DOT[status])} />
 }
 
-function Card({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+function Card({ title, hint, children, right }: { title: string; hint?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <section className="bg-surface border border-border rounded-xl p-4">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-bold text-text-primary">{title}</h2>
+        <h2 className="text-sm font-bold text-text-primary">{title}{hint && <span className="ml-1.5 inline-flex align-middle">{hint}</span>}</h2>
         {right}
       </div>
       {children}
@@ -190,7 +190,7 @@ export default function SystemHealthPage() {
       <div className="flex items-center justify-between flex-wrap gap-2">
         <PageHeader
           title="System Health"
-          hint={<Hint title="System Health">Payment pollers, RPC connectivity, hot wallets, and job queues — auto-refreshes every 30s.</Hint>}
+          hint={<Hint title="System Health">Payment pollers, RPC connectivity, hot wallets and job queues. Refreshes every 30s. A failed connection is tried again on its own, and other providers take over, before anything is called critical.</Hint>}
         />
         <div className="flex items-center gap-3">
           {lastRefreshed && <span className="text-xs text-text-muted">Updated {fmtDate(lastRefreshed)}</span>}
@@ -219,6 +219,14 @@ export default function SystemHealthPage() {
               {sys.overallHealthy ? 'All systems operational' : `${sys.criticalIssues.length} critical issue${sys.criticalIssues.length === 1 ? '' : 's'}`}
             </span>
           </div>
+          {(sys.notes ?? []).length > 0 && (
+            <p className="mt-1 ml-5 flex items-center gap-1.5 text-xs text-text-muted">
+              {sys.notes.length} note{sys.notes.length === 1 ? '' : 's'} on networks that are switched off
+              <Hint kind="info" title="Nothing to do now">
+                {sys.notes.map((n) => <p key={n}>{n}</p>)}
+              </Hint>
+            </p>
+          )}
           {!sys.overallHealthy && sys.criticalIssues.length > 0 && (
             <ul className="mt-2 ml-5 list-disc text-xs text-red-700 dark:text-red-300 space-y-0.5">
               {sys.criticalIssues.map((issue, i) => <li key={i}>{issue}</li>)}
@@ -230,7 +238,7 @@ export default function SystemHealthPage() {
       {/* Core services */}
       {sys && (
         <Card title="Core Services">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <Tile label="Redis" ok={sys.redis.ok} detail={sys.redis.error ?? 'Connected'} />
             <Tile label="Gas Mnemonic" ok={sys.mnemonic.configured} detail={sys.mnemonic.configured ? 'Configured' : 'Not configured'} />
             <Tile label="Gas Delivery" ok={!sys.globallyPaused} detail={sys.globallyPaused ? 'Globally paused' : 'Active'} />
@@ -246,7 +254,7 @@ export default function SystemHealthPage() {
       {/* Payment detection pollers */}
       {poller && (
         <Card title="Payment Detection Pollers">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
             {poller.map((n) => (
               <div key={n.network} className="bg-surface-alt rounded-lg p-3">
                 <div className="flex items-center gap-2 mb-1.5">
@@ -272,16 +280,13 @@ export default function SystemHealthPage() {
       {detection && (
         <Card
           title="Payment Detection Providers"
+          hint={<Hint title="Payment Detection Providers">Which provider sees incoming USDT right now. A network is healthy as long as at least one provider can detect; the others are its backup.</Hint>}
           right={
             <span className={cn('text-[11px] font-semibold', detection.every((n) => n.canDetect) ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500')}>
               {detection.every((n) => n.canDetect) ? 'All networks detecting' : 'Detection gap — see below'}
             </span>
           }
         >
-          <p className="text-[11px] text-text-muted mb-3">
-            Whether incoming USDT payments can be seen right now, and which provider is doing it. A network is healthy as long as
-            <b className="text-text-secondary"> at least one</b> provider can detect — fallbacks cover each other.
-          </p>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {detection.map((n) => (
               <div key={n.network} className={cn('rounded-lg border p-3', n.canDetect ? 'border-border bg-surface-alt' : 'border-red-500/40 bg-red-500/10')}>

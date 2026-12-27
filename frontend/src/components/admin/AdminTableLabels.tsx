@@ -12,7 +12,8 @@ function label(root: ParentNode) {
     if (!headRow) return
     const names: string[] = []
     for (const th of Array.from(headRow.cells)) {
-      const text = (th.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const raw = (th.textContent ?? '').replace(/\s+/g, ' ').trim()
+      const text = /^actions?$/i.test(raw) ? '' : raw // buttons need no label
       for (let i = 0; i < th.colSpan; i++) names.push(text)
     }
     for (const body of Array.from(table.tBodies)) {

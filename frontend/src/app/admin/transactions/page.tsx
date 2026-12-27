@@ -203,7 +203,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
       {/* Filters */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="admin-toolbar gap-1 p-1 rounded-xl border border-border" role="group" aria-label="Direction">
+          <div className="admin-toolbar gap-1 sm:p-1 sm:rounded-xl sm:border sm:border-border" role="group" aria-label="Direction">
             {DIRECTIONS.map((d) => (
               <button
                 key={d.value}
@@ -230,7 +230,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="admin-toolbar items-center gap-3">
           <select value={chain} onChange={(e) => { setChain(e.target.value); setPage(1) }} aria-label="Chain" className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
             <option value="">All chains</option>
             {(summary?.chains ?? []).map((c) => <option key={c} value={c}>{chainLabel(c)}</option>)}
@@ -238,10 +238,10 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
           <select value={source} onChange={(e) => { setSource(e.target.value as typeof source); setPage(1) }} aria-label="Type" className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
             {SOURCE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <select value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setPage(1) }} aria-label="Status" className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
+          <select value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setPage(1) }} aria-label="Status" className="max-sm:!col-span-6 px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary">
             {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <div className="admin-toolbar gap-1 p-1 rounded-xl border border-border" role="group" aria-label="Date range">
+          <div className="admin-toolbar gap-1 sm:p-1 sm:rounded-xl sm:border sm:border-border" role="group" aria-label="Date range">
             {RANGES.map((r) => (
               <button
                 key={r.value}
@@ -286,7 +286,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
                 </select>
               )}
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
               <SummaryCard label="Total In" tone="in" value={`${fmtAmt(summary?.totalIn ?? 0)} ${activeAsset}`} sub={`${summary?.countIn ?? 0} deposits credited`} />
               <SummaryCard label="Total Out" tone="out" value={`${fmtAmt(summary?.totalOut ?? 0)} ${activeAsset}`} sub={`${summary?.countOut ?? 0} withdrawals sent`} />
               <SummaryCard label="Net Flow" tone="net" value={`${(summary?.net ?? 0) >= 0 ? '+' : '−'}${fmtAmt(Math.abs(summary?.net ?? 0))} ${activeAsset}`} sub="In minus out" />
@@ -302,7 +302,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
           ) : (
             <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm stack-sm">
+                <table className="w-full text-sm">
                   <thead className="bg-surface border-b border-border">
                     <tr>
                       <th className="text-left px-4 py-3 font-medium text-text-muted">Direction</th>
@@ -413,7 +413,7 @@ function TransactionsView() {
           title={<>Deposits &amp; Withdrawals</>}
           hint={<Hint title="Deposits x Withdrawals">Every incoming deposit and outgoing withdrawal in one ledger, with the review queues for approving and crediting.</Hint>}
         />
-        <div className="admin-toolbar gap-1 p-1 rounded-xl border border-border" role="group" aria-label="View">
+        <div className="admin-toolbar gap-1 sm:p-1 sm:rounded-xl sm:border sm:border-border" role="group" aria-label="View">
           {(['ledger', 'queue'] as const).map((v) => (
             <button
               key={v}
@@ -432,7 +432,7 @@ function TransactionsView() {
         <Ledger direction={direction} onDirection={(d) => go({ direction: d })} />
       ) : (
         <div className="space-y-4">
-          <div className="admin-toolbar gap-1 p-1 rounded-xl border border-border max-w-full w-fit" role="group" aria-label="Queue">
+          <div className="admin-toolbar gap-1 sm:p-1 sm:rounded-xl sm:border sm:border-border max-w-full w-fit" role="group" aria-label="Queue">
             {([['in', 'Deposits'], ['out', 'Withdrawals']] as const).map(([d, label]) => (
               <button
                 key={d}

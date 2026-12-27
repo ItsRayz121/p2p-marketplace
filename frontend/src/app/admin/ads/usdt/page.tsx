@@ -87,7 +87,7 @@ export default function AdminUsdtAdsPage() {
         subtitle={<>{total.toLocaleString()} {side} ads</>}
       />
 
-      <div className="bg-surface shadow-card p-4 rounded-xl border border-border flex flex-wrap items-center gap-3">
+      <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-lg border border-border overflow-hidden">
           {(['buy', 'sell'] as const).map((s) => (
             <button
@@ -118,7 +118,7 @@ export default function AdminUsdtAdsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm stack-sm">
+            <table className="w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Seller</th>
@@ -146,11 +146,11 @@ export default function AdminUsdtAdsPage() {
                     <td className="px-4 py-3 text-text-secondary" data-label="Network">{ad.network}</td>
                     <td className="px-4 py-3 text-text-primary" data-label="Available">{Number(ad.availableAmount).toLocaleString()} USDT</td>
                     <td className="px-4 py-3 text-text-secondary" data-label="Order Limits">{Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods">{ad.paymentMethods.join(', ') || '—'}</td>
+                    <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods"><span className="max-lg:block max-lg:truncate" title={ad.paymentMethods.join(', ')}>{ad.paymentMethods.join(', ') || '—'}</span></td>
                     <td className="px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(ad.status)} size="sm">{humanize(ad.status)}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(ad.createdAt)}</td>
+                    <td className="px-4 py-3 text-text-secondary max-md:!hidden" data-label="Created">{fmtDate(ad.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

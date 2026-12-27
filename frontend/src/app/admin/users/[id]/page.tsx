@@ -24,7 +24,7 @@ import { KycDocImage } from '@/components/admin/KycDocImage'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
-import { ScrollTabs } from '@/components/ui/ScrollTabs'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -455,11 +455,12 @@ export default function AdminUserProfilePage() {
       </div>
 
       {/* ── Tabs ── */}
-      <ScrollTabs>
-        <div className="flex min-w-max flex-1 gap-1 border-b border-border">
+      <BoxTabs>
+        <div className="flex flex-wrap gap-1 border-b border-border">
           {tabs.map((t) => (
             <button
               key={t.key}
+              aria-current={tab === t.key ? 'page' : undefined}
               onClick={() => setTab(t.key)}
               className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
                 tab === t.key ? 'border-primary text-primary' : 'border-transparent text-text-muted hover:text-text-secondary'
@@ -470,7 +471,7 @@ export default function AdminUserProfilePage() {
             </button>
           ))}
         </div>
-      </ScrollTabs>
+      </BoxTabs>
 
       {actionMsg && (
         <div className={`px-3 py-2 rounded-lg text-sm border ${actionMsg.type === 'ok' ? 'bg-success/10 border-success/20 text-success' : 'bg-danger/10 border-danger/20 text-danger'}`}>{actionMsg.text}</div>

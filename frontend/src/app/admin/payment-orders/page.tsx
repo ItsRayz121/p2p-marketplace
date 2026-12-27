@@ -315,8 +315,8 @@ function PaymentOrdersInner() {
   if (error && orders.length === 0) return <ErrorState title={error} onRetry={refresh} />
 
   const summary = [
-    { label: 'Active (in flight)', value: counts?.active, status: 'active', pt: 'all' as GasPaymentType, tone: 'text-warning' },
-    { label: 'Proofs awaiting review', value: counts?.proofs, status: 'payment_uploaded', pt: 'MANUAL' as GasPaymentType, tone: 'text-primary' },
+    { label: 'In progress', value: counts?.active, status: 'active', pt: 'all' as GasPaymentType, tone: 'text-warning' },
+    { label: 'Proofs to review', value: counts?.proofs, status: 'payment_uploaded', pt: 'MANUAL' as GasPaymentType, tone: 'text-primary' },
     { label: 'Failed', value: counts?.failed, status: 'failed', pt: 'all' as GasPaymentType, tone: 'text-danger' },
     { label: 'Refund pending', value: counts?.refund, status: 'refund_pending', pt: 'all' as GasPaymentType, tone: 'text-warning' },
   ]
@@ -335,16 +335,16 @@ function PaymentOrdersInner() {
       {actionError && <div role="alert" className="px-4 py-3 bg-danger/10 border border-danger/20 rounded-xl text-danger text-sm">{actionError}</div>}
 
       {/* Summary counts — each opens the matching filtered list. */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 sm:gap-3">
         {summary.map((c) => (
           <button
             key={c.label}
             type="button"
             onClick={() => apply(() => { setStatusFilter(c.status); setPaymentTypeFilter(c.pt) })}
-            className="text-left bg-surface shadow-card border border-border rounded-xl p-4 hover:border-primary/40 hover:shadow-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="text-left bg-surface shadow-card border border-border rounded-xl px-3 py-2 sm:p-4 hover:border-primary/40 hover:shadow-md transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <p className="text-xs text-text-muted font-medium uppercase tracking-wide">{c.label} <span className="text-primary ml-1">→</span></p>
-            <p className={`text-2xl font-bold mt-1 ${(c.value ?? 0) > 0 ? c.tone : 'text-text-primary'}`}>{c.value ?? '—'}</p>
+            <p className="text-xs text-text-muted font-medium">{c.label} <span className="text-primary ml-1">→</span></p>
+            <p className={`text-xl font-bold sm:text-2xl sm:mt-1 ${(c.value ?? 0) > 0 ? c.tone : 'text-text-primary'}`}>{c.value ?? '—'}</p>
           </button>
         ))}
       </div>
@@ -383,7 +383,23 @@ function PaymentOrdersInner() {
           </div>
         </div>
 
-        <div className="rounded-lg border border-border bg-surface-alt/40 p-3">
+        {/* Phones: two selects instead of nineteen buttons. */}
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          <select aria-label="Payment type" value={paymentTypeFilter} onChange={(e) => apply(() => setPaymentTypeFilter(e.target.value as GasPaymentType))}
+            className="min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+            {PAYMENT_TYPES.map((pt) => <option key={pt.v} value={pt.v}>{pt.v === 'all' ? 'All payments' : pt.label}</option>)}
+          </select>
+          <select aria-label="Order status" value={statusFilter} onChange={(e) => apply(() => setStatusFilter(e.target.value))}
+            className="min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+            {STATUS_GROUPS.map((g) => (
+              <optgroup key={g.label} label={g.label}>
+                {g.statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s === 'active' ? 'Active (in flight)' : (GAS_STATUS_LABELS[s] ?? s)}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+
+        <div className="hidden rounded-lg border border-border bg-surface-alt/40 p-3 sm:block">
           <span className="block text-xs font-semibold text-text-muted mb-2">Payment type</span>
           <div className="flex flex-wrap gap-2">
             {PAYMENT_TYPES.map((pt) => (
@@ -400,7 +416,7 @@ function PaymentOrdersInner() {
           </div>
         </div>
 
-        <div>
+        <div className="hidden sm:block">
           <span className="block text-xs font-semibold text-text-muted mb-2">Order status</span>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {STATUS_GROUPS.map((g) => (
@@ -472,7 +488,7 @@ function PaymentOrdersInner() {
                       <span className="text-text-muted text-xs ml-1">/ ${parseFloat(String(o.paymentAmount)).toFixed(2)}</span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-text-secondary">
-                      <span className="block break-all max-w-[12rem]">{o.toAddress}</span>
+                      <span className="block max-w-[12rem] break-all max-lg:truncate" title={o.toAddress}>{o.toAddress}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div>

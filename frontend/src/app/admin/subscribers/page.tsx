@@ -1,8 +1,11 @@
 'use client'
 
+import { Hint } from '@/components/ui/Hint'
 import { useEffect, useState, useCallback } from 'react'
 import { Mail, Download, Search } from 'lucide-react'
 import { blogApi, ApiError, type NewsletterSubscriber } from '@/lib/api'
+import { ConfirmModal } from '@/components/ui/ConfirmModal'
+import { toast } from '@/lib/toast'
 import { useAuthStore } from '@/store/auth.store'
 
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/$/, '')
@@ -15,6 +18,8 @@ function fmtDate(d: string): string {
 export default function AdminSubscribersPage() {
   const [rows, setRows] = useState<NewsletterSubscriber[]>([])
   const [total, setTotal] = useState(0)
+  const [junkTotal, setJunkTotal] = useState(0)
+  const [confirmJunk, setConfirmJunk] = useState(false)
   const [page, setPage] = useState(1)
   const [q, setQ] = useState('')
   const [search, setSearch] = useState('')
@@ -28,6 +33,7 @@ export default function AdminSubscribersPage() {
       const res = await blogApi.adminSubscribers({ page, pageSize: PAGE_SIZE, q: search || undefined })
       setRows(res.subscribers)
       setTotal(res.total)
+      setJunkTotal(res.junkTotal ?? 0)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load subscribers')
     } finally {
@@ -43,6 +49,19 @@ export default function AdminSubscribersPage() {
     e.preventDefault()
     setPage(1)
     setSearch(q.trim())
+  }
+
+  async function removeJunk() {
+    try {
+      const { removed } = await blogApi.adminRemoveJunkSubscribers()
+      toast.success(`${removed} address${removed === 1 ? '' : 'es'} removed`)
+      setPage(1)
+      await load()
+    } catch (err) {
+      toast.error('Not removed', err instanceof Error ? err.message : 'Please try again')
+    } finally {
+      setConfirmJunk(false)
+    }
   }
 
   async function exportCsv() {
@@ -74,12 +93,10 @@ export default function AdminSubscribersPage() {
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-text-primary">
-            <Mail size={22} className="text-primary" /> Newsletter Subscribers
-          </h1>
-          <p className="text-sm text-text-muted">Emails captured from the blog signup box.</p>
-        </div>
+        <h1 className="flex items-center gap-2 text-xl font-bold text-text-primary sm:text-2xl">
+          <Mail size={22} className="text-primary" aria-hidden /> Newsletter Subscribers
+          <Hint title="Newsletter Subscribers">Emails from the blog signup box. Rows marked &ldquo;Not real&rdquo; are test addresses or code typed in by scanning bots. New ones like that are refused.</Hint>
+        </h1>
         <button
           onClick={exportCsv}
           disabled={exporting || total === 0}
@@ -100,7 +117,12 @@ export default function AdminSubscribersPage() {
             className="w-full rounded-lg border border-border bg-canvas py-2 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </form>
-        <span className="text-sm text-text-muted">{total.toLocaleString('en-US')} total</span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-text-muted">{total.toLocaleString('en-US')} total{junkTotal > 0 ? ` · ${junkTotal} not real` : ''}</span>
+          {junkTotal > 0 && (
+            <button type="button" onClick={() => setConfirmJunk(true)} className="min-h-[36px] text-sm font-semibold text-danger hover:underline">Remove {junkTotal} not real</button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -128,6 +150,7 @@ export default function AdminSubscribersPage() {
                   <tr key={r.id} className="hover:bg-surface-alt/40">
                     <td className="px-4 py-3 font-medium text-text-primary">
                       <a href={`mailto:${r.email}`} className="hover:text-primary hover:underline">{r.email}</a>
+                      {r.looksFake && <span className="ml-2 rounded bg-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-danger">Not real</span>}
                     </td>
                     <td className="hidden px-4 py-3 text-text-muted sm:table-cell">{r.source ?? '—'}</td>
                     <td className="hidden px-4 py-3 text-text-muted sm:table-cell">{r.country ?? '—'}</td>
@@ -159,6 +182,16 @@ export default function AdminSubscribersPage() {
           )}
         </>
       )}
+
+      <ConfirmModal
+        isOpen={confirmJunk}
+        onClose={() => setConfirmJunk(false)}
+        onConfirm={removeJunk}
+        title={`Remove ${junkTotal} address${junkTotal === 1 ? '' : 'es'} that cannot be real?`}
+        description="Only rows marked “Not real” are deleted: test domains such as example.com and code typed in by scanning bots. This cannot be undone."
+        confirmLabel="Remove"
+        confirmVariant="danger"
+      />
     </div>
   )
 }

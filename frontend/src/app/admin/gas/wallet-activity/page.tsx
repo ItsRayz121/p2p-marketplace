@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -238,7 +239,7 @@ function LiveBalancesPanel() {
           <h2 className="text-sm font-semibold text-text-primary">Live Hot Wallet Balances</h2>
           {fetchedAt && (
             <p className="text-[11px] text-text-muted mt-0.5">
-              {fmt(fetchedAt)} · auto-refreshes every 60s
+              {fmt(fetchedAt)} · updates every minute
             </p>
           )}
         </div>
@@ -254,7 +255,7 @@ function LiveBalancesPanel() {
       )}
 
       {!loading && balances.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 divide-x divide-y divide-border">
+        <div className="grid grid-cols-3 lg:grid-cols-5 xl:grid-cols-6 divide-x divide-y divide-border">
           {balances.map((w) => {
             // TON addresses are stored raw (0:hex64); show the user-friendly UQ… form.
             const displayAddr = w.chain === 'TON' && w.friendlyAddress ? w.friendlyAddress : w.address
@@ -268,13 +269,13 @@ function LiveBalancesPanel() {
               : displayAddr
 
             return (
-              <div key={w.chain} className="p-3 flex flex-col gap-1.5 min-w-0">
+              <div key={w.chain} className="p-2 flex flex-col gap-1 min-w-0 sm:p-3 sm:gap-1.5">
                 {/* Header row: chain logo + chain name + status dot + explorer */}
                 <div className="flex items-center justify-between gap-1 min-w-0">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <EntityLogo type="chain" slug={w.chain} size="sm" />
                     <span className="font-bold text-xs text-text-primary truncate">{chainDisplayName(w.chain)}</span>
-                    <span className="text-[10px] text-text-muted shrink-0">{w.nativeSymbol}</span>
+                    <span className="hidden text-[10px] text-text-muted shrink-0 sm:inline">{w.nativeSymbol}</span>
                     <span className={cn(
                       'w-1.5 h-1.5 rounded-full shrink-0',
                       w.error        ? 'bg-danger'
@@ -391,7 +392,7 @@ function ManualDepositForm({ onSuccess, chains }: { onSuccess: () => void; chain
       )}
 
       {!open ? (
-        <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
+        <Button size="sm" variant="secondary" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
           + Log Manual Deposit
         </Button>
       ) : (
@@ -557,13 +558,13 @@ export default function GasWalletActivityPage() {
     <div className="space-y-5">
       <GasSectionTabs active="activity" />
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2 [&>*]:min-w-0">
         <PageHeader
           title="Gas Wallet Activity"
-          subtitle={<>Live balances + all hot-wallet financial movements.</>}
+          subtitle={<>{total.toLocaleString()} records</>}
+          hint={<Hint title="Gas Wallet Activity">Live balances of the hot wallets, and every payment in and out of them.</Hint>}
         />
-        <div className="flex items-center gap-2">
-          <p className="text-sm text-text-muted">{total.toLocaleString()} records</p>
+        <div className="w-full sm:w-auto">
           {isSuperAdmin && (
             <ManualDepositForm onSuccess={() => fetchActivity(1)} chains={gasChainIds} />
           )}
@@ -575,8 +576,8 @@ export default function GasWalletActivityPage() {
 
       {/* Filters */}
       <div className="bg-surface shadow-card rounded-xl border border-border p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-          <div className="sm:col-span-2 lg:col-span-2 flex min-w-0 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-3">
+          <div className="col-span-2 lg:col-span-2 flex min-w-0 gap-2">
             <input
               className="min-w-0 flex-1 border border-border rounded-lg px-3 py-2 text-sm"
               aria-label="Search"
@@ -608,7 +609,7 @@ export default function GasWalletActivityPage() {
             ))}
           </select>
           {/* Two date pickers need two columns: a date input will not shrink below ~130px. */}
-          <div className="sm:col-span-2 grid min-w-0 grid-cols-2 gap-2">
+          <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2">
             <input
               type="date"
               className="min-w-0 w-full border border-border rounded-lg px-3 py-2 text-sm"
@@ -699,7 +700,7 @@ export default function GasWalletActivityPage() {
                           'text-sm font-semibold',
                           inflow ? 'text-success' : 'text-danger',
                         )}>
-                          {inflow ? '+' : '−'}{amountAbs.toFixed(6)} {symbol}
+                          {inflow ? '+' : '−'}{Number(amountAbs.toFixed(6))} {symbol}
                         </p>
                         {usd > 0 && (
                           <p className="text-[10px] text-text-muted">${usd.toFixed(4)}</p>
@@ -784,7 +785,7 @@ export default function GasWalletActivityPage() {
                             )
                           }
                           return (
-                            <Button size="sm" variant="ghost" onClick={() => verifyEntry(entry.id)}>Verify on-chain</Button>
+                            <Button size="sm" variant="ghost" className="max-lg:!min-h-0 max-lg:!p-0 max-lg:text-primary" onClick={() => verifyEntry(entry.id)}>Verify</Button>
                           )
                         })()}
                       </td>

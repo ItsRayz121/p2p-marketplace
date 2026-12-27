@@ -18,7 +18,7 @@ import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { SocialIconRow, SocialVerifyList } from '@/components/admin/SocialLinks'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
-import { ScrollTabs } from '@/components/ui/ScrollTabs'
+import { BoxTabs } from '@/components/ui/BoxTabs'
 
 type EarningRow = Awaited<ReturnType<typeof adminApi.getGasReferrals>>[number]
 
@@ -88,10 +88,10 @@ function Donut({ slices, size = 104, centerLabel, centerSub }: { slices: { label
 
 function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
-      <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{label}</p>
-      <p className={cn('mt-1 text-xl font-bold tabular-nums text-text-primary', tone)}>{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] leading-snug text-text-muted">{sub}</p>}
+    <div className="min-w-0 rounded-xl border border-border bg-surface p-2.5 shadow-card sm:p-3.5">
+      <p className="text-[11px] font-medium text-text-muted">{label}{sub && <Hint className="ml-1 sm:hidden" title={label}>{sub}</Hint>}</p>
+      <p className={cn('mt-0.5 truncate text-base font-bold tabular-nums text-text-primary sm:mt-1 sm:text-xl', tone)}>{value}</p>
+      {sub && <p className="mt-0.5 hidden text-[11px] leading-snug text-text-muted sm:block">{sub}</p>}
     </div>
   )
 }
@@ -234,8 +234,8 @@ function Inner() {
         <Button size="sm" variant="ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw className="w-4 h-4" /></Button>
       </div>
 
-      <ScrollTabs>
-        <nav aria-label="Affiliate sections" className="flex min-w-max flex-1 gap-1 border-b border-border">
+      <BoxTabs>
+        <nav aria-label="Affiliate sections" className="flex flex-wrap gap-1 border-b border-border">
           {TABS.filter((x) => !('superOnly' in x) || isSuperAdmin).map((x) => (
             <button
               key={x.key}
@@ -249,7 +249,7 @@ function Inner() {
             </button>
           ))}
         </nav>
-      </ScrollTabs>
+      </BoxTabs>
 
       {tab !== 'overview' && tab !== 'settings' && (
         <label className="relative block max-w-md">
@@ -263,15 +263,14 @@ function Inner() {
       {/* ───────────── Overview ───────────── */}
       {tab === 'overview' && (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:grid-cols-6">
             <Stat label="Applications" value={String(c.applications)} sub="All time" />
             <Stat label="Pending" value={String(c.pending)} sub="Awaiting a decision" tone={c.pending > 0 ? 'text-warning' : undefined} />
             <Stat label="Approved" value={String(c.approved)} sub={`${c.active} active (order in last ${def.activeWindowDays}d)`} />
             <Stat label="Rejected" value={String(c.rejected)} />
-            <Stat label="Suspended" value="Not tracked" sub="No suspended state in the affiliate model" />
             <Stat label="Verified orders" value={String(t.verifiedOrders)} sub="Delivered, paid, referred" />
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 xl:grid-cols-6">
             <Stat label="Commission earned" value={usd(t.commissionEarnedUsdt)} sub="Excludes reversed" />
             <Stat label="Pending (hold)" value={usd(t.commissionPendingUsdt)} sub={`Inside the ${def.holdHours}h fraud hold`} />
             <Stat label="Withdrawable" value={usd(t.commissionWithdrawableUsdt)} sub="Past hold, not withdrawn" />
@@ -281,8 +280,10 @@ function Inner() {
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
-              <h2 className="text-sm font-semibold text-text-primary">Top earners</h2>
-              <p className="mb-3 text-xs text-text-muted">By commission earned, all time. New affiliates are not judged on little data.</p>
+              <h2 className="text-sm font-semibold text-text-primary">Top earners
+                <Hint className="ml-1.5" title="Top earners">By commission earned, all time. New affiliates are not judged on little data.</Hint>
+              </h2>
+              <div className="mb-3" />
               <HBars
                 data={[...data.affiliates].filter((a) => a.commissionEarnedUsdt > 0).sort((a, b) => b.commissionEarnedUsdt - a.commissionEarnedUsdt).slice(0, 6)
                   .map((a) => ({ id: a.userId, label: nameOf(a), sublabel: a.tier ?? undefined, value: a.commissionEarnedUsdt, note: `${a.verifiedOrders} verified orders` }))}
@@ -292,12 +293,14 @@ function Inner() {
               />
             </section>
             <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
-              <h2 className="text-sm font-semibold text-text-primary">Funnel</h2>
-              <p className="mb-3 text-xs text-text-muted">Across all affiliates</p>
+              <h2 className="text-sm font-semibold text-text-primary">Funnel
+                <Hint className="ml-1.5" title="Funnel">All affiliates together. Sign-ups can be higher than link clicks: someone who types a code in by hand never clicks a link.</Hint>
+              </h2>
+              <div className="mb-3" />
               <dl className="space-y-2 text-sm">
                 {([
                   ['Link clicks', t.clicks, null],
-                  ['Sign-ups (bound to an affiliate)', t.signups, t.clicks > 0 ? `${((t.signups / t.clicks) * 100).toFixed(1)}% of clicks` : null],
+                  ['Sign-ups', t.signups, t.clicks > 0 && t.signups <= t.clicks ? `${((t.signups / t.clicks) * 100).toFixed(1)}% of clicks` : null],
                   ['Verified orders', t.verifiedOrders, t.signups > 0 ? `${(t.verifiedOrders / t.signups).toFixed(2)} per sign-up` : null],
                 ] as const).map(([k, v, sub]) => (
                   <div key={k} className="flex items-baseline justify-between gap-3 border-b border-border pb-2 last:border-0">
@@ -545,7 +548,7 @@ function Inner() {
       {/* ───────────── Commissions ───────────── */}
       {tab === 'commissions' && (
         <section className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 md:grid-cols-5">
             <Stat label="Earned" value={usd(t.commissionEarnedUsdt)} />
             <Stat label="Pending (hold)" value={usd(t.commissionPendingUsdt)} sub={`${def.holdHours}h fraud hold`} />
             <Stat label="Withdrawable" value={usd(t.commissionWithdrawableUsdt)} />
@@ -632,7 +635,7 @@ function Inner() {
       {/* ───────────── Payouts ───────────── */}
       {tab === 'payouts' && (
         <section className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
             <Stat label="Payout liability" value={usd(t.payoutLiabilityUsdt)} sub="Accrued and not yet withdrawn" tone="text-warning" />
             <Stat label="Withdrawable now" value={usd(t.commissionWithdrawableUsdt)} sub="Past the fraud hold" />
             <Stat label="In fraud hold" value={usd(t.commissionPendingUsdt)} sub={`Releases ${def.holdHours}h after each order`} />

@@ -249,7 +249,7 @@ export default function GasPromoCodesPage() {
                 ))}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-3 gap-2 md:gap-3 xl:grid-cols-6">
               {([
                 ['Codes generated', String(pr.total), `${pr.active} active · ${pr.expired} expired · ${pr.disabled} disabled`],
                 ['Redemptions', String(pr.redemptions), `${pr.uniqueRedeemers ?? 0} unique redeemers`],
@@ -258,16 +258,15 @@ export default function GasPromoCodesPage() {
                 ['Gross margin', usd(pr.grossMarginUsdt), 'Before discount · payment volume excluded'],
                 ['Net contribution', usd(pr.netContributionUsdt), 'Margin − discount − affiliate commission'],
               ] as const).map(([k, v, sub]) => (
-                <div key={k} className="rounded-xl border border-border bg-surface p-3.5 shadow-card">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{k}</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-text-primary">{v}</p>
-                  <p className="mt-0.5 text-[11px] text-text-muted">{sub}</p>
+                <div key={k} className="rounded-xl border border-border bg-surface p-2.5 shadow-card sm:p-3.5">
+                  <p className="text-[11px] font-medium text-text-muted">{k} <span className="sm:hidden"><Hint title={k}>{sub}</Hint></span></p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-text-primary sm:text-xl">{v}</p>
+                  <p className="mt-0.5 hidden text-[11px] text-text-muted sm:block">{sub}</p>
                 </div>
               ))}
             </div>
             <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-              <h3 className="text-sm font-semibold text-text-primary">Who performed best and least</h3>
-              <p className="mb-3 text-xs text-text-muted">Ranked by net contribution (USD) · {days === 'all' ? 'all time' : `last ${days} days`}. Codes under {overview.minSample} redemptions are not ranked{lowData ? ` (${lowData} code${lowData === 1 ? '' : 's'} have low data)` : ''}. Attribution shows use of a code, not that it caused the sale.</p>
+              <h3 className="mb-2 text-sm font-semibold text-text-primary">Who performed best and least <Hint title="How codes are ranked">Ranked by net contribution (USD) · {days === 'all' ? 'all time' : `last ${days} days`}. Codes under {overview.minSample} redemptions are not ranked{lowData ? ` (${lowData} code${lowData === 1 ? '' : 's'} have low data)` : ''}. Attribution shows use of a code, not that it caused the sale.</Hint></h3>
               <HBars
                 data={ranked.map((c: PromoCampaignRow) => ({ id: c.id, label: c.name, sublabel: c.label ?? undefined, value: c.netContributionUsdt, note: `${c.redemptions} redemptions · ${c.completedOrders} completed orders` }))}
                 format={usd}
@@ -357,9 +356,9 @@ export default function GasPromoCodesPage() {
             : 0)
         return (
         <>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code or owner…" aria-label="Search codes"
-            className="w-full sm:w-60 rounded-lg border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
+            className="col-span-2 w-full sm:w-60 rounded-lg border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary" />
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} aria-label="Status"
             className="rounded-lg border border-border bg-surface px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary">
             <option value="all">All statuses</option><option value="active">Active</option><option value="expired">Expired</option><option value="disabled">Disabled</option>
@@ -376,9 +375,9 @@ export default function GasPromoCodesPage() {
             const expired = c.expiresAt ? new Date(c.expiresAt).getTime() < Date.now() : false
             return (
               <div key={c.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
-                <div className="flex items-start gap-3 flex-wrap">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                <div className="space-y-2 sm:flex sm:items-start sm:gap-3 sm:space-y-0">
+                  <div className="min-w-0 sm:flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-bold text-text-primary">{c.code}</span>
                       <Badge variant={!c.isActive ? 'default' : expired ? 'warning' : 'success'}>
                         {!c.isActive ? 'Disabled' : expired ? 'Expired' : 'Active'}
@@ -388,11 +387,11 @@ export default function GasPromoCodesPage() {
                     </div>
                     <p className="text-xs text-text-muted mt-0.5">{c.ownerLabel}</p>
                   </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => void openRedemptions(c)}>Redemptions</Button>
+                  <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex">
+                    <Button size="sm" variant="secondary" onClick={() => void openRedemptions(c)}>Redemptions</Button>
                     {isSuperAdmin && (
                       <>
-                        <Button size="sm" variant="ghost" onClick={() => bumpBudget(c)} disabled={busyId === c.id}>Edit Budget</Button>
+                        <Button size="sm" variant="secondary" onClick={() => bumpBudget(c)} disabled={busyId === c.id}>Budget</Button>
                         <Button size="sm" variant={c.isActive ? 'secondary' : 'primary'} onClick={() => toggleActive(c)} disabled={busyId === c.id}>
                           {c.isActive ? 'Disable' : 'Enable'}
                         </Button>
@@ -401,14 +400,14 @@ export default function GasPromoCodesPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
-                  <div className="col-span-2 sm:col-span-1">
+                <div className="mt-2.5 grid grid-cols-3 gap-x-3 gap-y-2 text-xs sm:mt-3 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
+                  <div className="col-span-3 sm:col-span-1">
                     <p className="text-text-muted mb-0.5">Budget spent</p>
                     <BudgetBar spent={c.marginSpentUsdt} budget={c.marginBudgetUsdt} format={fmt} />
                   </div>
                   <div><p className="text-text-muted">Redemptions</p><p className="font-semibold text-text-primary">{c.totalRedemptions}{st ? <span className="font-normal text-text-muted"> ({st.uniqueRedeemers} unique)</span> : null}</p></div>
-                  <div><p className="text-text-muted">Completed orders</p><p className="font-semibold text-text-primary">{st ? st.completedOrders : '—'}</p></div>
-                  <div><p className="text-text-muted">Net contribution</p><p className={`font-semibold ${(st?.netContributionUsdt ?? 0) < 0 ? 'text-danger' : 'text-text-primary'}`}>{st ? usd(st.netContributionUsdt) : '—'}</p></div>
+                  <div><p className="text-text-muted">Completed</p><p className="font-semibold text-text-primary">{st ? st.completedOrders : '—'}</p></div>
+                  <div><p className="text-text-muted">Net</p><p className={`font-semibold ${(st?.netContributionUsdt ?? 0) < 0 ? 'text-danger' : 'text-text-primary'}`}>{st ? usd(st.netContributionUsdt) : '—'}</p></div>
                   <div><p className="text-text-muted">Per-user limit</p><p className="font-semibold text-text-primary">{c.perUserLimit}</p></div>
                   <div><p className="text-text-muted">Min order</p><p className="font-semibold text-text-primary">{c.minOrderUsd > 0 ? fmt(c.minOrderUsd) : '—'}</p></div>
                 </div>

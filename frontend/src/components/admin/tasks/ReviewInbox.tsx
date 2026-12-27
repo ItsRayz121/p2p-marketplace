@@ -83,7 +83,7 @@ export function ReviewInbox({
     <div className="space-y-4">
       {/* Filters */}
       <div className="space-y-3 rounded-xl border border-border bg-surface p-3 sm:p-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Status">
+        <div className="admin-toolbar gap-2" role="group" aria-label="Status">
           {STATUS_FILTERS.map((s) => (
             <button key={s.key} type="button" aria-pressed={filters.status === s.key} onClick={() => setFilters({ status: s.key, page: '1' })}
               className={cn('rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors', filters.status === s.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt')}>{s.label}</button>
@@ -103,7 +103,7 @@ export function ReviewInbox({
           <option value="">All platforms</option>
           {PLATFORMS.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-        <select aria-label="Reward type" value={filters.reward} onChange={(e) => setFilters({ reward: e.target.value, page: '1' })} className={cn(inputCls, 'w-full')}>
+        <select aria-label="Reward type" value={filters.reward} onChange={(e) => setFilters({ reward: e.target.value, page: '1' })} className={cn(inputCls, 'w-full max-sm:col-span-2')}>
           <option value="">Points &amp; USDT</option>
           <option value="points">Points</option>
           <option value="usdt">USDT</option>

@@ -1431,8 +1431,8 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
           const gasKey = `withdrawal_gas_fee_${network}`
           const platformKey = `withdrawal_platform_fee_${network}`
           return (
-            <div key={network} className="px-5 py-4">
-              <p className="text-xs font-semibold text-text-primary mb-3">{label}</p>
+            <div key={network} className="px-5 py-4 max-sm:py-2.5">
+              <p className="text-xs font-semibold text-text-primary mb-1.5 sm:mb-3">{label}</p>
               <div className="grid grid-cols-2 gap-4">
                 {/* Gas Fee */}
                 <div>
@@ -1446,7 +1446,7 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       value={val(gasKey)}
                       onChange={(e) => setEditing((ed) => ({ ...ed, [gasKey]: e.target.value }))}
                       placeholder="0"
-                      className="flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
+                      className="min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
                     />
                     {isSuperAdmin && gasKey in editing && (
                       <button
@@ -1471,7 +1471,7 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       value={val(platformKey)}
                       onChange={(e) => setEditing((ed) => ({ ...ed, [platformKey]: e.target.value }))}
                       placeholder="0"
-                      className="flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
+                      className="min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
                     />
                     {isSuperAdmin && platformKey in editing && (
                       <button

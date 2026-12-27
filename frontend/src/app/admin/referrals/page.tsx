@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -151,10 +152,10 @@ export default function ReferralsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-2">
         <PageHeader
           title="Referrals"
-          subtitle={<>Track who invited whom and referral activity</>}
+          hint={<Hint title="Referrals">Who invited whom, and how active the invited people are. Suspicious lists accounts that signed up from the same internet address as the person who invited them.</Hint>}
         />
         <Button
           size="sm"
@@ -163,7 +164,7 @@ export default function ReferralsPage() {
           disabled={exporting}
         >
           <Download className="w-4 h-4 mr-1.5" />
-          {exporting ? 'Exporting…' : 'Export CSV'}
+          {exporting ? 'Exporting…' : 'Export'}
         </Button>
       </div>
 
@@ -186,7 +187,7 @@ export default function ReferralsPage() {
 
       {tab === 'referred' && (
         <div className="flex gap-3">
-          <div className="w-64">
+          <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
             <Input
               placeholder="Search username, email, referrer…"
               value={search}
@@ -211,7 +212,7 @@ export default function ReferralsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm stack-sm">
+              <table className="w-full text-sm">
                 <thead className="bg-surface border-b border-border">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-text-muted">Referred User</th>
@@ -235,7 +236,7 @@ export default function ReferralsPage() {
                         {u.referredBy ? (
                           <div className="min-w-0">
                             <Link href={`/admin/users/${u.referredBy.id}`} className="text-primary hover:underline">{u.referredBy.username}</Link>
-                            <p className="text-xs text-text-muted">{u.referredBy.email}</p>
+                            <p className="text-xs text-text-muted max-lg:hidden">{u.referredBy.email}</p>
                           </div>
                         ) : <span className="text-text-muted">—</span>}
                       </td>
@@ -273,7 +274,7 @@ export default function ReferralsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-            <table className="w-full text-sm stack-sm">
+            <table className="w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">#</th>
@@ -324,7 +325,8 @@ export default function ReferralsPage() {
         ) : (
           <div className="space-y-3">
             <p className="text-sm text-text-muted">
-              {suspicious.length} IP {suspicious.length === 1 ? 'address' : 'addresses'} where multiple accounts (including a referral pair) registered from the same IP.
+              {suspicious.length} shared {suspicious.length === 1 ? 'address' : 'addresses'}
+              <Hint className="ml-1.5" title="Shared addresses">Several accounts signed up from the same internet address, and at least one of them invited another. Families and offices can share one too, so check before you act.</Hint>
             </p>
             {suspicious.map((group) => {
               const idSet = new Set(group.userIds)
@@ -340,10 +342,10 @@ export default function ReferralsPage() {
                       const isReferred = group.referredByIds[idx] !== null
                       const referrerInGroup = isReferred && idSet.has(group.referredByIds[idx]!)
                       return (
-                        <div key={id} className="flex items-center gap-3 px-4 py-3 text-sm">
-                          <div className="flex-1">
+                        <div key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-sm sm:flex-nowrap sm:px-4 sm:py-3">
+                          <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                             <Link href={`/admin/users/${id}`} className="font-medium text-text-primary hover:text-primary hover:underline">{group.usernames[idx]}</Link>
-                            <p className="text-xs text-text-muted">{group.emails[idx]}</p>
+                            <p className="truncate text-xs text-text-muted">{group.emails[idx]}</p>
                           </div>
                           <div className="text-xs text-text-muted">{fmtDate(group.createdAts[idx])}</div>
                           {referrerInGroup && (
@@ -359,7 +361,7 @@ export default function ReferralsPage() {
                           {!isReferred && (
                             <span className="text-xs text-text-muted">no referral</span>
                           )}
-                          <Button size="sm" variant="ghost" onClick={() => void viewChain(id)}>Chain</Button>
+                          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => void viewChain(id)}>Chain</Button>
                         </div>
                       )
                     })}

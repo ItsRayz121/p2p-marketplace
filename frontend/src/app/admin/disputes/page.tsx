@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi, type DisputeFilter, type DisputeOverview, type DisputeOverviewRow } from '@/lib/api'
@@ -265,7 +266,8 @@ export default function DisputesPage() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <PageHeader
           title="USDT Marketplace Disputes"
-          subtitle={<>{total} case{total === 1 ? '' : 's'} in this view. Completed cases stay in the history.</>}
+          subtitle={<>{total} case{total === 1 ? '' : 's'}</>}
+          hint={<Hint title="USDT Marketplace Disputes">Trades a buyer or seller asked you to settle. Finished cases stay in the history.</Hint>}
         />
         <DisputeMarketTabs active="usdt" />
       </div>

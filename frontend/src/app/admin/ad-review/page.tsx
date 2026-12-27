@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminMakerApi, type PendingAdItem, type AdReviewHistoryPage } from '@/lib/makerApi'
@@ -66,13 +67,12 @@ export default function AdReviewPage() {
   if (!items) return <LoadingState message="Loading ad review queue..." />
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+    <div className="sm:p-6 max-w-5xl mx-auto">
       <div className="mb-5">
-        <h1 className="text-xl font-bold text-text-primary flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /> Ad Review</h1>
-        <p className="text-sm text-text-muted mt-1">New makers&apos; first ads wait here and stay hidden until you approve them.</p>
+        <h1 className="text-xl font-bold text-text-primary flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /> Ad Review <Hint title="Ad Review">New makers&apos; first ads wait here and stay hidden until you approve them.</Hint></h1>
       </div>
 
-      <div role="tablist" aria-label="Ad review" className="mb-5 inline-flex flex-wrap rounded-lg border border-border p-0.5 text-sm">
+      <div role="tablist" aria-label="Ad review" className="admin-toolbar mb-5 gap-1 text-sm sm:inline-flex sm:gap-0 sm:rounded-lg sm:border sm:border-border sm:p-0.5">
         {VIEWS.map(({ key, label }) => {
           const n = key === 'queue' ? items.length
             : !totals ? null

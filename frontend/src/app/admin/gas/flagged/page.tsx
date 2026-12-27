@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import { adminApi } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -123,10 +124,10 @@ export default function GasFlaggedPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex items-center justify-between gap-2 [&>select]:w-40">
         <PageHeader
           title="Flagged Orders"
-          subtitle={<>Risk-scored orders awaiting manual review.</>}
+          hint={<Hint title="Flagged Orders">Gas orders the risk check found unusual. They wait here until you approve or block them.</Hint>}
         />
         <select
           className="border border-border rounded-lg px-3 py-2 text-sm"
@@ -186,7 +187,7 @@ export default function GasFlaggedPage() {
                     </td>
                     <td className="px-4 py-3">
                       <code className="text-xs bg-surface px-1.5 py-0.5 rounded" title={item.order.toAddress}>
-                        {item.order.toAddress.slice(0, 14)}...
+                        {item.order.toAddress.slice(0, 6)}…{item.order.toAddress.slice(-4)}
                       </code>
                     </td>
                     <td className="px-4 py-3">
@@ -195,7 +196,7 @@ export default function GasFlaggedPage() {
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {parseReasons(item.reasons).map((r) => (
-                          <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium">{r}</span>
+                          <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium max-lg:line-clamp-2" title={r}>{r}</span>
                         ))}
                       </div>
                     </td>
@@ -270,7 +271,7 @@ export default function GasFlaggedPage() {
                 <span className="text-text-muted block mb-1">Reasons</span>
                 <div className="flex flex-wrap gap-1">
                   {parseReasons(reviewing.reasons).map((r) => (
-                    <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium">{r}</span>
+                    <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium max-lg:line-clamp-2" title={r}>{r}</span>
                   ))}
                 </div>
               </div>

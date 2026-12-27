@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useEffect, useMemo, useState } from 'react'
 import { adminPlatformTaskApi, type Analytics } from '@/lib/platformTasks'
 import { TrendBars } from '@/components/admin/charts/TrendBars'
@@ -10,10 +11,9 @@ const hours = (h: number | null) => (h == null ? 'No reviews yet' : h < 1 ? `${M
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-      <p className="text-xs font-semibold text-text-secondary">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-text-primary">{value}</p>
-      {sub && <p className="mt-0.5 text-[11px] text-text-muted">{sub}</p>}
+    <div className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-card">
+      <p className="text-xs font-semibold text-text-secondary">{label}{sub && <Hint className="ml-1" title={label}>{sub}</Hint>}</p>
+      <p className="mt-0.5 text-lg font-bold tabular-nums text-text-primary sm:mt-1 sm:text-2xl">{value}</p>
     </div>
   )
 }
@@ -35,14 +35,14 @@ export function AnalyticsTab({ range, setRange }: { range: string; setRange: (r:
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex gap-1.5" role="group" aria-label="Period">
+      <div className="flex items-center gap-2">
+        <div className="admin-toolbar flex-1 gap-1.5 sm:flex-none" role="group" aria-label="Period">
           {RANGES.map((r) => (
             <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)}
               className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${range === r.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt'}`}>{r.label}</button>
           ))}
         </div>
-        <p className="text-xs text-text-muted">All figures cover the last {label}. Current backlog and unpaid balances are on the summary row and Rewards tab, not here.</p>
+        <Hint title="What these cover">All figures cover the last {label}. What is waiting or unpaid right now is in the boxes at the top and on the Rewards tab.</Hint>
       </div>
 
       {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
@@ -50,20 +50,20 @@ export function AnalyticsTab({ range, setRange }: { range: string; setRange: (r:
 
       {data && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
             <Kpi label="Submissions" value={data.totals.submitted.toLocaleString()} sub="Including resubmissions" />
             <Kpi label="Approved" value={data.totals.approved.toLocaleString()} sub="Decisions made in the period" />
             <Kpi label="Approval rate" value={pct(data.totals.approvalRate)} sub={`Approved ÷ (approved + rejected). ${data.totals.rejected} rejected, ${data.totals.needsChanges} sent back.`} />
             <Kpi label="Median review time" value={hours(data.medianReviewHours)} sub={`Manual reviews decided in the period (${data.reviewedCount})`} />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Kpi label="Points credited" value={data.rewards.pointsCredited.toLocaleString()} sub="Claims approved in the period" />
-            <Kpi label="USDT approved, unpaid" value={`$${data.rewards.usdtApprovedAwaitingPayment.toFixed(2)}`} sub="Approved in the period, payment still pending" />
-            <Kpi label="USDT paid or credited" value={`$${data.rewards.usdtSettled.toFixed(2)}`} sub="Approved in the period and settled" />
+            <Kpi label="USDT unpaid" value={`$${data.rewards.usdtApprovedAwaitingPayment.toFixed(2)}`} sub="Approved in the period, payment still pending" />
+            <Kpi label="USDT paid" value={`$${data.rewards.usdtSettled.toFixed(2)}`} sub="Approved in the period and settled" />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
               <h3 className="text-sm font-semibold text-text-primary">Submissions per day</h3>
               <p className="mb-2 text-xs text-text-muted">New and re-submitted evidence.</p>
@@ -82,7 +82,7 @@ export function AnalyticsTab({ range, setRange }: { range: string; setRange: (r:
             </section>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
               <h3 className="text-sm font-semibold text-text-primary">Claims by platform</h3>
               <p className="mb-3 text-xs text-text-muted">New claims in the period.</p>

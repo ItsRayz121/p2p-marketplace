@@ -66,12 +66,12 @@ export default function MakerApplicationsPage() {
   if (!data) return <LoadingState message="Loading maker applications..." />
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto">
+    <div className="sm:p-6 max-w-5xl mx-auto">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-text-primary flex items-center gap-2"><BadgeCheck className="w-5 h-5 text-primary" /> Maker Applications</h1>
-          <p className="text-sm text-text-muted mt-1">People who want to post ads. Contact them on Telegram or WhatsApp before approving.</p>
-        </div>
+        <h1 className="text-xl font-bold text-text-primary flex items-center gap-2">
+          <BadgeCheck className="w-5 h-5 text-primary" aria-hidden /> Maker Applications
+          <Hint title="Maker Applications">People who want to post ads. Contact them on Telegram or WhatsApp before approving.</Hint>
+        </h1>
         <div className="flex items-center gap-2">
           <Badge variant={data.gateEnabled ? 'success' : 'default'} size="sm">Maker gate {data.gateEnabled ? 'ON' : 'OFF'}</Badge>
           {!data.gateEnabled && (
@@ -86,7 +86,7 @@ export default function MakerApplicationsPage() {
 
       <MakerReviewSettingsCard />
 
-      <div className="flex gap-2 mb-4">
+      <div className="admin-toolbar mb-4 gap-2">
         {(['pending', 'approved', 'rejected'] as Tab[]).map((t) => (
           <button
             key={t}
@@ -103,7 +103,7 @@ export default function MakerApplicationsPage() {
       {data.applications.length === 0 ? (
         <EmptyState title="Nothing here" description={`No ${tab} applications.`} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2 sm:space-y-3">
           {data.applications.map((a) => (
             <li key={a.id} className="bg-surface border border-border rounded-xl p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -118,7 +118,7 @@ export default function MakerApplicationsPage() {
                 </div>
               </div>
 
-              <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
+              <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
                 <div><dt className="text-text-muted">Telegram</dt><dd className="text-text-primary">{a.telegramUsername ? `@${a.telegramUsername}` : 'linked'}</dd></div>
                 <div><dt className="text-text-muted">WhatsApp</dt><dd className="text-text-primary">{a.whatsappNumber ?? '—'}</dd></div>
                 <div><dt className="text-text-muted">Trades</dt><dd className="text-text-primary">{a.tradeStats ? `${a.tradeStats.completedTrades}/${a.tradeStats.totalTrades} completed` : 'none yet'}</dd></div>

@@ -60,8 +60,8 @@ export function DisputeCasesTable({
                     {/* The clock stops when the case is resolved — it is the time the case took, not time since. */}
                     <p className="text-[11px] text-text-muted">{closed ? `took ${elapsed(r.createdAt, r.resolvedAt)}` : `${elapsed(r.createdAt)} open`}</p>
                   </td>
-                  <td className="px-4 py-3 text-text-secondary">{fmtDate(r.resolvedAt)}</td>
-                  <td className="px-4 py-3 text-text-secondary">{r.reviewer ?? <span className="text-text-muted">—</span>}</td>
+                  <td className={`px-4 py-3 text-text-secondary ${r.resolvedAt ? '' : 'max-lg:!hidden'}`}>{fmtDate(r.resolvedAt)}</td>
+                  <td className={`px-4 py-3 text-text-secondary ${r.reviewer ? '' : 'max-lg:!hidden'}`}>{r.reviewer ?? <span className="text-text-muted">—</span>}</td>
                   <td className="px-4 py-3 text-right">
                     <Button size="sm" variant={closed ? 'ghost' : 'primary'} onClick={() => onReview(r)}>
                       {closed ? 'View' : 'Review'}

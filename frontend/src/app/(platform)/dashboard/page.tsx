@@ -2,8 +2,9 @@
 import { cosmeticOf } from '@/lib/shopBadges'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
-import { dashboardApi, tradesApi, notificationsApi, gasApi } from '@/lib/api'
-import type { WalletBalance, Trade, Notification } from '@/lib/api'
+import { dashboardApi, tradesApi, ctmApi, notificationsApi, gasApi } from '@/lib/api'
+import type { WalletBalance, Notification } from '@/lib/api'
+import { mergeRecentTrades, type RecentTrade } from '@/lib/recentTrades'
 import { useAuth } from '@/hooks/useAuth'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -11,7 +12,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { TraderLevelCard, BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
-import { getTradeStatus, getGasStatus, kycStatusVariant } from '@/lib/tradeStatus'
+import { getGasStatus, kycStatusVariant } from '@/lib/tradeStatus'
 import { cn } from '@/lib/utils'
 import { swrGet, swrSet, userKey } from '@/lib/swrCache'
 import {
@@ -95,11 +96,11 @@ function timeAgo(dateStr: string): string {
 
 interface DashboardCache {
   summary: DashboardSummary | null
-  trades: Trade[]
+  recentTrades: RecentTrade[]
   notifications: Notification[]
   gasOrders: RecentGasOrder[]
 }
-const EMPTY_DASHBOARD_CACHE: DashboardCache = { summary: null, trades: [], notifications: [], gasOrders: [] }
+const EMPTY_DASHBOARD_CACHE: DashboardCache = { summary: null, recentTrades: [], notifications: [], gasOrders: [] }
 
 // ─── Page ────────────────────────────────────────────────────────────────────
 
@@ -110,7 +111,7 @@ export default function DashboardPage() {
   const cacheKey = userKey(user?.id, 'dashboard')
   const [cached] = useState(() => swrGet<DashboardCache>(cacheKey))
   const [summary, setSummary] = useState<DashboardSummary | null>(cached?.summary ?? null)
-  const [trades, setTrades] = useState<Trade[]>(cached?.trades ?? [])
+  const [trades, setTrades] = useState<RecentTrade[]>(cached?.recentTrades ?? [])
   const [notifications, setNotifications] = useState<Notification[]>(cached?.notifications ?? [])
   const [gasOrders, setGasOrders] = useState<RecentGasOrder[]>(cached?.gasOrders ?? [])
   const [loading, setLoading] = useState(!cached)
@@ -118,16 +119,25 @@ export default function DashboardPage() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const [summaryRes, tradesRes, notifRes, gasRes] = await Promise.allSettled([
+      const [summaryRes, tradesRes, ctmRes, notifRes, gasRes] = await Promise.allSettled([
         dashboardApi.getSummary(),
         tradesApi.getMyTrades({ limit: 5 }),
+        ctmApi.getMyTrades({ limit: 5 }),
         notificationsApi.getAll({ limit: 5, unreadOnly: true }),
         gasApi.getOrderHistory({ limit: 3, page: 1 }),
       ])
 
       const next: DashboardCache = { ...(swrGet<DashboardCache>(cacheKey) ?? EMPTY_DASHBOARD_CACHE) }
       if (summaryRes.status === 'fulfilled') { next.summary = summaryRes.value; setSummary(next.summary) }
-      if (tradesRes.status === 'fulfilled') { next.trades = tradesRes.value.trades ?? []; setTrades(next.trades) }
+      if (tradesRes.status === 'fulfilled' || ctmRes.status === 'fulfilled') {
+        next.recentTrades = mergeRecentTrades(
+          tradesRes.status === 'fulfilled' ? tradesRes.value.trades ?? [] : null,
+          ctmRes.status === 'fulfilled' ? ctmRes.value.trades ?? [] : null,
+          next.recentTrades ?? [],
+          user?.id,
+        )
+        setTrades(next.recentTrades)
+      }
       if (notifRes.status === 'fulfilled') { next.notifications = notifRes.value.notifications ?? []; setNotifications(next.notifications) }
       if (gasRes.status === 'fulfilled') { next.gasOrders = (gasRes.value.orders ?? []).slice(0, 3) as RecentGasOrder[]; setGasOrders(next.gasOrders) }
       swrSet(cacheKey, next)
@@ -137,7 +147,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false)
     }
-  }, [cacheKey])
+  }, [cacheKey, user?.id])
 
   useEffect(() => { fetchAll() }, [fetchAll])
 
@@ -252,35 +262,28 @@ export default function DashboardPage() {
           <Link href="/orders" className="text-xs text-primary hover:underline">View all</Link>
         </div>
         <div className="bg-surface rounded-xl border border-border shadow-card divide-y divide-border">
-          {(trades ?? []).length === 0 ? (
+          {trades.length === 0 ? (
             <p className="text-sm text-text-muted text-center py-6">No trades yet.</p>
           ) : (
-            (trades ?? []).slice(0, 5).map((t) => {
-              const isUserBuyer = t.buyerId === user?.id
-              const counterparty = isUserBuyer
-                ? (t.seller?.fullName || t.seller?.username || 'Seller')
-                : (t.buyer?.fullName || t.buyer?.username || 'Buyer')
-              const ts = getTradeStatus(t.status)
-              return (
-                <Link key={t.id} href={`/trade/${t.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-alt/60 transition-colors">
-                  {/* Name first (always aligned at the avatar offset) with the
-                      status badge stacked beneath it — status labels vary in
-                      width, so keeping them out of the name's column is what
-                      stops the counterparty names from zig-zagging. */}
-                  <div className="flex items-center gap-2 min-w-0">
-                    <UserAvatar name={counterparty} avatarUrl={isUserBuyer ? t.seller?.avatarUrl : t.buyer?.avatarUrl} size="xs" className="flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm text-text-primary truncate">{counterparty}</p>
-                      <Badge variant={ts.variant} icon={ts.icon} size="sm" className="mt-0.5 whitespace-nowrap">{ts.label}</Badge>
-                    </div>
+            trades.map((t) => (
+              <Link key={t.key} href={t.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-surface-alt/60 transition-colors">
+                {/* Name first (always aligned at the avatar offset) with the
+                    status badge stacked beneath it — status labels vary in
+                    width, so keeping them out of the name's column is what
+                    stops the counterparty names from zig-zagging. */}
+                <div className="flex items-center gap-2 min-w-0">
+                  <UserAvatar name={t.counterparty} avatarUrl={t.avatarUrl} size="xs" className="flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm text-text-primary truncate">{t.counterparty}</p>
+                    <Badge variant={t.status.variant} icon={t.status.icon} size="sm" className="mt-0.5 whitespace-nowrap">{t.status.label}</Badge>
                   </div>
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-sm font-medium text-text-primary whitespace-nowrap">{parseFloat(t.amount).toLocaleString(undefined, { maximumFractionDigits: 3 })} {t.coin}</p>
-                    <p className="text-xs text-text-muted">{timeAgo(t.createdAt)}</p>
-                  </div>
-                </Link>
-              )
-            })
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <p className="text-sm font-medium text-text-primary whitespace-nowrap">{t.amount.toLocaleString(undefined, { maximumFractionDigits: 3 })} {t.symbol}</p>
+                  <p className="text-xs text-text-muted">{timeAgo(t.createdAt)}</p>
+                </div>
+              </Link>
+            ))
           )}
         </div>
       </section>
