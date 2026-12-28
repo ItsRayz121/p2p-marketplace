@@ -102,7 +102,16 @@ const superStepUp = [authenticate, superAdminOnly, requireAdminStepUp]
 /** Settings only the server may write. */
 const SYSTEM_CONFIG_KEYS = new Set(['gas_global_pause', 'gas_global_pause_reason', 'payout_guard_resumed_at', 'payout_guard_released_orders', 'blocked_payout_addresses'])
 /** Settings that decide where customers pay, or how much may leave. Every change alerts the admins. */
-const MONEY_CONFIG = /^(gas_usdt_.*_address|gas_pkr_.*_(number|iban|name)|gas_internal_sender_addresses|payout_guard_.*)$/
+const MONEY_CONFIG = /^(gas_usdt_.*_address|deposit_address_.*|gas_pkr_.*_(number|iban|name)|gas_internal_sender_addresses|payout_guard_.*)$/
+
+/** The setting is in the title because repeats of one title are not sent to phones and email. */
+async function alertMoneySetting(key: string, by: string): Promise<void> {
+  await createAdminNotif({
+    category: 'SYSTEM', title: `Payment setting changed: ${key}`,
+    body: `${key} was changed by ${by}. If this was not you or your team, press Emergency Pause on the Gas page and change your password.`,
+    href: '/admin/audit-log', roles: ['super_admin'], telegram: true, email: true,
+  })
+}
 
 // Hot-wallet payouts: a new 2FA code on every request (no grace window).
 const superFreshTotp = [authenticate, superAdminOnly, requireFreshTotp]
@@ -3908,16 +3917,10 @@ export async function adminRoutes(app: FastifyInstance) {
     if (SYSTEM_CONFIG_KEYS.has(key) || /^x_provider_key_enc_/.test(key)) {
       throw new AppError('VALIDATION_ERROR', 'This value is managed by its own page and cannot be edited here.', 400)
     }
-    if (/^gas_usdt_.*_address$/.test(key) && value.trim() && checkAddress(value)?.level === 'fake') {
+    if (/^(gas_usdt_.*_address|deposit_address_.*)$/.test(key) && value.trim() && checkAddress(value)?.level === 'fake') {
       throw new AppError('VALIDATION_ERROR', checkAddress(value)!.reason, 400)
     }
-    if (MONEY_CONFIG.test(key)) {
-      await createAdminNotif({
-        category: 'SYSTEM', title: 'Payment setting changed',
-        body: `${key} was changed by ${req.user!.email}. If this was not you or your team, press Emergency Pause on the Gas page and change your password.`,
-        href: '/admin/audit-log', roles: ['super_admin'], telegram: true, email: true,
-      })
-    }
+    if (MONEY_CONFIG.test(key)) await alertMoneySetting(key, req.user!.email)
 
     const updated = await db.platformConfig.upsert({
       where: { key: parsed.data.key },
@@ -4160,6 +4163,9 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
 
     const key = `deposit_address_${parsed.data.coin.toLowerCase()}_${parsed.data.network.toLowerCase()}`
+    const risk = checkAddress(parsed.data.address)
+    if (risk?.level === 'fake') throw new AppError('VALIDATION_ERROR', risk.reason, 400)
+    await alertMoneySetting(key, req.user!.email)
     const config = await db.platformConfig.upsert({
       where: { key },
       create: { key, value: parsed.data.address },

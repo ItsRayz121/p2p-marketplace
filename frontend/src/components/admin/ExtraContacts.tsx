@@ -14,7 +14,7 @@ const iconBtn = 'rounded-lg border border-border p-2 text-text-secondary hover:b
  * Extra Telegram accounts or alert emails under the main one in Settings > Connections.
  * Adding needs the password here, and the server also asks for a 2FA code.
  */
-export function ExtraContacts({ kind }: { kind: 'telegram' | 'email' }) {
+export function ExtraContacts({ kind, canAdd }: { kind: 'telegram' | 'email'; canAdd: boolean }) {
   const [data, setData] = useState<StaffContacts | null>(null)
   const [open, setOpen] = useState(false)
   const [password, setPassword] = useState('')
@@ -66,6 +66,9 @@ export function ExtraContacts({ kind }: { kind: 'telegram' | 'email' }) {
     ? (data?.telegrams ?? []).map((t) => ({ id: t.id, name: t.username ? `@${t.username}` : 'Telegram account', blocked: !!t.blockedAt }))
     : (data?.emails ?? []).map((x) => ({ id: x.id, name: x.email, blocked: false }))
 
+  // Without a main account nothing can be added, but what is already linked must stay visible and removable.
+  if (!canAdd && rows.length === 0) return null
+
   return (
     <div className="space-y-2 border-t border-border pt-3">
       <div className="flex items-center gap-1.5">
@@ -75,9 +78,9 @@ export function ExtraContacts({ kind }: { kind: 'telegram' | 'email' }) {
             ? 'Each one gets the same alerts and can open the admin panel as you, so only add accounts you control. Adding one needs your password and a 2FA code.'
             : 'These addresses receive the important admin emails when admin emails are switched on. They cannot be used to sign in.'}
         </Hint>
-        <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={open ? 'Cancel' : isTg ? 'Add another Telegram account' : 'Add another alert email'} title={open ? 'Cancel' : 'Add'} className={`ml-auto ${iconBtn}`}>
+        {canAdd && <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} aria-label={open ? 'Cancel' : isTg ? 'Add another Telegram account' : 'Add another alert email'} title={open ? 'Cancel' : 'Add'} className={`ml-auto ${iconBtn}`}>
           {open ? <X size={15} aria-hidden /> : <Plus size={15} aria-hidden />}
-        </button>
+        </button>}
       </div>
 
       {rows.length > 0 && (

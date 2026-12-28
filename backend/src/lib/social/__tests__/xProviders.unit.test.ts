@@ -42,6 +42,11 @@ describe.each(X_PROVIDER_IDS)('%s', (id) => {
   })
 })
 
+it('reads a protected SocialData post as missing, but a refused key as a key problem', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 403 })))
+  expect(await X_PROVIDERS.socialdata.make('k').getPost('20')).toBeNull()
+  await expect(X_PROVIDERS.socialdata.make('k').getProfileBio('ali')).rejects.toMatchObject({ kind: 'auth' })
+})
 it('treats a suspended GetXAPI account as missing', async () => {
   stub()
   expect(await X_PROVIDERS.getxapi.make('k').getProfileBio('banned')).toBeNull()

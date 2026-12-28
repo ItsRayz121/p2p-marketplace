@@ -65,7 +65,7 @@ export default function AdminAnnouncementsPage() {
   // "Announce" buttons on tasks, giveaways and promo codes open this page with ?source=task:ID.
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('source')
-    adminApi.getAnnouncementSources()
+    adminApi.getAnnouncementSources(wanted ?? undefined)
       .then((list) => {
         setSources(list)
         if (!wanted) return

@@ -1,8 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { authenticate, requireTotpIfEnabled } from '../middleware/auth.middleware'
+import { authenticate, requireAdminStepUp, requireTotpIfEnabled } from '../middleware/auth.middleware'
 import { isStaffRole } from '../services/staffContacts.service'
+import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import {
   startEmailLink,
@@ -25,7 +26,10 @@ const emailVerifySchema = z.object({
 
 /** Staff only: a stolen session must not be enough to add a new way into an admin account. */
 async function staffTotp(req: FastifyRequest, reply: FastifyReply): Promise<void> {
-  if (req.user && isStaffRole(req.user.role)) await requireTotpIfEnabled(req, reply)
+  if (!req.user || !isStaffRole(req.user.role)) return
+  const me = await db.user.findUnique({ where: { id: req.user.id }, select: { twoFaEnabled: true } })
+  // With 2FA every request needs its own code. Without it, the step-up check asks them to turn 2FA on first.
+  await (me?.twoFaEnabled ? requireTotpIfEnabled : requireAdminStepUp)(req, reply)
 }
 
 // Account linking — connect a real email and/or a Telegram identity to the

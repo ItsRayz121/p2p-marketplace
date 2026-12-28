@@ -546,7 +546,7 @@ function ConnectionsTab() {
             )}
           </>
         )}
-        {telegramLinked && <ExtraContacts kind="telegram" />}
+        <ExtraContacts kind="telegram" canAdd={telegramLinked} />
       </div>
 
       {/* ── Email ── */}
@@ -640,7 +640,7 @@ function ConnectionsTab() {
             </div>
           </div>
         )}
-        {hasRealEmail && <ExtraContacts kind="email" />}
+        <ExtraContacts kind="email" canAdd={hasRealEmail} />
       </div>
     </div>
   )

@@ -56,8 +56,9 @@ export async function announcementRoutes(app: FastifyInstance) {
   })
 
   // GET /admin/announcements/sources: live tasks, giveaways, codes and posts with ready-made text
-  app.get('/admin/announcements/sources', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
-    return reply.send({ success: true, data: await getAnnouncementSources() })
+  app.get('/admin/announcements/sources', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+    const { source } = req.query as { source?: string }
+    return reply.send({ success: true, data: await getAnnouncementSources(source) })
   })
 
   // GET /admin/announcements — history (most recent first)

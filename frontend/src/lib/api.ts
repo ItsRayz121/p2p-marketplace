@@ -3724,7 +3724,7 @@ export const adminApi = {
       announcements: Announcement[]
       pagination: { page: number; limit: number; total: number; pages: number }
     }>('/admin/announcements' + buildQs(params as Record<string, string | number | undefined>)),
-  getAnnouncementSources: () => apiRequest<AnnouncementSource[]>('/admin/announcements/sources'),
+  getAnnouncementSources: (wanted?: string) => apiRequest<AnnouncementSource[]>(`/admin/announcements/sources${wanted ? `?source=${encodeURIComponent(wanted)}` : ''}`),
   createAnnouncement: (data: { title: string; body: string; linkUrl?: string; channels: AnnouncementChannel[]; allowReplies?: boolean }) =>
     apiRequest<Announcement>('/admin/announcements', { method: 'POST', body: JSON.stringify(data) }),
   deactivateAnnouncement: (id: string) =>

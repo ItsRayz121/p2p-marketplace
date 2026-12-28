@@ -252,27 +252,35 @@ export interface AnnouncementSource { key: string; group: 'Tasks' | 'Giveaways' 
 
 const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' })
 
-/** What is live right now and worth announcing, with the text already written. Admin can still edit it. */
-export async function getAnnouncementSources(): Promise<AnnouncementSource[]> {
+/** What is live right now and worth announcing, with the text already written. Admin can still edit it.
+ * `wanted` ("task:ID") is kept even when it is too old for the short list. */
+export async function getAnnouncementSources(wanted?: string): Promise<AnnouncementSource[]> {
   const now = new Date()
-  const [tasks, giveaways, promos, posts] = await Promise.all([
+  const newest = <T extends { id: string }>(rows: T[], count: number, kind: string) => rows.filter((r, i) => i < count || `${kind}:${r.id}` === wanted)
+  const [allTasks, allGiveaways, allPromos, posts] = await Promise.all([
     db.platformTask.findMany({
-      where: { isActive: true, isDraft: false, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] },
-      orderBy: { createdAt: 'desc' }, take: 30,
-      select: { id: true, title: true, description: true, rewardPoints: true, rewardUsdt: true, endsAt: true },
+      where: { isActive: true, isDraft: false, archivedAt: null, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] },
+      orderBy: { createdAt: 'desc' }, take: 500,
+      select: { id: true, title: true, description: true, rewardPoints: true, rewardUsdt: true, endsAt: true, maxClaims: true, claimedCount: true, budgetUsdt: true, spentUsdt: true },
     }),
     db.gasGiveawayCampaign.findMany({
       where: { isActive: true, status: 'open', OR: [{ entryDeadline: null }, { entryDeadline: { gt: now } }] },
-      orderBy: { createdAt: 'desc' }, take: 20,
+      orderBy: { createdAt: 'desc' }, take: 500,
       select: { id: true, code: true, kolLabel: true, winnerCount: true, amountNative: true, gasTokenConfigId: true, entryDeadline: true },
     }),
     // A code made for one person must never be offered to everyone.
     db.gasPromoCode.findMany({
       where: { isActive: true, allowedUserId: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, code: true, expiresAt: true },
+      orderBy: { createdAt: 'desc' }, take: 500, select: { id: true, code: true, expiresAt: true, marginSpentUsdt: true, marginBudgetUsdt: true },
     }),
     db.blogPost.findMany({ where: { status: 'published' }, orderBy: { publishedAt: 'desc' }, take: 10, select: { id: true, slug: true, title: true, excerpt: true } }),
   ])
+  // Same rules as the member's task list: nothing with no spots or no budget left.
+  const tasks = newest(allTasks.filter((t) => (t.maxClaims == null || t.claimedCount < t.maxClaims)
+    && (t.budgetUsdt == null || t.rewardUsdt == null || Number(t.spentUsdt) + Number(t.rewardUsdt) <= Number(t.budgetUsdt))), 30, 'task')
+  const giveaways = newest(allGiveaways, 20, 'giveaway')
+  // A used-up code stays switched on but is refused at checkout.
+  const promos = newest(allPromos.filter((p) => p.marginSpentUsdt < p.marginBudgetUsdt), 20, 'promo')
   const tokens = new Map((await db.gasTokenConfig.findMany({ where: { id: { in: giveaways.map((g) => g.gasTokenConfigId) } }, select: { id: true, symbol: true } })).map((t) => [t.id, t.symbol]))
   return [
     ...tasks.map((t): AnnouncementSource => {

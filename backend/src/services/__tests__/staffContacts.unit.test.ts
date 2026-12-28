@@ -7,7 +7,7 @@ const m = vi.hoisted(() => ({
   owner: null as null | { id: string },
   extra: null as null | Record<string, unknown>,
   established: true,
-  created: vi.fn(), updated: vi.fn(), sessions: vi.fn(), notif: vi.fn(),
+  freed: vi.fn(), created: vi.fn(), updated: vi.fn(), sessions: vi.fn(), notif: vi.fn(),
 }))
 vi.mock('../../lib/prisma', () => ({
   db: {
@@ -16,7 +16,7 @@ vi.mock('../../lib/prisma', () => ({
       findUnique: async (q: { where: { telegramId?: bigint } }) => (q.where.telegramId !== undefined ? m.owner : m.staff),
       update: m.updated,
     },
-    staffTelegram: { findUnique: async () => m.extra, count: async () => 0, create: m.created, deleteMany: async () => ({ count: 1 }) },
+    staffTelegram: { findUnique: async () => m.extra, count: async () => 0, create: m.created, deleteMany: async (q: unknown) => { m.freed(q); return { count: 1 } } },
     session: { updateMany: m.sessions },
     auditLog: { create: async () => ({}) },
   },
@@ -29,12 +29,12 @@ vi.mock('../auth.service', () => ({ SYNTHETIC_EMAIL_DOMAIN: 'x.invalid' }))
 vi.mock('../accountLink.service', () => ({ isEstablishedAccount: async () => m.established }))
 vi.mock('../adminNotification.service', () => ({ createAdminNotif: m.notif }))
 
-import { findStaffByTelegram, linkStaffTelegram, removeStaffTelegram } from '../staffContacts.service'
+import { findStaffByTelegram, isExtraStaffTelegram, linkStaffTelegram, removeStaffTelegram } from '../staffContacts.service'
 
 beforeEach(() => {
   m.otp = { id: 'o1', userId: 'a1' }; m.claim = 1; m.owner = null; m.extra = null; m.established = true
   m.staff = { id: 'a1', role: 'admin', username: 'boss', isBanned: false, isSuspended: false }
-  for (const f of [m.created, m.updated, m.sessions, m.notif]) f.mockReset()
+  for (const f of [m.freed, m.created, m.updated, m.sessions, m.notif]) f.mockReset()
   m.updated.mockResolvedValue({}); m.created.mockResolvedValue({}); m.sessions.mockResolvedValue({}); m.notif.mockResolvedValue(undefined)
 })
 
@@ -69,6 +69,20 @@ describe('extra Telegram accounts', () => {
     expect(await findStaffByTelegram(9n)).toMatchObject({ id: 'a1' })
     m.extra = { user: { id: 'a1', role: 'user', username: 'boss', isBanned: false, isSuspended: false } }
     expect(await findStaffByTelegram(9n)).toBeNull()
+  })
+  it('stops working when the account was closed or merged away', async () => {
+    m.extra = { user: { id: 'a1', role: 'admin', username: 'boss', isBanned: false, isSuspended: false, mergedIntoId: 'a2' } }
+    expect(await findStaffByTelegram(9n)).toBeNull()
+    m.extra = { user: { id: 'a1', role: 'admin', username: 'boss', isBanned: false, isSuspended: false, identityErasedAt: new Date() } }
+    expect(await findStaffByTelegram(9n)).toBeNull()
+  })
+  it('frees the Telegram of someone who left the staff', async () => {
+    m.extra = { id: 'x1', user: { role: 'admin' } }
+    expect(await isExtraStaffTelegram(9n)).toBe(true)
+    expect(m.freed).not.toHaveBeenCalled()
+    m.extra = { id: 'x1', user: { role: 'user' } }
+    expect(await isExtraStaffTelegram(9n)).toBe(false)
+    expect(m.freed).toHaveBeenCalledWith({ where: { id: 'x1' } })
   })
   it('signs out every device when one is removed', async () => {
     await removeStaffTelegram('a1', 'x')

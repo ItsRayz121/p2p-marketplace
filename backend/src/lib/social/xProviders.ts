@@ -67,12 +67,13 @@ export function parseTweet(raw: Json): XPost | null {
   }
 }
 
-async function getJson(url: string, key: string): Promise<Json> {
+async function getJson(url: string, key: string, forbidden: 'auth' | 'not_found' = 'auth'): Promise<Json> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
   try {
     // No redirects: the key must only ever reach the host written in this file.
     const res = await fetch(url, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' }, redirect: 'error', signal: ctrl.signal })
+    if (res.status === 403 && forbidden === 'not_found') throw new ProviderError('This post is not public', 'not_found')
     if (res.status === 401 || res.status === 403) throw new ProviderError('The provider rejected the request (check the API key)', 'auth')
     if (res.status === 402) throw new ProviderError('The provider account is out of credits', 'budget')
     if (res.status === 404) throw new ProviderError('Not found', 'not_found')
@@ -136,7 +137,8 @@ function socialdata(key: string): XProvider {
   }
   return {
     async getPost(id) {
-      const j = await orNull(getJson(`${base}/twitter/tweets/${enc(id)}`, key))
+      // 403 here means the author's posts are protected, not that the key is wrong.
+      const j = await orNull(getJson(`${base}/twitter/tweets/${enc(id)}`, key, 'not_found'))
       return j ? parseTweet(j) : null
     },
     async getProfileBio(handle) {

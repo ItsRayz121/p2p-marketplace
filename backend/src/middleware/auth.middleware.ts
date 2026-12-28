@@ -25,11 +25,11 @@ export async function authenticate(req: FastifyRequest, _reply: FastifyReply): P
   // Verify user still exists and isn't banned
   const user = await db.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true, identityErasedAt: true },
+    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true, identityErasedAt: true, mergedIntoId: true },
   })
   if (!user) throw new AppError('UNAUTHORIZED', 'User not found', 401)
-  // A self-deleted (or erased) account: access tokens issued before the deletion stop working at once.
-  if (user.identityErasedAt) throw new AppError('UNAUTHORIZED', 'This account has been closed', 401)
+  // A self-deleted, erased or merged-away account: access tokens issued before the deletion stop working at once.
+  if (user.identityErasedAt || user.mergedIntoId) throw new AppError('UNAUTHORIZED', 'This account has been closed', 401)
   if (user.isBanned) throw new AppError('ACCOUNT_BANNED', 'Your account has been banned', 403)
   if (user.isSuspended) throw new AppError('ACCOUNT_SUSPENDED', 'Your account has been temporarily suspended', 403)
   req.user = { id: user.id, email: user.email, role: user.role }
@@ -182,9 +182,9 @@ export async function optionalAuth(req: FastifyRequest, _reply: FastifyReply): P
   if (!payload) return
   const user = await db.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true },
+    select: { id: true, email: true, role: true, isBanned: true, isSuspended: true, identityErasedAt: true, mergedIntoId: true },
   })
-  if (user && !user.isBanned && !user.isSuspended) {
+  if (user && !user.isBanned && !user.isSuspended && !user.identityErasedAt && !user.mergedIntoId) {
     req.user = { id: user.id, email: user.email, role: user.role }
   }
 }

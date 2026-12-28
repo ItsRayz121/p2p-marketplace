@@ -17,6 +17,7 @@ import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
 import { generateOtp, hashOtp, verifyOtp, hashToken, hashPassword, verifyPassword } from '../lib/hash'
 import { sendOtpEmail } from './email.service'
+import { isExtraStaffTelegram } from './staffContacts.service'
 import { dropTokenImage } from './portfolioTokenImage.service'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
@@ -242,7 +243,7 @@ export async function linkTelegramViaToken(input: {
     return target.telegramId === tgId ? { ok: true } : { ok: false, reason: 'already_linked_self' }
   }
 
-  if (await db.staffTelegram.findUnique({ where: { telegramId: tgId }, select: { id: true } })) {
+  if (await isExtraStaffTelegram(tgId)) {
     await db.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } })
     return { ok: false, reason: 'telegram_in_use' }
   }
@@ -442,6 +443,12 @@ async function loadMergeCandidate(client: DbClient, userId: string) {
   return client.user.findUnique({ where: { id: userId }, select: MERGE_USER_SELECT })
 }
 
+/** A closed account must not stay reachable through its extra staff Telegrams or alert emails. */
+async function dropStaffContacts(client: DbClient, userId: string): Promise<void> {
+  await client.staffTelegram.deleteMany({ where: { userId } })
+  await client.staffAlertEmail.deleteMany({ where: { userId } })
+}
+
 /** Blocks that apply to EITHER side of a merge or a standalone identity erase — never overridable by an admin. */
 async function assertEligibleForIdentityAction(client: DbClient, user: MergeCandidate): Promise<void> {
   if (user.isBanned || user.isSuspended) {
@@ -596,6 +603,7 @@ export async function adminMergeAccounts(input: {
       },
     })
     await tx.session.updateMany({ where: { userId: otherId, revokedAt: null }, data: { revokedAt: new Date() } })
+    await dropStaffContacts(tx, otherId)
 
     await tx.user.update({
       where: { id: survivorId },
@@ -691,6 +699,7 @@ export async function adminEraseIdentity(input: {
       },
     })
     await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
+    await dropStaffContacts(tx, userId)
   })
 
   await recordModerationAction({
@@ -782,6 +791,7 @@ export async function selfDeleteAccount(input: {
     })
     await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } })
     // Nothing should keep reaching the old devices: drop push subscriptions, remembered devices and alerts.
+    await dropStaffContacts(tx, userId)
     await tx.pushSubscription.deleteMany({ where: { userId } })
     await tx.trustedDevice.deleteMany({ where: { userId } })
     await tx.rateAlert.deleteMany({ where: { userId } })

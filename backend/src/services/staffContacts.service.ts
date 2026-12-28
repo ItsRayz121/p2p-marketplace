@@ -25,10 +25,19 @@ const MAX_EXTRA = 5
 
 /** The staff member behind a Telegram account, main or extra. Null when it belongs to nobody on staff. */
 export async function findStaffByTelegram(telegramId: bigint) {
-  const select = { id: true, role: true, username: true, isBanned: true, isSuspended: true } as const
+  const select = { id: true, role: true, username: true, isBanned: true, isSuspended: true, identityErasedAt: true, mergedIntoId: true } as const
   const main = await db.user.findUnique({ where: { telegramId }, select })
   const user = main ?? (await db.staffTelegram.findUnique({ where: { telegramId }, select: { user: { select } } }))?.user
-  return user && isStaffRole(user.role) && !user.isBanned && !user.isSuspended ? user : null
+  return user && isStaffRole(user.role) && !user.isBanned && !user.isSuspended && !user.identityErasedAt && !user.mergedIntoId ? user : null
+}
+
+/** Whether this Telegram is an extra one of somebody on staff. Frees it when its owner has left the staff. */
+export async function isExtraStaffTelegram(telegramId: bigint): Promise<boolean> {
+  const row = await db.staffTelegram.findUnique({ where: { telegramId }, select: { id: true, user: { select: { role: true } } } })
+  if (!row) return false
+  if (isStaffRole(row.user.role)) return true
+  await db.staffTelegram.deleteMany({ where: { id: row.id } })
+  return false
 }
 
 export async function listStaffContacts(userId: string) {
@@ -75,7 +84,7 @@ export async function linkStaffTelegram(token: string, telegramId: bigint, usern
   // It must not already open another account: signing in with it would become ambiguous.
   const [owner, extra] = await Promise.all([
     db.user.findUnique({ where: { telegramId }, select: { id: true } }),
-    db.staffTelegram.findUnique({ where: { telegramId }, select: { id: true } }),
+    isExtraStaffTelegram(telegramId),
   ])
   if (extra) return 'in_use'
   if (owner) {

@@ -978,7 +978,7 @@ export async function loginOrRegisterWithTelegram(
   const main = await db.user.findUnique({ where: { telegramId: tgId }, select: USER_SELECT })
   // An extra Telegram of a staff member opens that account, but only while they are still on staff.
   const extra = main ? null : await db.staffTelegram.findFirst({
-    where: { telegramId: tgId, user: { role: { in: ['admin', 'super_admin', 'kyc_reviewer', 'dispute_agent', 'support_agent'] } } },
+    where: { telegramId: tgId, user: { identityErasedAt: null, mergedIntoId: null, role: { in: ['admin', 'super_admin', 'kyc_reviewer', 'dispute_agent', 'support_agent'] } } },
     select: { user: { select: USER_SELECT } },
   })
   const existing = main ?? extra?.user ?? null
