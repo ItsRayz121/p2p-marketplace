@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { authenticate } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
+import { currentDailyBuyUsed } from '../lib/dailyBuyLimit'
 import { getRateCoin } from '../services/marketplace.service'
 
 export async function dashboardRoutes(app: FastifyInstance) {
@@ -21,6 +22,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
             kycLevel: true,
             dailyBuyUsed: true,
             dailyBuyLimit: true,
+            dailyBuyReset: true,
             role: true,
           },
         }),
@@ -88,7 +90,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     return reply.send({
       success: true,
       data: {
-        user,
+        user: user && { ...user, dailyBuyUsed: currentDailyBuyUsed(user) },
         wallets,
         recentTrades,
         recentOrders,

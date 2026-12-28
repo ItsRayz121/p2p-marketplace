@@ -21,6 +21,7 @@ import qrcode from 'qrcode'
 import { db } from '../lib/prisma'
 import { EARNINGS_NETWORK } from '../lib/earningsWallet'
 import { redis } from '../lib/redis'
+import { currentDailyBuyUsed } from '../lib/dailyBuyLimit'
 import { AppError } from '../lib/errors'
 import { usesOfficialName, withoutOfficialName } from '../lib/officialName'
 import {
@@ -182,6 +183,7 @@ function toSafeUser(
     telegramUsername?: string | null
     dailyBuyUsed: { toNumber: () => number } | number | null
     dailyBuyLimit: { toNumber: () => number } | number | null
+    dailyBuyReset: Date | null
     createdAt: Date
     withdrawalLockedUntil: Date | null
     withdrawalLockReason: string | null
@@ -216,7 +218,7 @@ function toSafeUser(
     telegramLinked: user.telegramId != null,
     telegramUsername: user.telegramUsername ?? null,
     hasRealEmail: !isSyntheticEmail(user.email),
-    dailyBuyUsed: dec(user.dailyBuyUsed),
+    dailyBuyUsed: currentDailyBuyUsed({ dailyBuyUsed: dec(user.dailyBuyUsed), dailyBuyReset: user.dailyBuyReset }),
     dailyBuyLimit: dec(user.dailyBuyLimit, 50000),
     createdAt: user.createdAt,
     withdrawalLockedUntil: user.withdrawalLockedUntil,
@@ -260,6 +262,7 @@ const USER_SELECT = {
   discordId: true,
   dailyBuyUsed: true,
   dailyBuyLimit: true,
+  dailyBuyReset: true,
   createdAt: true,
   withdrawalLockedUntil: true,
   withdrawalLockReason: true,

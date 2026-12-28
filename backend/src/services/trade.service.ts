@@ -2,6 +2,7 @@ import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/trad
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { AppError } from '../lib/errors'
+import { applyDailyBuy } from '../lib/dailyBuyLimit'
 import { Prisma } from '@prisma/client'
 import { assertCloudinaryUrl } from '../lib/upload'
 type Tx = Prisma.TransactionClient
@@ -484,15 +485,9 @@ export async function createTrade(initiatorId: string, adId: string, data: Creat
       throw new AppError('INSUFFICIENT_AMOUNT', 'Requested amount exceeds available amount', 400)
     }
 
-    // Check daily buy limit — reset used amount if the daily window has rolled over
-    const now = new Date()
-    const needsReset = buyerRows.dailyBuyReset && now > buyerRows.dailyBuyReset
-    const effectiveDailyUsed = needsReset ? new Prisma.Decimal(0) : new Prisma.Decimal(buyerRows.dailyBuyUsed)
-    const dailyBuyLimit = new Prisma.Decimal(buyerRows.dailyBuyLimit)
+    // Check daily buy limit (throws when this trade does not fit)
     const fiatAmount = amount.mul(adRows.price)
-    if (effectiveDailyUsed.add(fiatAmount).gt(dailyBuyLimit)) {
-      throw new AppError('DAILY_LIMIT_EXCEEDED', 'Daily buy limit would be exceeded', 400)
-    }
+    const dailyBuy = applyDailyBuy(buyerRows, fiatAmount, initiatorId === buyerId ? 'self' : 'counterparty')
 
     // Decrement availableAmount
     const newAvailable = adRows.availableAmount.sub(amount)
@@ -503,15 +498,8 @@ export async function createTrade(initiatorId: string, adId: string, data: Creat
       data: { availableAmount: newAvailable, status: newAdStatus },
     })
 
-    // Increment buyer dailyBuyUsed (reset counter first if window rolled over)
-    const resetAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-    await tx.user.update({
-      where: { id: buyerId },
-      data: {
-        dailyBuyUsed: needsReset ? fiatAmount : { increment: fiatAmount },
-        ...(needsReset ? { dailyBuyReset: resetAt } : {}),
-      },
-    })
+    // Save the buyer's daily usage (row is locked FOR UPDATE above)
+    await tx.user.update({ where: { id: buyerId }, data: dailyBuy })
 
     // Snapshot the seller's receiving account now, so the buyer's pay-to details
     // are locked for the life of the trade (immutable dispute evidence) even if

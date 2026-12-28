@@ -2,6 +2,7 @@ import { assertNotOnTradingHold, assertCounterpartyNotOnHold } from '../lib/trad
 import { db } from '../lib/prisma'
 import { pageTrades, parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
+import { applyDailyBuy } from '../lib/dailyBuyLimit'
 import { publicAd } from '../lib/privateListing'
 import { Prisma } from '@prisma/client'
 import { notify } from '../lib/notify'
@@ -215,21 +216,8 @@ export async function confirmBidDetails(
     // by assertNoKycTakerAllowed() above — so we do NOT hard-block here.
     if (!isSellAd && buyerRow.kycStatus !== 'approved') throw new AppError('KYC_REQUIRED', 'KYC verification required to trade', 403)
 
-    const now = new Date()
-    const needsReset = buyerRow.dailyBuyReset && now > buyerRow.dailyBuyReset
-    const effectiveDailyUsed = needsReset ? new Prisma.Decimal(0) : new Prisma.Decimal(buyerRow.dailyBuyUsed)
-    if (effectiveDailyUsed.add(bid.fiatAmount).gt(new Prisma.Decimal(buyerRow.dailyBuyLimit))) {
-      throw new AppError('DAILY_LIMIT_EXCEEDED', 'Daily buy limit would be exceeded', 400)
-    }
-
-    const resetAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-    await tx.user.update({
-      where: { id: buyerId },
-      data: {
-        dailyBuyUsed: needsReset ? bid.fiatAmount : { increment: bid.fiatAmount },
-        ...(needsReset ? { dailyBuyReset: resetAt } : {}),
-      },
-    })
+    const dailyBuy = applyDailyBuy(buyerRow, bid.fiatAmount, bidderId === buyerId ? 'self' : 'counterparty')
+    await tx.user.update({ where: { id: buyerId }, data: dailyBuy })
 
     // CAS on the bid's own status, claimed BEFORE creating the trade: the initial
     // accepted_pending_buyer/expiresAt checks above ran outside this transaction, so

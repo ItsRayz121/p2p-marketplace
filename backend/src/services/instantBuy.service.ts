@@ -1,6 +1,7 @@
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
 import { AppError, Errors } from '../lib/errors'
+import { applyDailyBuy } from '../lib/dailyBuyLimit'
 import { generateOrderRef } from '../lib/hash'
 import { assertCloudinaryUrl } from '../lib/upload'
 
@@ -110,23 +111,9 @@ async function createOrderInner(
       throw new AppError('KYC_REQUIRED', 'KYC verification required to use instant buy', 403)
     }
 
-    const now = new Date()
-    const needsReset = userRow.dailyBuyReset && now > userRow.dailyBuyReset
-    const effectiveUsed = needsReset ? 0 : Number(userRow.dailyBuyUsed)
     const fiatIncrement = data.paymentMode === 'pkr' ? data.amount : coinAmount * rate
-
-    if (effectiveUsed + fiatIncrement > Number(userRow.dailyBuyLimit)) {
-      throw new AppError('DAILY_LIMIT_EXCEEDED', `Daily buy limit of PKR ${userRow.dailyBuyLimit} would be exceeded`, 400)
-    }
-
-    const resetAt = new Date(now.getTime() + 24 * 60 * 60 * 1000)
-    await tx.user.update({
-      where: { id: userId },
-      data: {
-        dailyBuyUsed: needsReset ? fiatIncrement : { increment: fiatIncrement },
-        ...(needsReset ? { dailyBuyReset: resetAt } : {}),
-      },
-    })
+    const dailyBuy = applyDailyBuy(userRow, fiatIncrement, 'self')
+    await tx.user.update({ where: { id: userId }, data: dailyBuy })
 
     return tx.instantBuyOrder.create({
       data: {
