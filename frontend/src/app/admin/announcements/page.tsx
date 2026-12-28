@@ -10,7 +10,7 @@ const CHANNELS: { id: AnnouncementChannel; label: string; hint: string }[] = [
   { id: 'web',      label: 'Site banner', hint: 'Dismissible bar at the top of the app' },
   { id: 'bell',     label: 'In-app bell',    hint: 'Appears in each user’s notifications list' },
   { id: 'telegram', label: 'Telegram bot',   hint: 'DMs every user who linked Telegram' },
-  { id: 'inbox',    label: 'Official inbox', hint: 'Stays in Messages under RupChain Official, for every user' },
+  { id: 'inbox',    label: 'RupChain Official', hint: 'Stays at the top of the Channels tab, for every user' },
 ]
 
 const CHANNEL_BADGE: Record<AnnouncementChannel, string> = {
@@ -20,7 +20,7 @@ const CHANNEL_BADGE: Record<AnnouncementChannel, string> = {
   inbox:    'bg-amber-500/15 text-amber-700 dark:text-amber-300',
 }
 
-const CHANNEL_SHORT: Record<AnnouncementChannel, string> = { web: 'Banner', bell: 'Bell', telegram: 'Telegram', inbox: 'Inbox' }
+const CHANNEL_SHORT: Record<AnnouncementChannel, string> = { web: 'Banner', bell: 'Bell', telegram: 'Telegram', inbox: 'Official' }
 const ALL_CHANNELS = CHANNELS.map((c) => c.id)
 
 export default function AdminAnnouncementsPage() {
@@ -29,6 +29,7 @@ export default function AdminAnnouncementsPage() {
   const [linkUrl, setLinkUrl]   = useState('')
   const [channels, setChannels] = useState<AnnouncementChannel[]>(['web', 'bell'])
   const [allowReplies, setAllowReplies] = useState(false)
+  const [isImportant, setIsImportant] = useState(false)
   const [sources, setSources]   = useState<AnnouncementSource[]>([])
   const [source, setSource]     = useState('')
   const [confirming, setConfirming] = useState(false)
@@ -89,7 +90,7 @@ export default function AdminAnnouncementsPage() {
     if (channels.includes('bell')) reachLines.push(`${audience.bell.toLocaleString()} on the in-app bell`)
     if (channels.includes('telegram')) reachLines.push(`${audience.telegram.toLocaleString()} on Telegram`)
     if (channels.includes('web')) reachLines.push('everyone who opens the site (banner)')
-    if (channels.includes('inbox')) reachLines.push('every user’s official inbox')
+    if (channels.includes('inbox')) reachLines.push('every user in RupChain Official (Channels)')
   }
 
   const send = async () => {
@@ -100,10 +101,10 @@ export default function AdminAnnouncementsPage() {
         title: title.trim(),
         body: body.trim(),
         channels,
-        ...(channels.includes('inbox') ? { allowReplies } : {}),
+        ...(channels.includes('inbox') ? { allowReplies, isImportant } : {}),
         ...(linkUrl.trim() ? { linkUrl: linkUrl.trim() } : {}),
       })
-      setTitle(''); setBody(''); setLinkUrl(''); setChannels(['web', 'bell']); setAllowReplies(false); setSource('')
+      setTitle(''); setBody(''); setLinkUrl(''); setChannels(['web', 'bell']); setAllowReplies(false); setIsImportant(false); setSource('')
       setConfirming(false)
       void loadHistory()
     } catch (e) {
@@ -191,12 +192,21 @@ export default function AdminAnnouncementsPage() {
         </div>
 
         {channels.includes('inbox') && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+           <div className="flex items-center gap-1.5">
             <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-text-primary">
               <input type="checkbox" checked={allowReplies} onChange={(e) => setAllowReplies(e.target.checked)} className="rounded" />
               Allow replies
             </label>
-            <Hint title="Allow replies">Adds a Reply button to the inbox message. Replies arrive in Support chat. Off means people can only read it.</Hint>
+            <Hint title="Allow replies">Adds a Reply button to the post. Replies arrive in Support chat. Off means people can only read it.</Hint>
+           </div>
+           <div className="flex items-center gap-1.5">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-text-primary">
+              <input type="checkbox" checked={isImportant} onChange={(e) => setIsImportant(e.target.checked)} className="rounded" />
+              Important
+            </label>
+            <Hint title="Important">Also shows one line at the top of Messages until the person opens it. Keep it for urgent news, not promos.</Hint>
+           </div>
           </div>
         )}
 
@@ -263,6 +273,7 @@ export default function AdminAnnouncementsPage() {
                         {[a.sentByAdmin?.username && `Sent by ${a.sentByAdmin.username}`,
                           a.channels.includes('bell') && `${a.bellRecipients.toLocaleString()} on the bell`,
                           a.channels.includes('telegram') && `${a.telegramSent.toLocaleString()} on Telegram${a.telegramFailed ? `, ${a.telegramFailed} failed` : ''}`,
+                          a.isImportant && 'Important',
                           a.channels.includes('inbox') && (a.allowReplies ? 'Replies allowed' : 'Read only'),
                         ].filter(Boolean).join(' · ')}
                       </span>

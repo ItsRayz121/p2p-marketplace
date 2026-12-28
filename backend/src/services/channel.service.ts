@@ -2,6 +2,7 @@ import { AVATAR_STATS } from '../lib/avatarSelect'
 import { randomBytes } from 'crypto'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
+import { usesOfficialName } from '../lib/officialName'
 import { AppError } from '../lib/errors'
 import { assertCloudinaryUrl } from '../lib/upload'
 import { assertSafeChannelText } from '../lib/channelTextSafety'
@@ -149,7 +150,15 @@ export async function suggestedChannels(userId: string) {
     }))
 }
 
+/** RupChain Official sits in the same tab, so only staff may name a channel after us. */
+async function assertNameAllowed(userId: string, name: string): Promise<void> {
+  if (!usesOfficialName(name)) return
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
+  if (!user || user.role === 'user' || user.role === 'merchant') throw new AppError('VALIDATION_ERROR', 'Channel names cannot use the RupChain name. Pick another name.', 400)
+}
+
 export async function createChannel(userId: string, input: { name: string; description?: string | undefined; visibility: 'public' | 'private' }): Promise<{ id: string; slug: string }> {
+  await assertNameAllowed(userId, input.name)
   const name = input.name.trim()
   if (name.length < 3) throw new AppError('VALIDATION_ERROR', 'Channel name must be at least 3 characters', 400)
   const description = input.description?.trim() || null
@@ -360,10 +369,11 @@ export async function leaveChannel(userId: string, channelId: string): Promise<v
 }
 
 export async function updateChannel(userId: string, channelId: string, input: { name?: string | undefined; description?: string | undefined; visibility?: 'public' | 'private' | undefined; avatarUrl?: string | undefined; autoShareListings?: boolean | undefined }) {
-  const channel = await db.channel.findUnique({ where: { id: channelId }, select: { ownerId: true } })
+  const channel = await db.channel.findUnique({ where: { id: channelId }, select: { ownerId: true, name: true } })
   if (!channel) throw new AppError('NOT_FOUND', 'Channel not found', 404)
   assertOwner(channel, userId)
   const name = input.name?.trim()
+  if (name !== undefined && name !== channel.name) await assertNameAllowed(userId, name)
   if (name !== undefined && name.length < 3) throw new AppError('VALIDATION_ERROR', 'Channel name must be at least 3 characters', 400)
   // Only our own Cloudinary uploads — same rule as user avatars — prevents
   // storing arbitrary third-party image URLs (tracking pixels, phishing).

@@ -35,8 +35,10 @@ export interface InboxSummary {
   enabled: boolean
   unreadThreads: number
   activeTrades: number
-  /** An unread message in the RupChain Official inbox. */
+  /** An unread post in RupChain Official (top of the Channels tab). */
   officialUnread?: boolean
+  /** Newest important official post the user has not opened yet; shown at the top of Messages. */
+  officialImportant?: { id: string; title: string } | null
   /** Admin kill-switch for voice messages (`voice_messages_enabled`); absent on older backends = on. */
   voiceEnabled?: boolean
 }

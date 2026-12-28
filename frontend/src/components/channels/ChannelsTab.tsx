@@ -7,6 +7,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { fmtDateTime } from '@/lib/fmt'
 import { toast } from '@/lib/toast'
+import { OfficialRow } from './OfficialRow'
 import { CreateChannelModal } from './CreateChannelModal'
 import { Radio, Search, Plus, Users, Lock } from 'lucide-react'
 
@@ -43,7 +44,7 @@ function ChannelRow({ channel, badge, showOwner, flat }: { channel: MyChannel | 
  * frontend/src/app/(platform)/messages/page.tsx) and passed down here instead
  * of this component re-fetching the exact same endpoint a second time.
  */
-export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMine: () => void }) {
+export function ChannelsTab({ newsUnread, mine, reloadMine }: { newsUnread: boolean; mine: MyChannel[]; reloadMine: () => void }) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<DirectoryChannel[] | null>(null)
@@ -97,6 +98,7 @@ export function ChannelsTab({ mine, reloadMine }: { mine: MyChannel[]; reloadMin
 
   return (
     <div>
+      <OfficialRow unread={newsUnread} />
       <div>
         <div className="flex items-center gap-2 mb-2">
           <h2 className="text-xs font-semibold text-text-muted flex-1">Channels</h2>

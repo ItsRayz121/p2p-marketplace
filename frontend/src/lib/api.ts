@@ -3725,7 +3725,7 @@ export const adminApi = {
       pagination: { page: number; limit: number; total: number; pages: number }
     }>('/admin/announcements' + buildQs(params as Record<string, string | number | undefined>)),
   getAnnouncementSources: (wanted?: string) => apiRequest<AnnouncementSource[]>(`/admin/announcements/sources${wanted ? `?source=${encodeURIComponent(wanted)}` : ''}`),
-  createAnnouncement: (data: { title: string; body: string; linkUrl?: string; channels: AnnouncementChannel[]; allowReplies?: boolean }) =>
+  createAnnouncement: (data: { title: string; body: string; linkUrl?: string; channels: AnnouncementChannel[]; allowReplies?: boolean; isImportant?: boolean }) =>
     apiRequest<Announcement>('/admin/announcements', { method: 'POST', body: JSON.stringify(data) }),
   deactivateAnnouncement: (id: string) =>
     apiRequest<void>(`/admin/announcements/${id}/deactivate`, { method: 'PATCH' }),
@@ -3736,7 +3736,7 @@ export type AnnouncementChannel = 'web' | 'bell' | 'telegram' | 'inbox'
 /** Something live that can be announced, with its text already written. */
 export interface AnnouncementSource { key: string; group: string; label: string; title: string; body: string; linkUrl: string }
 
-export interface InboxAnnouncement { id: string; title: string; body: string; linkUrl: string | null; allowReplies: boolean; createdAt: string }
+export interface InboxAnnouncement { id: string; title: string; body: string; linkUrl: string | null; allowReplies: boolean; isImportant?: boolean; createdAt: string }
 
 export interface StaffContacts {
   telegrams: Array<{ id: string; username: string | null; blockedAt: string | null; createdAt: string }>
@@ -3750,6 +3750,7 @@ export interface Announcement {
   linkUrl: string | null
   channels: AnnouncementChannel[]
   allowReplies?: boolean
+  isImportant?: boolean
   isActive: boolean
   bellRecipients: number
   telegramSent: number

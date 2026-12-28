@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { ArrowLeft, BadgeCheck, Megaphone } from 'lucide-react'
 import { announcementApi, type InboxAnnouncement } from '@/lib/api'
 import { supportChatApi } from '@/lib/supportChat'
+import { useAuth } from '@/hooks/useAuth'
+import { forget, userKey } from '@/lib/swrCache'
 import { fmtDateTime } from '@/lib/fmt'
 import { RichText } from '@/components/chat/richText'
 import { Button } from '@/components/ui/Button'
@@ -17,18 +19,24 @@ export default function OfficialInboxPage() {
   const [seenAt, setSeenAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const { user } = useAuth()
+  const userId = user?.id
+  // Channels is its home; someone who came from the notice in Messages goes back there.
+  const [back, setBack] = useState('/messages?tab=channels')
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('from') === 'messages') setBack('/messages') }, [])
+
   const load = useCallback(() => {
     setError(null)
     announcementApi.getInbox()
-      .then((r) => { setItems(r.items); setSeenAt(r.seenAt) })
+      .then((r) => { setItems(r.items); setSeenAt(r.seenAt); forget(userKey(userId, 'msg-summary')) })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the messages'))
-  }, [])
+  }, [userId])
   useEffect(load, [load])
 
   return (
     <div className="mx-auto w-full max-w-2xl">
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
-        <Link href="/messages" className="-ml-1 rounded p-1 hover:bg-surface-alt" aria-label="Back"><ArrowLeft className="h-5 w-5 text-text-muted" /></Link>
+        <Link href={back} className="-ml-1 rounded p-1 hover:bg-surface-alt" aria-label="Back"><ArrowLeft className="h-5 w-5 text-text-muted" /></Link>
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15"><Megaphone className="h-5 w-5 text-primary" aria-hidden /></span>
         <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-1 font-semibold text-text-primary">RupChain Official <BadgeCheck className="h-4 w-4 shrink-0 text-sky-500" aria-label="Verified" /></h1>
@@ -66,7 +74,10 @@ function Message({ a, isNew }: { a: InboxAnnouncement; isNew: boolean }) {
     <article className="rounded-xl border border-border bg-surface p-3.5">
       <div className="flex items-start justify-between gap-2">
         <h2 className="min-w-0 break-words text-sm font-semibold text-text-primary">{a.title}</h2>
+        <span className="flex shrink-0 items-center gap-1">
+          {a.isImportant && <span className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-text-primary">Important</span>}
         {isNew && <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">New</span>}
+        </span>
       </div>
       <p className="mt-1 whitespace-pre-wrap break-words text-sm text-text-secondary"><RichText text={a.body} /></p>
       <div className="mt-2 flex items-center justify-between gap-2">

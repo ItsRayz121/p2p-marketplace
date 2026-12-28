@@ -20,6 +20,7 @@ export interface CreateAnnouncementInput {
   linkUrl?: string
   channels: AnnouncementChannel[]
   allowReplies?: boolean
+  isImportant?: boolean
   adminId: string
 }
 
@@ -45,6 +46,7 @@ export async function createAnnouncement(input: CreateAnnouncementInput) {
       linkUrl:  input.linkUrl ?? null,
       channels: input.channels,
       allowReplies: input.allowReplies === true && input.channels.includes('inbox'),
+      isImportant: input.isImportant === true && input.channels.includes('inbox'),
       sentByAdminId: input.adminId,
     },
   })
@@ -214,20 +216,34 @@ export async function getActiveBanners(userId: string) {
 // ── RupChain Official inbox ──────────────────────────────────────────────────
 // One stored announcement that everyone reads, so sending costs one row, not one per user.
 
-/** Newest inbox announcement, cached briefly because every page's message badge asks for it. */
-let newestInbox: { at: number; createdAt: Date | null } | null = null
+type OfficialPost = { id: string; title: string; createdAt: Date }
+/** Newest official post and newest important one, cached briefly because every page's message badge asks. */
+let newestInbox: { at: number; any: OfficialPost | null; important: OfficialPost | null } | null = null
 export function clearInboxCache(): void { newestInbox = null }
 
-export async function hasUnreadInbox(userId: string): Promise<boolean> {
+export interface OfficialState { officialUnread: boolean; officialImportant: { id: string; title: string } | null }
+
+/** Whether RupChain Official has something this user has not opened, and the important post among it. */
+export async function getOfficialState(userId: string): Promise<OfficialState> {
   if (!newestInbox || Date.now() - newestInbox.at > 60_000) {
-    const row = await db.announcement.findFirst({ where: { isActive: true, channels: { has: 'inbox' } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
-    newestInbox = { at: Date.now(), createdAt: row?.createdAt ?? null }
+    const find = (extra: { isImportant?: true }) => db.announcement.findFirst({
+      where: { isActive: true, channels: { has: 'inbox' }, ...extra }, orderBy: { createdAt: 'desc' }, select: { id: true, title: true, createdAt: true },
+    })
+    const [any, important] = await Promise.all([find({}), find({ isImportant: true })])
+    newestInbox = { at: Date.now(), any, important }
   }
-  const newest = newestInbox.createdAt
+  const { any, important } = newestInbox
+  const none: OfficialState = { officialUnread: false, officialImportant: null }
   // Almost always nothing new: skip the user lookup for anything older than 30 days.
-  if (!newest || Date.now() - newest.getTime() > 30 * 24 * 60 * 60_000) return false
+  const oldest = Date.now() - 30 * 24 * 60 * 60_000
+  if (!any || any.createdAt.getTime() < oldest) return none
   const me = await db.user.findUnique({ where: { id: userId }, select: { officialInboxSeenAt: true, announcementsEnabled: true, createdAt: true } })
-  return !!me?.announcementsEnabled && newest > (me.officialInboxSeenAt ?? me.createdAt)
+  if (!me?.announcementsEnabled) return none
+  const seen = me.officialInboxSeenAt ?? me.createdAt
+  return {
+    officialUnread: any.createdAt > seen,
+    officialImportant: important && important.createdAt > seen && important.createdAt.getTime() >= oldest ? { id: important.id, title: important.title } : null,
+  }
 }
 
 export async function getInboxAnnouncements(userId: string) {
@@ -235,7 +251,7 @@ export async function getInboxAnnouncements(userId: string) {
     db.announcement.findMany({
       where: { isActive: true, channels: { has: 'inbox' } },
       orderBy: { createdAt: 'desc' }, take: 50,
-      select: { id: true, title: true, body: true, linkUrl: true, allowReplies: true, createdAt: true },
+      select: { id: true, title: true, body: true, linkUrl: true, allowReplies: true, isImportant: true, createdAt: true },
     }),
     db.user.findUnique({ where: { id: userId }, select: { officialInboxSeenAt: true, createdAt: true } }),
   ])

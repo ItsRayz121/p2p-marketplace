@@ -86,7 +86,7 @@ export async function announcementRoutes(app: FastifyInstance) {
 
   // POST /admin/announcements — compose + broadcast
   app.post('/admin/announcements', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
-    const b = req.body as { title?: unknown; body?: unknown; linkUrl?: unknown; channels?: unknown; allowReplies?: unknown }
+    const b = req.body as { title?: unknown; body?: unknown; linkUrl?: unknown; channels?: unknown; allowReplies?: unknown; isImportant?: unknown }
 
     const title = typeof b.title === 'string' ? b.title.trim() : ''
     const body  = typeof b.body  === 'string' ? b.body.trim()  : ''
@@ -117,7 +117,7 @@ export async function announcementRoutes(app: FastifyInstance) {
     }
 
     const announcement = await createAnnouncement({
-      title, body, channels, adminId: req.user!.id, allowReplies: b.allowReplies === true,
+      title, body, channels, adminId: req.user!.id, allowReplies: b.allowReplies === true, isImportant: b.isImportant === true,
       ...(linkUrl ? { linkUrl } : {}),
     })
 

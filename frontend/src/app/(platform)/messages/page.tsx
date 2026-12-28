@@ -15,9 +15,10 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { avatarLook } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
+import { ImportantNews, OfficialRow } from '@/components/channels/OfficialRow'
 import { ChannelsTab } from '@/components/channels/ChannelsTab'
 import { activeLabel } from '@/lib/onlineStatus'
-import { MessageSquare, BadgeCheck, Headphones, Search, X, Check, CheckCheck, FileText, Megaphone, Radio } from 'lucide-react'
+import { MessageSquare, BadgeCheck, Headphones, Search, X, Check, CheckCheck, FileText, Radio } from 'lucide-react'
 
 /** True when a search query (after trimming + stripping a leading "@") is the
  *  viewer's own username — searchUsers deliberately excludes the caller, so
@@ -38,7 +39,7 @@ function LastMessageTick({ status }: { status: 'sent' | 'delivered' | 'read' | n
   return <Check className="w-3.5 h-3.5 text-text-muted flex-shrink-0" aria-label="Sent" />
 }
 
-function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
+function MessagesListTab({ tabBar, official, showOfficial }: { tabBar: React.ReactNode; official: OfficialNews; showOfficial: boolean }) {
   const { user } = useAuth()
   const router = useRouter()
   const inboxKey = userKey(user?.id, 'inbox')
@@ -55,7 +56,6 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilterState] = useState<'all' | 'unread'>('all')
   const [officialUnread, setOfficialUnread] = useState(false)
-  const [newsUnread, setNewsUnread] = useState(false)
 
   // Remember the All/Unread choice for the session so opening a thread and
   // coming back lands on the same filter instead of resetting to All.
@@ -116,7 +116,6 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
         router.replace('/dashboard')
         return
       }
-      setNewsUnread(!!summary.officialUnread)
       const inbox = await messagingApi.getInbox()
       swrSet(inboxKey, inbox)
       setItems(inbox)
@@ -151,6 +150,8 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
           <Search className="w-3.5 h-3.5" />
         </button>
       </div>
+
+      {official.important && !showOfficial && <ImportantNews title={official.important} />}
 
       {/* Find-by-username — starts a new conversation even without a shared trade. */}
       {showSearch && (
@@ -231,19 +232,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
 
       {filter === 'all' && (
         <>
-          <Link href="/messages/official" className="w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-primary/5 border border-primary/30 hover:border-primary/50 transition-colors text-left">
-            <span className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0">
-              <Megaphone className="w-5 h-5 text-primary" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1">
-                <span className="font-semibold text-text-primary">RupChain Official</span>
-                <BadgeCheck className="w-4 h-4 text-sky-500" aria-label="Verified" />
-                {newsUnread && <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" aria-label="unread" />}
-              </div>
-              <p className="text-xs text-text-muted truncate mt-0.5">News and updates from the RupChain team</p>
-            </div>
-          </Link>
+          {showOfficial && <OfficialRow unread={official.unread} />}
 
           {/* RupChain support, pinned at the top; opens the full-page support
               thread so it behaves like the trader threads below (not a floating popup). */}
@@ -354,13 +343,16 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
   )
 }
 
+/** What RupChain Official has that this user has not opened yet. */
+interface OfficialNews { unread: boolean; important: string | null }
+
 type MainTab = 'messages' | 'channels'
 
 /** Shared tab bar between the DM inbox and the Telegram-style broadcast Channels
  *  tab. `channelsEnabled` hides the Channels button entirely while the admin
  *  kill switch (`channels_enabled`) is off — same convention as messaging's own
  *  `.enabled` gate — instead of showing a tab that always 404s when tapped. */
-function MessagesTabBar({ activeTab, setTab, channelsEnabled }: { activeTab: MainTab; setTab: (t: MainTab) => void; channelsEnabled: boolean }) {
+function MessagesTabBar({ activeTab, setTab, channelsEnabled, newsUnread }: { activeTab: MainTab; setTab: (t: MainTab) => void; channelsEnabled: boolean; newsUnread: boolean }) {
   const items: { id: MainTab; label: string; Icon: typeof MessageSquare }[] = [
     { id: 'messages', label: 'Messages', Icon: MessageSquare },
     ...(channelsEnabled ? [{ id: 'channels' as const, label: 'Channels', Icon: Radio }] : []),
@@ -378,17 +370,18 @@ function MessagesTabBar({ activeTab, setTab, channelsEnabled }: { activeTab: Mai
         >
           <Icon size={15} aria-hidden />
           {label}
+          {id === 'channels' && newsUnread && <span className={`h-2 w-2 rounded-full ${activeTab === id ? 'bg-white' : 'bg-danger'}`} role="img" aria-label="New post" />}
         </button>
       ))}
     </div>
   )
 }
 
-function ChannelsPageTab({ tabBar, mine, reloadMine }: { tabBar: React.ReactNode; mine: MyChannel[]; reloadMine: () => void }) {
+function ChannelsPageTab({ tabBar, newsUnread, mine, reloadMine }: { tabBar: React.ReactNode; newsUnread: boolean; mine: MyChannel[]; reloadMine: () => void }) {
   return (
     <div className="max-w-2xl mx-auto px-4 py-6">
       {tabBar}
-      <ChannelsTab mine={mine} reloadMine={reloadMine} />
+      <ChannelsTab newsUnread={newsUnread} mine={mine} reloadMine={reloadMine} />
     </div>
   )
 }
@@ -408,9 +401,13 @@ function MessagesInboxInner() {
   // but that check never runs on the channels branch below unless it's also
   // checked here.
   const [messagingEnabled, setMessagingEnabled] = useState(true)
+  const [official, setOfficial] = useState<OfficialNews>({ unread: false, important: null })
   useEffect(() => {
     if (!user) return
-    dedupe(userKey(user?.id, 'msg-summary'), 5_000, () => messagingApi.getSummary()).then((s) => setMessagingEnabled(s.enabled)).catch(() => {})
+    dedupe(userKey(user?.id, 'msg-summary'), 5_000, () => messagingApi.getSummary()).then((s) => {
+      setMessagingEnabled(s.enabled)
+      setOfficial({ unread: !!s.officialUnread, important: s.officialImportant?.title ?? null })
+    }).catch(() => {})
   }, [user])
 
   // Fetched once here (not again inside ChannelsTab) — this single call both
@@ -449,11 +446,14 @@ function MessagesInboxInner() {
   }, [channelsEnabled, messagingEnabled, activeTab, router])
 
   const showChannelsTab = channelsEnabled && messagingEnabled
-  const tabBar = <MessagesTabBar activeTab={activeTab} setTab={setTab} channelsEnabled={showChannelsTab} />
-  if (activeTab !== 'channels' || !showChannelsTab) return <MessagesListTab tabBar={tabBar} />
+  const tabBar = <MessagesTabBar activeTab={activeTab} setTab={setTab} channelsEnabled={showChannelsTab} newsUnread={official.unread} />
+  if (activeTab !== 'channels' || !showChannelsTab) {
+    // With Channels switched off, RupChain Official has no other place, so it moves back here.
+    return <MessagesListTab tabBar={tabBar} official={official} showOfficial={!channelsEnabled} />
+  }
   if (mineError) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<ErrorState description={mineError} onRetry={reloadMine} /></div>
   if (!mine) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<LoadingState /></div>
-  return <ChannelsPageTab tabBar={tabBar} mine={mine} reloadMine={reloadMine} />
+  return <ChannelsPageTab tabBar={tabBar} newsUnread={official.unread} mine={mine} reloadMine={reloadMine} />
 }
 
 export default function MessagesInboxPage() {

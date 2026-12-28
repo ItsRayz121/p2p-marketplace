@@ -18,7 +18,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks() })
 describe('ChannelsTab', () => {
   it('shows a trade partner channel with its owner and latest posts, and no Discover list', async () => {
     api.suggested.mockResolvedValue([{ ...channel('a', 'Ali Rates'), recentPosts: [{ id: 'p', body: '**USDT** at 292', createdAt: '2026-12-01T10:00:00Z' }] }])
-    render(<ChannelsTab mine={[]} reloadMine={() => {}} />)
+    render(<ChannelsTab newsUnread={false} mine={[]} reloadMine={() => {}} />)
     expect(await screen.findByText('Ali Rates')).toBeTruthy()
     expect(screen.getByText('USDT at 292')).toBeTruthy()
     expect(screen.getByText(/@ali/)).toBeTruthy()
@@ -26,9 +26,15 @@ describe('ChannelsTab', () => {
     expect(screen.queryByText('Suggested for you')).toBeNull()
     expect(api.findByName).not.toHaveBeenCalled()
   })
+  it('always shows RupChain Official first, with a mark for a new post', () => {
+    render(<ChannelsTab newsUnread mine={[{ ...channel('a', 'Ali Rates'), visibility: 'public', myRole: 'subscriber' }]} reloadMine={() => {}} />)
+    const links = screen.getAllByRole('link')
+    expect(links[0]!.getAttribute('href')).toBe('/messages/official')
+    expect(screen.getByLabelText('New post')).toBeTruthy()
+  })
   it('searches only once a full name is typed', async () => {
     api.findByName.mockResolvedValue([channel('b', 'Sara Rates')])
-    render(<ChannelsTab mine={[]} reloadMine={() => {}} />)
+    render(<ChannelsTab newsUnread={false} mine={[]} reloadMine={() => {}} />)
     fireEvent.click(screen.getByRole('button', { name: 'Search channels' }))
     fireEvent.change(screen.getByLabelText('Exact channel name'), { target: { value: 'Sara Rates' } })
     expect(await screen.findByText('Sara Rates')).toBeTruthy()

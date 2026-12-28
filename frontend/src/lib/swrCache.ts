@@ -51,3 +51,8 @@ export function dedupe<T>(key: string, ttlMs: number, fn: () => Promise<T>): Pro
   promise.catch(() => { if (inflight.get(key)?.promise === promise) inflight.delete(key) })
   return promise
 }
+
+/** Make the next `dedupe` call for this key fetch again, after something changed its answer. */
+export function forget(key: string): void {
+  inflight.delete(key)
+}

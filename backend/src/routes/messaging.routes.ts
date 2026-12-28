@@ -1,4 +1,4 @@
-import { hasUnreadInbox } from '../services/announcement.service'
+import { getOfficialState } from '../services/announcement.service'
 import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -55,8 +55,8 @@ export async function messagingRoutes(app: FastifyInstance) {
       return reply.send({ success: true, data: { enabled: false, unreadThreads: 0, activeTrades: 0, voiceEnabled: false } })
     }
     const data = await getInboxSummary(req.user!.id)
-    const [voiceEnabled, officialUnread] = await Promise.all([isFlagEnabled(FLAGS.VOICE_MESSAGES, true), hasUnreadInbox(req.user!.id)])
-    return reply.send({ success: true, data: { enabled: true, ...data, officialUnread, voiceEnabled } })
+    const [voiceEnabled, official] = await Promise.all([isFlagEnabled(FLAGS.VOICE_MESSAGES, true), getOfficialState(req.user!.id)])
+    return reply.send({ success: true, data: { enabled: true, ...data, ...official, voiceEnabled } })
   })
 
   // GET /api/v1/messages/:threadId — full thread (messages + episodes + stats).

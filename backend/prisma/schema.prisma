@@ -1265,6 +1265,8 @@ model Announcement {
   telegramSent   Int      @default(0)
   // Only for the "inbox" channel: show a Reply button (replies land in the support inbox).
   allowReplies   Boolean  @default(false)
+  // Only for the "inbox" channel: also one line at the top of Messages until the user opens it.
+  isImportant    Boolean  @default(false)
   telegramFailed Int      @default(0)
   createdAt      DateTime @default(now())
 
