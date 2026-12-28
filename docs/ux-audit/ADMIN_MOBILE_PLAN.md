@@ -1,6 +1,6 @@
 # Admin panel: compact mobile layout (requested 2026-12-28)
 
-**Status: ALL 7 PHASES DONE 2026-12-28. Final cross-check of everything follows as a separate commit.**
+**Status: DONE 2026-12-28. All 7 phases built, checked and pushed, then cross-checked together.**
 Tick a box only after it is checked in a browser. To resume: read this file, do the first unticked item.
 `S12` = screenshot 12 of 84, kept outside git in
 `~/.claude/projects/c--Users-o-b-Documents-Projects-RupChain/admin-mobile-screens/`.
@@ -153,3 +153,4 @@ Every phase: typecheck, lint, tests, build, browser check, then update this file
 - 2026-12-28 Phase 5 done: dashboard, promotions, promo codes, giveaways, blog, logos, settings, analytics, listing interest, user home card. The plus icon in 5.9 comes with 6.4, when a second Telegram can really be linked.
 - 2026-12-28 Phase 6 done: new X lookup services (a new key is needed), fake and lookalike address checks, saved blockchain check on wallet activity, extra Telegram accounts and alert emails, RupChain Official inbox, one-click Announce, delivery hash guard, protected payment settings. No X service was tried with a live key.
 - 2026-12-28 Phase 7 done: every admin page opened at 375, 768 and 1440 px, light and dark, plus 40 tabs and forms in Safari's engine at iPhone 13 size. The date fields were checked there too, but not on a real iPhone. Pages without a screenshot now follow R1-R10. Fixed at tablet width: airdrop, promo codes, logos.
+- 2026-12-28 Final cross-check: every API path the app calls was compared with the backend routes, user pages were opened again, all tests ran. Fixed: the "Go home" button on the 404 page was invisible, and removing an alert email was not in the audit log. Not tested live: a Telegram link through the bot, the emailed code, and any X lookup service.

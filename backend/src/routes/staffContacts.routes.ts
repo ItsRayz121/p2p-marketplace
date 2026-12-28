@@ -52,6 +52,7 @@ export async function staffContactsRoutes(app: FastifyInstance) {
 
   app.delete('/admin/me/alert-emails/:id', { preHandler: stepUp, config: limited }, async (req, reply) => {
     await removeStaffAlertEmail(req.user!.id, (req.params as { id: string }).id)
+    await auditSelf(req.user!.id, 'STAFF_ALERT_EMAIL_REMOVED', {}, req.ip)
     return reply.send({ success: true })
   })
 }
