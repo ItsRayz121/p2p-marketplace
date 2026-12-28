@@ -563,13 +563,13 @@ export default function AdminLogosPage() {
               Registry <span className="text-text-muted font-normal">({filtered.length})</span>
             </h2>
           </button>
-          <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
+          <div className="contents lg:ml-auto lg:flex lg:items-center lg:gap-2">
             {registryOpen && (<>
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
               aria-label="Type"
-              className="order-last min-w-0 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm bg-surface text-text-primary focus:outline-none sm:order-none sm:basis-auto"
+              className="order-last min-w-0 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm bg-surface text-text-primary focus:outline-none lg:order-none lg:basis-auto"
             >
               <option value="">All types</option>
               {ENTITY_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
@@ -579,7 +579,7 @@ export default function AdminLogosPage() {
               value={filterSlug}
               onChange={(e) => setFilterSlug(e.target.value)}
               placeholder="Search slug…"
-              className="order-last min-w-0 flex-1 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 sm:order-none sm:w-36 sm:flex-none sm:basis-auto"
+              className="order-last min-w-0 flex-1 basis-[calc(50%-0.375rem)] border border-border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 lg:order-none lg:w-36 lg:flex-none lg:basis-auto"
             />
             </>)}
             <button

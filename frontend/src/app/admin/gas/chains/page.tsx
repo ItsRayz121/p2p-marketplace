@@ -283,6 +283,12 @@ function ArchivedSection({
   )
 }
 
+/** "$0.25 (chain)": where the value comes from is shown on wide screens only. */
+function WithSource({ text }: { text: string }) {
+  const i = text.indexOf(' (')
+  return i < 0 ? <>{text}</> : <span title={text}>{text.slice(0, i)}<span className="max-lg:hidden">{text.slice(i)}</span></span>
+}
+
 function ArchivedRow({
   slug, logoUrl, type, title, subtitle, busy, canDelete, onUnarchive, onDelete,
 }: {
@@ -539,7 +545,7 @@ function ChainModal({
             </div>
 
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Default Platform Fee (USDT) *</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Default Platform Fee (USDT) * <Hint title="Default Platform Fee (USDT)">Fixed USDT fee per order — inherited by tokens unless overridden.</Hint></label>
               <Input
                 type="number"
                 min="0"
@@ -548,10 +554,9 @@ function ChainModal({
                 value={form.platformFeeUsdt}
                 onChange={field('platformFeeUsdt')}
               />
-              <p className="text-xs text-text-muted mt-0.5">Fixed USDT fee per order — inherited by tokens unless overridden.</p>
             </div>
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Default Min Amount</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Default Min Amount <Hint title="Default Min Amount">Minimum native amount. Inherited by tokens that have no override.</Hint></label>
               <Input
                 type="number"
                 min="0"
@@ -560,10 +565,9 @@ function ChainModal({
                 value={form.defaultMinAmount}
                 onChange={field('defaultMinAmount')}
               />
-              <p className="text-xs text-text-muted mt-0.5">Minimum native amount. Inherited by tokens that have no override.</p>
             </div>
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Default Max USD Value</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Default Max USD Value <Hint title="Default Max USD Value">Maximum order value in USD. Inherited by tokens that have no override.</Hint></label>
               <Input
                 type="number"
                 min="0"
@@ -572,7 +576,6 @@ function ChainModal({
                 value={form.defaultMaxUsdValue}
                 onChange={field('defaultMaxUsdValue')}
               />
-              <p className="text-xs text-text-muted mt-0.5">Maximum order value in USD. Inherited by tokens that have no override.</p>
             </div>
 
             {/* ── Operational thresholds ── */}
@@ -583,7 +586,7 @@ function ChainModal({
             </div>
 
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Alert Threshold (USD)</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Alert Threshold (USD) <Hint title="Alert Threshold (USD)">Send alert email below this USD wallet balance.</Hint></label>
               <Input
                 type="number"
                 min="0"
@@ -592,10 +595,9 @@ function ChainModal({
                 value={form.alertThresholdUsd}
                 onChange={field('alertThresholdUsd')}
               />
-              <p className="text-xs text-text-muted mt-0.5">Send alert email below this USD wallet balance.</p>
             </div>
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Pause Threshold (USD)</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Pause Threshold (USD) <Hint title="Pause Threshold (USD)">Wallet auto-pauses below this USD balance.</Hint></label>
               <Input
                 type="number"
                 min="0"
@@ -604,7 +606,6 @@ function ChainModal({
                 value={form.pauseThresholdUsd}
                 onChange={field('pauseThresholdUsd')}
               />
-              <p className="text-xs text-text-muted mt-0.5">Wallet auto-pauses below this USD balance.</p>
             </div>
 
             <LogoUploadField logoUrl={form.logoUrl} onLogoUrlChange={setLogoUrl} />
@@ -627,7 +628,7 @@ function ChainModal({
               <label htmlFor="chain-active" className="text-sm font-medium text-text-primary">Active</label>
             </div>
             <div className="col-span-2">
-              <label className="text-xs font-medium text-text-muted block mb-1">Readiness State</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Readiness State <Hint title="Readiness State">Controls frontend badge and whether chain appears on the public gas page.</Hint></label>
               <select
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
                 value={form.readinessState}
@@ -638,19 +639,17 @@ function ChainModal({
                 <option value="beta">Beta — visible with Beta badge, orderable</option>
                 <option value="stable">Stable — visible with Stable badge, orderable</option>
               </select>
-              <p className="text-xs text-text-muted mt-0.5">Controls frontend badge and whether chain appears on the public gas page.</p>
             </div>
 
             {/* ── Operational / Chain Registry ── */}
             <div className="col-span-2 pt-1">
               <div className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-2 border-t border-border pt-3">
-                Operational Config (Chain Registry)
+                Operational Config (Chain Registry) <Hint title="Operational config">These fields run the automatic price, fee, balance and payment checks. No code change is needed when they are filled in correctly.</Hint>
               </div>
-              <p className="text-xs text-text-muted mb-3">These fields power automatic price fetching, fee calculation, balance monitoring, and payment detection — no code changes needed when set correctly.</p>
             </div>
 
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">Chain Type *</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Chain Type * <Hint title="Chain Type">Controls which scanning and delivery engine is used.</Hint></label>
               <select className="w-full border border-border rounded-lg px-3 py-2 text-sm" value={form.chainType} onChange={field('chainType')}>
                 <option value="EVM">EVM (Ethereum-compatible)</option>
                 <option value="TRON">TRON</option>
@@ -660,23 +659,21 @@ function ChainModal({
                 <option value="SUI">SUI</option>
                 <option value="CUSTOM">Custom (requires code plugin)</option>
               </select>
-              <p className="text-xs text-text-muted mt-0.5">Controls which scanning and delivery engine is used.</p>
             </div>
 
             {form.chainType === 'EVM' && (
               <div className="col-span-2 rounded-lg border border-border bg-surface px-3 py-3 space-y-3">
                 <div>
-                  <div className="text-sm font-medium text-text-primary">New EVM network</div>
-                  <p className="text-xs text-text-muted mt-0.5">
+                  <div className="text-sm font-medium text-text-primary">New EVM network <Hint title="New EVM network">
                     For an EVM chain that isn&apos;t built in (e.g. Pharos). Fill the EVM chain ID and RPC URL below,
                     save, then use <span className="font-medium text-text-primary">Test</span> on the chain row:
                     set up the hot wallet, fund it, add the coin, and activate. Users pay as they do today; gas is sent
                     automatically. Leave blank for built-in chains (BSC, Base, …).
-                  </p>
+                  </Hint></div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-medium text-text-muted block mb-1">EVM Chain ID</label>
+                    <label className="text-xs font-medium text-text-muted block mb-1">EVM Chain ID <Hint title="EVM Chain ID">From the chain&apos;s docs or chainlist.org. Checked against the RPC before going live.</Hint></label>
                     <Input
                       type="number"
                       min="1"
@@ -685,10 +682,9 @@ function ChainModal({
                       value={form.evmChainId}
                       onChange={field('evmChainId')}
                     />
-                    <p className="text-xs text-text-muted mt-0.5">From the chain&apos;s docs or chainlist.org. Checked against the RPC before going live.</p>
                   </div>
                   <div>
-                    <label className="text-xs font-medium text-text-muted block mb-1">Native Coin Decimals</label>
+                    <label className="text-xs font-medium text-text-muted block mb-1">Native Coin Decimals <Hint title="Native Coin Decimals">Almost always 18.</Hint></label>
                     <Input
                       type="number"
                       min="1"
@@ -698,7 +694,6 @@ function ChainModal({
                       value={form.nativeDecimals}
                       onChange={field('nativeDecimals')}
                     />
-                    <p className="text-xs text-text-muted mt-0.5">Almost always 18.</p>
                   </div>
                 </div>
               </div>
@@ -733,7 +728,7 @@ function ChainModal({
             )}
 
             <div>
-              <label className="text-xs font-medium text-text-muted block mb-1">CoinGecko ID</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">CoinGecko ID <Hint title="CoinGecko ID">Used for automatic price feed. Find on CoinGecko coin page URL.</Hint></label>
               <input
                 type="text"
                 placeholder="e.g. aptos, binancecoin, tron"
@@ -741,7 +736,6 @@ function ChainModal({
                 onChange={(e) => setForm({ ...form, coingeckoId: e.target.value })}
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-xs text-text-muted mt-0.5">Used for automatic price feed. Find on CoinGecko coin page URL.</p>
             </div>
 
             <div className="flex items-center gap-2 pt-5">
@@ -756,7 +750,7 @@ function ChainModal({
             </div>
 
             <div className="col-span-2">
-              <label className="text-xs font-medium text-text-muted block mb-1">Primary RPC URL</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Primary RPC URL <Hint title="Primary RPC URL">Used for fee estimation and balance monitoring on this chain.</Hint></label>
               <input
                 type="url"
                 placeholder={RPC_SUGGESTIONS[form.chainType]?.primary ?? 'https://...'}
@@ -764,7 +758,6 @@ function ChainModal({
                 onChange={(e) => setForm({ ...form, rpcUrl: e.target.value })}
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-xs text-text-muted mt-0.5">Used for fee estimation and balance monitoring on this chain.</p>
               {!form.rpcUrl && RPC_SUGGESTIONS[form.chainType] && (
                 <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">
                   Recommended for {form.chainType}:{' '}
@@ -780,7 +773,7 @@ function ChainModal({
               )}
             </div>
             <div className="col-span-2">
-              <label className="text-xs font-medium text-text-muted block mb-1">Fallback RPC URL</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">Fallback RPC URL <Hint title="Fallback RPC URL">Several allowed, separated by commas. Used in order if the primary fails.</Hint></label>
               <input
                 type="text"
                 placeholder={RPC_SUGGESTIONS[form.chainType]?.fallback ?? 'https://...'}
@@ -788,7 +781,6 @@ function ChainModal({
                 onChange={(e) => setForm({ ...form, rpcUrlFallback: e.target.value })}
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-xs text-text-muted mt-0.5">Several allowed, separated by commas. Used in order if the primary fails.</p>
               {!form.rpcUrlFallback && RPC_SUGGESTIONS[form.chainType] && (
                 <p className="text-xs text-blue-600 dark:text-blue-400 mt-0.5">
                   Recommended:{' '}
@@ -805,7 +797,7 @@ function ChainModal({
             </div>
 
             <div className="col-span-2">
-              <label className="text-xs font-medium text-text-muted block mb-1">USDT Contract Address</label>
+              <label className="text-xs font-medium text-text-muted block mb-1">USDT Contract Address <Hint title="USDT Contract Address">USDT token contract on this chain (for payment detection).</Hint></label>
               <input
                 type="text"
                 placeholder="0x55d398326f99059fF775485246999027B3197955"
@@ -813,7 +805,6 @@ function ChainModal({
                 onChange={(e) => setForm({ ...form, usdtContractAddress: e.target.value })}
                 className="w-full border border-border rounded-lg px-3 py-2 text-sm"
               />
-              <p className="text-xs text-text-muted mt-0.5">USDT token contract on this chain (for payment detection).</p>
             </div>
             <div>
               <label className="text-xs font-medium text-text-muted block mb-1">USDT Decimals</label>
@@ -2182,7 +2173,7 @@ export default function GasChainsAdminPage() {
                             <Badge variant={c.isActive ? 'success' : 'default'} size="sm">
                               {c.isActive ? 'Active' : 'Inactive'}
                             </Badge>
-                            <Badge variant={c.isVisibleToUsers !== false ? 'outline' : 'warning'} size="sm">
+                            <Badge variant={c.isVisibleToUsers !== false ? 'outline' : 'warning'} size="sm" className={c.isVisibleToUsers !== false ? 'max-lg:hidden' : undefined}>
                               {c.isVisibleToUsers !== false ? 'Visible' : 'Hidden'}
                             </Badge>
                           </div>
@@ -2303,7 +2294,7 @@ export default function GasChainsAdminPage() {
                         <td className="r-7 r-bare r-first px-3 py-2">
                           <div className="flex items-center gap-2">
                             <EntityLogo type="token" slug={t.symbol} logoUrl={t.logoUrl} size="sm" />
-                            <span className="font-medium text-text-primary">{t.name}</span>
+                            <span className="font-medium text-text-primary max-lg:min-w-0 max-lg:truncate">{t.name}</span>
                             <span className="text-text-muted text-xs">({t.symbol})</span>
                           </div>
                         </td>
@@ -2315,26 +2306,26 @@ export default function GasChainsAdminPage() {
                             {t.tokenType}
                           </Badge>
                         </td>
-                        <td className="r-3 px-3 py-2 text-xs text-text-muted">{getEffectiveFee(t)}</td>
-                        <td className="r-2 px-3 py-2 text-xs text-text-muted">{getEffectiveMin(t)}</td>
-                        <td className="r-3 px-3 py-2 text-xs text-text-muted">{getEffectiveMax(t)}</td>
+                        <td className="r-3 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveFee(t)} /></td>
+                        <td className="r-2 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMin(t)} /></td>
+                        <td className="r-3 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMax(t)} /></td>
                         <td className="r-12 r-bare r-last px-3 py-2 text-text-muted text-xs">{presetDisplay(t.presetAmounts)}</td>
                         <td className="r-5 r-bare r-end r-second px-3 py-2">
                           <div className="flex items-center gap-1 lg:flex-wrap">
                             <Badge variant={t.isActive ? 'success' : 'default'} size="sm">
                               {t.isActive ? 'Active' : 'Inactive'}
                             </Badge>
-                            <Badge variant={t.isVisibleToUsers !== false ? 'outline' : 'warning'} size="sm">
+                            <Badge variant={t.isVisibleToUsers !== false ? 'outline' : 'warning'} size="sm" className={t.isVisibleToUsers !== false ? 'max-lg:hidden' : undefined}>
                               {t.isVisibleToUsers !== false ? 'Visible' : 'Hidden'}
                             </Badge>
                             {t.tokenType !== 'native' && t.engineSupported === false ? (
                               // The delivery engine has no sender for this chain — the token
                               // stays "coming soon" publicly no matter what flags are green.
-                              <span title="The delivery engine cannot send tokens on this chain yet — this token shows as 'coming soon' on the public gas page regardless of other flags.">
+                              <span className="max-lg:hidden" title="The delivery engine cannot send tokens on this chain yet — this token shows as 'coming soon' on the public gas page regardless of other flags.">
                                 <Badge variant="danger" size="sm">No Delivery Engine</Badge>
                               </span>
                             ) : t.tokenType !== 'native' && (
-                              <Badge variant={t.deliveryLive ? 'success' : 'warning'} size="sm">
+                              <Badge variant={t.deliveryLive ? 'success' : 'warning'} size="sm" className="max-lg:hidden">
                                 {t.deliveryLive ? 'Delivery Live' : 'Delivery Off'}
                               </Badge>
                             )}
@@ -2374,10 +2365,10 @@ export default function GasChainsAdminPage() {
                                 </Button>
                               ) : (
                                 <span
-                                  className="text-xs text-text-muted"
+                                  className="grid place-items-center rounded-lg text-xs text-text-muted"
                                   title="Token delivery is not implemented for this chain yet — Go Live is unavailable."
                                 >
-                                  Engine pending
+                                  <span className="lg:hidden">No engine</span><span className="max-lg:hidden">Engine pending</span>
                                 </span>
                               )
                             )}

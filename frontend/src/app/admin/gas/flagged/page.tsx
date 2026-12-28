@@ -73,7 +73,7 @@ const STATUS_LABEL: Record<string, string> = { pending_review: 'To review', revi
 function Reasons({ raw }: { raw: string }) {
   return (
     <span className="flex flex-wrap gap-1">
-      {parseReasons(raw).map((r) => <Badge key={r} variant="warning" size="sm">{reasonText(r)}</Badge>)}
+      {parseReasons(raw).map((r) => <Badge key={r} variant="warning" size="sm" className="max-w-full whitespace-normal">{reasonText(r)}</Badge>)}
     </span>
   )
 }

@@ -7,7 +7,7 @@ import { useState, useCallback, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { adminApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -185,6 +185,9 @@ const STATUS_GROUPS: { label: string; statuses: string[] }[] = [
 ]
 
 const LIMIT = 20
+
+/** The list has room for two words; the full wording is on the order page. */
+const listStatus: Record<string, string> = { ...GAS_STATUS_LABELS, awaiting_refund: 'Delivery delayed' }
 
 export default function PaymentOrdersPage() {
   return (
@@ -391,7 +394,7 @@ function PaymentOrdersInner() {
             className="min-w-0 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
             {STATUS_GROUPS.map((g) => (
               <optgroup key={g.label} label={g.label}>
-                {g.statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s === 'active' ? 'Active (in flight)' : (GAS_STATUS_LABELS[s] ?? s)}</option>)}
+                {g.statuses.map((s) => <option key={s} value={s}>{s === 'all' ? 'All statuses' : s === 'active' ? 'Active (in flight)' : (listStatus[s] ?? s)}</option>)}
               </optgroup>
             ))}
           </select>
@@ -429,7 +432,7 @@ function PaymentOrdersInner() {
                       onClick={() => apply(() => setStatusFilter(s))}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors border ${statusFilter === s ? 'bg-primary text-white border-primary' : 'bg-surface text-text-secondary border-border hover:bg-surface-alt'}`}
                     >
-                      {s === 'all' ? 'All' : s === 'active' ? 'Active (in flight)' : (GAS_STATUS_LABELS[s] ?? s)}
+                      {s === 'all' ? 'All' : s === 'active' ? 'Active (in flight)' : (listStatus[s] ?? s)}
                     </button>
                   ))}
                 </div>
@@ -491,7 +494,7 @@ function PaymentOrdersInner() {
                     </td>
                     <td className="r-5 r-bare r-end r-second px-4 py-3">
                       <div className="flex items-center gap-1 lg:block">
-                        <Badge variant={gasStatusVariant(o.status)} size="sm">{GAS_STATUS_LABELS[o.status] ?? o.status}</Badge>
+                        <Badge variant={gasStatusVariant(o.status)} size="sm">{listStatus[o.status] ?? humanize(o.status)}</Badge>
                         {o.failureReason && (
                           <>
                             <p className="mt-0.5 hidden max-w-[160px] truncate text-xs text-danger lg:block" title={o.failureReason}>{o.failureReason}</p>

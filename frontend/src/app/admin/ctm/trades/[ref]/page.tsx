@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -93,7 +94,7 @@ export default function AdminCtmTradeDetailPage() {
       </Link>
 
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold text-text-primary">CTM Trade #{trade.tradeRef.slice(-10)}</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">CTM Trade #{trade.tradeRef.slice(-10)}</h1>
         <Badge variant={statusTone(trade.status)} size="sm">{trade.status.replace(/_/g, ' ')}</Badge>
       </div>
 
@@ -225,12 +226,10 @@ export default function AdminCtmTradeDetailPage() {
       {/* Force complete — any non-terminal CTM trade (incl. a disputed one) */}
       {!CTM_TERMINAL.includes(trade.status) && (
         <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-          <p className="text-sm font-medium text-text-primary mb-1">Force Complete</p>
-          <p className="text-xs text-text-secondary mb-3">
-            Marks the trade completed (stats, streaks, maker bond, messaging thread) and closes any
-            open dispute. Use when both sides have settled off-platform or the buyer confirmed receipt
-            elsewhere. Does not move any tokens.
-          </p>
+          <p className="mb-2 text-sm font-medium text-text-primary">Force Complete <Hint title="Force Complete">
+            <p>Marks the trade completed (stats, streaks, maker bond, messages) and closes any open dispute. It does not move any tokens.</p>
+            <p>Use it when both sides settled outside the platform, or the buyer confirmed receipt elsewhere.</p>
+          </Hint></p>
           {!fcOpen ? (
             <Button variant="danger" size="sm" onClick={() => { setFcOpen(true); setFcErr(null) }}>Force Complete Trade</Button>
           ) : (

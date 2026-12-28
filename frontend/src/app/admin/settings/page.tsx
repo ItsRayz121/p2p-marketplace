@@ -300,7 +300,7 @@ function SessionsTab() {
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
-                <p className="text-sm font-semibold text-text-primary truncate">{sess.userAgent}</p>
+                <p className="text-sm font-semibold text-text-primary truncate" title={sess.userAgent}>{deviceLabel(sess.userAgent)}</p>
                 {sess.isCurrent && <Badge variant="success" size="sm">Current</Badge>}
               </div>
               <p className="text-xs text-text-muted">IP: {sess.ip}</p>
@@ -324,25 +324,21 @@ function SessionsTab() {
   )
 }
 
+/** "Chrome on Windows" from a browser's user-agent text; anything unknown is shown as it is. */
+function deviceLabel(ua: string): string {
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ''
+  const system = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : ''
+  return browser && system ? `${browser} on ${system}` : browser || system || ua
+}
+
 // ─── Notifications Tab ────────────────────────────────────────────────────────
 
 function NotificationsTab() {
   return (
     <div className="space-y-6">
       <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <div>
-          <h3 className="text-sm font-bold text-text-primary">Push Notifications</h3>
-          <p className="text-sm text-text-muted mt-1">
-            Get real-time alerts pushed to this device — KYC submissions, disputes, gas orders,
-            withdrawals and more — even when the admin panel is closed. This is in addition to the
-            in-app notification bell.
-          </p>
-        </div>
+        <h3 className="text-sm font-bold text-text-primary">Push Notifications <Hint title="Push notifications">Alerts for KYC, disputes, gas orders, withdrawals and more, even when the admin panel is closed. Turn it on for each device or browser that should get them. Turning it off stops this device only.</Hint></h3>
         <PushToggle />
-        <p className="text-xs text-text-muted">
-          Enable on each device/browser you want to receive alerts on. Disabling stops push only on
-          this device.
-        </p>
       </div>
     </div>
   )

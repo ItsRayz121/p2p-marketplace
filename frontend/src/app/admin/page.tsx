@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <h1 className="text-2xl font-bold text-text-primary">
+      <h1 className="text-xl sm:text-2xl font-bold text-text-primary">
         {greeting()}
         <Hint className="ml-2" title={urgentCount > 0 ? `${urgentCount} area${urgentCount > 1 ? 's need' : ' needs'} your attention` : 'Nothing is waiting for you'}>
           {lastRefresh && <>Updated at {lastRefresh.toLocaleTimeString('en-US', { timeStyle: 'short' })}. </>}This page refreshes every 30 seconds.

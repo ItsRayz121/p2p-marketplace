@@ -301,16 +301,16 @@ export default function KycQueuePage() {
               <tbody className="divide-y divide-border">
                 {submissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="r-7 r-bare r-first px-4 py-3" data-label="User"><UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} /></td>
-                    <td className="r-3 px-4 py-3" data-label="Applied for">
+                    <td className="r-6 r-bare r-first px-4 py-3" data-label="User"><UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} /></td>
+                    <td className="r-hide px-4 py-3" data-label="Applied for">
                       <span className="text-sm text-text-secondary capitalize">{sub.tier}</span>
                     </td>
                     <td className="r-3 px-4 py-3" data-label="Current level">
                       <LevelBadge level={sub.user?.kycLevel} size="sm" />
                     </td>
-                    <td className="r-12 r-bare r-last px-4 py-3" data-label="Status">
+                    <td className="r-6 px-4 py-3" data-label="Status">
                       {sub.basicState ? (
-                        <div className="flex gap-1 lg:flex-wrap">
+                        <div className="flex flex-wrap gap-1">
                           <Badge variant={PART_BADGE[sub.basicState]} size="sm">Basic: {PART_TEXT[sub.basicState]}</Badge>
                           {sub.enhancedState && sub.enhancedState !== 'not_requested' && (
                             <Badge variant={PART_BADGE[sub.enhancedState]} size="sm">Enhanced: {PART_TEXT[sub.enhancedState]}</Badge>
@@ -325,16 +325,16 @@ export default function KycQueuePage() {
                     <td className="r-3 px-4 py-3 text-text-secondary" data-label="Submitted">
                       {fmtDate(sub.createdAt)}
                     </td>
-                    <td className="r-3 px-4 py-3" data-label="Waiting">
+                    <td className="r-3 r-bare r-end r-second px-4 py-3" data-label="Waiting">
                       {sub.status === 'pending' ? (
                         <span className={`text-sm font-medium ${daysAgo(sub.createdAt) > 3 ? 'text-danger' : 'text-text-secondary'}`}>
-                          {daysAgo(sub.createdAt)}d
+                          {daysAgo(sub.createdAt)}d<span className="font-normal lg:hidden"> waiting</span>
                         </span>
                       ) : (
-                        <span className="text-sm text-text-muted">—</span>
+                        <span className="text-sm text-text-muted max-lg:hidden">—</span>
                       )}
                     </td>
-                    <td className="r-5 r-bare r-end r-second px-4 py-3 text-right">
+                    <td className="r-3 r-bare r-end r-second px-4 py-3 text-right">
                       <Button size="sm" className="rec-btn" variant="ghost" onClick={() => openReview(sub)}>
                         {sub.status === 'pending' ? 'Review' : 'View'}
                       </Button>

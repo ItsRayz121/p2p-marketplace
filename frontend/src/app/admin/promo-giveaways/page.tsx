@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { toast } from '@/lib/toast'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDate } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
@@ -66,18 +66,18 @@ export default function AdminPromoGiveawaysPage() {
           {rows.map((g) => {
             const shareUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/giveaway/${g.code}`
             return (
-              <div key={g.id} className="bg-surface border border-border rounded-xl p-4">
-                <div className="flex items-start justify-between gap-3">
+              <div key={g.id} className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+                <div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
                       <p className="font-semibold text-text-primary truncate">{g.title}</p>
                       <Badge variant={!g.isActive ? 'danger' : g.status === 'open' ? 'success' : 'default'} size="sm">
                         {!g.isActive ? 'Disabled' : g.status === 'open' ? 'Open' : 'Closed'}
                       </Badge>
-                      <Badge variant="default" size="sm">{g.createdByRole}</Badge>
+                      <span className="ml-auto shrink-0 text-xs text-text-muted">{fmtDate(g.createdAt)}</span>
                     </div>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      Code <span className="font-mono">{g.code}</span> · by{' '}
+                    <p className="mt-0.5 truncate text-xs text-text-muted">
+                      By{' '}
                       {g.createdById ? (
                         <Link href={`/admin/users/${g.createdById}`} className="text-primary hover:underline font-medium">
                           {g.createdByName ?? 'user'}
@@ -86,17 +86,17 @@ export default function AdminPromoGiveawaysPage() {
                         g.createdByName ?? '—'
                       )}
                       {' '}· {g.entryCount} entered ·{' '}
-                      {g.rewardAll ? 'all win' : `${g.winnerCount} winners`} · {fmtDateTime(g.createdAt)}
+                      {g.rewardAll ? 'all win' : `${g.winnerCount} winners`}
                     </p>
-                    <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                      {shareUrl} <ExternalLink size={11} />
+                    <a href={shareUrl} target="_blank" rel="noopener noreferrer" className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-primary hover:underline">
+                      <span className="truncate">{shareUrl.replace(/^https?:\/\//, '')}</span> <ExternalLink size={11} className="shrink-0" />
                     </a>
                   </div>
-                  <div className="flex flex-col gap-1.5 flex-shrink-0">
-                    <Button size="sm" variant={g.isActive ? 'ghost' : 'secondary'} onClick={() => toggleActive(g)} loading={busyId === g.id}>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:flex">
+                    <Button size="sm" variant="secondary" onClick={() => toggleActive(g)} loading={busyId === g.id}>
                       {g.isActive ? 'Disable' : 'Enable'}
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => viewEntries(g)}>
+                    <Button size="sm" variant="secondary" onClick={() => viewEntries(g)}>
                       {expanded === g.id ? 'Hide' : 'Entries'}
                     </Button>
                   </div>

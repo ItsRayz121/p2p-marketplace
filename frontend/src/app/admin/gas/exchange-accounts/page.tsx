@@ -9,7 +9,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
-import { ArrowLeft, RefreshCw, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Plus, Pencil, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
 
@@ -108,7 +108,7 @@ export default function GasExchangeAccountsPage() {
       <div className="flex items-center gap-2 sm:gap-3">
         <Link href="/admin/gas" className="text-text-muted hover:text-text-primary" aria-label="Back to gas orders"><ArrowLeft size={18} /></Link>
         <PageHeader className="flex-1 min-w-0"
-          title="Exchange Accounts"
+          title={<><span className="sm:hidden">Exchanges</span><span className="max-sm:hidden">Exchange Accounts</span></>}
           hint={<Hint title="Exchange Accounts">The exchange UIDs customers send USDT to when they pick &ldquo;Exchange transfer&rdquo; on the gas page. Only active rows are shown to customers.</Hint>}
         />
         <Button variant="secondary" size="sm" onClick={() => void load()} aria-label="Refresh"><RefreshCw size={14} className="sm:mr-1" /><span className="hidden sm:inline">Refresh</span></Button>
@@ -163,28 +163,29 @@ export default function GasExchangeAccountsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border divide-y divide-border">
           {(accounts ?? []).map((a) => (
-            <div key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 p-4 sm:flex sm:items-center">
+            <div key={a.id} className="flex items-center gap-2.5 p-3 sm:gap-3 sm:p-4">
               <EntityLogo type="exchange" slug={a.exchange} size="lg" className="w-9 h-9 rounded-lg flex-shrink-0" />
-              <div className="min-w-0 sm:flex-1">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-text-primary">{a.displayName}</p>
-                  <Badge variant={a.isActive ? 'success' : 'default'} size="sm">{a.isActive ? 'Active' : 'Hidden'}</Badge>
+                  <p className="truncate text-sm font-bold text-text-primary">{a.displayName}</p>
+                  {a.note && <Hint kind="info" title={a.displayName} className="sm:hidden">{a.note}</Hint>}
+                  <Badge variant={a.isActive ? 'success' : 'default'} size="sm" className={a.isActive ? 'max-sm:hidden' : undefined}>{a.isActive ? 'Active' : 'Hidden'}</Badge>
                 </div>
                 {editingId === a.id ? (
-                  <div className="flex items-center gap-2 mt-1.5">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
                     <input value={editUid} onChange={(e) => setEditUid(e.target.value)} aria-label="New account UID"
                       className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm font-mono text-text-primary w-44" />
                     <Button size="sm" loading={busyId === a.id} onClick={() => void saveUid(a)}>Save</Button>
                     <Button size="sm" variant="secondary" onClick={() => setEditingId(null)}>Cancel</Button>
                   </div>
                 ) : (
-                  <p className="mt-0.5 break-all font-mono text-sm text-text-secondary">UID {a.accountUid}</p>
+                  <p className="mt-0.5 break-all font-mono text-xs sm:text-sm text-text-secondary">UID {a.accountUid}</p>
                 )}
-                {a.note && <p className="mt-0.5 line-clamp-2 text-xs text-text-muted">{a.note}</p>}
+                {a.note && <p className="mt-0.5 line-clamp-2 text-xs text-text-muted max-sm:hidden">{a.note}</p>}
               </div>
               {isSuperAdmin && editingId !== a.id && (
-                <div className="col-span-2 grid grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex">
-                  <Button size="sm" variant="secondary" onClick={() => { setEditingId(a.id); setEditUid(a.accountUid) }}>Edit UID</Button>
+                <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => { setEditingId(a.id); setEditUid(a.accountUid) }} aria-label={`Edit the UID of ${a.displayName}`}><Pencil size={14} className="sm:hidden" aria-hidden /><span className="max-sm:hidden">Edit UID</span></Button>
                   <Button size="sm" variant="secondary" loading={busyId === a.id} onClick={() => void toggleActive(a)}>{a.isActive ? 'Hide' : 'Show'}</Button>
                   <Button size="sm" variant="ghost" onClick={() => void remove(a)} aria-label={`Delete ${a.displayName}`}><Trash2 size={14} /></Button>
                 </div>

@@ -1,4 +1,5 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState } from 'react'
 import { ctmApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -93,8 +94,8 @@ export default function AdminCtmMerchantsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-text-primary">CTM Merchants ({total})</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-bold sm:text-2xl text-text-primary">CTM Merchants ({total})</h1>
         <div className="flex gap-2">
           <select value={tierFilter} onChange={(e) => { setTierFilter(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary focus:outline-none">
             <option value="">All tiers</option>
@@ -123,7 +124,7 @@ export default function AdminCtmMerchantsPage() {
       ) : (
         <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rec w-full text-sm">
             <thead className="bg-surface border-b border-border">
               <tr>
                 <th className="text-left px-4 py-3 text-text-muted font-medium">Merchant</th>
@@ -138,21 +139,20 @@ export default function AdminCtmMerchantsPage() {
             <tbody className="divide-y divide-border">
               {merchants.map((m) => (
                 <tr key={m.id} className="hover:bg-surface/50">
-                  <td className="px-4 py-3">
-                    <p className="font-medium text-text-primary">{m.user.username}</p>
-                    <p className="text-xs text-text-muted">{m.user.email}</p>
+                  <td className="r-8 r-bare r-first px-4 py-3">
+                    <UserChip id={m.userId} name={m.user.username} />
                   </td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_COLORS[m.tier] ?? 'bg-surface-alt text-text-secondary'}`}>{m.tier}</span>
+                  <td className="r-3 px-4 py-3">
+                    <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${TIER_COLORS[m.tier] ?? 'bg-surface-alt text-text-secondary'}`}>{m.tier}</span>
                   </td>
-                  <td className="px-4 py-3 text-text-muted">{m.completedCtmTrades}/{m.totalCtmTrades}</td>
-                  <td className="px-4 py-3">
+                  <td className="r-3 px-4 py-3 text-text-muted">{m.completedCtmTrades}/{m.totalCtmTrades}</td>
+                  <td className="r-3 px-4 py-3">
                     <span className={`text-xs font-medium ${parseFloat(m.ctmDisputeRate) > 0.05 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
                       {(parseFloat(m.ctmDisputeRate) * 100).toFixed(1)}%
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-text-muted">{parseFloat(m.ctmAvgRating).toFixed(1)} ★</td>
-                  <td className="px-4 py-3">
+                  <td className="r-3 px-4 py-3 text-text-muted">{parseFloat(m.ctmAvgRating).toFixed(1)} ★</td>
+                  <td className="r-4 r-bare r-end r-second px-4 py-3">
                     {m.approvedAt ? (
                       m.isActive ? (
                         m.suspendedUntil && new Date(m.suspendedUntil) > new Date() ? (
@@ -167,8 +167,8 @@ export default function AdminCtmMerchantsPage() {
                       <span className="text-xs text-yellow-600 dark:text-yellow-400 font-medium">Pending</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
+                  <td className="r-12 r-bare r-last px-4 py-3">
+                    <div className="grid auto-cols-fr grid-flow-col gap-2 lg:flex lg:justify-end [&>button]:max-lg:min-h-[36px]">
                       {!m.approvedAt && (
                         <button onClick={() => handleApprove(m.id)} className="text-xs bg-green-600 text-white px-2 py-1 rounded-lg hover:bg-green-700">Approve</button>
                       )}

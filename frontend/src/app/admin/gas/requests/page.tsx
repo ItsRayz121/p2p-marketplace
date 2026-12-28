@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { adminApi, type GasCustomRequest } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { humanize, fmtDate } from '@/lib/fmt'
 import { useLiveData } from '@/hooks/useLiveData'
 import { useUrlParams } from '@/hooks/useGasRange'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -66,18 +66,15 @@ function RequestCard({
       req.status === 'pending' ? 'border-warning/40' : 'border-border'
     }`}>
       {/* Summary row */}
-      <div className="flex items-center gap-3 px-5 py-4 cursor-pointer" onClick={() => setExpanded(e => !e)}>
+      <div className="flex items-center gap-2 px-3 py-2.5 cursor-pointer sm:gap-3 sm:px-5 sm:py-4" onClick={() => setExpanded(e => !e)}>
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-sm font-bold text-text-primary">{req.blockchainName}</span>
-            <span className="text-xs text-text-muted">·</span>
-            <span className="text-xs text-text-secondary">{req.token}</span>
-            {req.amount && <span className="text-xs text-text-muted">· {req.amount}</span>}
-            <Badge variant={req.urgency === 'urgent' ? 'danger' : req.urgency === 'normal' ? 'default' : 'outline'} size="sm">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+            <span className="truncate text-sm font-bold text-text-primary">{req.blockchainName}</span>
+            {req.urgency !== 'normal' && <Badge variant={req.urgency === 'urgent' ? 'danger' : req.urgency === 'normal' ? 'default' : 'outline'} size="sm">
               {URGENCY_LABELS[req.urgency] ?? req.urgency}
-            </Badge>
+            </Badge>}
           </div>
-          <p className="mt-0.5 truncate text-xs text-text-muted">{req.purpose.replace('_', ' ')} · {fmtDate(req.createdAt)}</p>
+          <p className="mt-0.5 truncate text-xs text-text-muted">{req.amount ? `${req.amount} ` : ''}{req.token} · {humanize(req.purpose)} · {fmtDate(req.createdAt)}</p>
         </div>
         <Badge variant={statusVariant(req.status)} size="sm">{STATUS_LABELS[req.status]}</Badge>
         <svg className={`w-4 h-4 text-text-muted transition-transform ${expanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -89,7 +86,7 @@ function RequestCard({
       {expanded && (
         <div className="border-t border-border px-5 py-4 space-y-4">
           <div>
-            <DetailRow label="Purpose"     value={req.purpose.replace('_', ' ')} />
+            <DetailRow label="Purpose"     value={humanize(req.purpose)} />
             <DetailRow label="Urgency"     value={URGENCY_LABELS[req.urgency] ?? req.urgency} />
             <DetailRow label="Details"     value={req.details} />
             <DetailRow label="Contact"     value={req.contactEmail} />

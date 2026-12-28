@@ -138,9 +138,9 @@ export default function AdminAirdropPage() {
       {/* Seasons */}
       <div className="space-y-3">
         {seasons.map((s) => (
-          <div key={s.id} className="rounded-xl border border-border bg-surface p-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+          <div key={s.id} className="rounded-xl border border-border bg-surface p-3 sm:p-4">
+            <div className="flex flex-wrap items-center gap-2 lg:gap-3">
+              <div className="min-w-0 basis-full lg:flex-1 lg:basis-0">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-text-primary">{s.name}</span>
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${s.status === 'active' ? 'text-emerald-500 bg-emerald-500/10' : 'text-text-muted bg-surface-alt'}`}>
@@ -152,14 +152,15 @@ export default function AdminAirdropPage() {
                 </p>
               </div>
 
-              <div className="w-full sm:w-auto">
-                <label className="block text-xs font-medium text-text-muted mb-1">Token pool</label>
+              <div className="w-full lg:w-auto">
                 <div className="flex items-center gap-2">
+                  <label htmlFor={`pool-${s.id}`} className="shrink-0 text-xs font-medium text-text-muted">Token pool</label>
                   <input
+                    id={`pool-${s.id}`}
                     defaultValue={s.tokenPool ?? ''}
                     onChange={(e) => setPoolInputs((p) => ({ ...p, [s.id]: e.target.value }))}
                     placeholder="e.g. 45000000"
-                    className="min-w-0 flex-1 px-3 py-2 rounded-lg border sm:w-40 sm:flex-none border-border bg-surface-alt text-sm text-text-primary"
+                    className="min-w-0 flex-1 px-3 py-2 rounded-lg border lg:w-40 lg:flex-none border-border bg-surface-alt text-sm text-text-primary"
                   />
                   <button onClick={() => savePool(s.id)} disabled={busy} className="px-3 py-2 text-xs font-semibold rounded-lg border border-border hover:bg-surface-alt disabled:opacity-50">
                     Save
@@ -167,7 +168,7 @@ export default function AdminAirdropPage() {
                 </div>
               </div>
 
-              <div className="flex w-full items-center gap-2 self-end [&>button]:flex-1 sm:w-auto sm:[&>button]:flex-none">
+              <div className="flex w-full items-center gap-2 [&>button]:flex-1 lg:w-auto lg:[&>button]:flex-none">
                 <button onClick={() => viewAllocations(s.id)} disabled={busy} className="px-3 py-2 text-xs font-semibold rounded-lg border border-border text-text-primary hover:bg-surface-alt disabled:opacity-50">
                   View allocations
                 </button>
@@ -198,7 +199,7 @@ export default function AdminAirdropPage() {
             </button>
           </div>
           <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="text-left text-xs text-text-muted sticky top-0 bg-surface">
                 <tr>
                   <th className="py-2 pr-3">User</th>
@@ -211,13 +212,13 @@ export default function AdminAirdropPage() {
               <tbody className="divide-y divide-border">
                 {alloc.rows.slice(0, 500).map((a) => (
                   <tr key={a.userId}>
-                    <td className="py-1.5 pr-3 text-text-primary">{a.username}</td>
-                    <td className="py-1.5 pr-3">
-                      <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-surface-alt text-text-secondary">{a.level}</span>
+                    <td className="r-8 r-bare py-1.5 pr-3 text-text-primary">{a.username}</td>
+                    <td className="r-4 r-bare r-end py-1.5 pr-3">
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-surface-alt text-text-secondary">{humanize(a.level)}</span>
                     </td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">{fmt(a.points)}</td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">{a.sharePct.toFixed(4)}%</td>
-                    <td className="py-1.5 text-right tabular-nums">{a.tokenAllocation != null ? fmt(a.tokenAllocation) : '—'}</td>
+                    <td className="r-4 py-1.5 pr-3 text-right tabular-nums">{fmt(a.points)}</td>
+                    <td className="r-3 py-1.5 pr-3 text-right tabular-nums">{a.sharePct.toFixed(4)}%</td>
+                    <td className="r-5 py-1.5 text-right tabular-nums">{a.tokenAllocation != null ? fmt(a.tokenAllocation) : '—'}</td>
                   </tr>
                 ))}
               </tbody>

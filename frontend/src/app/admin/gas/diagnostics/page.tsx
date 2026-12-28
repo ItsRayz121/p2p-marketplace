@@ -88,16 +88,16 @@ export default function GasTokenDiagnosticsPage() {
           onClick={() => router.push('/admin/gas')}
           className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-secondary transition-colors"
         >
-          <ArrowLeft size={14} /> Back to Gas
+          <ArrowLeft size={14} /> <span className="whitespace-nowrap">Gas</span>
         </button>
         <div className="flex items-center gap-2">
           {isSuperAdmin && fixableCount > 0 && (
             <Button size="sm" variant="primary" disabled={fixing} onClick={() => void handleFix()}>
-              <Wrench size={14} /> {fixing ? 'Fixing…' : `Fix ${fixableCount} address${fixableCount > 1 ? 'es' : ''}`}
+              <Wrench size={14} className="shrink-0" /> <span className="whitespace-nowrap">{fixing ? 'Fixing…' : `Fix ${fixableCount} address${fixableCount > 1 ? 'es' : ''}`}</span>
             </Button>
           )}
           <Button size="sm" variant="secondary" disabled={loading} onClick={() => void load()}>
-            <RefreshCw size={14} /> Re-run
+            <RefreshCw size={14} className="shrink-0" /> <span className="whitespace-nowrap">Re-run</span>
           </Button>
         </div>
       </div>

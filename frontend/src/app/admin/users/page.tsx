@@ -200,7 +200,7 @@ export default function UsersPage() {
                     onClick={() => router.push(`/admin/users/${u.id}`)}
                     className="hover:bg-surface/50 transition-colors cursor-pointer"
                   >
-                    <td className="r-8 r-bare r-first px-2 py-2 [overflow-wrap:anywhere]" data-label="User">
+                    <td className="r-7 r-bare r-first px-2 py-2 [overflow-wrap:anywhere]" data-label="User">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar name={u.username || u.fullName || 'User'} avatarUrl={u.avatarUrl} size="md" />
                         <div className="min-w-0 lg:min-w-32">
@@ -222,7 +222,7 @@ export default function UsersPage() {
                             </span>
                           )}
                         </div>
-                        <p className="truncate text-xs text-text-muted">
+                        <p className="truncate text-xs text-text-muted max-lg:hidden">
                           {u.hasRealEmail
                             ? u.email
                             : u.telegramUsername
@@ -238,8 +238,8 @@ export default function UsersPage() {
                     <td className="r-3 px-2 py-2" data-label="KYC">
                       <Badge variant={kycVariant(u.kycStatus)} size="sm">{kycStatusLabel(u.kycStatus)}</Badge>
                     </td>
-                    <td className="r-4 r-bare r-end r-second px-2 py-2" data-label="Status">
-                      <div className="flex flex-col items-end gap-1 lg:items-start">
+                    <td className="r-5 r-bare r-end r-second px-2 py-2" data-label="Status">
+                      <div className="flex flex-wrap items-center justify-end gap-1 lg:flex-col lg:items-start">
                         {u.moderationStatus === 'permanently_banned' || u.moderationStatus === 'temporarily_banned' ? (
                           <Badge variant="danger" size="sm">{u.moderationStatus === 'temporarily_banned' ? 'Temp Banned' : 'Banned'}</Badge>
                         ) : u.moderationStatus === 'suspended' ? (

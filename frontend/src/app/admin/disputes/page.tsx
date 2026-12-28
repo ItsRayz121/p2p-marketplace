@@ -375,7 +375,6 @@ export default function DisputesPage() {
                 <Link href={`/admin/users/${selected.trade?.buyer?.id ?? selected.trade?.buyerId}`} className="font-semibold text-primary hover:underline">
                   {selected.trade?.buyer?.username || 'Unknown'}
                 </Link>
-                <p className="text-xs text-text-muted">{selected.trade?.buyer?.email}</p>
                 {(selected.trade?.buyer?.tradeStats?.disputesLost ?? 0) > 0 && (
                   <p className="text-xs text-orange-600 dark:text-orange-400 mt-1 font-medium">⚠ {selected.trade!.buyer!.tradeStats!.disputesLost} prior dispute loss(es)</p>
                 )}
@@ -385,7 +384,6 @@ export default function DisputesPage() {
                 <Link href={`/admin/users/${selected.trade?.seller?.id ?? selected.trade?.sellerId}`} className="font-semibold text-primary hover:underline">
                   {selected.trade?.seller?.username || 'Unknown'}
                 </Link>
-                <p className="text-xs text-text-muted">{selected.trade?.seller?.email}</p>
                 {(selected.trade?.seller?.tradeStats?.disputesLost ?? 0) > 0 && (
                   <p className="text-xs text-orange-600 dark:text-orange-400 mt-1 font-medium">⚠ {selected.trade!.seller!.tradeStats!.disputesLost} prior dispute loss(es)</p>
                 )}

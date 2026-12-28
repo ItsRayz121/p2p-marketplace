@@ -1,8 +1,9 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState } from 'react'
-import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 
@@ -61,17 +62,12 @@ export function AppealCard({ appeal, onChange, showUser = true }: { appeal: Appe
   }
 
   return (
-    <div className="border border-border rounded-xl p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {showUser && appeal.user && (
-            <Link href={`/admin/users/${appeal.user.id}`} className="text-primary hover:underline font-medium text-sm">{appeal.user.username}</Link>
-          )}
-          {showUser && appeal.user && <span className="min-w-0 break-all text-xs text-text-muted">{appeal.user.email}</span>}
-          <Badge variant={STATUS_VARIANT[appeal.status]} size="sm">{STATUS_LABEL[appeal.status]}</Badge>
-          <Badge variant="default" size="sm">{appeal.subjectStatus.replace(/_/g, ' ')}</Badge>
-        </div>
-        <span className="text-xs text-text-muted">{fmtDateTime(appeal.createdAt)}</span>
+    <div className="space-y-2 rounded-xl border border-border p-3 sm:p-4">
+      <div className="flex items-center gap-2">
+        {showUser && appeal.user && <UserChip id={appeal.user.id} name={appeal.user.username} className="text-sm" />}
+        <Badge variant={STATUS_VARIANT[appeal.status]} size="sm" className="shrink-0 whitespace-nowrap">{STATUS_LABEL[appeal.status]}</Badge>
+        <span className="ml-auto shrink-0 whitespace-nowrap text-xs text-text-muted">{fmtDate(appeal.createdAt)}</span>
+        <Hint kind="info" title="Appeal">Account was {humanize(appeal.subjectStatus).toLowerCase()} · sent {fmtDateTime(appeal.createdAt)}</Hint>
       </div>
 
       <p className="text-sm text-text-secondary whitespace-pre-wrap">{appeal.explanation}</p>
@@ -114,10 +110,10 @@ export function AppealCard({ appeal, onChange, showUser = true }: { appeal: Appe
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => setAction('approve')}>Approve & Restore</Button>
+          <div className="grid grid-cols-3 gap-2 sm:flex">
+            <Button size="sm" variant="primary" onClick={() => setAction('approve')}>Restore</Button>
             <Button size="sm" variant="danger" onClick={() => setAction('reject')}>Reject</Button>
-            <Button size="sm" variant="secondary" onClick={() => setAction('request-info')}>Request Info</Button>
+            <Button size="sm" variant="secondary" onClick={() => setAction('request-info')}>Ask</Button>
           </div>
         )
       )}

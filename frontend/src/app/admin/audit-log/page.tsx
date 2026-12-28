@@ -5,7 +5,7 @@ import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDateTime, humanize } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -51,6 +51,9 @@ const actionColor = (raw: string) => {
   if (action.includes('suspend') || action.includes('cancel')) return 'text-warning'
   return 'text-text-secondary'
 }
+
+/** Hour and minute only: the seconds are in the details. */
+const fmtTimeShort = (v: string) => new Date(v).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
 export default function AuditLogPage() {
   const [entries, setEntries] = useState<AuditEntry[]>([])
@@ -111,7 +114,7 @@ export default function AuditLogPage() {
                 {entries.map((entry) => (
                   <tr key={entry.id} className="hover:bg-surface/50 transition-colors">
                     <td className="r-6 r-bare r-end r-last px-4 py-3 text-text-muted text-xs whitespace-nowrap">
-                      {fmtDateTime(entry.createdAt)}
+                      {fmtDate(entry.createdAt)}, {fmtTimeShort(entry.createdAt)}
                     </td>
                     <td className="r-6 r-bare px-4 py-3"><UserChip id={entry.userId} name={entry.user?.username} avatarUrl={entry.user?.avatarUrl} /></td>
                     <td className="r-9 r-bare r-first px-4 py-3">

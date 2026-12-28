@@ -607,9 +607,9 @@ function Inner() {
                       </div>
                       {open ? <ChevronDown className="h-4 w-4 shrink-0 text-text-muted" /> : <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" />}
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                    <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
                       <div><p className="text-text-muted">Referred</p><p className="font-semibold text-text-primary">{g.referred}</p></div>
-                      <div><p className="text-text-muted">Total earned</p><p className="font-semibold text-text-primary">{usd(g.total)}</p></div>
+                      <div><p className="text-text-muted">Earned</p><p className="font-semibold text-text-primary">{usd(g.total)}</p></div>
                       <div><p className="text-text-muted">Available</p><p className="font-semibold text-primary">{usd(g.available)}</p></div>
                       <div><p className="text-text-muted">Withdrawn</p><p className="font-semibold text-text-primary">{usd(g.withdrawn)}</p></div>
                     </div>
@@ -623,9 +623,9 @@ function Inner() {
                             <Badge variant={r.isActive ? 'success' : 'default'}>{r.isActive ? 'Active' : 'Disabled'}</Badge>
                             <span className="text-xs font-semibold text-primary">{r.referralPct}% commission</span>
                           </div>
-                          <div className="mt-2 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                          <div className="mt-2 grid grid-cols-4 gap-2 text-xs">
                             <div><p className="text-text-muted">Referred</p><p className="font-semibold">{r.referredCount}</p></div>
-                            <div><p className="text-text-muted">Total earned</p><p className="font-semibold">{usd(r.totalAccruedUsdt)}</p></div>
+                            <div><p className="text-text-muted">Earned</p><p className="font-semibold">{usd(r.totalAccruedUsdt)}</p></div>
                             <div><p className="text-text-muted">Available</p><p className="font-semibold text-primary">{usd(r.availableUsdt)}</p></div>
                             <div><p className="text-text-muted">Withdrawn</p><p className="font-semibold">{usd(r.withdrawnUsdt)}</p></div>
                           </div>

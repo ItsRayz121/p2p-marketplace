@@ -1710,7 +1710,7 @@ export default function ConfigPage() {
           onToggle={() => setAdvOpen((v) => !v)}
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="border-b border-border bg-surface/40">
                 <tr>
                   <th className="text-left px-5 py-2.5 font-medium text-text-muted w-52">Key</th>
@@ -1727,11 +1727,11 @@ export default function ConfigPage() {
                   const isReadonly = row.key === 'next_evm_derivation_index'
                   return (
                     <tr key={row.key} className="hover:bg-surface/30">
-                      <td className="px-5 py-3 align-top">
+                      <td className="r-9 r-bare r-first px-5 py-3 align-top">
                         <p className="font-mono text-xs text-text-primary break-all">{row.key}</p>
                         {isReadonly && <Badge variant="warning" size="sm" className="mt-1">System-managed</Badge>}
                       </td>
-                      <td className="px-4 py-3 align-top">
+                      <td className="r-12 r-bare px-4 py-3 align-top">
                         {isEditing ? (
                           <div className="space-y-1.5">
                             <input
@@ -1759,8 +1759,8 @@ export default function ConfigPage() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 align-top text-xs text-text-muted">{fmtDateTime(row.updatedAt)}</td>
-                      <td className="px-4 py-3 align-top text-right">
+                      <td className="r-hide px-4 py-3 align-top text-xs text-text-muted">{fmtDateTime(row.updatedAt)}</td>
+                      <td className="r-3 r-bare r-end r-second px-4 py-3 align-top text-right">
                         {isReadonly ? (
                           <span className="text-xs text-text-muted" title="System-managed — do not edit">Read-only</span>
                         ) : !isEditing && (

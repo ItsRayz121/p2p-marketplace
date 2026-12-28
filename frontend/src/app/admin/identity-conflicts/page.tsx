@@ -237,11 +237,10 @@ export default function IdentityConflictsPage() {
         <div className="flex items-center gap-2">
           <ShieldAlert size={16} className="text-danger" />
           <h2 className="font-semibold text-text-primary">Resolve a merge conflict</h2>
+
+          <Hint title="Resolve a merge conflict">Pick the account to keep and the account to retire. The kept account gains the email or Telegram it is missing. The retired account keeps its history for audit, but it can never log in again.</Hint>
+
         </div>
-        <p className="text-xs text-text-muted -mt-2">
-          Pick the account to keep (it gains whichever identity field it&apos;s missing) and the account to retire (its history stays in the
-          database for audit, but it can never log in again).
-        </p>
 
         <div className="grid sm:grid-cols-[1fr_auto_1fr] gap-3 items-start">
           <AccountPicker label="Keep this account" hint="Search username, email or ID…" picked={survivor} onPick={pickSurvivor} onClear={() => { setSurvivor(null); setPreview(null); setAcknowledgeFundsRisk(false) }} />
@@ -297,11 +296,10 @@ export default function IdentityConflictsPage() {
         <div className="flex items-center gap-2">
           <EraserIcon size={16} className="text-text-secondary" />
           <h2 className="font-semibold text-text-primary">Erase an account&apos;s identity</h2>
+
+          <Hint title="Erase an account's identity">Only when the account owner asks for it. This removes the account&apos;s email and Telegram and disables its password, so another account can use them. Trade, KYC and wallet history is kept for compliance.</Hint>
+
         </div>
-        <p className="text-xs text-text-muted -mt-2">
-          At the account owner&apos;s request: wipes this account&apos;s email and Telegram identity (and disables its password) so those
-          identifiers are free to be claimed by a different or brand-new account. Trade/KYC/wallet history is preserved for compliance.
-        </p>
 
         <AccountPicker
           label="Account to erase"

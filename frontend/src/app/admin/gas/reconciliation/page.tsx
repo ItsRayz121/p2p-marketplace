@@ -151,14 +151,15 @@ export default function GasReconciliationPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <PageHeader
           title="Reconciliation"
           hint={<Hint title="Reconciliation">Each run checks gas orders <strong>delivered in the last 7 days</strong> against their on-chain delivery records and flags any mismatch.</Hint>}
         />
         {isSuperAdmin && (
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-2 items-center gap-2 max-sm:w-full sm:flex">
             <select
+              aria-label="Chain"
               className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary"
               value={triggerChain}
               onChange={(e) => setTriggerChain(e.target.value)}
@@ -169,7 +170,7 @@ export default function GasReconciliationPage() {
               ))}
             </select>
             <Button size="sm" onClick={triggerRun} disabled={triggering}>
-              {triggering ? 'Triggering...' : 'Trigger Run'}
+              {triggering ? 'Checking…' : 'Run check'}
             </Button>
           </div>
         )}
@@ -192,7 +193,7 @@ export default function GasReconciliationPage() {
       {!loading && runs.length > 0 && (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Run At</th>
@@ -207,8 +208,8 @@ export default function GasReconciliationPage() {
               <tbody className="divide-y divide-border">
                 {runs.map((r) => (
                   <tr key={r.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 text-text-primary">{fmt(r.ranAt)}</td>
-                    <td className="px-4 py-3">
+                    <td className="r-8 r-bare r-first px-4 py-3 text-text-primary">{fmt(r.ranAt)}</td>
+                    <td className="r-3 px-4 py-3">
                       {r.chain ? (
                         <span className="inline-flex items-center gap-1.5">
                           <EntityLogo type="chain" slug={r.chain} size="xs" />
@@ -216,18 +217,18 @@ export default function GasReconciliationPage() {
                         </span>
                       ) : <span className="text-text-muted text-xs">All chains</span>}
                     </td>
-                    <td className="px-4 py-3 text-text-muted">{r.totalOrders}</td>
-                    <td className="px-4 py-3 text-text-muted">{r.ordersChecked}</td>
-                    <td className="px-4 py-3">
+                    <td className="r-2 px-4 py-3 text-text-muted">{r.totalOrders}</td>
+                    <td className="r-hide px-4 py-3 text-text-muted">{r.ordersChecked}</td>
+                    <td className="r-3 px-4 py-3">
                       {r.discrepancyCount > 0
                         ? <Badge variant="danger" size="sm">{r.discrepancyCount} issue{r.discrepancyCount !== 1 ? 's' : ''}</Badge>
                         : <Badge variant="success" size="sm">Clean</Badge>}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="r-4 r-bare r-end r-second px-4 py-3">
                       <Badge variant={statusVariant(r.status)} size="sm">{reconStatusLabel(r.status)}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openRun(r.id)}>View</Button>
+                    <td className="r-4 r-bare r-end px-4 py-3 text-right">
+                      <Button size="sm" variant="secondary" className="rec-btn" onClick={() => openRun(r.id)}>View</Button>
                     </td>
                   </tr>
                 ))}

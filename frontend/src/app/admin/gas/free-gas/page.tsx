@@ -211,7 +211,7 @@ export default function AdminFreeGasPage() {
           </label>
         </div>
 
-        <Button size="sm" variant="primary" onClick={send} disabled={sending}>
+        <Button size="sm" variant="primary" className="max-sm:w-full" onClick={send} disabled={sending}>
           {sending ? 'Sending…' : addresses.length > 1 ? `Send Free Gas to ${addresses.length} addresses` : 'Send Free Gas'}
         </Button>
 

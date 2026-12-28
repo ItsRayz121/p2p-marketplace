@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ExternalLink, RefreshCw } from 'lucide-react'
@@ -109,7 +110,7 @@ export function ReferralNetwork() {
           </div>
         )}
         <p className="text-xs text-text-muted">
-          {forest.byId.size.toLocaleString()} users · {forest.roots.length.toLocaleString()} top-level inviters
+          {forest.byId.size.toLocaleString()} users · {forest.roots.length.toLocaleString()} top-level inviters <Hint title="Reading the map">Select a person in either view to see their details. The selection stays when you switch views.</Hint>
           {meta.truncated && <span className="text-warning"> · showing the oldest {forest.byId.size.toLocaleString()} of {meta.total.toLocaleString()}</span>}
         </p>
         <div className="ml-auto flex items-center gap-2 text-[11px] text-text-muted">
@@ -137,7 +138,7 @@ export function ReferralNetwork() {
         </div>
 
         <aside className="space-y-3">
-          <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
+          <div className={cn('rounded-xl border border-border bg-surface p-4 shadow-card', !sel && 'max-lg:hidden')}>
             {sel ? (
               <div className="space-y-3 text-sm">
                 <div className="flex items-start justify-between gap-2">

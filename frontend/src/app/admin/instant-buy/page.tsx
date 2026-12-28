@@ -1,7 +1,8 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import { adminApi } from '@/lib/api'
-import { fmtDate, fmtPkr } from '@/lib/fmt'
+import { humanize, fmtDate, fmtPkr } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -132,7 +133,7 @@ export default function InstantBuyPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Order Ref</th>
@@ -149,20 +150,19 @@ export default function InstantBuyPage() {
               <tbody className="divide-y divide-border">
                 {orders.map((o) => (
                   <tr key={o.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs text-text-secondary">{o.orderRef}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-text-primary">{o.user?.username}</p>
-                      <p className="text-xs text-text-muted">{o.user?.email}</p>
+                    <td className="r-8 r-bare r-first px-4 py-3 font-mono text-xs text-text-secondary">{o.orderRef}</td>
+                    <td className="r-6 r-bare px-4 py-3">
+                      <UserChip id={o.userId} name={o.user?.username} />
                     </td>
-                    <td className="px-4 py-3 font-medium text-text-primary">{o.coin}</td>
-                    <td className="px-4 py-3">
+                    <td className="r-hide px-4 py-3 font-medium text-text-primary">{o.coin}</td>
+                    <td className="r-6 px-4 py-3">
                       <p className="text-text-primary">{o.fiatAmount != null ? fmtPkr(o.fiatAmount) : '—'}</p>
                       <p className="text-xs text-text-muted">{o.coinAmount} {o.coin}</p>
                     </td>
-                    <td className="px-4 py-3">
-                      <Badge variant="default" size="sm">{o.paymentMode}</Badge>
+                    <td className="r-4 px-4 py-3">
+                      <Badge variant="default" size="sm">{o.paymentMode?.toUpperCase()}</Badge>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="r-4 px-4 py-3">
                       {o.ocrConfidence != null ? (
                         <span className={`font-medium ${confidenceColor(o.ocrConfidence)}`}>
                           {o.ocrConfidence}%
@@ -171,18 +171,18 @@ export default function InstantBuyPage() {
                         <span className="text-text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="r-4 r-bare r-end r-second px-4 py-3">
                       {o.verificationStatus ? (
                         <Badge variant={o.verificationStatus.includes('approved') ? 'success' : o.verificationStatus.includes('rejected') ? 'danger' : 'default'} size="sm">
-                          {o.verificationStatus}
+                          {humanize(o.verificationStatus)}
                         </Badge>
                       ) : (
                         <span className="text-text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">{fmtDate(o.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openModal(o)}>Review</Button>
+                    <td className="r-hide px-4 py-3 text-text-secondary">{fmtDate(o.createdAt)}</td>
+                    <td className="r-4 r-bare r-end px-4 py-3 text-right">
+                      <Button size="sm" variant="secondary" className="rec-btn" onClick={() => openModal(o)}>Review</Button>
                     </td>
                   </tr>
                 ))}

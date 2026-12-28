@@ -1,4 +1,5 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useCallback, useEffect } from 'react'
 import { adminApi } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -241,7 +242,7 @@ export default function GasMerchantsPage() {
       {!loading && merchants.length > 0 && (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Name</th>
@@ -256,27 +257,27 @@ export default function GasMerchantsPage() {
               <tbody className="divide-y divide-border">
                 {merchants.map((m) => (
                   <tr key={m.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 font-medium text-text-primary">{m.name}</td>
-                    <td className="px-4 py-3">
+                    <td className="r-8 r-bare r-first px-4 py-3 font-medium text-text-primary">{m.name}</td>
+                    <td className="r-hide px-4 py-3">
                       <code className="text-xs bg-surface px-1.5 py-0.5 rounded">{m.apiKeyId.slice(0, 12)}...</code>
                     </td>
-                    <td className="px-4 py-3 text-text-muted">{(m.commissionRate * 100).toFixed(1)}%</td>
-                    <td className="px-4 py-3 text-text-muted capitalize">{m.settlementCycle}</td>
-                    <td className="px-4 py-3">
+                    <td className="r-3 px-4 py-3 text-text-muted">{(m.commissionRate * 100).toFixed(1)}%</td>
+                    <td className="r-3 px-4 py-3 text-text-muted capitalize">{m.settlementCycle}</td>
+                    <td className="r-6 px-4 py-3">
                       {m.payoutAddress
-                        ? <code className="text-xs bg-surface px-1.5 py-0.5 rounded">{m.payoutAddress.slice(0, 14)}...</code>
+                        ? <AddressText short value={m.payoutAddress} label="payout address" />
                         : <span className="text-text-muted text-xs">Not set</span>}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="r-4 r-bare r-end r-second px-4 py-3">
                       <Badge variant={m.isActive ? 'success' : 'default'} size="sm">
                         {m.isActive ? 'Active' : 'Inactive'}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => openSettlements(m)}>Settlements</Button>
+                    <td className="r-12 r-bare r-last px-4 py-3 text-right">
+                      <div className="grid auto-cols-fr grid-flow-col gap-2 lg:flex lg:justify-end">
+                        <Button size="sm" variant="secondary" onClick={() => openSettlements(m)}>Settlements</Button>
                         {isSuperAdmin && (
-                          <Button size="sm" variant="ghost" onClick={() => openEdit(m)}>Edit</Button>
+                          <Button size="sm" variant="secondary" onClick={() => openEdit(m)}>Edit</Button>
                         )}
                       </div>
                     </td>
@@ -358,7 +359,7 @@ export default function GasMerchantsPage() {
               {!settlementsLoading && settlements.length > 0 && (
                 <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="rec w-full text-sm">
                       <thead className="bg-surface border-b border-border">
                         <tr>
                           <th className="text-left px-4 py-3 font-medium text-text-muted">Period</th>
@@ -372,17 +373,17 @@ export default function GasMerchantsPage() {
                       <tbody className="divide-y divide-border">
                         {settlements.map((s) => (
                           <tr key={s.id} className="hover:bg-surface/50 transition-colors">
-                            <td className="px-4 py-3 text-text-primary text-xs">
+                            <td className="r-8 r-bare r-first px-4 py-3 text-text-primary text-xs">
                               {new Date(s.periodStart).toLocaleDateString()} – {new Date(s.periodEnd).toLocaleDateString()}
                             </td>
-                            <td className="px-4 py-3 text-right text-text-muted">{s.orderCount}</td>
-                            <td className="px-4 py-3 text-right text-text-primary">{usd(s.grossRevenueUsd)}</td>
-                            <td className="px-4 py-3 text-right font-semibold text-success">{usd(s.merchantShareUsd)}</td>
-                            <td className="px-4 py-3">
+                            <td data-label="Orders" className="r-3 px-4 py-3 text-right text-text-muted">{s.orderCount}</td>
+                            <td data-label="Gross" className="r-4 px-4 py-3 text-right text-text-primary">{usd(s.grossRevenueUsd)}</td>
+                            <td data-label="Merchant share" className="r-5 px-4 py-3 text-right font-semibold text-success">{usd(s.merchantShareUsd)}</td>
+                            <td className="r-4 r-bare r-end r-second px-4 py-3">
                               <Badge variant={settlementStatusVariant(s.status)} size="sm">{settlementStatusLabel(s.status)}</Badge>
                               {s.paidAt && <p className="text-xs text-text-muted mt-0.5">Paid {fmt(s.paidAt)}</p>}
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="r-12 r-bare r-last px-4 py-3 text-right">
                               {s.status === 'pending' && isSuperAdmin && (
                                 <Button
                                   size="sm"

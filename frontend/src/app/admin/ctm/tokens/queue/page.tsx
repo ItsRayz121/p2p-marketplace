@@ -111,7 +111,7 @@ export default function AdminTokenQueuePage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-text-primary">Token Request Queue ({total})</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Token Request Queue ({total})</h1>
       </div>
 
       {/* Status filter tabs */}

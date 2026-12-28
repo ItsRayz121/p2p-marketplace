@@ -1,4 +1,5 @@
 'use client'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { useState } from 'react'
 import { ctmApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -9,6 +10,9 @@ interface CtmProof {
   description?: string; isAdminReviewed: boolean; adminNote?: string; createdAt: string; uploadedBy: string
   trade: { tradeRef: string; buyer: { username: string }; seller: { username: string } }
 }
+
+/** humanize() with the short forms kept as people write them. */
+const proofLabel = (t: string) => humanize(t).replace(/^Tx ?hash$/i, 'Tx hash').replace(/^Uid /, 'UID ')
 
 export default function AdminCtmProofsPage() {
   const [proofs, setProofs] = useState<CtmProof[]>([])
@@ -52,7 +56,7 @@ export default function AdminCtmProofsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-text-primary">Proof Review Queue ({total})</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Proof Review Queue ({total})</h1>
           <p className="text-sm text-text-muted mt-0.5">Unreviewed CTM trade proofs from new merchants</p>
         </div>
       </div>
@@ -67,19 +71,19 @@ export default function AdminCtmProofsPage() {
           <p>All proofs reviewed.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 lg:grid-cols-4">
           {proofs.map((p) => (
             <button key={p.id} onClick={() => { setSelected(p); setAdminNote('') }} className="bg-surface shadow-card border border-border rounded-xl overflow-hidden hover:border-primary transition-colors text-left">
               {p.fileUrl ? (
-                <img loading="lazy" decoding="async" src={p.fileUrl} alt="proof" className="w-full h-36 object-cover" />
+                <img loading="lazy" decoding="async" src={p.fileUrl} alt="proof" className="h-24 w-full object-cover sm:h-36" />
               ) : (
-                <div className="w-full h-36 bg-surface flex items-center justify-center text-text-muted text-sm">
+                <div className="flex h-24 w-full bg-surface-alt sm:h-36 items-center justify-center text-text-muted text-sm">
                   {p.txHash ? 'TX Hash' : 'No image'}
                 </div>
               )}
               <div className="p-2">
                 <p className="text-xs font-medium text-text-primary truncate">#{p.trade.tradeRef.slice(-8)}</p>
-                <p className="text-xs text-text-muted">{p.proofType} · {new Date(p.createdAt).toLocaleDateString()}</p>
+                <p className="text-xs text-text-muted">{proofLabel(p.proofType)}<span className="block sm:inline"><span className="max-sm:hidden"> · </span>{fmtDate(p.createdAt)}</span></p>
                 <p className="text-xs text-text-muted truncate">{p.trade.buyer.username} / {p.trade.seller.username}</p>
               </div>
             </button>
@@ -137,7 +141,7 @@ export default function AdminCtmProofsPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Type</span>
-                <span>{selected.proofType}</span>
+                <span>{proofLabel(selected.proofType)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-text-muted">Uploaded</span>

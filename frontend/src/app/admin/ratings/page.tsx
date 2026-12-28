@@ -1,4 +1,5 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -163,7 +164,7 @@ export default function AdminRatingsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Trade</th>
@@ -179,31 +180,25 @@ export default function AdminRatingsPage() {
               <tbody className="divide-y divide-border">
                 {ratings.map((r) => (
                   <tr key={r.id} className={`hover:bg-surface/50 transition-colors ${r.hidden ? 'opacity-50' : ''}`}>
-                    <td className="px-4 py-3" data-label="Trade">
+                    <td className="r-8 r-bare r-first px-4 py-3" data-label="Trade">
                       <Link href={`/admin/trades/${r.trade?.id ?? r.tradeId}`} className="font-mono text-xs text-primary hover:underline">
-                        #{r.trade?.orderRef?.slice(0, 12) ?? r.tradeId.slice(0, 8)}
+                        {r.trade?.orderRef ?? r.tradeId.slice(0, 8)}
                       </Link>
                     </td>
-                    <td className="px-4 py-3" data-label="Reviewer">
-                      <div className="min-w-0">
-                        <p className="font-medium text-text-primary">{r.reviewer?.username ?? r.ratedByUserId.slice(0, 8)}</p>
-                        <p className="text-xs text-text-muted">{r.reviewer?.email}</p>
-                      </div>
+                    <td className="r-5 px-4 py-3" data-label="Reviewer">
+                      <UserChip id={r.ratedByUserId} name={r.reviewer?.username} />
                     </td>
-                    <td className="px-4 py-3" data-label="Reviewed">
-                      <div className="min-w-0">
-                        <p className="font-medium text-text-primary">{r.reviewedUser?.username ?? r.ratedUserId.slice(0, 8)}</p>
-                        <p className="text-xs text-text-muted">{r.reviewedUser?.email}</p>
-                      </div>
+                    <td className="r-4 px-4 py-3" data-label="Reviewed">
+                      <UserChip id={r.ratedUserId} name={r.reviewedUser?.username} />
                     </td>
-                    <td className="px-4 py-3" data-label="Stars">
+                    <td className="r-3 r-end r-bare px-4 py-3" data-label="Stars">
                       <Stars n={r.rating} />
                     </td>
-                    <td className="px-4 py-3 text-text-secondary sm:max-w-xs" data-label="Comment">
+                    <td className="r-9 r-bare px-4 py-3 text-text-secondary sm:max-w-xs" data-label="Comment">
                       <div className="min-w-0">
-                        <p className="truncate">{r.comment || '—'}</p>
+                        <p className="truncate" title={r.comment ?? undefined}>{r.comment || '—'}</p>
                         {(r.tags ?? []).length > 0 && (
-                          <div className="flex flex-wrap gap-1 mt-1 justify-end sm:justify-start">
+                          <div className="flex flex-wrap gap-1 mt-1">
                             {(r.tags ?? []).map((t) => (
                               <span key={t} className="text-[10px] bg-surface px-1.5 py-0.5 rounded-full text-text-muted">{t}</span>
                             ))}
@@ -211,18 +206,18 @@ export default function AdminRatingsPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary whitespace-nowrap" data-label="Date">{fmtDateTime(r.createdAt)}</td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-hide px-4 py-3 text-text-secondary whitespace-nowrap" data-label="Date">{fmtDateTime(r.createdAt)}</td>
+                    <td className="r-4 r-bare r-end r-second px-4 py-3" data-label="Status">
                       {r.hidden ? (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-danger/10 text-danger font-medium">Hidden</span>
                       ) : (
                         <span className="text-xs px-2 py-0.5 rounded-full bg-success/10 text-success font-medium">Visible</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="r-3 r-bare r-end px-4 py-3 text-right">
                       <Button
                         size="sm"
-                        variant={r.hidden ? 'secondary' : 'ghost'}
+                        variant="secondary" className="rec-btn"
                         onClick={() => promptToggle(r.id, r.hidden)}
                       >
                         {r.hidden ? 'Unhide' : 'Hide'}

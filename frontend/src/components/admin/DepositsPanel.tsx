@@ -1,4 +1,7 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
+import { AddressText } from '@/components/ui/AddressText'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import { adminApi } from '@/lib/api'
 import { fmtDate, fmtDateTime } from '@/lib/fmt'
@@ -226,30 +229,43 @@ export default function DepositsPanel() {
         const sweepStale = !sweepDisabled && (!sweepAt || (Date.now() - sweepAt.getTime()) / 60_000 > 20)
         return (
           <div className={`rounded-xl border px-4 py-3 text-sm ${pollerStale ? 'border-danger/40 bg-danger/5' : moralisStale ? 'border-warning/40 bg-warning/5' : 'border-border bg-surface'}`}>
-            <p className="font-medium text-text-primary">Deposit detection health</p>
-            <p className="text-xs text-text-muted mt-1">
-              Moralis webhook: {moralisAt ? `last delivery ${fmtDateTime(health.moralisLastWebhookAt)}` : 'no delivery recorded yet'}
-              {moralisStale && ' — stale; the RPC poller is the active detection path'}
-            </p>
-            <p className="text-xs text-text-muted mt-0.5">
-              RPC poller (backstop): {pollerAt ? `last tick ${fmtDateTime(health.evmPoller.at)}` : 'no heartbeat yet'}
-              {pollerStale && ' — NOT RUNNING; deposits may go undetected, check workers'}
-            </p>
-            <p className="text-xs text-text-muted mt-0.5">
-              Aptos deposit poller: {aptosAt ? `last tick ${fmtDateTime(health.aptosPoller.at)}` : 'no heartbeat yet'}
-              {aptosStale && ' — NOT RUNNING; Aptos deposits may go undetected'}
-            </p>
-            <p className="text-xs text-text-muted mt-0.5">
-              Aptos deposit→hot-wallet sweep:{' '}
-              {sweepDisabled
-                ? 'auto-sweep OFF (EVM-parity mode) — deposited USDT stays on user addresses; top up the hot wallet on demand with the button below'
-                : sweepAt ? `last run ${fmtDateTime(sweep.at)}` : 'no heartbeat yet'}
-              {!sweepDisabled && sweepAt && typeof sweep?.swept === 'number' ? ` (swept ${sweep.swept}, failed ${sweep.failed ?? 0})` : ''}
-              {sweepStale && ' — NOT RUNNING; Aptos withdrawals may fail with "insufficient balance", check workers'}
-            </p>
+            <p className="mb-1 font-medium text-text-primary">Deposit detection health</p>
+            <div className="grid gap-x-6 lg:grid-cols-2">
+              {([
+                {
+                  name: 'Moralis webhook', stale: moralisStale, serious: false,
+                  value: moralisAt ? fmtDateTime(moralisAt) : 'No delivery yet',
+                  help: moralisStale ? 'Nothing arrived in the last 24 hours. The network scanner below is finding deposits instead.' : 'Moralis tells us about new deposits as they happen.',
+                },
+                {
+                  name: 'EVM scanner', stale: pollerStale, serious: true,
+                  value: pollerStale ? 'Not running' : fmtDateTime(pollerAt),
+                  help: pollerStale ? `Deposits may be missed. Check the workers. Last run: ${pollerAt ? fmtDateTime(pollerAt) : 'never'}.` : 'Backup check that reads the networks directly.',
+                },
+                {
+                  name: 'Aptos scanner', stale: aptosStale, serious: true,
+                  value: aptosStale ? 'Not running' : fmtDateTime(aptosAt),
+                  help: aptosStale ? `Aptos deposits may be missed. Check the workers. Last run: ${aptosAt ? fmtDateTime(aptosAt) : 'never'}.` : 'Reads Aptos for new deposits.',
+                },
+                {
+                  name: 'Aptos sweep', stale: sweepStale, serious: true,
+                  value: sweepDisabled ? 'Off' : sweepStale ? 'Not running' : fmtDateTime(sweepAt),
+                  help: sweepDisabled
+                    ? 'Automatic sweeping is off. Deposited USDT stays on user addresses; use the button below to top up the hot wallet when needed.'
+                    : `${sweepStale ? 'Aptos withdrawals may fail with "insufficient balance". Check the workers. ' : 'Moves Aptos deposits to the hot wallet. '}Last run: ${sweepAt ? fmtDateTime(sweepAt) : 'never'}${typeof sweep?.swept === 'number' ? `, swept ${sweep.swept}, failed ${sweep.failed ?? 0}` : ''}.`,
+                },
+              ]).map((r) => (
+                <div key={r.name} className="flex items-center gap-2 py-1 text-xs">
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${r.stale ? (r.serious ? 'bg-danger' : 'bg-warning') : 'bg-success'}`} aria-hidden />
+                  <span className="text-text-secondary">{r.name}</span>
+                  <span className={`ml-auto whitespace-nowrap ${r.stale && r.serious ? 'font-semibold text-danger' : 'text-text-muted'}`}>{r.value}</span>
+                  <Hint kind={r.stale ? 'issue' : 'info'} title={r.name}>{r.help}</Hint>
+                </div>
+              ))}
+            </div>
             <div className="mt-2">
               <Button size="sm" variant="secondary" onClick={runAptosSweep} disabled={aptosSweepBusy}>
-                {aptosSweepBusy ? 'Sweeping…' : 'Consolidate Aptos deposits → hot wallet'}
+                {aptosSweepBusy ? 'Sweeping…' : 'Move Aptos deposits to hot wallet'}
               </Button>
             </div>
           </div>
@@ -282,7 +298,7 @@ export default function DepositsPanel() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
@@ -297,39 +313,27 @@ export default function DepositsPanel() {
               <tbody className="divide-y divide-border">
                 {deposits.map((d) => (
                   <tr key={d.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3" data-label="User">
-                      <div className="min-w-0">
-                        <p className="font-medium text-text-primary">{d.user?.username ?? '—'}</p>
-                        <p className="text-xs text-text-muted">{d.user?.email ?? (d.userId ? d.userId.slice(-8) : 'unknown address')}</p>
-                      </div>
+                    <td className="r-7 r-bare r-first px-4 py-3" data-label="User">
+                      <UserChip id={d.userId} name={d.user?.username ?? (d.userId ? undefined : 'Unknown address')} />
                     </td>
-                    <td className="px-4 py-3" data-label="Amount">
+                    <td className="r-4 px-4 py-3" data-label="Amount">
                       <p className="font-semibold text-text-primary">{d.amount} {d.symbol}</p>
                     </td>
-                    <td className="px-4 py-3 text-sm text-text-secondary" data-label="Chain">
+                    <td className="r-5 px-4 py-3 text-sm text-text-secondary" data-label="Chain">
                       <div className="min-w-0">
                         <p className="uppercase">{d.chain}</p>
-                        {d.txHash ? (
-                          <a
-                            href={explorerTxUrl(d.chain, d.txHash)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline font-mono"
-                          >
-                            {d.txHash.slice(0, 10)}…
-                          </a>
-                        ) : null}
+                        {d.txHash && <AddressText short value={d.txHash} href={explorerTxUrl(d.chain, d.txHash)} label="tx hash" />}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary text-xs" data-label="Confirms">
+                    <td className="r-hide px-4 py-3 text-text-secondary text-xs" data-label="Confirms">
                       {d.confirmations}
                     </td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-5 r-bare r-end r-second px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(d.status)} size="sm">
                         {statusLabel(d.status)}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary text-xs" data-label="Date">
+                    <td className="r-hide px-4 py-3 text-text-secondary text-xs" data-label="Date">
                       <div className="min-w-0">
                         <p>{fmtDate(d.detectedAt)}</p>
                         {d.creditedAt && (
@@ -337,8 +341,8 @@ export default function DepositsPanel() {
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openModal(d)}>
+                    <td className="r-3 r-bare r-end px-4 py-3 text-right">
+                      <Button size="sm" variant="secondary" className="rec-btn" onClick={() => openModal(d)}>
                         {d.status === 'credited' ? 'View' : 'Review'}
                       </Button>
                     </td>
@@ -366,9 +370,7 @@ export default function DepositsPanel() {
             <div className="grid grid-cols-2 gap-4 p-4 bg-surface rounded-xl text-sm">
               <div>
                 <p className="text-text-muted">User</p>
-                <p className="font-medium text-text-primary">{selected.user?.username ?? '—'}</p>
-                <p className="text-xs text-text-muted">{selected.user?.email}</p>
-                <p className="text-xs text-text-muted font-mono">{selected.userId ?? 'no user'}</p>
+                <UserChip id={selected.userId} name={selected.user?.username} />
               </div>
               <div>
                 <p className="text-text-muted">Amount</p>

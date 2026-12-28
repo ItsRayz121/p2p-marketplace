@@ -1,4 +1,6 @@
 'use client'
+import { Search } from 'lucide-react'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { adminApi, type AdminDepositToken, type TokenLookupResult } from '@/lib/api'
@@ -198,7 +200,7 @@ function AddTokenForm({ slug, onSuccess }: AddTokenFormProps) {
             disabled={!symbol || looking}
             onClick={handleLookup}
           >
-            {looking ? 'Looking up…' : '🔍 Lookup from CoinGecko'}
+            {looking ? 'Looking up…' : <><Search size={14} className="mr-1" />Look up</>}
           </Button>
         </div>
       </div>
@@ -210,7 +212,6 @@ function AddTokenForm({ slug, onSuccess }: AddTokenFormProps) {
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">
             Contract Address
-            <span className="text-text-muted font-normal ml-1">(auto-filled by lookup)</span>
           </label>
           <Input
             value={address}
@@ -222,7 +223,6 @@ function AddTokenForm({ slug, onSuccess }: AddTokenFormProps) {
         <div>
           <label className="block text-xs font-medium text-text-secondary mb-1">
             Decimals *
-            <span className="text-text-muted font-normal ml-1">(auto-filled by lookup)</span>
           </label>
           <Input
             type="number"
@@ -316,14 +316,14 @@ export default function ChainTokensPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-3">
+      <div className="space-y-1 sm:flex sm:items-center sm:gap-3 sm:space-y-0">
         <button
           onClick={() => router.push('/admin/chains')}
-          className="text-text-muted hover:text-text-secondary transition-colors"
+          className="whitespace-nowrap text-sm text-text-muted hover:text-text-secondary transition-colors"
         >
           ← Deposit Chains
         </button>
-        <h1 className="text-2xl font-bold text-text-primary">
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">
           Tokens — <span className="font-mono text-text-secondary">{slug}</span>
         </h1>
       </div>
@@ -331,7 +331,7 @@ export default function ChainTokensPage() {
       {/* Token table */}
       <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="rec w-full text-sm">
           <thead className="bg-surface-alt border-b border-border-subtle">
             <tr>
               <th className="px-4 py-3 text-left font-medium text-text-secondary">Symbol</th>
@@ -345,31 +345,31 @@ export default function ChainTokensPage() {
           <tbody className="divide-y divide-border-subtle">
             {tokens.map((token) => (
               <tr key={token.id} className="hover:bg-surface-alt transition-colors">
-                <td className="px-4 py-3 font-semibold text-text-primary">
+                <td className="r-5 r-bare r-first px-4 py-3 font-semibold text-text-primary">
                   <span className="inline-flex items-center gap-2">
                     <EntityLogo type="token" slug={token.symbol} size="sm" />
                     {token.symbol}
                   </span>
                 </td>
-                <td className="px-4 py-3 font-mono text-xs text-text-muted">
+                <td className="r-12 r-bare px-4 py-3 font-mono text-xs text-text-muted">
                   {token.address
-                    ? <span title={token.address}>{token.address.slice(0, 10)}…{token.address.slice(-6)}</span>
+                    ? <AddressText value={token.address} label="contract" />
                     : <span className="text-text-muted">native</span>
                   }
                 </td>
-                <td className="px-4 py-3 text-center text-text-secondary">{token.decimals}</td>
-                <td className="px-4 py-3">
+                <td className="r-hide px-4 py-3 text-center text-text-secondary">{token.decimals}</td>
+                <td className="r-8 r-bare px-4 py-3">
                   <div className="flex gap-1 flex-wrap">
                     <VerBadge ok={token.onChainVerified} label="On-chain" />
                     <VerBadge ok={token.trustWalletVerified} label="TrustWallet" />
                   </div>
                 </td>
-                <td className="px-4 py-3 text-center">
+                <td className="r-3 r-bare r-second px-4 py-3 text-center">
                   <Badge variant={token.isActive ? 'success' : 'default'}>
                     {token.isActive ? 'Active' : 'Inactive'}
                   </Badge>
                 </td>
-                <td className="px-4 py-3 text-center">
+                <td className="r-4 r-bare r-end r-second px-4 py-3 text-center">
                   <Button
                     size="sm"
                     variant={token.isActive ? 'danger' : 'secondary'}

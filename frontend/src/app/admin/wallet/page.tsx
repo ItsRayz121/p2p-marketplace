@@ -305,11 +305,11 @@ export default function WalletPage() {
           </p>
           <ul className="space-y-1">
             {configWarnings.map((w) => (
-              <li key={w.key} className="flex items-center gap-2 text-xs text-text-secondary">
-                <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${w.required ? 'bg-danger' : 'bg-warning'}`} />
-                <code className="font-mono">{w.key}</code>
-                <span className="text-text-muted">— {w.label}</span>
-                {w.required && <Badge variant="danger" size="sm">Required</Badge>}
+              <li key={w.key} className="flex min-w-0 items-center gap-2 text-xs text-text-secondary">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${w.required ? 'bg-danger' : 'bg-warning'}`} />
+                <code className="min-w-0 truncate font-mono">{w.key}</code>
+                <Hint kind="info" title={w.key}>{w.label}</Hint>
+                {w.required && <Badge variant="danger" size="sm" className="ml-auto">Required</Badge>}
               </li>
             ))}
           </ul>

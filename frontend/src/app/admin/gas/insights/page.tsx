@@ -64,7 +64,7 @@ function AnalyticsInner() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-start gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-text-primary">Analytics</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-text-primary">Analytics</h1>
             <Link href="/admin/gas" className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline">
               <ArrowLeft size={12} aria-hidden /> Back to Gas Operations
             </Link>

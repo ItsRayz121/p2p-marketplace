@@ -1,4 +1,6 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { adminApi, ApiError } from '@/lib/api'
@@ -88,28 +90,25 @@ export default function HotWalletDetailPage() {
         {(() => {
           const displayAddr = chain === 'TON' && data.friendlyAddress ? data.friendlyAddress : data.address
           return (
-            <div className="bg-surface-alt rounded-lg p-3 flex items-start gap-2 border border-border">
-              <p className="text-xs font-mono text-text-secondary break-all flex-1">{displayAddr}</p>
-              <CopyButton text={displayAddr} />
-            </div>
+            <div className="rounded-lg border border-border bg-surface-alt px-3 py-2"><AddressText value={displayAddr} label="wallet address" /></div>
           )
         })()}
       </div>
 
       {/* Balance summary — quick cover: gas (native) + tokens + total in USD */}
       <div className="grid grid-cols-3 gap-3">
-        <div className="bg-surface border border-border rounded-xl p-4">
-          <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide">Gas (native)</p>
+        <div className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+          <p className="text-xs text-text-muted">Gas (native)</p>
           <p className="text-base font-bold text-text-primary mt-1">{data.nativeUsd !== null ? fmtUsd(data.nativeUsd) : '—'}</p>
           <p className="text-[11px] text-text-muted mt-0.5">{fmtBalance(data.nativeBalance)} {data.nativeSymbol}</p>
         </div>
-        <div className="bg-surface border border-border rounded-xl p-4">
-          <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide">Tokens</p>
+        <div className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+          <p className="text-xs text-text-muted">Tokens</p>
           <p className="text-base font-bold text-text-primary mt-1">{tokenUsdTotal > 0 ? fmtUsd(tokenUsdTotal) : '—'}</p>
           <p className="text-[11px] text-text-muted mt-0.5">{data.tokens.length} configured</p>
         </div>
-        <div className="bg-surface border border-border rounded-xl p-4">
-          <p className="text-[11px] font-semibold text-text-muted uppercase tracking-wide">Total</p>
+        <div className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+          <p className="text-xs text-text-muted">Total</p>
           <p className="text-base font-bold text-text-primary mt-1">{totalUsd > 0 ? fmtUsd(totalUsd) : '—'}</p>
           <p className="text-[11px] text-text-muted mt-0.5">native + tokens</p>
         </div>
@@ -117,7 +116,7 @@ export default function HotWalletDetailPage() {
 
       {/* Native balance */}
       <div className="bg-surface border border-border rounded-xl p-5">
-        <p className="text-xs font-semibold text-text-muted uppercase tracking-wide mb-3">Native balance</p>
+        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-text-primary">Native balance <Hint title="Native balance">Used to pay network fees for deliveries and refunds on this chain.</Hint></p>
         <div className="flex items-center gap-2.5">
           <EntityLogo type="chain" slug={chain} size="md" />
           <div>
@@ -127,13 +126,12 @@ export default function HotWalletDetailPage() {
             {data.nativeUsd !== null && <p className="text-xs text-text-muted">{fmtUsd(data.nativeUsd)}</p>}
           </div>
         </div>
-        <p className="text-xs text-text-muted mt-2">Used to pay network fees for deliveries and refunds on this chain.</p>
       </div>
 
       {/* Token balances */}
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-          <p className="text-sm font-semibold text-text-primary">Configured tokens</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">Configured tokens <Hint title="Configured tokens">Balances are read live from the chain, external top-ups included, and also appear in Wallet Activity. A token that is not set up for this chain is not tracked: if one is sent here, record it with a manual ledger entry.</Hint></p>
           {tokenUsdTotal > 0 && <span className="text-xs text-text-muted">Total {fmtUsd(tokenUsdTotal)}</span>}
         </div>
         {data.tokens.length === 0 ? (
@@ -143,7 +141,7 @@ export default function HotWalletDetailPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rec w-full text-sm">
             <thead className="bg-surface-alt border-b border-border">
               <tr>
                 <th className="text-left px-5 py-2.5 font-medium text-text-muted">Token</th>
@@ -154,7 +152,7 @@ export default function HotWalletDetailPage() {
             <tbody className="divide-y divide-border">
               {data.tokens.map((t) => (
                 <tr key={t.symbol + (t.contractAddress ?? '')}>
-                  <td className="px-5 py-3">
+                  <td className="r-5 r-bare px-5 py-3">
                     <div className="flex items-center gap-2.5">
                       <TokenChainLogo tokenSymbol={t.symbol} chain={chain} size="sm" />
                       <div className="min-w-0">
@@ -163,28 +161,21 @@ export default function HotWalletDetailPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="r-4 px-5 py-3 text-right">
                     {t.error
-                      ? <span title={t.error} className="inline-flex flex-col items-end gap-0.5">
-                          <Badge variant="danger" size="sm">read failed</Badge>
-                          <span className="text-[10px] text-danger/80 max-w-[280px] truncate text-right">{t.error}</span>
+                      ? <span title={t.error} className="inline-flex max-w-full items-center gap-1 lg:flex-col lg:items-end lg:gap-0.5">
+                          <Badge variant="danger" size="sm">Read failed</Badge>
+                          <Hint kind="issue" title="Could not read this balance" className="lg:hidden">{t.error}</Hint><span className="hidden max-w-[280px] truncate text-right text-[10px] text-danger/80 lg:block">{t.error}</span>
                         </span>
                       : <span className="font-semibold text-text-primary">{fmtBalance(t.balance)} {t.symbol}</span>}
                   </td>
-                  <td className="px-5 py-3 text-right text-text-muted">{t.usd !== null ? fmtUsd(t.usd) : '—'}</td>
+                  <td className="r-3 px-5 py-3 text-right text-text-muted">{t.usd !== null ? fmtUsd(t.usd) : '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           </div>
         )}
-        <div className="px-5 py-3 border-t border-border bg-surface-alt">
-          <p className="text-xs text-text-muted">
-            Balances are read live from the chain. The native coin and this chain&apos;s configured tokens (e.g. USDT/USDC) —
-            including external top-ups — appear here and in Wallet Activity automatically. Tokens that are not configured for
-            this chain are not tracked; if one is sent here, record it with a manual ledger entry.
-          </p>
-        </div>
       </div>
     </div>
   )

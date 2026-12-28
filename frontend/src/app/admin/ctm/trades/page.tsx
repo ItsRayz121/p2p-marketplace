@@ -360,7 +360,7 @@ export default function AdminCtmTradesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold text-text-primary">CTM Trades ({total})</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">CTM Trades ({total})</h1>
         <div className="admin-filters flex flex-wrap gap-2 items-center">
           <input
             type="text"

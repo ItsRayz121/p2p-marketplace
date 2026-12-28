@@ -1,4 +1,5 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import { useParams } from 'next/navigation'
@@ -671,19 +672,19 @@ export default function AdminUserProfilePage() {
           <Section title="Withdrawals" count={data.withdrawals?.length}>
             {data.withdrawals?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-text-muted">
                     <tr><th className="text-left px-4 py-2 font-medium">Ref</th><th className="text-left px-4 py-2 font-medium">Coin</th><th className="text-left px-4 py-2 font-medium">Amount</th><th className="text-left px-4 py-2 font-medium">To</th><th className="text-left px-4 py-2 font-medium">Status</th><th className="text-left px-4 py-2 font-medium">Date</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.withdrawals.map((w: any) => (
                       <tr key={w.id} className="hover:bg-surface-alt/50">
-                        <td className="px-4 py-2"><Link href={`/admin/withdrawals/${w.id}`} className="font-mono text-xs text-primary hover:underline">{w.orderRef}</Link></td>
-                        <td className="px-4 py-2 text-text-secondary">{w.coin} ({w.network})</td>
-                        <td className="px-4 py-2 text-text-primary">{fmtNumber(w.amount)}</td>
-                        <td className="px-4 py-2 font-mono text-xs text-text-muted"><span className="block break-all max-w-[12rem]">{w.toAddress}</span></td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(w.status) as any} size="sm">{humanize(w.status)}</Badge></td>
-                        <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(w.createdAt)}</td>
+                        <td className="r-8 r-bare r-first px-4 py-2"><Link href={`/admin/withdrawals/${w.id}`} className="font-mono text-xs text-primary hover:underline">{w.orderRef}</Link></td>
+                        <td className="r-4 px-4 py-2 text-text-secondary">{w.coin} ({w.network})</td>
+                        <td className="r-3 px-4 py-2 text-text-primary">{fmtNumber(w.amount)}</td>
+                        <td className="r-5 px-4 py-2 font-mono text-xs text-text-muted"><AddressText short value={w.toAddress} /></td>
+                        <td className="r-4 r-bare r-end r-second px-4 py-2"><Badge variant={statusTone(w.status) as any} size="sm">{humanize(w.status)}</Badge></td>
+                        <td className="r-hide px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(w.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -695,19 +696,19 @@ export default function AdminUserProfilePage() {
           <Section title="Deposits" count={data.deposits?.length}>
             {data.deposits?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-text-muted">
                     <tr><th className="text-left px-4 py-2 font-medium">Tx</th><th className="text-left px-4 py-2 font-medium">Chain</th><th className="text-left px-4 py-2 font-medium">Asset</th><th className="text-left px-4 py-2 font-medium">Amount</th><th className="text-left px-4 py-2 font-medium">Status</th><th className="text-left px-4 py-2 font-medium">Date</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.deposits.map((d: any) => (
                       <tr key={d.id} className="hover:bg-surface-alt/50">
-                        <td className="px-4 py-2 font-mono text-xs text-text-muted">{d.txHash?.slice(0, 8)}…</td>
-                        <td className="px-4 py-2 text-text-secondary">{d.chain}</td>
-                        <td className="px-4 py-2 text-text-secondary">{d.symbol}</td>
-                        <td className="px-4 py-2 text-text-primary">{fmtNumber(d.amount)}</td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge></td>
-                        <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(d.detectedAt)}</td>
+                        <td className="r-4 r-bare r-first px-4 py-2 font-mono text-xs text-text-muted">{d.txHash?.slice(0, 8)}…</td>
+                        <td className="r-3 px-4 py-2 text-text-secondary">{d.chain}</td>
+                        <td className="r-2 px-4 py-2 text-text-secondary">{d.symbol}</td>
+                        <td className="r-3 px-4 py-2 text-text-primary">{fmtNumber(d.amount)}</td>
+                        <td className="r-8 r-bare r-end r-second px-4 py-2"><Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge></td>
+                        <td className="r-4 px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(d.detectedAt)}</td>
                       </tr>
                     ))}
                   </tbody>

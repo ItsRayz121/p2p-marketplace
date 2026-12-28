@@ -270,7 +270,7 @@ export default function AdminCtmTokensPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-text-primary">CTM Tokens ({total})</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-text-primary">CTM Tokens ({total})</h1>
         <div className="admin-filters flex gap-2 flex-wrap">
           <input type="text" placeholder="Search…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary w-40 focus:outline-none" />
           <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface text-text-primary focus:outline-none">

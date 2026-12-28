@@ -100,7 +100,7 @@ export default function AdminSubscribersPage() {
         <button
           onClick={exportCsv}
           disabled={exporting || total === 0}
-          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-alt disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-alt disabled:opacity-50 max-sm:w-full max-sm:justify-center"
         >
           <Download size={15} /> {exporting ? 'Exporting…' : 'Export CSV'}
         </button>
@@ -136,25 +136,25 @@ export default function AdminSubscribersPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-            <table className="w-full min-w-[520px] text-sm">
+            <table className="rec w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-alt/50 text-left text-xs font-semibold uppercase tracking-wide text-text-muted">
                   <th className="px-4 py-3">Email</th>
-                  <th className="hidden px-4 py-3 sm:table-cell">Source</th>
-                  <th className="hidden px-4 py-3 sm:table-cell">Country</th>
+                  <th className="px-4 py-3">Source</th>
+                  <th className="px-4 py-3">Country</th>
                   <th className="px-4 py-3 text-right">Subscribed</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {rows.map((r) => (
                   <tr key={r.id} className="hover:bg-surface-alt/40">
-                    <td className="px-4 py-3 font-medium text-text-primary">
+                    <td className="r-12 r-bare r-wrap px-4 py-3 font-medium text-text-primary">
                       <a href={`mailto:${r.email}`} className="hover:text-primary hover:underline">{r.email}</a>
                       {r.looksFake && <span className="ml-2 rounded bg-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-danger">Not real</span>}
                     </td>
-                    <td className="hidden px-4 py-3 text-text-muted sm:table-cell">{r.source ?? '—'}</td>
-                    <td className="hidden px-4 py-3 text-text-muted sm:table-cell">{r.country ?? '—'}</td>
-                    <td className="px-4 py-3 text-right text-text-muted">{fmtDate(r.createdAt)}</td>
+                    <td className="r-4 px-4 py-3 text-text-muted">{r.source ?? '—'}</td>
+                    <td className="r-3 px-4 py-3 text-text-muted">{r.country ?? '—'}</td>
+                    <td className="r-5 px-4 py-3 text-right text-text-muted">{fmtDate(r.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

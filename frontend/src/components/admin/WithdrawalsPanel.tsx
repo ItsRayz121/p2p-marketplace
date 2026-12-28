@@ -1,4 +1,6 @@
 ﻿'use client'
+import { AddressText } from '@/components/ui/AddressText'
+import { UserChip } from '@/components/admin/UserChip'
 import { AddressFlag } from '@/components/admin/AddressFlag'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback } from 'react'
@@ -390,7 +392,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
@@ -406,13 +408,10 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
               <tbody className="divide-y divide-border">
                 {withdrawals.map((w) => (
                   <tr key={w.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3" data-label="User">
-                      <div className="min-w-0">
-                        <p className="font-medium text-text-primary">{w.user?.username ?? '—'}</p>
-                        <p className="text-xs text-text-muted">{w.user?.email}</p>
-                      </div>
+                    <td className="r-7 r-bare r-first px-4 py-3" data-label="User">
+                      <UserChip id={w.userId} name={w.user?.username} />
                     </td>
-                    <td className="px-4 py-3" data-label="Amount · Fee">
+                    <td className="r-4 px-4 py-3" data-label="Amount · Fee">
                       <div className="min-w-0">
                         <p className="font-semibold text-text-primary">{w.amount} {w.coin}</p>
                         {parseFloat(w.fee) > 0 ? (
@@ -423,22 +422,13 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-sm text-text-secondary" data-label="Network">
+                    <td className="r-4 px-4 py-3 text-sm text-text-secondary" data-label="Network">
                       <div className="min-w-0">
                         <p>{w.network}</p>
-                        {w.txHash ? (
-                          <a
-                            href={explorerTxUrl(w.network, w.txHash)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-xs text-primary hover:underline font-mono"
-                          >
-                            {w.txHash.slice(0, 10)}…
-                          </a>
-                        ) : null}
+                        {w.txHash && <AddressText short value={w.txHash} href={explorerTxUrl(w.network, w.txHash)} label="tx hash" />}
                       </div>
                     </td>
-                    <td className="px-4 py-3" data-label="Tier / Risk">
+                    <td className="r-4 px-4 py-3" data-label="Tier / Risk">
                       <div className="min-w-0">
                         <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${tierColor(w.tier ?? 3)}`}>
                           {tierLabel(w.tier ?? 3)}
@@ -451,15 +441,15 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-text-secondary" data-label="Address">
-                      {w.toAddress ? <span className="block max-w-[12rem] break-all max-lg:truncate" title={w.toAddress}>{w.toAddress}</span> : '—'}
+                    <td className="r-12 r-bare px-4 py-3 font-mono text-xs text-text-secondary" data-label="Address">
+                      <span className="flex min-w-0 items-center gap-1 lg:max-w-[14rem]"><AddressText value={w.toAddress} label="destination address" /><AddressFlag address={w.toAddress} /></span>
                     </td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-5 r-bare r-end r-second px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(w.status, !!w.txHash)} size="sm">
                         {statusLabel(w.status, !!w.txHash)}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary text-xs" data-label="Date">
+                    <td className="r-hide px-4 py-3 text-text-secondary text-xs" data-label="Date">
                       <div className="min-w-0">
                         <p>{fmtDate(w.createdAt)}</p>
                         {w.completedAt && (
@@ -467,15 +457,15 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="r-12 r-bare r-last px-4 py-3 text-right">
                       {w.status === 'auto_approved' ? (
-                        <Button size="sm" variant="ghost" onClick={() => openModal(w)}>Hold/Reject</Button>
+                        <Button size="sm" variant="secondary" className="max-lg:w-full" onClick={() => openModal(w)}>Hold/Reject</Button>
                       ) : canMarkSentFor(w) ? (
-                        <Button size="sm" variant="primary" onClick={() => openMarkSent(w)}>Mark Sent</Button>
+                        <Button size="sm" variant="primary" className="max-lg:w-full" onClick={() => openMarkSent(w)}>Mark Sent</Button>
                       ) : ['sent', 'completed', 'rejected', 'cancelled'].includes(w.status) ? (
-                        <Button size="sm" variant="ghost" onClick={() => openModal(w)}>View</Button>
+                        <Button size="sm" variant="secondary" className="max-lg:w-full" onClick={() => openModal(w)}>View</Button>
                       ) : (
-                        <Button size="sm" variant="ghost" onClick={() => openModal(w)}>Review</Button>
+                        <Button size="sm" variant="secondary" className="max-lg:w-full" onClick={() => openModal(w)}>Review</Button>
                       )}
                     </td>
                   </tr>
@@ -503,9 +493,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
             <div className="grid grid-cols-2 gap-4 p-4 bg-surface rounded-xl text-sm">
               <div>
                 <p className="text-text-muted">User</p>
-                <p className="font-medium text-text-primary">{selected.user?.username ?? '—'}</p>
-                <p className="text-xs text-text-muted">{selected.user?.email}</p>
-                <p className="text-xs text-text-muted font-mono">{selected.userId}</p>
+                <UserChip id={selected.userId} name={selected.user?.username} />
               </div>
               <div>
                 <p className="text-text-muted">Order Ref</p>

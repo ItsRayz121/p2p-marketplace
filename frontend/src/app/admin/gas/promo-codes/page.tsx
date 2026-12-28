@@ -385,15 +385,15 @@ export default function GasPromoCodesPage() {
             const expired = c.expiresAt ? new Date(c.expiresAt).getTime() < Date.now() : false
             return (
               <div key={c.id} className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4">
-                <div className="sm:flex sm:items-start sm:gap-3">
-                  <div className="min-w-0 sm:flex-1">
+                <div className="lg:flex lg:items-start lg:gap-3">
+                  <div className="min-w-0 lg:flex-1">
                     <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                       <span className="font-mono font-bold text-text-primary">{c.code}</span>
                       <CopyButton size="sm" text={c.code} label="Copy code" />
                       <Badge size="sm" variant={!c.isActive ? 'default' : expired ? 'warning' : 'success'}>
                         {!c.isActive ? 'Disabled' : expired ? 'Expired' : 'Active'}
                       </Badge>
-                      <span className="ml-auto text-xs font-medium text-primary sm:ml-2">{offerText(c)}</span>
+                      <span className="ml-auto text-xs font-medium text-primary lg:ml-2">{offerText(c)}</span>
                     </div>
                     {(c.ownerLabel.toUpperCase() !== c.code || c.allowedUserId) && (
                       <p className="mt-0.5 text-xs text-text-muted">
@@ -402,7 +402,7 @@ export default function GasPromoCodesPage() {
                       </p>
                     )}
                   </div>
-                  <div className="mt-2 flex gap-2 sm:mt-0 [&>button]:max-sm:flex-1">
+                  <div className="mt-2 flex gap-2 lg:mt-0 [&>button]:max-lg:flex-1">
                     <Button size="sm" variant="secondary" onClick={() => void openRedemptions(c)}>Redemptions</Button>
                     {c.isActive && !c.allowedUserId && <AnnounceButton compact source={`promo:${c.id}`} name={c.code} />}
                     {isSuperAdmin && (
@@ -416,9 +416,9 @@ export default function GasPromoCodesPage() {
                   </div>
                 </div>
 
-                <div className="mt-2 sm:flex sm:items-end sm:gap-6">
-                  <div className="sm:w-56"><BudgetBar spent={c.marginSpentUsdt} budget={c.marginBudgetUsdt} format={fmt} /></div>
-                  <div className="mt-1.5 grid flex-1 grid-cols-5 gap-x-2 text-[11px] sm:mt-0 sm:text-xs">
+                <div className="mt-2 lg:flex lg:items-end lg:gap-6">
+                  <div className="lg:w-56"><BudgetBar spent={c.marginSpentUsdt} budget={c.marginBudgetUsdt} format={fmt} /></div>
+                  <div className="mt-1.5 grid flex-1 grid-cols-5 gap-x-2 text-[11px] lg:mt-0 lg:text-xs">
                     {([
                       ['Used', String(c.totalRedemptions)],
                       ['Completed', st ? String(st.completedOrders) : '—'],
