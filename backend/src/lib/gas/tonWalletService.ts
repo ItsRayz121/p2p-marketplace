@@ -21,10 +21,7 @@ import type { RpcHealthResult } from './gas.balance'
 
 const TON_SLIP10_PATH = "m/44'/607'/0'/0'"
 
-// Public TON HTTP API v2 gateway used as a keyless last-resort fallback. The
-// keyless public toncenter tier is hard rate-limited and frequently 5xx's on
-// getSeqno/sendBoc, so the REAL resilience comes from the orbs ton-access
-// fallback below (decentralised + unthrottled, no API key required).
+// Keyless fallback for operators using a different v2 gateway.
 const TON_PUBLIC_TONCENTER = 'https://toncenter.com'
 
 export interface TonEndpoint {
@@ -39,39 +36,12 @@ export interface TonEndpoint {
   /**
    * Which TON API protocol this endpoint speaks:
    *   - 'jsonrpc-v2': toncenter HTTP API v2 (TonClient + REST). The whole toncenter
-   *     family (operator/orbs/public) shares this backend — a 5xx on one tends to be
+   *     family (operator/public) shares this backend — a 5xx on one tends to be
    *     a 5xx on all.
    *   - 'v4': TON Hub v4 API (TonClient4). Independent infrastructure — used as the
    *     real delivery fallback. Does NOT expose the v2 REST balance/health routes.
    */
   kind: 'jsonrpc-v2' | 'v4'
-}
-
-// orbs ton-access resolves an unthrottled, keyless endpoint via a config lookup.
-// Cache it so we don't re-fetch that config on every balance read / delivery.
-let _orbsCache: { url: string; at: number } | null = null
-const ORBS_TTL_MS = 10 * 60_000
-// A failed lookup is remembered briefly: production polls this every ~2 minutes, and every
-// call re-hit the failing service and logged an error line each time.
-const ORBS_FAIL_BACKOFF_MS = 5 * 60_000
-let _orbsFailedAt = 0
-
-async function resolveOrbsEndpoint(): Promise<string | null> {
-  if (_orbsCache && Date.now() - _orbsCache.at < ORBS_TTL_MS) return _orbsCache.url
-  if (_orbsFailedAt && Date.now() - _orbsFailedAt < ORBS_FAIL_BACKOFF_MS) return null
-  try {
-    const { getHttpEndpoint } = await import('@orbs-network/ton-access')
-    const url = await getHttpEndpoint() // mainnet toncenter-api-v2 jsonRPC, keyless
-    _orbsCache = { url, at: Date.now() }
-    _orbsFailedAt = 0
-    return url
-  } catch (err) {
-    _orbsFailedAt = Date.now()
-    // Surface why the orbs fallback was skipped — otherwise a failed resolution is
-    // invisible and TON delivery silently degrades to operator + public toncenter only.
-    console.warn('[ton] orbs ton-access endpoint resolution failed; falling back to toncenter:', err instanceof Error ? err.message : String(err))
-    return null
-  }
 }
 
 function toncenterEndpoint(base: string, apiKey: string | undefined, label: string): TonEndpoint {
@@ -80,16 +50,9 @@ function toncenterEndpoint(base: string, apiKey: string | undefined, label: stri
 }
 
 /**
- * Ordered, de-duplicated TON endpoints to try, async because the orbs fallback is
- * resolved over the network:
- *   1. operator primary (TON_ENDPOINT_URL) with TON_API_KEY if configured;
- *   2. orbs ton-access — decentralised, unthrottled, keyless toncenter-v2 access;
- *   3. public toncenter.com (keyless last resort);
- *   4. TON Hub v4 (TonClient4) — INDEPENDENT infrastructure, not toncenter. This is
- *      the genuine fallback when the whole toncenter-v2 family is 5xx'ing.
- * 1–3 all speak the same toncenter v2 backend, so a backend outage takes all three
- * down together; (4) is the one that survives that. Only the operator primary
- * carries the API key — a toncenter key isn't valid on a different provider.
+ * Resolve locally so even a healthy primary never waits for external discovery.
+ * Only the operator gets the key. TON Hub is an independent v4 delivery path,
+ * not a v2 transaction-history or jetton endpoint.
  */
 export async function getTonEndpoints(): Promise<TonEndpoint[]> {
   const out: TonEndpoint[] = []
@@ -101,9 +64,6 @@ export async function getTonEndpoints(): Promise<TonEndpoint[]> {
   }
 
   push(toncenterEndpoint(env.TON_ENDPOINT_URL, env.TON_API_KEY || undefined, 'operator'))
-
-  const orbs = await resolveOrbsEndpoint()
-  if (orbs) push({ jsonRpcUrl: orbs, restBase: orbs.replace(/\/jsonRPC$/i, ''), label: 'orbs-ton-access', kind: 'jsonrpc-v2' })
 
   push(toncenterEndpoint(TON_PUBLIC_TONCENTER, undefined, 'toncenter-public'))
 

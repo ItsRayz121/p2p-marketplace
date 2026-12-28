@@ -45,7 +45,7 @@ describe('resolveUsdPkr', () => {
     fetchMock.mockResolvedValue(ok({ result: 'success', rates: { PKR: 276.55 } }))
     const r = await resolveUsdPkr()
     expect(r).toEqual({ usdPkr: 276.55, usingHardcodedPkr: false, source: 'open.er-api' })
-    expect(fetchMock.mock.calls[0][0]).toBe('https://open.er-api.com/v6/latest/USD')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://open.er-api.com/v6/latest/USD')
     expect(m.store.get('fx:USD_PKR')).toBe('276.55')
     expect(m.store.get('fx:USD_PKR:fresh')).toBe('1')
     expect(m.store.get('fx:USD_PKR:lastOk')).toBeTruthy()
@@ -57,7 +57,7 @@ describe('resolveUsdPkr', () => {
     const r = await resolveUsdPkr()
     expect(r.source).toBe('exchangerate-api')
     expect(r.usdPkr).toBe(277.1)
-    expect(fetchMock.mock.calls[0][0]).toContain('/v6/k123/latest/USD')
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('/v6/k123/latest/USD')
   })
 
   it('does not call the API again while the cached rate is fresh', async () => {
@@ -110,7 +110,7 @@ describe('resolveUsdPkr', () => {
     m.env.EXCHANGERATE_API_KEY = 'secret-key-xyz'
     fetchMock.mockResolvedValue(http(403, { result: 'error', 'error-type': 'invalid-key' }))
     await resolveUsdPkr()
-    const body = String(m.notif.mock.calls[0][0].body)
+    const body = String(m.notif.mock.calls[0]?.[0].body)
     expect(body).toContain('invalid-key')
     expect(body).not.toContain('secret-key-xyz')
   })

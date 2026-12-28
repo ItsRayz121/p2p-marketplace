@@ -12,7 +12,7 @@ export type TronObserved = 'success' | 'reverted' | 'mempool' | 'not_found'
 
 export interface TronNodeAnswer {
   /** POST /wallet/gettransactioninfobyid — `{}` until the tx is in a block. */
-  info: { blockNumber?: number; result?: string; receipt?: { result?: string } } | null
+  info: { blockNumber?: number; result?: string; receipt?: { result?: string; net_fee?: number } } | null
   /** POST /wallet/gettransactionbyid — `{}` unless the node knows the tx (mined or pending). */
   tx: { ret?: Array<{ contractRet?: string }>; txID?: string; raw_data?: unknown } | null
 }

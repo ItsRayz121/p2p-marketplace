@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { evaluateEarnedBadges } from '../earnedBadges.rules'
 
-const base = { userId: 'u', createdAt: new Date(), kycApproved: false, completedTrades: 0, avgReleaseMinutes: null, disputesLost: 0 }
+const base: Parameters<typeof evaluateEarnedBadges>[0] = { userId: 'u', createdAt: new Date(), kycApproved: false, completedTrades: 0, avgReleaseMinutes: null, disputesLost: 0 }
 const none = { gasDelivered: 0, gasChains: 0, earlyMember: false, affiliateApproved: false }
 const keys = (i: Partial<typeof base>, e: Partial<typeof none> = {}) =>
   evaluateEarnedBadges({ ...base, ...i }, { ...none, ...e }).map((b) => b.key)

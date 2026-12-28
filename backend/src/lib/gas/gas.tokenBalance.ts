@@ -202,9 +202,7 @@ async function getTonJettonBalance(
       const headers: Record<string, string> = { Accept: 'application/json' }
       if (ep.apiKey) headers['X-API-Key'] = ep.apiKey
 
-      // jetton wallet lookup uses the toncenter v3 REST API. restBase ends in
-      // `/api/v2` (toncenter) or `…/toncenter-api-v2` (orbs) — swap to v3 for these.
-      const v3Base = ep.restBase.replace(/\/api\/v2$/i, '/api/v3').replace(/-v2$/i, '-v3')
+      const v3Base = ep.restBase.replace(/\/api\/v2$/i, '/api/v3')
       // toncenter v3: the owner's jetton wallet for this master holds the balance.
       const walletUrl =
         `${v3Base}/jetton/wallets?owner_address=${encodeURIComponent(owner)}` +

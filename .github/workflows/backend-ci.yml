@@ -89,6 +89,8 @@ jobs:
         run: npx prisma generate
       - name: Typecheck
         run: npm run typecheck
+      - name: Typecheck test files
+        run: npm run typecheck:tests
       # Errors fail the build; the remaining warnings (mostly no-unsafe-* on untyped API data) do not.
       - name: Lint
         run: npm run lint

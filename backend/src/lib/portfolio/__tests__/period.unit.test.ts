@@ -27,7 +27,7 @@ describe('baseline from the user\'s own records (FIFO, deterministic fixture)', 
     sell('A', '5', '650', '2026-09-03T00:00:00Z'),
   ]
   it('the sale realizes proceeds minus the cost of the OLDEST units; the rest keeps its own cost', () => {
-    const p = computePosition('A', rows.map((r, i) => ({ id: r.id, assetId: 'A', type: r.type, at: r.occurredAt.toISOString(), seq: i, quantity: r.quantity, consideration: r.consideration ?? undefined, fee: r.fee ?? undefined })))
+    const p = computePosition('A', rows.map((r, i) => ({ id: r.id, assetId: 'A', type: r.type, at: r.occurredAt.toISOString(), seq: i, quantity: r.quantity, ...(r.consideration != null ? { consideration: r.consideration } : {}), ...(r.fee != null ? { fee: r.fee } : {}) })))
     expect(p.realizedKnown).toBe('150') // 650 - 5 * 100
     expect(p.quantity).toBe('15')
     expect(p.knownRemainingBasis).toBe('1700') // 5 @ 100 + 10 @ 120

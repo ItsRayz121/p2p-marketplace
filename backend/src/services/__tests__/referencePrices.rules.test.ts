@@ -9,6 +9,11 @@ const row = (o: Partial<CgMarketRow> = {}): CgMarketRow => ({
   id: 'ethereum', symbol: 'eth', current_price: 2494.84, last_updated: '2026-10-10T06:04:45.000Z',
   price_change_percentage_24h_in_currency: 0.11348, price_change_percentage_7d_in_currency: -6.749, sparkline_in_7d: { price: spark }, ...o,
 })
+function without(field: 'price_change_percentage_24h_in_currency' | 'sparkline_in_7d', overrides: Partial<CgMarketRow> = {}) {
+  const data = row(overrides)
+  delete data[field]
+  return data
+}
 const make = (o: Partial<CgMarketRow> = {}) => toReferenceData(row(o), '2026-10-10T06:09:00Z', NOW, 56)
 
 describe('toReferenceData', () => {
@@ -23,17 +28,17 @@ describe('toReferenceData', () => {
   })
   it('a missing 24h change stays null (never 0), and a real zero stays 0', () => {
     expect(make({ price_change_percentage_24h_in_currency: null, price_change_percentage_24h: null })!.change24hPct).toBeNull()
-    expect(make({ price_change_percentage_24h_in_currency: undefined })!.change24hPct).toBeNull()
+    expect(toReferenceData(without('price_change_percentage_24h_in_currency'), '2026-10-10T06:09:00Z', NOW, 56)!.change24hPct).toBeNull()
     expect(make({ price_change_percentage_24h_in_currency: 0 })!.change24hPct).toBe(0)
   })
   it('falls back to the plain 24h field when the _in_currency one is absent', () => {
-    expect(pick24h(row({ price_change_percentage_24h_in_currency: undefined, price_change_percentage_24h: -3.456 }))).toBe(-3.46)
+    expect(pick24h(without('price_change_percentage_24h_in_currency', { price_change_percentage_24h: -3.456 }))).toBe(-3.46)
   })
   it('rejects rows with no price, no real series, or NaN data instead of drawing a fake chart', () => {
     expect(make({ current_price: null })).toBeNull()
     expect(make({ sparkline_in_7d: { price: [] } })).toBeNull()
     expect(make({ sparkline_in_7d: { price: [5] } })).toBeNull()
-    expect(make({ sparkline_in_7d: undefined })).toBeNull()
+    expect(toReferenceData(without('sparkline_in_7d'), '2026-10-10T06:09:00Z', NOW, 56)).toBeNull()
     expect(make({ sparkline_in_7d: { price: [1, Number.NaN, Number.POSITIVE_INFINITY] } })).toBeNull()
   })
   it('rejects a frozen/migrated listing (matic-network last updated Feb 2026)', () => {

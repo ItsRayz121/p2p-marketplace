@@ -133,8 +133,8 @@ const quote = z.enum(['PKR', 'USDT'])
 
 const assetSchema = z.object({
   id: text(64), name: text(200), symbol: text(64).nullable(), sourceUrl: text(2048).nullable(), network: text(100).nullable(),
-  contractAddress: text(200).nullable(), createdAt: iso, archivedAt: iso.nullable(), linkedToRupChainToken: z.boolean().optional(),
-  linkedTokenRef: z.string().regex(/^[0-9a-f]{32}$/).nullable().optional(),
+  contractAddress: text(200).nullable(), createdAt: iso, archivedAt: iso.nullable(), linkedToRupChainToken: z.boolean().exactOptional(),
+  linkedTokenRef: z.string().regex(/^[0-9a-f]{32}$/).nullable().exactOptional(),
 }).strict()
 
 const eventSchema = z.object({
@@ -142,8 +142,8 @@ const eventSchema = z.object({
   consideration: dec.nullable(), fee: dec.nullable(), basis: dec.nullable(), zeroCost: z.boolean(), quote,
   fxRate: z.string().regex(/^\d{1,10}(\.\d{1,18})?$/).nullable(), fxSource: z.enum(['platform', 'manual']).nullable(),
   note: text(400).nullable(), source: z.enum(['manual', 'ctm', 'p2p']), voided: z.boolean(), voidReason: text(60).nullable(),
-  priceBasis: z.enum(['platform', 'own']).nullable().optional(),
-  editedAt: iso.nullable().optional(), linkedTradeRef: text(64).nullable().optional(),
+  priceBasis: z.enum(['platform', 'own']).nullable().exactOptional(),
+  editedAt: iso.nullable().exactOptional(), linkedTradeRef: text(64).nullable().exactOptional(),
 }).strict()
 
 const revisionSchema = z.object({
@@ -151,7 +151,7 @@ const revisionSchema = z.object({
   before: z.record(z.string().max(32), z.union([z.string().max(1000), z.boolean(), z.null()])),
 }).strict()
 
-const priceSchema = z.object({ assetId: text(64), price: dec, quote, observedAt: iso, source: z.enum(['manual', 'p2p', 'exchange', 'other']).optional() }).strict()
+const priceSchema = z.object({ assetId: text(64), price: dec, quote, observedAt: iso, source: z.enum(['manual', 'p2p', 'exchange', 'other']).exactOptional() }).strict()
 
 const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
@@ -185,7 +185,13 @@ export function parseBackup(raw: string): ParsedBackup {
   // A backup is untrusted input: its tokens and notes must pass the same checks as anything typed into
   // the forms (link scheme, no credentials, no hidden or direction-changing characters, sane lengths).
   for (const a of r.data.assets) {
-    const v = validateCustomAsset({ name: a.name, symbol: a.symbol ?? undefined, sourceUrl: a.sourceUrl ?? undefined, network: a.network ?? undefined, contractAddress: a.contractAddress ?? undefined })
+    const v = validateCustomAsset({
+      name: a.name,
+      ...(a.symbol !== null ? { symbol: a.symbol } : {}),
+      ...(a.sourceUrl !== null ? { sourceUrl: a.sourceUrl } : {}),
+      ...(a.network !== null ? { network: a.network } : {}),
+      ...(a.contractAddress !== null ? { contractAddress: a.contractAddress } : {}),
+    })
     if (!v.ok || v.value.name !== a.name) return { ok: false, error: 'This backup contains a token with invalid or unsafe details.' }
   }
   if (r.data.events.some((e) => e.note !== null && cleanText(e.note) !== e.note)) {
