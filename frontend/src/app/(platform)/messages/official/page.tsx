@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { ArrowLeft, BadgeCheck, Megaphone } from 'lucide-react'
 import { announcementApi, type InboxAnnouncement } from '@/lib/api'
 import { supportChatApi } from '@/lib/supportChat'
-import { useAuth } from '@/hooks/useAuth'
+import { useAuthStore } from '@/store/auth.store'
 import { forget, userKey } from '@/lib/swrCache'
 import { fmtDateTime } from '@/lib/fmt'
 import { RichText } from '@/components/chat/richText'
@@ -19,18 +19,17 @@ export default function OfficialInboxPage() {
   const [seenAt, setSeenAt] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  const { user } = useAuth()
-  const userId = user?.id
   // Channels is its home; someone who came from the notice in Messages goes back there.
   const [back, setBack] = useState('/messages?tab=channels')
   useEffect(() => { if (new URLSearchParams(window.location.search).get('from') === 'messages') setBack('/messages') }, [])
 
+  // Loading marks the posts as seen, so it must not run again when the signed-in user arrives: the New labels would vanish.
   const load = useCallback(() => {
     setError(null)
     announcementApi.getInbox()
-      .then((r) => { setItems(r.items); setSeenAt(r.seenAt); forget(userKey(userId, 'msg-summary')) })
+      .then((r) => { setItems(r.items); setSeenAt(r.seenAt); forget(userKey(useAuthStore.getState().user?.id, 'msg-summary')) })
       .catch((e) => setError(e instanceof Error ? e.message : 'Could not load the messages'))
-  }, [userId])
+  }, [])
   useEffect(load, [load])
 
   return (

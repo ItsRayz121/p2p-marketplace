@@ -151,7 +151,7 @@ function MessagesListTab({ tabBar, official, showOfficial }: { tabBar: React.Rea
         </button>
       </div>
 
-      {official.important && !showOfficial && <ImportantNews title={official.important} />}
+      {official.important && <ImportantNews title={official.important} />}
 
       {/* Find-by-username — starts a new conversation even without a shared trade. */}
       {showSearch && (
@@ -451,8 +451,9 @@ function MessagesInboxInner() {
     // With Channels switched off, RupChain Official has no other place, so it moves back here.
     return <MessagesListTab tabBar={tabBar} official={official} showOfficial={!channelsEnabled} />
   }
-  if (mineError) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<ErrorState description={mineError} onRetry={reloadMine} /></div>
-  if (!mine) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<LoadingState /></div>
+  // The official row does not depend on the channel list, so it stays reachable while that loads or fails.
+  if (mineError) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<OfficialRow unread={official.unread} /><ErrorState description={mineError} onRetry={reloadMine} /></div>
+  if (!mine) return <div className="max-w-2xl mx-auto px-4 py-6">{tabBar}<OfficialRow unread={official.unread} /><LoadingState /></div>
   return <ChannelsPageTab tabBar={tabBar} newsUnread={official.unread} mine={mine} reloadMine={reloadMine} />
 }
 

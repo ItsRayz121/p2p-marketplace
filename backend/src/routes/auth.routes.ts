@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { AppError } from '../lib/errors'
+import { mayUseOfficialName, usesOfficialName } from '../lib/officialName'
 import { generateCsrfToken } from '../lib/csrf'
 import { authenticate, optionalAuth } from '../middleware/auth.middleware'
 import { db } from '../lib/prisma'
@@ -325,7 +326,8 @@ export async function authRoutes(app: FastifyInstance) {
     if (!username || username.length < 3 || username.length > 30) {
       return reply.send({ success: true, data: { available: false } })
     }
-    const available = await isUsernameAvailable(username, req.user?.id)
+    const reserved = usesOfficialName(username) && !mayUseOfficialName(req.user?.role)
+    const available = !reserved && await isUsernameAvailable(username, req.user?.id)
     return reply.send({ success: true, data: { available } })
   })
 
@@ -363,6 +365,10 @@ export async function authRoutes(app: FastifyInstance) {
     }
 
     const isUsernameChange = parsed.username && parsed.username !== current.username
+    // Checked only on a change, so someone who already has such a name can still save other edits.
+    if (((isFullNameChange && usesOfficialName(parsed.fullName!)) || (isUsernameChange && usesOfficialName(parsed.username!))) && !mayUseOfficialName(req.user!.role)) {
+      throw new AppError('VALIDATION_ERROR', 'Names cannot use the RupChain name. Pick another name.', 400)
+    }
     if (isUsernameChange) {
       if (current.usernameChangedAt) {
         const cooldownMs = 30 * 24 * 60 * 60 * 1000

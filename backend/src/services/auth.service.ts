@@ -22,6 +22,7 @@ import { db } from '../lib/prisma'
 import { EARNINGS_NETWORK } from '../lib/earningsWallet'
 import { redis } from '../lib/redis'
 import { AppError } from '../lib/errors'
+import { usesOfficialName, withoutOfficialName } from '../lib/officialName'
 import {
   hashPassword,
   verifyPassword,
@@ -353,6 +354,8 @@ export async function reserveUsername(userId: string, username: string): Promise
 
 export async function register(input: RegisterInput): Promise<{ message: string }> {
   const { email, password, fullName, referralCode, intendedRole, ip } = input
+  // Messages shows this name to other people, so nobody may sign up as us.
+  if (usesOfficialName(fullName)) throw new AppError('VALIDATION_ERROR', 'Names cannot use the RupChain name. Enter your own name.', 400)
 
   // Check email uniqueness
   const existing = await db.user.findUnique({ where: { email }, select: { id: true } })
@@ -881,7 +884,8 @@ export async function loginOrRegisterWithOAuth(
     // New user — auto-generate username from their provider name. Checked against
     // UsernameHistory (not just the live User table) so a handle someone else
     // used to hold — then renamed away from — can never be reassigned here.
-    const base = fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'user'
+    const safeName = withoutOfficialName(fullName, 'User')
+    const base = safeName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'user'
     let username = base + Math.floor(1000 + Math.random() * 9000)
     for (let i = 0; i < 5 && !(await isUsernameAvailable(username)); i++) {
       username = base + Math.floor(10000 + Math.random() * 90000)
@@ -899,7 +903,7 @@ export async function loginOrRegisterWithOAuth(
     const created = await db.user.create({
       data: {
         email,
-        fullName,
+        fullName: safeName,
         username,
         passwordHash: randomBytes(32).toString('hex'),
         [idField]: providerId,
@@ -1037,7 +1041,7 @@ export async function loginOrRegisterWithTelegram(
   // address on the reserved .invalid TLD. isEmailVerified=true because Telegram's
   // HMAC is the identity proof; these users are exempt from the email gate.
   const syntheticEmail = buildSyntheticEmail(telegramId)
-  const base = (username ?? firstName).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'tg'
+  const base = withoutOfficialName(username ?? firstName, 'tg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 15) || 'tg'
   let desiredUsername = `${base}${Math.floor(1000 + Math.random() * 9000)}`
   // Checked against UsernameHistory, not just the live User table, so a handle
   // someone renamed away from can never be reassigned to a new signup.
@@ -1051,7 +1055,7 @@ export async function loginOrRegisterWithTelegram(
       data: {
         email: syntheticEmail,
         passwordHash: randomBytes(32).toString('hex'), // unusable password — Telegram-only login
-        fullName: firstName?.trim() || 'Telegram User',
+        fullName: withoutOfficialName(firstName?.trim() || 'Telegram User', 'Telegram User'),
         username: desiredUsername,
         referralCode: userReferralCode,
         telegramId: tgId,

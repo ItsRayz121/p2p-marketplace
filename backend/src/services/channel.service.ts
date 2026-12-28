@@ -2,7 +2,7 @@ import { AVATAR_STATS } from '../lib/avatarSelect'
 import { randomBytes } from 'crypto'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
-import { usesOfficialName } from '../lib/officialName'
+import { mayUseOfficialName, usesOfficialName } from '../lib/officialName'
 import { AppError } from '../lib/errors'
 import { assertCloudinaryUrl } from '../lib/upload'
 import { assertSafeChannelText } from '../lib/channelTextSafety'
@@ -154,7 +154,7 @@ export async function suggestedChannels(userId: string) {
 async function assertNameAllowed(userId: string, name: string): Promise<void> {
   if (!usesOfficialName(name)) return
   const user = await db.user.findUnique({ where: { id: userId }, select: { role: true } })
-  if (!user || user.role === 'user' || user.role === 'merchant') throw new AppError('VALIDATION_ERROR', 'Channel names cannot use the RupChain name. Pick another name.', 400)
+  if (!mayUseOfficialName(user?.role)) throw new AppError('VALIDATION_ERROR', 'Channel names cannot use the RupChain name. Pick another name.', 400)
 }
 
 export async function createChannel(userId: string, input: { name: string; description?: string | undefined; visibility: 'public' | 'private' }): Promise<{ id: string; slug: string }> {
