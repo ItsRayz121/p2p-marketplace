@@ -315,6 +315,7 @@ async function getAptosTxStatus(txHash: string): Promise<TxStatus> {
 async function getTonTxStatus(bodyHashHex: string): Promise<TxStatus> {
   const { getTonHotWalletAddress, getTonEndpoints } = await import('./tonWalletService')
   const { TonClient } = await import('@ton/ton')
+  const { tonHistoryAdapter } = await import('./tonHistory')
   const { Address } = await import('@ton/core')
   const addr = getTonHotWalletAddress()
   if (!addr) throw new Error('TON hot wallet not configured')
@@ -324,7 +325,7 @@ async function getTonTxStatus(bodyHashHex: string): Promise<TxStatus> {
   let lastErr: unknown
   for (const ep of endpoints) {
     try {
-      const client = new TonClient({ endpoint: ep.jsonRpcUrl, ...(ep.apiKey ? { apiKey: ep.apiKey } : {}) })
+      const client = new TonClient({ endpoint: ep.jsonRpcUrl, httpAdapter: tonHistoryAdapter(), ...(ep.apiKey ? { apiKey: ep.apiKey } : {}) })
       const txs = await client.getTransactions(Address.parse(addr), { limit: 60, archival: true })
       reachable++
       for (const tx of txs) {

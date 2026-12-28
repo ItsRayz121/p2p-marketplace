@@ -305,10 +305,10 @@ async function scanViaMoralis(
     // Only INCOMING USDT to our deposit address is a payment.
     if (!t.toAddress || t.toAddress.toLowerCase() !== depositAddress.toLowerCase()) continue
     const confirmations = currentBlock - t.blockNumber
-    if (confirmations < cfg.minConfirmations) continue
+    if (!Number.isSafeInteger(confirmations) || confirmations < cfg.minConfirmations) continue
     let incoming: number
     try { incoming = Number(BigInt(t.rawValue)) / Math.pow(10, cfg.usdtDecimals) } catch { continue }
-    if (!(incoming > 0)) continue
+    if (!Number.isFinite(incoming) || incoming <= 0) continue
     await matchAndDeliverGasPayment({
       source: 'poller',
       paymentNetwork: cfg.paymentNetwork,
@@ -577,7 +577,7 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
     const confirmations = log.blockNumber != null ? Number(currentBlock) - Number(log.blockNumber) : 0
     if (confirmations < cfg.minConfirmations) continue
     const incoming = Number(rawValue) / Math.pow(10, cfg.usdtDecimals)
-    if (!(incoming > 0)) continue
+    if (!Number.isFinite(incoming) || incoming <= 0) continue
     const senderAddress = log.args.from ?? undefined
     const blockTimestampMs = log.blockNumber != null ? await readBlockTimeMs(log.blockNumber) : null
     if (blockTimestampMs === null && log.blockNumber != null) {
@@ -778,20 +778,21 @@ async function scanEvmExplorer(cfg: NetworkConfig, open: OpenOrders | null): Pro
     if (!txHash) continue
     const confirmations = Number(t.confirmations ?? 0)
     const blockNum = Number(t.blockNumber ?? 0)
-    if (confirmations < cfg.minConfirmations) continue // not final yet — leave behind cursor
+    if (!Number.isSafeInteger(confirmations) || confirmations < cfg.minConfirmations) continue
+    if (!Number.isSafeInteger(blockNum) || blockNum < startBlock) continue
 
     // This block is final: it's safe to move the cursor past it.
     if (blockNum > cursorBlock) cursorBlock = blockNum
 
     // Only INCOMING USDT to our deposit address is a payment.
     if (!t.to || t.to.toLowerCase() !== depositAddress.toLowerCase()) continue
-    if (t.contractAddress && t.contractAddress.toLowerCase() !== cfg.usdtContract.toLowerCase()) continue
+    if (t.contractAddress?.toLowerCase() !== cfg.usdtContract.toLowerCase()) continue
 
     const raw = t.value
     if (!raw) continue
     let incoming: number
     try { incoming = Number(BigInt(raw)) / Math.pow(10, cfg.usdtDecimals) } catch { continue }
-    if (!(incoming > 0)) continue
+    if (!Number.isFinite(incoming) || incoming <= 0) continue
 
     const tsMs = t.timeStamp ? Number(t.timeStamp) * 1000 : null
     await matchAndDeliverGasPayment({
@@ -881,9 +882,9 @@ async function scanTron(open: OpenOrders | null): Promise<void> {
 
     const txHash = t.transaction_id
     if (!txHash) continue
-    if (t.type && t.type !== 'Transfer') continue
-    // Defensive: ensure it's the USDT contract (only_to + contract_address already filter).
-    if (t.token_info?.address && t.token_info.address !== USDT_TRC20_CONTRACT) continue
+    // Verify the returned transfer independently of the provider's query filters.
+    if (t.type !== 'Transfer' || t.to !== depositAddress) continue
+    if (t.token_info?.address !== USDT_TRC20_CONTRACT) continue
 
     const raw = t.value
     if (!raw) continue
@@ -893,7 +894,7 @@ async function scanTron(open: OpenOrders | null): Promise<void> {
     } catch {
       continue
     }
-    if (!(incoming > 0)) continue
+    if (!Number.isFinite(incoming) || incoming <= 0) continue
 
     await matchAndDeliverGasPayment({
       source: 'poller',
@@ -1039,7 +1040,7 @@ async function scanAptos(open: OpenOrders | null): Promise<void> {
     } catch {
       continue
     }
-    if (!(incoming > 0)) continue
+    if (!Number.isFinite(incoming) || incoming <= 0) continue
 
     await matchAndDeliverGasPayment({
       source: 'poller',

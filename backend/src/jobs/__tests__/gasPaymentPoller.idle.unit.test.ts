@@ -98,9 +98,18 @@ describe('gas payment poller: a waiting order is never missed', () => {
     await runGasPaymentPoller() // idle: caches OLD
     m.platformCfg.mockResolvedValue({ value: NEW })
     waiting('TRC20')
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: [{ transaction_id: 'tx1', block_timestamp: Date.now(), type: 'Transfer', value: '5000000' }] }) })
+    const transfer = {
+      transaction_id: 'tx1', block_timestamp: Date.now(), type: 'Transfer', to: NEW, value: '5000000',
+      token_info: { address: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', decimals: 18 },
+    }
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: [
+      { ...transfer, to: OLD }, { ...transfer, to: undefined }, { ...transfer, type: 'Approval' },
+      { ...transfer, token_info: undefined }, { ...transfer, token_info: { address: 'other' } },
+      { ...transfer, value: '9'.repeat(400) }, transfer,
+    ] }) })
     await runGasPaymentPoller()
     expect(String(fetchMock.mock.calls[0]![0])).toContain(NEW)
+    expect(m.match).toHaveBeenCalledTimes(1)
     expect(m.match).toHaveBeenCalledWith(expect.objectContaining({ paymentNetwork: 'TRC20', txHash: 'tx1', incoming: 5, depositAddress: NEW }))
   })
 
