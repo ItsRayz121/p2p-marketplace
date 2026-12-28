@@ -32,16 +32,16 @@ export default function AdminBlogListPage() {
 
   const [syncing, setSyncing] = useState(false)
   const [syncNote, setSyncNote] = useState<string | null>(null)
+  const [synced, setSynced] = useState<{ label: string; titles: string[] }[]>([])
   async function syncTokenArticles() {
-    setSyncing(true); setSyncNote(null)
+    setSyncing(true); setSyncNote(null); setSynced([])
     try {
       const r = await blogApi.adminSyncTokenArticles()
       const made = [...r.created, ...r.upgraded]
-      const notes = [
-        made.length ? `Drafts ready to review: ${made.join(' · ')}.` : '',
-        r.images.length ? `Image prompts added to: ${r.images.join(' · ')}.` : '',
-      ].filter(Boolean)
-      setSyncNote(notes.join(' ') || 'Nothing new: every listed token and guide is already in the blog.')
+      const groups = [{ label: 'Drafts ready to review', titles: made }, { label: 'Image prompts added', titles: r.images }].filter((g) => g.titles.length)
+      const count = new Set(groups.flatMap((g) => g.titles)).size
+      setSynced(groups)
+      setSyncNote(count ? `${count} ${count === 1 ? 'article' : 'articles'} updated` : 'Nothing new: every listed token and guide is already in the blog.')
       await load()
     } catch (err) {
       setSyncNote(err instanceof ApiError ? err.message : 'Could not create the article drafts')
@@ -76,7 +76,21 @@ export default function AdminBlogListPage() {
           </Link>
         </div>
       </div>
-      {syncNote && <p role="status" className="mb-4 text-sm text-text-secondary">{syncNote}</p>}
+      {syncNote && (synced.length === 0 ? (
+        <p role="status" className="mb-4 text-sm text-text-secondary">{syncNote}</p>
+      ) : (
+        <details className="mb-4 rounded-xl border border-border bg-surface px-4 py-3 text-sm">
+          <summary className="cursor-pointer font-semibold text-text-primary"><span role="status">{syncNote}</span></summary>
+          {synced.map((g) => (
+            <div key={g.label} className="mt-3">
+              <p className="text-xs font-semibold text-text-muted">{g.label} ({g.titles.length})</p>
+              <ul className="mt-1 divide-y divide-border">
+                {g.titles.map((t) => <li key={t} className="py-1.5 text-[13px] text-text-primary">{t}</li>)}
+              </ul>
+            </div>
+          ))}
+        </details>
+      ))}
 
       <TopicIdeasPanel />
 

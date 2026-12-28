@@ -3974,7 +3974,7 @@ export async function adminRoutes(app: FastifyInstance) {
       db.tradeStats.findMany({
         orderBy: { completedTrades: 'desc' },
         take: 15,
-        include: { user: { select: { username: true, kycStatus: true } } },
+        include: { user: { select: { username: true, avatarUrl: true, kycStatus: true } } },
       }),
       userGrowthRowsPromise,
       db.trade.findMany({
@@ -4060,6 +4060,7 @@ export async function adminRoutes(app: FastifyInstance) {
         return {
           userId: t.userId,
           username: t.user.username,
+          avatarUrl: t.user.avatarUrl,
           badge: t.badge || 'new',
           volume: t.totalVolumePKR ? toUsdt(Number(t.totalVolumePKR)) : '0',
           tradeCount: totalCompleted,

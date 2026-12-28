@@ -1,4 +1,7 @@
 'use client'
+import { humanize } from '@/lib/fmt'
+import { CopyButton } from '@/components/ui/CopyButton'
+import Link from 'next/link'
 import { DateField } from '@/components/ui/DateField'
 import { useState, useEffect, useCallback } from 'react'
 import { adminApi, type PromoCampaignRow, type PromotionsOverview } from '@/lib/api'
@@ -17,6 +20,11 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
 
 type PromoCode = Awaited<ReturnType<typeof adminApi.getGasPromoCodes>>[number]
+/** "First 10: 90% off, next 20: 50%, then 10%". */
+const offerText = (c: PromoCode) => [
+  ...(c.tiers ?? []).map((t, i) => `${i === 0 ? 'First' : 'next'} ${t.maxRedemptions}: ${t.discountPct}%`),
+  c.tiers?.length ? `then ${c.defaultDiscountPct}%` : `${c.defaultDiscountPct}% for everyone`,
+].join(', ')
 type Tier = { maxRedemptions: number; discountPct: number }
 
 type PickedUser = { id: string; email: string; username?: string | null; fullName?: string | null }
@@ -252,12 +260,12 @@ export default function GasPromoCodesPage() {
             </div>
             <div className="grid grid-cols-3 gap-2 md:gap-3 xl:grid-cols-6">
               {([
-                ['Codes generated', String(pr.total), `${pr.active} active · ${pr.expired} expired · ${pr.disabled} disabled`],
+                ['Codes', String(pr.total), `${pr.active} active · ${pr.expired} expired · ${pr.disabled} disabled`],
                 ['Redemptions', String(pr.redemptions), `${pr.uniqueRedeemers ?? 0} unique redeemers`],
-                ['Completed orders', String(pr.completedOrders), `${pr.refundedOrders} refunded / reversed`],
-                ['Reward cost', usd(pr.rewardCostUsdt), 'Discount given on delivered orders'],
+                ['Completed', String(pr.completedOrders), `${pr.refundedOrders} refunded / reversed`],
+                ['Cost', usd(pr.rewardCostUsdt), 'Discount given on delivered orders'],
                 ['Gross margin', usd(pr.grossMarginUsdt), 'Before discount · payment volume excluded'],
-                ['Net contribution', usd(pr.netContributionUsdt), 'Margin − discount − affiliate commission'],
+                ['Net', usd(pr.netContributionUsdt), 'Margin − discount − affiliate commission'],
               ] as const).map(([k, v, sub]) => (
                 <div key={k} className="rounded-xl border border-border bg-surface p-2.5 shadow-card sm:p-3.5">
                   <p className="text-[11px] font-medium text-text-muted">{k} <span className="sm:hidden"><Hint title={k}>{sub}</Hint></span></p>
@@ -267,13 +275,13 @@ export default function GasPromoCodesPage() {
               ))}
             </div>
             <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-              <h3 className="mb-2 text-sm font-semibold text-text-primary">Who performed best and least <Hint title="How codes are ranked">Ranked by net contribution (USD) · {days === 'all' ? 'all time' : `last ${days} days`}. Codes under {overview.minSample} redemptions are not ranked{lowData ? ` (${lowData} code${lowData === 1 ? '' : 's'} have low data)` : ''}. Attribution shows use of a code, not that it caused the sale.</Hint></h3>
-              <HBars
+              <h3 className="text-sm font-semibold text-text-primary">Who performed best and least <Hint title="How codes are ranked">Ranked by net contribution (USD) · {days === 'all' ? 'all time' : `last ${days} days`}. Codes under {overview.minSample} redemptions are not ranked{lowData ? ` (${lowData} code${lowData === 1 ? '' : 's'} have low data)` : ''}. Attribution shows use of a code, not that it caused the sale.</Hint>{ranked.length === 0 && <span className="ml-2 text-xs font-normal text-text-muted">Not enough data yet</span>}</h3>
+              {ranked.length > 0 && <div className="mt-2"><HBars
                 data={ranked.map((c: PromoCampaignRow) => ({ id: c.id, label: c.name, sublabel: c.label ?? undefined, value: c.netContributionUsdt, note: `${c.redemptions} redemptions · ${c.completedOrders} completed orders` }))}
                 format={usd}
                 onSelect={(id) => { const c = codes?.find((x) => x.id === id); if (c) void openRedemptions(c) }}
-                emptyText="Not enough data yet to rank codes in this period."
-              />
+                emptyText="Not enough data yet."
+              /></div>}
             </div>
           </section>
         )
@@ -375,20 +383,25 @@ export default function GasPromoCodesPage() {
             const st = stats.get(c.id)
             const expired = c.expiresAt ? new Date(c.expiresAt).getTime() < Date.now() : false
             return (
-              <div key={c.id} className="rounded-xl border border-border bg-surface p-4 shadow-card">
-                <div className="space-y-2 sm:flex sm:items-start sm:gap-3 sm:space-y-0">
+              <div key={c.id} className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4">
+                <div className="sm:flex sm:items-start sm:gap-3">
                   <div className="min-w-0 sm:flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                       <span className="font-mono font-bold text-text-primary">{c.code}</span>
-                      <Badge variant={!c.isActive ? 'default' : expired ? 'warning' : 'success'}>
+                      <CopyButton size="sm" text={c.code} label="Copy code" />
+                      <Badge size="sm" variant={!c.isActive ? 'default' : expired ? 'warning' : 'success'}>
                         {!c.isActive ? 'Disabled' : expired ? 'Expired' : 'Active'}
                       </Badge>
-                      {c.allowedUserId && <Badge variant="default">Only: {c.allowedUserLabel}</Badge>}
-                      {st?.insufficientData && <span className="text-[10px] text-text-muted" title="Fewer redemptions than needed to rank this code">low data</span>}
+                      <span className="ml-auto text-xs font-medium text-primary sm:ml-2">{offerText(c)}</span>
                     </div>
-                    <p className="text-xs text-text-muted mt-0.5">{c.ownerLabel}</p>
+                    {(c.ownerLabel.toUpperCase() !== c.code || c.allowedUserId) && (
+                      <p className="mt-0.5 text-xs text-text-muted">
+                        {c.ownerLabel.toUpperCase() !== c.code && c.ownerLabel}
+                        {c.allowedUserId && <span className="ml-1.5">Only for <Link href={`/admin/users/${c.allowedUserId}`} className="font-medium text-primary hover:underline">{c.allowedUserLabel}</Link></span>}
+                      </p>
+                    )}
                   </div>
-                  <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex">
+                  <div className="mt-2 grid auto-cols-fr grid-flow-col gap-2 sm:mt-0 sm:flex">
                     <Button size="sm" variant="secondary" onClick={() => void openRedemptions(c)}>Redemptions</Button>
                     {isSuperAdmin && (
                       <>
@@ -401,23 +414,19 @@ export default function GasPromoCodesPage() {
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-3 gap-x-3 gap-y-2 text-xs sm:mt-3 sm:grid-cols-4 sm:gap-3 lg:grid-cols-6">
-                  <div className="col-span-3 sm:col-span-1">
-                    <p className="text-text-muted mb-0.5">Budget spent</p>
-                    <BudgetBar spent={c.marginSpentUsdt} budget={c.marginBudgetUsdt} format={fmt} />
+                <div className="mt-2 sm:flex sm:items-end sm:gap-6">
+                  <div className="sm:w-56"><BudgetBar spent={c.marginSpentUsdt} budget={c.marginBudgetUsdt} format={fmt} /></div>
+                  <div className="mt-1.5 grid flex-1 grid-cols-5 gap-x-2 text-[11px] sm:mt-0 sm:text-xs">
+                    {([
+                      ['Used', String(c.totalRedemptions)],
+                      ['Completed', st ? String(st.completedOrders) : '—'],
+                      ['Net', st ? usd(st.netContributionUsdt) : '—'],
+                      ['Per user', String(c.perUserLimit)],
+                      ['Min order', c.minOrderUsd > 0 ? fmt(c.minOrderUsd) : '—'],
+                    ] as const).map(([k, v]) => (
+                      <div key={k}><p className="whitespace-nowrap text-text-muted">{k}</p><p className={`font-semibold ${k === 'Net' && (st?.netContributionUsdt ?? 0) < 0 ? 'text-danger' : 'text-text-primary'}`}>{v}</p></div>
+                    ))}
                   </div>
-                  <div><p className="text-text-muted">Redemptions</p><p className="font-semibold text-text-primary">{c.totalRedemptions}{st ? <span className="font-normal text-text-muted"> ({st.uniqueRedeemers} unique)</span> : null}</p></div>
-                  <div><p className="text-text-muted">Completed</p><p className="font-semibold text-text-primary">{st ? st.completedOrders : '—'}</p></div>
-                  <div><p className="text-text-muted">Net</p><p className={`font-semibold ${(st?.netContributionUsdt ?? 0) < 0 ? 'text-danger' : 'text-text-primary'}`}>{st ? usd(st.netContributionUsdt) : '—'}</p></div>
-                  <div><p className="text-text-muted">Per-user limit</p><p className="font-semibold text-text-primary">{c.perUserLimit}</p></div>
-                  <div><p className="text-text-muted">Min order</p><p className="font-semibold text-text-primary">{c.minOrderUsd > 0 ? fmt(c.minOrderUsd) : '—'}</p></div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
-                  {(c.tiers ?? []).map((t, i) => (
-                    <span key={i} className="bg-primary/10 text-primary rounded-full px-2.5 py-0.5">First {t.maxRedemptions} → {t.discountPct}%</span>
-                  ))}
-                  <span className="bg-surface-alt text-text-muted rounded-full px-2.5 py-0.5">then {c.defaultDiscountPct}%</span>
                 </div>
               </div>
             )
@@ -434,16 +443,16 @@ export default function GasPromoCodesPage() {
           <p className="py-6 text-center text-sm text-text-muted">No redemptions yet.</p>
         ) : (
           <div className="max-h-[60vh] overflow-auto">
-            <table className="w-full text-xs">
+            <table className="rec w-full text-xs">
               <thead className="text-left text-text-muted"><tr><th className="py-2 pr-3">When</th><th className="pr-3">Order</th><th className="pr-3">Status</th><th className="pr-3 text-right">Discount</th><th className="text-right">Margin</th></tr></thead>
               <tbody className="divide-y divide-border">
                 {drill.rows.map((r) => (
                   <tr key={r.id}>
-                    <td className="py-2 pr-3 whitespace-nowrap">{new Date(r.createdAt).toLocaleString()}</td>
-                    <td className="pr-3 font-mono">{r.order?.orderRef ?? '—'}</td>
-                    <td className="pr-3">{r.order?.status.replace(/_/g, ' ') ?? '—'}</td>
-                    <td className="pr-3 text-right tabular-nums">{fmt(Number(r.discountUsdt))}</td>
-                    <td className="text-right tabular-nums">{fmt(Number(r.marginUsdt))}</td>
+                    <td className="r-5 r-bare r-end r-second py-2 pr-3 whitespace-nowrap">{new Date(r.createdAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                    <td className="r-7 r-bare r-first pr-3 font-mono">{r.order ? <Link href={`/admin/gas/orders/${r.order.orderRef}`} className="text-primary hover:underline">{r.order.orderRef}</Link> : '—'}</td>
+                    <td data-label="Status" className="r-6 pr-3">{r.order ? humanize(r.order.status) : '—'}</td>
+                    <td data-label="Discount" className="pr-3 text-right tabular-nums">{fmt(Number(r.discountUsdt))}</td>
+                    <td data-label="Margin" className="text-right tabular-nums">{fmt(Number(r.marginUsdt))}</td>
                   </tr>
                 ))}
               </tbody>

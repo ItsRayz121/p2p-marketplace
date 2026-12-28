@@ -2562,10 +2562,13 @@ export async function gasFeeRoutes(app: FastifyInstance) {
       ? await db.gasFeeOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, status: true, orderRef: true } })
       : []
     const orderMap = new Map(orders.map((o) => [o.id, o]))
+    const users = await db.user.findMany({ where: { id: { in: [...new Set(entries.map((e) => e.userId))] } }, select: { id: true, username: true, avatarUrl: true } })
+    const userMap = new Map(users.map((u) => [u.id, u]))
     return reply.send({ success: true, data: entries.map((e) => {
       const o = e.orderId ? orderMap.get(e.orderId) : undefined
+      const u = userMap.get(e.userId)
       return {
-        id: e.id, userId: e.userId, email: e.email, receivingAddress: e.receivingAddress,
+        id: e.id, userId: e.userId, username: u?.username ?? null, avatarUrl: u?.avatarUrl ?? null, email: e.email, receivingAddress: e.receivingAddress,
         status: e.status, orderId: e.orderId, createdAt: e.createdAt,
         orderStatus: o?.status ?? null, orderRef: o?.orderRef ?? null,
       }

@@ -1,4 +1,5 @@
 'use client'
+import { Section } from '@/components/ui/Section'
 import { useState, useEffect, useCallback, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { authApi, accountApi } from '@/lib/api'
@@ -11,7 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { Spinner } from '@/components/ui/Spinner'
 import { PushToggle } from '@/components/ui/PushToggle'
-import { Mail, Send, Check } from 'lucide-react'
+import { Mail, Send, Check, Pencil, Unlink, X } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
 import { BoxTabs } from '@/components/ui/BoxTabs'
@@ -170,10 +171,10 @@ function SecurityTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Change Password */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <h3 className="text-sm font-bold text-text-primary">Change Password</h3>
+      <Section title="Change password">
+      <div className="space-y-4 p-4 sm:p-5">
         <div>
           <label className="text-sm font-medium text-text-primary block mb-1.5">Current Password</label>
           <Input type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} placeholder="Current password" />
@@ -192,25 +193,22 @@ function SecurityTab() {
           {pwSaving ? <Spinner size="sm" /> : 'Change Password'}
         </Button>
       </div>
+      </Section>
 
       {/* 2FA */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-text-primary">Two-Factor Authentication</h3>
-          <Badge variant={twoFaEnabled ? 'success' : 'default'} size="sm">
-            {twoFaEnabled ? 'Enabled' : 'Disabled'}
-          </Badge>
-        </div>
-        <p className="text-sm text-text-muted">
-          Protect your admin account with a TOTP authenticator app (e.g. Google Authenticator, Authy).
-          Admin accounts should always have 2FA enabled.
-        </p>
+      <Section
+        title="Two-factor authentication"
+        badge={<Badge variant={twoFaEnabled ? 'success' : 'warning'} size="sm">{twoFaEnabled ? 'On' : 'Off'}</Badge>}
+        hint={<Hint title="Two-factor authentication">Protects your admin account with a code from an app such as Google Authenticator or Authy. Admin accounts should always have it on.</Hint>}
+      >
+      <div className="space-y-4 p-4 sm:p-5">
 
         {!twoFaEnabled && !twoFaSetup && (
           <Button variant="secondary" onClick={handleSetup2fa} disabled={twoFaLoading}>
             {twoFaLoading ? <Spinner size="sm" /> : 'Enable 2FA'}
           </Button>
         )}
+        {!twoFaEnabled && !twoFaSetup && twoFaError && <p className="text-sm text-danger">{twoFaError}</p>}
 
         {!twoFaEnabled && twoFaSetup && (
           <div className="space-y-4">
@@ -255,6 +253,7 @@ function SecurityTab() {
           </div>
         )}
       </div>
+      </Section>
     </div>
   )
 }
@@ -360,6 +359,7 @@ function ConnectionsTab() {
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [emailBusy, setEmailBusy] = useState(false)
+  const [emailOpen, setEmailOpen] = useState(false)
   const [emailErr, setEmailErr] = useState('')
   const [emailDone, setEmailDone] = useState(false)
 
@@ -415,7 +415,7 @@ function ConnectionsTab() {
         ...(!hasRealEmail && password ? { password } : {}),
       })
       setUser(updated)
-      setEmailDone(true)
+      setEmailDone(true); setEmailOpen(false)
       setEmailStep('idle'); setCode(''); setPassword('')
     } catch (e) {
       setEmailErr(e instanceof Error ? e.message : 'Invalid code')
@@ -450,18 +450,18 @@ function ConnectionsTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <p className="text-sm text-text-muted">
         Get admin alerts outside the panel.
         <Hint className="ml-1.5" title="Admin alerts">Link Telegram and email to hear about new applications, disputes, withdrawals and gas events, as well as in the bell here. You only get alerts for the areas your role covers.</Hint>
       </p>
 
       {/* ── Telegram ── */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
+      <div className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Send size={16} className="text-text-muted" />
-            <h3 className="text-sm font-bold text-text-primary">Telegram DM alerts</h3>
+            <h3 className="text-sm font-bold text-text-primary">Telegram alerts</h3>
           </div>
           <Badge variant={telegramLinked ? 'success' : 'default'} size="sm">
             {telegramLinked ? 'Connected' : 'Not linked'}
@@ -470,25 +470,25 @@ function ConnectionsTab() {
 
         {telegramLinked ? (
           <div className="space-y-3">
-            <p className="flex items-start gap-1.5 text-sm text-text-primary">
-              <Check size={14} className="mt-0.5 shrink-0 text-success" />
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                Linked{user?.telegramUsername ? <> as <strong>@{user.telegramUsername}</strong></> : null}. Alerts for your role arrive there.
-              </span>
+            <p className="flex items-center gap-1.5 text-sm text-text-primary">
+              <Check size={14} className="shrink-0 text-success" />
+              <span className="min-w-0 flex-1 truncate font-medium">{user?.telegramUsername ? `@${user.telegramUsername}` : 'Linked account'}</span>
+              <button
+                type="button"
+                onClick={() => { setTgUnlinkOpen((v) => !v); setTgUnlinkErr('') }}
+                aria-expanded={tgUnlinkOpen}
+                aria-label="Disconnect this Telegram account"
+                title="Disconnect this Telegram account"
+                className="rounded-lg border border-border p-2 text-danger hover:bg-danger/10"
+              >
+                <Unlink size={15} aria-hidden />
+              </button>
             </p>
 
-            {!tgUnlinkOpen ? (
-              <button
-                onClick={() => { setTgUnlinkOpen(true); setTgUnlinkErr('') }}
-                className="text-sm text-danger hover:underline"
-              >
-                Connected the wrong Telegram? Disconnect
-              </button>
-            ) : (
+            {tgUnlinkOpen && (
               <div className="space-y-2 rounded-lg border border-border bg-canvas p-3">
                 <p className="text-xs text-text-muted">
-                  Enter your password to disconnect. You can then link the correct Telegram account.
-                  Only one Telegram can be linked at a time.
+                  Enter your password to disconnect. You can then link another Telegram account.
                 </p>
                 <input
                   type="password"
@@ -517,8 +517,7 @@ function ConnectionsTab() {
         ) : (
           <>
             <p className="text-sm text-text-muted">
-              Link Telegram to receive admin alerts as a private DM from our bot — reaches you even
-              when the panel and this browser are closed.
+              Get admin alerts as a private message from our bot, even when this panel is closed.
             </p>
 
             {!tgLink && (
@@ -553,7 +552,7 @@ function ConnectionsTab() {
       </div>
 
       {/* ── Email ── */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-5 space-y-4">
+      <div className="bg-surface shadow-card border border-border rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Mail size={16} className="text-text-muted" />
@@ -565,12 +564,20 @@ function ConnectionsTab() {
         </div>
 
         {hasRealEmail ? (
-          <p className="text-sm text-text-primary">
-            {user?.email}
-            <span className="block text-xs text-text-muted mt-0.5">
-              Sign in on the website with this email and your password. Critical admin emails go to the
-              platform alert inbox (configured by a super-admin), not here.
+          <p className="flex items-center gap-1.5 text-sm text-text-primary">
+            <span className="min-w-0 flex-1 truncate font-medium">{user?.email}
+              <Hint className="ml-1.5" title="Sign-in email">Sign in on the website with this email and your password. Important admin emails go to the platform alert inbox a super admin sets up, not here.</Hint>
             </span>
+            <button
+              type="button"
+              onClick={() => { setEmailOpen((v) => !v); setEmailErr(''); setEmailDone(false) }}
+              aria-expanded={emailOpen}
+              aria-label={emailOpen ? 'Cancel' : 'Replace this email'}
+              title={emailOpen ? 'Cancel' : 'Replace this email'}
+              className="rounded-lg border border-border p-2 text-text-secondary hover:bg-surface-alt"
+            >
+              {emailOpen ? <X size={15} aria-hidden /> : <Pencil size={15} aria-hidden />}
+            </button>
           </p>
         ) : (
           <p className="text-sm text-text-muted">
@@ -584,7 +591,7 @@ function ConnectionsTab() {
           </p>
         )}
 
-        {emailStep === 'idle' && (
+        {emailStep === 'idle' && (emailOpen || !hasRealEmail) && (
           <div className="space-y-3">
             <Input
               type="email"

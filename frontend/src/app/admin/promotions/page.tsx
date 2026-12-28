@@ -1,4 +1,5 @@
 'use client'
+import { Section } from '@/components/ui/Section'
 import { humanize } from '@/lib/fmt'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
@@ -127,14 +128,14 @@ function Inner() {
           title="Promotions"
           hint={<Hint title="Promotions">Every reward program in one place — what it cost, what it redeemed, and what it contributed.</Hint>}
         />
-        <div role="group" aria-label="Date range" className="admin-toolbar gap-1 sm:inline-flex sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:p-1">
+        <div role="group" aria-label="Date range" className="gap-1 max-sm:grid max-sm:grid-cols-4 sm:inline-flex sm:rounded-xl sm:border sm:border-border sm:bg-surface sm:p-1">
           {RANGES.map((r) => (
             <button
               key={r.v}
               type="button"
               aria-pressed={range === r.v}
               onClick={() => setParam('days', r.v)}
-              className={cn('rounded-lg px-3 py-1.5 text-sm font-medium transition-colors', range === r.v ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-surface-alt')}
+              className={cn('whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors max-sm:border max-sm:border-border max-sm:px-1', range === r.v ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-surface-alt')}
             >
               {r.label}
             </button>
@@ -161,8 +162,9 @@ function Inner() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section id="trend" className="scroll-mt-4 rounded-xl border border-border bg-surface p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-text-primary">Redemption trend</h2>
-          <p className="mb-3 text-xs text-text-muted">Daily redemptions, last {data.trend.length} days (UTC)</p>
+          <h2 className="mb-3 text-sm font-semibold text-text-primary">Redemption trend
+            <Hint className="ml-1.5" title="Redemption trend">Daily redemptions over the last {data.trend.length} days (UTC).</Hint>
+          </h2>
           <TrendBars
             data={data.trend}
             series={[
@@ -197,11 +199,29 @@ function Inner() {
             <Hint className="ml-1.5" title="Programs">Each program funds rewards differently, so they stay separate and are only compared here on cost and contribution.</Hint>
           </h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="grid grid-cols-2 gap-2 p-2.5 lg:hidden">
+          {allPrograms.map((x: PromoProgramSummary) => (
+            <div key={x.key} className="rounded-lg border border-border p-2.5 text-xs">
+              <p className="mb-1 flex items-center gap-1 text-[13px]">
+                <Link href={PROGRAM_PAGE[x.key]} className="truncate font-semibold text-primary hover:underline">{x.label}</Link>
+                <Hint title={x.label}>Paid from: {x.funding}. Net contribution: {usd(x.netContributionUsdt)}.</Hint>
+              </p>
+              {([
+                ['Active', `${x.active} of ${x.total}`],
+                ['Used', `${x.redemptions}${x.uniqueRedeemers != null ? ` by ${x.uniqueRedeemers}` : ''}`],
+                ['Orders', String(x.completedOrders)],
+                ['Cost', usd(x.rewardCostUsdt)],
+              ] as const).map(([k, v]) => (
+                <p key={k} className="flex justify-between gap-2 leading-5"><span className="text-text-muted">{k}</span><span className="tabular-nums text-text-primary">{v}</span></p>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="overflow-x-auto max-lg:hidden">
           <table className="w-full text-sm">
             <thead className="border-b border-border text-left text-xs font-medium text-text-muted">
               <tr>
-                <th className="px-4 py-2.5">Program</th><th className="px-4 py-2.5">Funding</th><th className="px-4 py-2.5 text-right">Active / total</th>
+                <th className="px-4 py-2.5">Program</th><th className="px-4 py-2.5 text-right">Active / total</th>
                 <th className="px-4 py-2.5 text-right">Redemptions</th><th className="px-4 py-2.5 text-right">Completed orders</th>
                 <th className="px-4 py-2.5 text-right">Reward cost</th><th className="px-4 py-2.5 text-right">Net contribution</th>
               </tr>
@@ -209,8 +229,7 @@ function Inner() {
             <tbody className="divide-y divide-border">
               {allPrograms.map((x: PromoProgramSummary) => (
                 <tr key={x.key} className="hover:bg-surface-alt/40">
-                  <td className="px-4 py-2.5"><Link href={PROGRAM_PAGE[x.key]} className="font-medium text-primary hover:underline">{x.label}</Link></td>
-                  <td className="px-4 py-2.5 text-xs text-text-secondary">{x.funding}</td>
+                  <td className="px-4 py-2.5"><Link href={PROGRAM_PAGE[x.key]} className="font-medium text-primary hover:underline">{x.label}</Link><Hint className="ml-1.5" title={x.label}>Paid from: {x.funding}.</Hint></td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{x.active} / {x.total}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{x.redemptions}{x.uniqueRedeemers != null && <span className="text-xs text-text-muted"> ({x.uniqueRedeemers} unique)</span>}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{x.completedOrders}</td>
@@ -224,12 +243,16 @@ function Inner() {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-text-primary">{sort === 'net' ? 'Campaign contribution' : 'Campaign redemptions'}</h2>
-              <p className="text-xs text-text-muted">Ranked by <strong>{sort === 'net' ? 'net contribution (USD)' : 'redemptions'}</strong> · {rangeLabel} · campaigns with fewer than {data.minSample} redemptions are not ranked</p>
-            </div>
+        <Section
+          key={`rank-${ranked.sorted.length > 0}`}
+          defaultOpen={ranked.sorted.length > 0}
+          title={sort === 'net' ? 'Campaign contribution' : 'Campaign redemptions'}
+          badge={ranked.sorted.length === 0 ? <span className="text-xs text-text-muted">Not enough data</span> : undefined}
+          hint={<Hint title="How campaigns are ranked">By {sort === 'net' ? 'net contribution (USD)' : 'redemptions'}, {rangeLabel.toLowerCase()}. Campaigns with fewer than {data.minSample} redemptions are not ranked.</Hint>}
+          className="self-start"
+        >
+          <div className="p-4">
+          <div className="mb-3 flex">
             <div role="group" aria-label="Ranking metric" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
               {(['net', 'redemptions'] as const).map((m) => (
                 <button key={m} type="button" aria-pressed={sort === m} onClick={() => setParam('sort', m === 'net' ? null : m)}
@@ -246,15 +269,22 @@ function Inner() {
             }))}
             format={sort === 'net' ? (n) => usd(n) : (n) => String(n)}
             onSelect={(id) => setSelected(visible.find((c) => `${c.program}:${c.id}` === id) ?? null)}
-            emptyText="Not enough data yet — no campaign has reached the minimum sample in this range."
+            emptyText="Not enough data yet to rank campaigns in this period."
           />
-        </section>
+          </div>
+        </Section>
 
-        <section className="rounded-xl border border-border bg-surface p-4 shadow-card">
-          <h2 className="text-sm font-semibold text-text-primary">Best and lowest performers</h2>
-          <p className="mb-3 text-xs text-text-muted">By {sort === 'net' ? 'net contribution' : 'redemptions'} · {rangeLabel}. Newer campaigns with little data are never shown as poor performers.</p>
+        <Section
+          key={`best-${ranked.sorted.length > 0}`}
+          defaultOpen={ranked.sorted.length > 0}
+          title="Best and lowest"
+          badge={ranked.sorted.length === 0 ? <span className="text-xs text-text-muted">Not enough data</span> : undefined}
+          hint={<Hint title="Best and lowest">By {sort === 'net' ? 'net contribution' : 'redemptions'}, {rangeLabel.toLowerCase()}. Newer campaigns with little data are never shown as poor performers.</Hint>}
+          className="self-start"
+        >
+          <div className="p-4">
           {ranked.sorted.length === 0 ? (
-            <p className="py-6 text-center text-sm text-text-muted">Insufficient data: no campaign has {data.minSample}+ redemptions in this range.</p>
+            <p className="text-sm text-text-muted">No campaign has {data.minSample}+ redemptions in this range.</p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -283,7 +313,8 @@ function Inner() {
               </div>
             </div>
           )}
-        </section>
+          </div>
+        </Section>
       </div>
 
       <section id="campaigns" className="scroll-mt-4 overflow-hidden rounded-xl border border-border bg-surface shadow-card">
@@ -305,11 +336,11 @@ function Inner() {
           <p className="py-10 text-center text-sm text-text-muted">No campaigns yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="border-b border-border text-left text-xs font-medium text-text-muted">
                 <tr>
                   <th className="px-4 py-2.5">Campaign</th><th className="px-4 py-2.5">Program</th><th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5 text-right">Redemptions</th><th className="px-4 py-2.5 text-right">Reward cost</th>
+                  <th className="px-4 py-2.5 text-right">Used</th><th className="px-4 py-2.5 text-right">Cost</th>
                   <th className="px-4 py-2.5 text-right">Net</th><th className="px-4 py-2.5">Budget</th>
                 </tr>
               </thead>
@@ -317,13 +348,13 @@ function Inner() {
                 {visible.map((c) => (
                   <tr key={`${c.program}:${c.id}`} tabIndex={0} onClick={() => setSelected(c)} onKeyDown={(e) => { if (e.key === 'Enter') setSelected(c) }}
                     className="cursor-pointer hover:bg-surface-alt/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                    <td className="px-4 py-2.5"><p className="font-mono text-xs font-semibold text-text-primary">{c.name}</p>{c.label && <p className="text-[11px] text-text-muted">{c.label}</p>}</td>
+                    <td className="r-8 r-bare r-first px-4 py-2.5"><p className="font-mono text-xs font-semibold text-text-primary">{c.name}</p>{c.label && c.label !== c.name && <p className="text-[11px] text-text-muted">{c.label}</p>}</td>
                     <td className="px-4 py-2.5 text-xs text-text-secondary">{PROGRAM_LABEL[c.program]}</td>
-                    <td className="px-4 py-2.5"><Badge variant={statusVariant(c.status)} size="sm">{humanize(c.status)}</Badge></td>
+                    <td className="r-4 r-bare r-end r-second px-4 py-2.5"><Badge variant={statusVariant(c.status)} size="sm">{humanize(c.status)}</Badge></td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{c.redemptions}{c.insufficientData && <span className="ml-1 text-[10px] text-text-muted" title={`Fewer than ${data.minSample} redemptions`}>low data</span>}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums">{usd(c.rewardCostUsdt)}</td>
                     <td className={cn('px-4 py-2.5 text-right tabular-nums', (c.netContributionUsdt ?? 0) < 0 && 'text-danger')}>{usd(c.netContributionUsdt)}</td>
-                    <td className="px-4 py-2.5"><BudgetBar spent={c.spentUsdt} budget={c.budgetUsdt} /></td>
+                    <td className="r-12 r-bare px-4 py-2.5"><BudgetBar spent={c.spentUsdt} budget={c.budgetUsdt} /></td>
                   </tr>
                 ))}
               </tbody>

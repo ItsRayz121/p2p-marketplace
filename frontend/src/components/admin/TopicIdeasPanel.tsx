@@ -1,5 +1,6 @@
 'use client'
 
+import { Hint } from '@/components/ui/Hint'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ApiError, blogApi, type TopicIdeas } from '@/lib/api'
@@ -43,20 +44,20 @@ export function TopicIdeasPanel() {
   }
 
   return (
-    <section className="mb-5 rounded-xl border border-border bg-surface p-4" aria-label="Topic ideas">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-sm font-bold text-text-primary">What people search for</h2>
-          <p className="text-xs text-text-muted">
-            {data ? `Checked ${new Date(data.checkedAt).toLocaleDateString()}. Updates every Monday and Thursday.` : 'Google and YouTube searches, crypto news and your own Google traffic.'}
-          </p>
-        </div>
+    <section className="mb-5 rounded-xl border border-border bg-surface px-4 py-3" aria-label="Topic ideas">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 text-sm font-bold text-text-primary">What people search for
+          <Hint className="ml-1.5" title="What people search for">
+            Google and YouTube searches, crypto news and your own Google traffic. Updates every Monday and Thursday.
+            {data && <p>Last checked {new Date(data.checkedAt).toLocaleDateString()}.</p>}
+          </Hint>
+        </h2>
         {data ? (
-          <button type="button" onClick={() => void copy()} disabled={open.length === 0} className="px-3 py-1.5 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
+          <button type="button" onClick={() => void copy()} disabled={open.length === 0} className="shrink-0 px-3 py-1.5 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
             {copied ? 'Copied' : 'Copy list'}
           </button>
         ) : (
-          <button type="button" onClick={() => void load()} disabled={loading} className="px-3 py-1.5 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
+          <button type="button" onClick={() => void load()} disabled={loading} className="shrink-0 px-3 py-1.5 rounded-lg border border-border text-sm font-semibold text-text-primary hover:bg-surface-alt disabled:opacity-50">
             {loading ? 'Searching…' : 'Find topics'}
           </button>
         )}

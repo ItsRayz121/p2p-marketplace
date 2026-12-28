@@ -1,4 +1,6 @@
 'use client'
+import { humanize } from '@/lib/fmt'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi, type AdminNotifCategory } from '@/lib/api'
@@ -145,21 +147,12 @@ export default function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-text-primary">{greeting()}</h1>
-          <p className="text-text-muted text-sm mt-0.5">
-            {urgentCount > 0
-              ? `${urgentCount} area${urgentCount > 1 ? 's' : ''} need your attention`
-              : 'Everything looks good — no pending actions'}
-          </p>
-        </div>
-        {lastRefresh && (
-          <p className="text-[11px] text-text-muted self-end">
-            Last updated {lastRefresh.toLocaleTimeString('en-US', { timeStyle: 'short' })} · auto-refreshes every 30s
-          </p>
-        )}
-      </div>
+      <h1 className="text-2xl font-bold text-text-primary">
+        {greeting()}
+        <Hint className="ml-2" title={urgentCount > 0 ? `${urgentCount} area${urgentCount > 1 ? 's need' : ' needs'} your attention` : 'Nothing is waiting for you'}>
+          {lastRefresh && <>Updated at {lastRefresh.toLocaleTimeString('en-US', { timeStyle: 'short' })}. </>}This page refreshes every 30 seconds.
+        </Hint>
+      </h1>
 
       {/* Action Required */}
       <section>
@@ -171,7 +164,7 @@ export default function AdminDashboardPage() {
               href={card.href}
               title={card.label === 'Proofs Pending' ? 'PKR and exchange-transfer payment proofs awaiting review' : undefined}
               className={cn(
-                'flex items-center gap-2 p-3 rounded-lg border bg-surface shadow-card hover:shadow-card-md transition-all',
+                'flex items-center gap-2 p-3 rounded-lg border bg-surface shadow-card hover:shadow-card-md transition-all max-sm:last:odd:col-span-2',
                 card.urgent ? 'border-danger/30 shadow-sm' : 'border-border',
               )}
             >
@@ -197,15 +190,15 @@ export default function AdminDashboardPage() {
 
       {/* Period KPIs — time-frame selectable */}
       <section>
-        <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-          <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">At a Glance</h2>
+        <div className="flex items-center justify-between gap-2 mb-3 max-[359px]:flex-wrap">
+          <h2 className="whitespace-nowrap text-xs font-semibold text-text-muted uppercase tracking-wider max-sm:tracking-normal">At a Glance</h2>
           <div className="inline-flex rounded-lg border border-border bg-surface p-0.5">
             {RANGE_TABS.map((tab) => (
               <button
                 key={tab.value}
                 onClick={() => changeRange(tab.value)}
                 className={cn(
-                  'px-2.5 py-1 text-xs font-medium rounded-md transition-colors',
+                  'whitespace-nowrap px-1.5 py-1 text-xs font-medium rounded-md transition-colors sm:px-2.5',
                   range === tab.value
                     ? 'bg-primary text-white shadow-sm'
                     : 'text-text-muted hover:text-text-primary',
@@ -367,11 +360,11 @@ export default function AdminDashboardPage() {
                   <Link
                     key={tx.id}
                     href={`/admin/gas/orders/${tx.orderRef}`}
-                    className="flex items-start gap-3 px-4 py-3 hover:bg-surface transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2.5 hover:bg-surface-alt/50 transition-colors sm:px-4"
                   >
                     {/* Direction icon */}
                     <div className={cn(
-                      'mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0',
+                      'w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0',
                       hasDeposit && hasDelivery ? 'bg-success/10' :
                       hasDeposit ? 'bg-blue-500/10' : 'bg-orange-500/10',
                     )}>
@@ -390,34 +383,33 @@ export default function AdminDashboardPage() {
                       )}
                     </div>
 
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-text-primary font-mono">{tx.orderRef}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-700 dark:text-orange-300 font-bold">{tx.chain}</span>
-                        <span className={cn('text-[10px] font-semibold', statusColors[tx.status] ?? 'text-text-muted')}>
-                          {statusLabels[tx.status] ?? tx.status}
+                    {/* Two lines: what and when, then the amounts and the state */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-mono text-xs font-semibold text-text-primary">{tx.orderRef}</span>
+                        <span className="rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300">{tx.chain}</span>
+                        <span className="ml-auto whitespace-nowrap text-[10px] text-text-muted">
+                          {new Date(tx.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}<span className="max-sm:hidden">, {new Date(tx.updatedAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}</span>
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+                      <div className="mt-0.5 flex items-center gap-2.5 whitespace-nowrap text-[11px] font-medium">
                         {hasDeposit && (
-                          <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">
-                            ↓ {parseFloat(tx.paymentAmount).toFixed(2)} {tx.paymentCoin ?? 'USDT'} ({tx.paymentNetwork})
-                            <span className="ml-1 font-mono text-text-muted">{shortHash(tx.paymentTxHash!)}</span>
+                          <span className="truncate text-blue-600 dark:text-blue-400">
+                            ↓ {parseFloat(tx.paymentAmount).toFixed(2)} {tx.paymentCoin ?? 'USDT'}
+                            <span className="max-sm:hidden"> ({tx.paymentNetwork}) <span className="font-mono text-text-muted">{shortHash(tx.paymentTxHash!)}</span></span>
                           </span>
                         )}
                         {hasDelivery && (
-                          <span className="text-[11px] text-orange-600 dark:text-orange-400 font-medium">
-                            ↑ {parseFloat(tx.gasAmountNative).toFixed(6)} {tx.chain}
-                            <span className="ml-1 font-mono text-text-muted">{shortHash(tx.deliveryTxHash!)}</span>
+                          <span className="truncate text-orange-600 dark:text-orange-400">
+                            ↑ {Number(parseFloat(tx.gasAmountNative).toFixed(6))} {tx.chain}
+                            <span className="ml-1 font-mono text-text-muted max-sm:hidden">{shortHash(tx.deliveryTxHash!)}</span>
                           </span>
                         )}
+                        <span className={cn('ml-auto text-[10px] font-semibold', statusColors[tx.status] ?? 'text-text-muted')}>
+                          {statusLabels[tx.status] ?? humanize(tx.status)}
+                        </span>
                       </div>
                     </div>
-
-                    <p className="text-[10px] text-text-muted whitespace-nowrap flex-shrink-0 mt-1">
-                      {new Date(tx.updatedAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })}
-                    </p>
                   </Link>
                 )
               })}

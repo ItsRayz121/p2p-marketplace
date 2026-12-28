@@ -1,4 +1,6 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
+import Link from 'next/link'
 import { DateField } from '@/components/ui/DateField'
 import { humanize } from '@/lib/fmt'
 import { useState, useEffect, useCallback } from 'react'
@@ -13,7 +15,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { GasAmountConverter } from '@/components/admin/GasAmountConverter'
-import { RefreshCw, Plus, ChevronDown, ChevronRight, Search, Download, XCircle } from 'lucide-react'
+import { RefreshCw, Plus, ChevronDown, ChevronRight, Search, Copy, Download, XCircle } from 'lucide-react'
 import { PromotionsNav } from '@/components/admin/promotions/PromotionsNav'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
@@ -334,7 +336,7 @@ export default function GasGiveawaysAdminPage() {
             const collapsed = isDone && !expandedDone.has(c.id)
             return (
             <div key={c.id} className={`rounded-xl border border-border bg-surface ${collapsed ? 'p-3' : 'p-4'}`}>
-              <div className="flex items-start gap-3 flex-wrap">
+              <div className="flex items-start gap-2 flex-wrap sm:gap-3">
                 {isDone && (
                   <button
                     onClick={() => setExpandedDone((prev) => { const n = new Set(prev); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n })}
@@ -344,7 +346,7 @@ export default function GasGiveawaysAdminPage() {
                     {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                   </button>
                 )}
-                <div className="min-w-0 flex-1 basis-3/4 sm:basis-0">
+                <div className="min-w-0 flex-1 basis-28">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-mono font-bold text-text-primary">{c.code}</span>
                     <Badge variant={c.status === 'open' ? 'success' : c.status === 'drawn' ? 'warning' : c.status === 'sent' ? 'info' : 'default'}>{humanize(c.status)}</Badge>
@@ -359,8 +361,8 @@ export default function GasGiveawaysAdminPage() {
                   <Button size="sm" variant={c.selectedCount > 0 ? 'secondary' : 'primary'} onClick={() => draw(c)} disabled={busyId === c.id || c.entryCount === 0}>Draw winners</Button>
                 )}
                 {isSuperAdmin && !collapsed && c.status !== 'sent' && c.status !== 'closed' && (
-                  <Button size="sm" variant="ghost" onClick={() => closeCampaign(c)} disabled={busyId === c.id} className="border border-border sm:border-transparent" title="Close this giveaway now">
-                    <XCircle className="w-4 h-4 mr-1" />Close
+                  <Button size="sm" variant="ghost" onClick={() => closeCampaign(c)} disabled={busyId === c.id} className="border border-border" title="Close this giveaway now" aria-label="Close this giveaway">
+                    <XCircle className="w-4 h-4 sm:mr-1" /><span className="max-sm:hidden">Close</span>
                   </Button>
                 )}
               </div>
@@ -372,10 +374,10 @@ export default function GasGiveawaysAdminPage() {
                 <span className="text-xs font-mono text-text-secondary truncate flex-1">{giveawayLink(c.code)}</span>
                 <CopyButton text={giveawayLink(c.code)} />
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 text-xs sm:grid-cols-5 sm:gap-3">
-                <div><p className="text-text-muted">Amount/winner</p><p className="font-semibold text-text-primary">{c.amountNative}</p></div>
-                <div><p className="text-text-muted">Winners drawn</p><p className="font-semibold text-text-primary">{c.drawnCount} / {c.winnerCount}</p></div>
-                <div><p className="text-text-muted">Rewards sent</p><p className="font-semibold text-text-primary">{c.sentCount}{c.selectedCount > 0 ? <span className="text-warning"> · {c.selectedCount} pending</span> : null}</p></div>
+              <div className="mt-2.5 grid grid-cols-5 gap-x-2 text-xs sm:gap-3">
+                <div><p className="text-text-muted">Each wins</p><p className="font-semibold text-text-primary">{c.amountNative}</p></div>
+                <div><p className="text-text-muted">Drawn</p><p className="font-semibold text-text-primary">{c.drawnCount} / {c.winnerCount}</p></div>
+                <div><p className="text-text-muted">Sent</p><p className="font-semibold text-text-primary">{c.sentCount}{c.selectedCount > 0 ? <span className="text-warning" title={`${c.selectedCount} waiting to be sent`}> +{c.selectedCount}</span> : null}</p></div>
                 <div><p className="text-text-muted">Entries</p><p className="font-semibold text-text-primary">{c.entryCount}</p></div>
                 <div><p className="text-text-muted">KYC</p><p className="font-semibold text-text-primary">{c.requireKyc ? 'Required' : 'No'}</p></div>
               </div>
@@ -412,16 +414,17 @@ export default function GasGiveawaysAdminPage() {
                         const won = list.filter((e) => e.status === 'won')
                         const delivered = won.filter((e) => e.orderStatus === 'delivered')
                         return (
-                          <div className="flex flex-wrap items-center gap-3 text-xs mb-3 pb-2 border-b border-border">
-                            <span><span className="text-text-muted">Participants </span><span className="font-semibold text-text-primary">{list.length}</span></span>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs mb-3 pb-2 sm:gap-x-3 border-b border-border">
+                            <span><span className="text-text-muted">Entries </span><span className="font-semibold text-text-primary">{list.length}</span></span>
                             <span><span className="text-text-muted">Winners </span><span className="font-semibold text-text-primary">{selected.length + won.length}</span></span>
-                            {selected.length > 0 && <span><span className="text-text-muted">Awaiting send </span><span className="font-semibold text-warning">{selected.length}</span></span>}
-                            <span><span className="text-text-muted">Prize delivered </span><span className="font-semibold text-success">{delivered.length}</span></span>
+                            {selected.length > 0 && <span><span className="text-text-muted">Not sent </span><span className="font-semibold text-warning">{selected.length}</span></span>}
+                            <span><span className="text-text-muted">Delivered </span><span className="font-semibold text-success">{delivered.length}</span></span>
                             <button
                               onClick={() => { void navigator.clipboard.writeText(list.map((e) => e.receivingAddress).join('\n')); toast.success(`Copied ${list.length} address${list.length === 1 ? '' : 'es'}`) }}
-                              className="ml-auto text-primary hover:underline font-semibold"
+                              aria-label="Copy all addresses" title="Copy all addresses"
+                              className="ml-auto whitespace-nowrap text-primary hover:underline font-semibold"
                             >
-                              Copy all addresses
+                              <Copy className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />Copy all
                             </button>
                           </div>
                         )
@@ -429,18 +432,20 @@ export default function GasGiveawaysAdminPage() {
                       <div className="space-y-1.5 max-h-80 overflow-auto">
                         {entries[c.id]!.map((e) => (
                           <div key={e.id} className="flex items-center gap-2 text-xs">
-                            <span className="text-text-secondary truncate flex-1 min-w-0">{e.email ?? `user ${e.userId.slice(0, 8)}`}</span>
+                            <span className="flex min-w-0 flex-1"><UserChip id={e.userId} name={e.username ?? e.email} avatarUrl={e.avatarUrl} /></span>
                             <span className="font-mono text-text-muted truncate hidden sm:inline" style={{ maxWidth: 140 }}>{e.receivingAddress.slice(0, 8)}…{e.receivingAddress.slice(-6)}</span>
                             <CopyButton text={e.receivingAddress} />
                             {e.status === 'won' ? (
                               <span className="flex items-center gap-1 shrink-0">
-                                <Badge variant="success">won</Badge>
-                                <Badge variant={deliveryVariant(e.orderStatus)}>{e.orderStatus ?? 'pending'}</Badge>
+                                <Badge size="sm" variant="success">Won</Badge>
+                                {e.orderRef
+                                  ? <Link href={`/admin/gas/orders/${e.orderRef}`} title="Open the order"><Badge size="sm" variant={deliveryVariant(e.orderStatus)}>{humanize(e.orderStatus ?? 'pending')}</Badge></Link>
+                                  : <Badge size="sm" variant={deliveryVariant(e.orderStatus)}>{humanize(e.orderStatus ?? 'pending')}</Badge>}
                               </span>
                             ) : e.status === 'selected' ? (
-                              <Badge variant="warning">selected · awaiting send</Badge>
+                              <Badge size="sm" variant="warning">Not sent yet</Badge>
                             ) : (
-                              <Badge variant="default">{e.status === 'not_selected' ? 'not selected' : 'entered'}</Badge>
+                              <Badge size="sm" variant="default">{e.status === 'not_selected' ? 'Not selected' : 'Entered'}</Badge>
                             )}
                           </div>
                         ))}

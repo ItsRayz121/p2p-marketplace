@@ -3519,7 +3519,7 @@ export const adminApi = {
   createGasGiveaway: (data: { code: string; kolLabel: string; thumbnailUrl?: string; tokenConfigId: string; amountNative: number; winnerCount: number; entryDeadline?: string; requireKyc: boolean }) =>
     apiRequest<unknown>('/gas-fee/admin/giveaways', { method: 'POST', body: JSON.stringify(data) }),
   getGasGiveawayEntries: (id: string) =>
-    apiRequest<Array<{ id: string; userId: string; email: string | null; receivingAddress: string; status: string; orderId: string | null; orderStatus: string | null; orderRef: string | null; createdAt: string }>>(`/gas-fee/admin/giveaways/${id}/entries`),
+    apiRequest<Array<{ id: string; userId: string; username: string | null; avatarUrl: string | null; email: string | null; receivingAddress: string; status: string; orderId: string | null; orderStatus: string | null; orderRef: string | null; createdAt: string }>>(`/gas-fee/admin/giveaways/${id}/entries`),
   drawGasGiveaway: (id: string, count?: number) =>
     apiRequest<{ selected: number; attempted: number }>(`/gas-fee/admin/giveaways/${id}/draw`, { method: 'POST', body: JSON.stringify(count ? { count } : {}) }),
   sendGasGiveaway: (id: string) =>

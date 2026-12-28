@@ -1,4 +1,5 @@
 'use client'
+import { humanize } from '@/lib/fmt'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { logoApi } from '@/lib/api'
 import type { LogoRegistryEntry } from '@/lib/api'
@@ -468,10 +469,10 @@ export default function AdminLogosPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-text-muted mb-1">
+            <label className="inline-block text-xs font-medium text-text-muted mb-1">
               Slug / Symbol
-              <span className="ml-2 font-normal text-text-muted/70">e.g. {TYPE_EXAMPLES[formType]}</span>
             </label>
+            <Hint className="ml-1.5" title="Slug / Symbol">The short code the site uses for this item, for example {TYPE_EXAMPLES[formType]}.</Hint>
             <input
               type="text"
               value={formSlug}
@@ -506,16 +507,18 @@ export default function AdminLogosPage() {
 
         {/* Upload */}
         <div>
-          <label className="block text-xs font-medium text-text-muted mb-1">
-            Or upload an image (max 2 MB)
-          </label>
+          <div className="flex items-center gap-2">
+          <label htmlFor="logo-file" className="shrink-0 text-xs font-medium text-text-muted">Or upload</label>
           <input
+            id="logo-file"
             type="file"
             accept="image/png,image/jpeg,image/webp,image/svg+xml"
             onChange={handleUpload}
             disabled={uploading}
-            className="text-sm"
+            className="min-w-0 flex-1 text-sm"
           />
+          <Hint title="Upload an image">PNG, JPG, WebP or SVG, up to 2 MB.</Hint>
+          </div>
           {uploading && <p className="text-xs text-text-muted mt-1">Uploading to Cloudinary…</p>}
           {uploadError && <p className="text-xs text-danger mt-1">{uploadError}</p>}
         </div>
@@ -557,7 +560,7 @@ export default function AdminLogosPage() {
             className="min-w-0 flex-1 text-left"
           >
             <h2 className="font-semibold text-text-primary">
-              Registry <span className="text-text-muted font-normal">({filtered.length} entries)</span>
+              Registry <span className="text-text-muted font-normal">({filtered.length})</span>
             </h2>
           </button>
           <div className="contents sm:ml-auto sm:flex sm:items-center sm:gap-2">
@@ -604,7 +607,7 @@ export default function AdminLogosPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface-raised text-text-muted text-xs border-b border-border">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium w-14">Logo</th>
@@ -624,7 +627,7 @@ export default function AdminLogosPage() {
                         : 'hover:bg-surface-raised/40'
                     }`}
                   >
-                    <td className="px-4 py-3">
+                    <td className="r-2 r-bare px-4 py-3">
                       <a href={entry.logoUrl} target="_blank" rel="noreferrer" title="Open logo in new tab">
                         <EntityLogo
                           type={entry.type as EntityType}
@@ -635,13 +638,13 @@ export default function AdminLogosPage() {
                         />
                       </a>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={`${confirmDeleteId === entry.id ? 'r-hide' : 'r-3'} r-bare px-4 py-3`}>
                       <span className="bg-primary/10 text-primary text-xs px-2 py-0.5 rounded font-medium">
-                        {entry.type}
+                        {humanize(entry.type)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono font-medium text-text-primary">{entry.slug}</td>
-                    <td className="px-4 py-3 max-lg:!hidden">
+                    <td className="r-4 r-bare px-4 py-3 font-mono font-medium text-text-primary max-lg:!text-xs" title={entry.slug}>{entry.slug}</td>
+                    <td className="r-hide px-4 py-3">
                       <a
                         href={entry.logoUrl}
                         target="_blank"
@@ -652,17 +655,17 @@ export default function AdminLogosPage() {
                         {entry.logoUrl.length > 50 ? entry.logoUrl.slice(0, 50) + '…' : entry.logoUrl}
                       </a>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className={`${confirmDeleteId === entry.id ? 'r-6' : 'r-3'} r-bare r-end px-4 py-3`}>
                       {confirmDeleteId === entry.id ? (
                         /* Inline delete confirmation */
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs text-danger font-medium">Delete?</span>
+                        <div className="flex items-center gap-1.5 max-lg:justify-end">
+                          <span className="text-xs text-danger font-medium max-lg:sr-only">Delete?</span>
                           <button
                             onClick={() => confirmDelete(entry.id)}
                             disabled={deleting}
                             className="text-xs bg-danger text-white rounded px-2 py-1 hover:bg-danger/90 disabled:opacity-50 transition-colors"
                           >
-                            {deleting ? '…' : 'Yes'}
+                            {deleting ? '…' : <><span className="max-lg:hidden">Yes</span><span className="lg:hidden">Delete</span></>}
                           </button>
                           <button
                             onClick={() => setConfirmDeleteId(null)}
@@ -672,7 +675,7 @@ export default function AdminLogosPage() {
                           </button>
                         </div>
                       ) : (
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 max-lg:justify-end">
                           <button
                             onClick={() => startEdit(entry)}
                             className="text-xs font-medium text-primary hover:underline px-0 py-0"

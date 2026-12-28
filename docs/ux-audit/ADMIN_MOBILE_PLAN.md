@@ -91,20 +91,20 @@ until the `?` is tapped. Phones come first. Desktop changes only where they clea
 - [x] 4.18 Program settings: 4 tiers as a 2x2 grid; tier text and fraud hold in one line + `?` (S12)
 
 ## Phase 5: promotions, content, settings, dashboards
-- [ ] 5.1 Programs: small equal boxes, funding text in `?` (S53 S67)
-- [ ] 5.2 Campaign contribution, Best and lowest: text in `?`, collapsed when data is short (S44 S66 S67)
-- [ ] 5.3 Promo codes: code + copy + status + offer ("50% first, then 10%") on top; rest in 3-4 lines; no repeated code (S11)
-- [ ] 5.4 Giveaways: Draw winners at the top right; Copy all addresses on the counts line (S15 S20)
-- [ ] 5.5 Blog: "What people search for" + `?` + Find topics on one line (S24)
-- [ ] 5.6 Token drafts result: "15 articles updated" + expandable tidy list (S23)
-- [ ] 5.7 Logos: logo, type, slug, Edit, Delete on one line; help in `?` (S58 S69)
-- [ ] 5.8 Security: Change password and Two-factor collapsed by default, text in `?` (S59)
-- [ ] 5.9 Connections: account name + unlink icon + plus icon; email behind a plus icon (S54, with 6.4)
-- [ ] 5.10 Dashboard: status and "last updated" in `?` beside the greeting; gas wallet activity in 2 lines (S77 S79).
+- [x] 5.1 Programs: small equal boxes, funding text in `?` (S53 S67)
+- [x] 5.2 Campaign contribution, Best and lowest: text in `?`, collapsed when data is short (S44 S66 S67)
+- [x] 5.3 Promo codes: code + copy + status + offer ("50% first, then 10%") on top; rest in 3-4 lines; no repeated code (S11)
+- [x] 5.4 Giveaways: Draw winners at the top right; Copy all addresses on the counts line (S15 S20)
+- [x] 5.5 Blog: "What people search for" + `?` + Find topics on one line (S24)
+- [x] 5.6 Token drafts result: "15 articles updated" + expandable tidy list (S23)
+- [x] 5.7 Logos: logo, type, slug, Edit, Delete on one line; help in `?` (S58 S69)
+- [x] 5.8 Security: Change password and Two-factor collapsed by default, text in `?` (S59)
+- [x] 5.9 Connections: account name + unlink icon + plus icon; email behind a plus icon (S54, with 6.4)
+- [x] 5.10 Dashboard: status and "last updated" in `?` beside the greeting; gas wallet activity in 2 lines (S77 S79).
       Period buttons stay beside "At a glance", because they change only those cards
-- [ ] 5.11 Analytics: refresh icon beside 12 Months; subtitle in `?`; trade volume as boxes, two per row (S83 S84)
-- [ ] 5.12 Listing interest: collapse empty boxes (S14, no request, R6 only)
-- [ ] 5.13 User home card: greeting, KYC and level on one line, volume and daily limit moved up (S26)
+- [x] 5.11 Analytics: refresh icon beside 12 Months; subtitle in `?`; trade volume as boxes, two per row (S83 S84)
+- [x] 5.12 Listing interest: collapse empty boxes (S14, no request, R6 only)
+- [x] 5.13 User home card: greeting, KYC and level on one line, volume and daily limit moved up (S26)
 
 ## Phase 6: new behaviour (backend)
 - [ ] 6.1 **X post checks: twitterapi.io closed for good on 2026-12-19** (its API answers 410). RupChain supports only that one.
@@ -150,3 +150,4 @@ Every phase: typecheck, lint, tests, build, browser check, then update this file
 - 2026-12-28 Phases 1 and 2 done. Shared parts: `table.rec` (globals.css), `DateField`/`DateRange`, `AddressText`, `Facts`, `UserChip`.
 - 2026-12-28 Phase 3 done: trades, marketplaces, disputes, tokens, makers, ad review. Payment methods and chat senders now show names from the API. Also closed a gap: links users send in could be `javascript:` links; `backend/src/lib/httpUrl.ts` now allows http(s) only.
 - 2026-12-28 Phase 4 done: users, profile, moderation, KYC, scammer list, audit log, notifications, referrals, affiliates. `lib/describeDetails.ts` turns saved admin-action details into readable text; use it instead of printing JSON.
+- 2026-12-28 Phase 5 done: dashboard, promotions, promo codes, giveaways, blog, logos, settings, analytics, listing interest, user home card. The plus icon in 5.9 comes with 6.4, when a second Telegram can really be linked.

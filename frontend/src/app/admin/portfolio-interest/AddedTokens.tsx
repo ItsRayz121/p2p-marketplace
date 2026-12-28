@@ -43,7 +43,7 @@ export function AddedTokens() {
       ) : page === null ? (
         <p role="status" className="text-sm text-text-muted">Loading…</p>
       ) : page.total === 0 ? (
-        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-text-muted">No tokens added yet.</p>
+        <p className="text-sm text-text-muted">No tokens added yet.</p>
       ) : (
         <>
           <ResponsiveTable

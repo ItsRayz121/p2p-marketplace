@@ -1,5 +1,6 @@
 'use client'
 
+import { AddressText } from '@/components/ui/AddressText'
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError, portfolioAdminApi, type ListingInterestReport } from '@/lib/api'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -38,6 +39,7 @@ export default function AdminPortfolioInterestPage() {
         hint={<Hint title="Listing interest">Tokens that people tracking a portfolio have asked RupChain to list, as anonymous totals. Tokens people added are listed one by one below, without who added them.
           <p>Suggestions appear once at least {report?.threshold ?? 20} people ask for the same token. Counts are rounded down to a multiple of 5 and refresh about once an hour.</p>
           <p>This is interest people agreed to share. It is not market volume and does not approve a listing.</p>
+          {report && <p>Counted at {new Date(report.asOf).toLocaleString()}.</p>}
           <p>Opening this page is recorded in the audit log.</p>
         </Hint>}
       />
@@ -50,14 +52,13 @@ export default function AdminPortfolioInterestPage() {
         </p>
       ) : report ? (
         <>
-          <p className="text-xs text-text-muted">As of {new Date(report.asOf).toLocaleString()}</p>
           {report.groups.length === 0 ? (
-            <p className="rounded-xl border border-border bg-surface p-4 text-sm text-text-muted">
+            <p className="text-sm text-text-muted">
               No token has reached the minimum number of suggestions yet.
             </p>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <caption className="sr-only">Tokens people have asked RupChain to list</caption>
                 <thead>
                   <tr className="text-left text-xs text-text-muted border-b border-border">
@@ -71,11 +72,11 @@ export default function AdminPortfolioInterestPage() {
                 <tbody className="divide-y divide-border">
                   {report.groups.map((g) => (
                     <tr key={`${g.network}:${g.contract}`}>
-                      <td className="px-3 py-2 break-words">{g.network}</td>
-                      <td className="px-3 py-2 font-mono text-xs break-all">{g.contract}</td>
-                      <td className="px-3 py-2 break-words">{g.commonName ?? 'Varies'}</td>
-                      <td className="px-3 py-2 text-right">{g.approxAccounts}</td>
-                      <td className="px-3 py-2">{TREND_LABEL[g.trend]}</td>
+                      <td className="r-4 r-bare r-end r-second px-3 py-2">{g.network}</td>
+                      <td className="r-12 r-bare px-3 py-2"><AddressText value={g.contract} /></td>
+                      <td className="r-8 r-bare r-first px-3 py-2 font-medium">{g.commonName ?? 'Varies'}</td>
+                      <td className="r-6 px-3 py-2 text-right">{g.approxAccounts}</td>
+                      <td className="r-6 px-3 py-2">{TREND_LABEL[g.trend]}</td>
                     </tr>
                   ))}
                 </tbody>

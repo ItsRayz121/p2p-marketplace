@@ -23,6 +23,7 @@ import {
   Gift,
   Bell,
   BookUser,
+  ShieldCheck,
 } from 'lucide-react'
 import { AddPhotoPrompt } from '@/components/ui/AddPhotoPrompt'
 import { UserAvatar } from '@/components/ui/UserAvatar'
@@ -188,29 +189,29 @@ export default function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
       {/* ── 1. Welcome bar ── */}
-      <div className="bg-surface rounded-xl border border-border shadow-card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+      <div className="bg-surface rounded-xl border border-border shadow-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
             <UserAvatar name={displayName} avatarUrl={user?.avatarUrl} size="lg" className="flex-shrink-0" tier={effectiveBadge} equipped={user?.tradeStats?.equippedBadge} frame={cosmeticOf(user?.tradeStats?.equippedCosmetics, 'frame')} />
-            <div>
-            <p className="text-sm text-text-muted">{greeting}</p>
-            <h1 className="text-xl font-bold text-text-primary">{displayName}</h1>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <Link href="/kyc">
-                <Badge variant={kycStatusVariant(kycStatus)} size="sm">
-                  {kycStatus === 'approved'
-                    ? `KYC LV${user?.kycLevel === 'enhanced' ? 2 : 1}: Approved`
-                    : `KYC: ${kycStatus.charAt(0).toUpperCase() + kycStatus.slice(1)}`}
-                </Badge>
-              </Link>
-              <BadgeChip badge={effectiveBadge} />
-            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="whitespace-nowrap text-xs text-text-muted sm:text-sm">{greeting}</p>
+                <Link href="/kyc" aria-label={kycStatus === 'approved' ? `KYC level ${user?.kycLevel === 'enhanced' ? 2 : 1} approved` : undefined}>
+                  <Badge variant={kycStatusVariant(kycStatus)} size="sm" icon={kycStatus === 'approved' ? ShieldCheck : undefined}>
+                    {kycStatus === 'approved'
+                      ? `KYC LV${user?.kycLevel === 'enhanced' ? 2 : 1}`
+                      : `KYC: ${kycStatus.charAt(0).toUpperCase() + kycStatus.slice(1)}`}
+                  </Badge>
+                </Link>
+                <BadgeChip badge={effectiveBadge} />
+              </div>
+              <h1 className="mt-0.5 truncate text-xl font-bold text-text-primary">{displayName}</h1>
             </div>
           </div>
           {(summary?.tradeStats?.totalVolumePKR ?? null) && (
-            <div className="text-right">
+            <div className="flex w-full items-baseline justify-between gap-3 sm:block sm:w-auto sm:text-right">
               <p className="text-xs text-text-muted">Total volume</p>
-              <p className="text-2xl font-bold text-text-primary">PKR {Number(summary!.tradeStats!.totalVolumePKR).toLocaleString()}</p>
+              <p className="text-lg font-bold text-text-primary sm:text-2xl">PKR {Number(summary!.tradeStats!.totalVolumePKR).toLocaleString()}</p>
             </div>
           )}
           {kycStatus !== 'approved' && (
@@ -220,7 +221,7 @@ export default function DashboardPage() {
           )}
         </div>
         {dailyLimit > 0 && (
-          <div className="mt-4">
+          <div className="mt-2 sm:mt-4">
             <div className="flex justify-between text-xs text-text-muted mb-1">
               <span>Daily trading used</span>
               <span>PKR {dailyUsed.toLocaleString()} / {dailyLimit.toLocaleString()}</span>

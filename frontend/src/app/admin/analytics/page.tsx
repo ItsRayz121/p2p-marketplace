@@ -1,8 +1,10 @@
-﻿'use client'
+'use client'
+import { UserChip } from '@/components/admin/UserChip'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi, apiRequest } from '@/lib/api'
-import { fmtNumber } from '@/lib/fmt'
+import { fmtNumber, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
@@ -19,6 +21,7 @@ interface AnalyticsData {
   topTraders?: Array<{
     userId?: string
     username: string
+    avatarUrl?: string | null
     badge?: string
     volume: string
     completionRate: number
@@ -201,14 +204,14 @@ export default function AnalyticsPage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <PageHeader
           title="Analytics"
-          subtitle={<>Platform performance metrics</>}
+          hint={<Hint title="Analytics">How the platform is doing over the period you pick. The refresh button recalculates badges, completion rates and volume for all users.</Hint>}
         />
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex w-full gap-1.5 sm:w-auto sm:gap-2">
           {(['today', '7d', '30d', '12m'] as Period[]).map((p) => (
             <button
               key={p}
               onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
+              className={`flex-1 whitespace-nowrap px-1.5 py-1.5 rounded-lg text-sm font-medium transition-colors border sm:flex-none sm:px-3 ${
                 period === p
                   ? 'bg-primary text-white border-primary'
                   : 'bg-surface text-text-secondary border-border hover:bg-surface-alt'
@@ -222,10 +225,10 @@ export default function AnalyticsPage() {
             variant="secondary"
             loading={recalculating}
             onClick={handleRecalculate}
-            title="Re-compute badges, completion rates, and volume for all users"
+            title="Recalculate badges, completion rates and volume for all users"
+            aria-label="Recalculate stats"
           >
-            <RefreshCw size={13} className="mr-1.5" />
-            Recalculate Stats
+            {!recalculating && <RefreshCw size={14} aria-hidden />}
           </Button>
         </div>
         {recalcMsg && (
@@ -402,40 +405,18 @@ export default function AnalyticsPage() {
           {data?.tradeVolume && data.tradeVolume.length > 0 && (
             <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
               <div className="px-5 py-4 border-b border-border">
-                <h2 className="font-semibold text-text-primary">Trade Volume</h2>
+                <h2 className="font-semibold text-text-primary">Trade Volume <span className="text-xs font-normal text-text-muted">USD</span></h2>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-surface border-b border-border">
-                    <tr>
-                      <th className="text-left px-4 py-3 font-medium text-text-muted">Date</th>
-                      <th className="text-left px-4 py-3 font-medium text-text-muted">Volume (USD)</th>
-                      <th className="text-left px-4 py-3 font-medium text-text-muted">Trades</th>
-                      <th className="px-4 py-3 w-40" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {data.tradeVolume.map((d) => (
-                      <tr key={d.date} className="hover:bg-surface/50">
-                        <td className="px-4 py-2.5 text-text-secondary">
-                          {d.date ? new Date(d.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 font-medium text-text-primary">
-                          ${fmtNumber(d.volume)}
-                        </td>
-                        <td className="px-4 py-2.5 text-text-secondary">{d.count}</td>
-                        <td className="px-4 py-2.5">
-                          <div className="h-2 bg-surface-alt rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-success rounded-full"
-                              style={{ width: `${Math.round((parseFloat(d.volume) / maxVolume) * 100)}%` }}
-                            />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 xl:grid-cols-6">
+                {data.tradeVolume.map((d) => (
+                  <div key={d.date} className="rounded-lg border border-border px-2.5 py-2">
+                    <p className="flex justify-between text-[11px] text-text-muted"><span>{fmtDay(d.date)}</span><span>{d.count} {d.count === 1 ? 'trade' : 'trades'}</span></p>
+                    <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">${fmtNumber(d.volume)}</p>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-alt">
+                      <div className="h-full rounded-full bg-success" style={{ width: `${Math.round((parseFloat(d.volume) / maxVolume) * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -447,7 +428,7 @@ export default function AnalyticsPage() {
                 <h2 className="font-semibold text-text-primary">Top Traders</h2>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="bg-surface border-b border-border">
                     <tr>
                       <th className="text-left px-4 py-3 font-medium text-text-muted">#</th>
@@ -461,18 +442,12 @@ export default function AnalyticsPage() {
                   <tbody className="divide-y divide-border">
                     {data.topTraders.map((t, i) => (
                       <tr key={t.username} className="hover:bg-surface/50">
-                        <td className="px-4 py-3 text-text-muted font-medium">{i + 1}</td>
-                        <td className="px-4 py-3 font-medium">
-                          {t.userId ? (
-                            <Link href={`/admin/users/${t.userId}`} className="text-text-primary hover:text-primary hover:underline">{t.username}</Link>
-                          ) : (
-                            <span className="text-text-primary">{t.username}</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 capitalize text-text-secondary">{t.badge ?? 'new'}</td>
-                        <td className="px-4 py-3 font-medium text-text-primary">${fmtNumber(t.volume)}</td>
-                        <td className="px-4 py-3 text-text-secondary">{t.tradeCount}</td>
-                        <td className="px-4 py-3">
+                        <td className="r-hide px-4 py-3 text-text-muted font-medium">{i + 1}</td>
+                        <td className="r-8 r-bare px-4 py-3 font-medium"><UserChip id={t.userId} name={t.username} avatarUrl={t.avatarUrl} /></td>
+                        <td className="r-4 r-bare r-end px-4 py-3 text-text-secondary">{badgeLabels[t.badge ?? 'new'] ?? humanize(t.badge ?? 'new')}</td>
+                        <td className="r-4 px-4 py-3 font-medium text-text-primary">${fmtNumber(t.volume)}</td>
+                        <td className="r-4 px-4 py-3 text-text-secondary">{t.tradeCount}</td>
+                        <td className="r-4 px-4 py-3">
                           <span className={`font-medium ${(t.completionRate ?? 0) >= 90 ? 'text-success' : (t.completionRate ?? 0) >= 70 ? 'text-warning' : 'text-danger'}`}>
                             {t.completionRate ?? 0}%
                           </span>
