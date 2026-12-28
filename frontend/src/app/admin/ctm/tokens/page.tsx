@@ -303,7 +303,7 @@ export default function AdminCtmTokensPage() {
       ) : (
         <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rec w-full text-sm">
             <thead className="bg-surface border-b border-border">
               <tr>
                 <th className="text-left px-4 py-3 text-text-muted font-medium">Token</th>
@@ -317,17 +317,17 @@ export default function AdminCtmTokensPage() {
             <tbody className="divide-y divide-border">
               {tokens.map((t) => (
                 <tr key={t.id} className="hover:bg-surface/50">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
+                  <td className="r-7 r-bare r-first px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2 lg:gap-3">
                       <EntityLogo type="token" slug={t.symbol} size="md" logoUrl={t.logoUrl} />
-                      <div><p className="font-medium text-text-primary">{t.name}</p><p className="text-xs text-text-muted">{t.symbol} · {t.slug}</p></div>
+                      <div className="min-w-0"><p className="truncate font-medium text-text-primary">{t.name}</p><p className="truncate text-xs text-text-muted">{t.symbol} · {t.slug}</p></div>
                     </div>
                   </td>
-                  <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] ?? 'bg-surface-alt text-text-secondary'}`}>{tokenStatusLabel(t.status)}</span></td>
-                  <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${RISK_COLORS[t.riskTier] ?? 'bg-surface-alt text-text-secondary'}`}>{t.riskTier.charAt(0).toUpperCase() + t.riskTier.slice(1)}</span></td>
-                  <td className="px-4 py-3 text-text-muted">{t.totalTrades}</td>
-                  <td className="px-4 py-3"><span className={`text-xs font-medium ${t.isListingEnabled ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{t.isListingEnabled ? 'Enabled' : 'Disabled'}</span></td>
-                  <td className="px-4 py-3">
+                  <td className="r-4 px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] ?? 'bg-surface-alt text-text-secondary'}`}>{tokenStatusLabel(t.status)}</span></td>
+                  <td className="r-3 px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${RISK_COLORS[t.riskTier] ?? 'bg-surface-alt text-text-secondary'}`}>{t.riskTier.charAt(0).toUpperCase() + t.riskTier.slice(1)}</span></td>
+                  <td className="r-2 px-4 py-3 text-text-muted">{t.totalTrades}</td>
+                  <td className="r-3 px-4 py-3"><span className={`text-xs font-medium ${t.isListingEnabled ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{t.isListingEnabled ? 'Enabled' : 'Disabled'}</span></td>
+                  <td className="r-5 r-bare r-end r-second px-4 py-3">
                     <div className="flex gap-2 lg:justify-end">
                       <button onClick={() => {
                         setEditToken(t)
@@ -355,8 +355,8 @@ export default function AdminCtmTokensPage() {
                           status: t.status,
                           isListingEnabled: t.isListingEnabled,
                         } as typeof EMPTY_ADD & { status: string; isListingEnabled: boolean })
-                      }} className="text-xs border border-border px-2 py-1 rounded-lg hover:bg-surface">Edit</button>
-                      {t.status !== 'delisted' && <button onClick={() => handleDelist(t.id)} className="text-xs border border-red-500/30 text-red-600 dark:text-red-400 px-2 py-1 rounded-lg hover:bg-red-500/10">Delist</button>}
+                      }} className="rec-btn text-xs border border-border px-2 py-1 rounded-lg hover:bg-surface">Edit</button>
+                      {t.status !== 'delisted' && <button onClick={() => handleDelist(t.id)} className="rec-btn text-xs border border-red-500/30 text-red-600 dark:text-red-400 px-2 py-1 rounded-lg hover:bg-red-500/10">Delist</button>}
                     </div>
                   </td>
                 </tr>

@@ -31,7 +31,7 @@ interface CtmToken {
   _count?: { listings: number; requests: number }
 }
 
-const blankRequest = { tokenName: '', tokenSymbol: '', description: '', officialWebsite: '', evidenceUrl: '' }
+const blankRequest = { tokenName: '', tokenSymbol: '', description: '', officialWebsite: '', evidenceUrl: '', network: '', contract: '' }
 
 export default function CtmTokensPage() {
   const router = useRouter()
@@ -51,7 +51,7 @@ export default function CtmTokensPage() {
       await ctmApi.suggestToken({
         tokenName: req.tokenName.trim(),
         tokenSymbol: req.tokenSymbol.trim().toUpperCase(),
-        description: req.description.trim(),
+        description: [req.description.trim(), req.network.trim() && `Network: ${req.network.trim()}`, req.contract.trim() && `Contract: ${req.contract.trim()}`].filter(Boolean).join('\n'),
         ...(req.officialWebsite.trim() ? { officialWebsite: req.officialWebsite.trim() } : {}),
         ...(req.evidenceUrl.trim() ? { evidenceUrl: req.evidenceUrl.trim() } : {}),
       })
@@ -110,8 +110,16 @@ export default function CtmTokensPage() {
             </label>
           </div>
           <label className="block text-xs font-semibold text-text-primary">What is this token?
-            <textarea value={req.description} maxLength={1000} rows={3} onChange={(e) => setReq({ ...req, description: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
+            <textarea value={req.description} maxLength={800} rows={3} placeholder="What it is, and where people use or trade it now" onChange={(e) => setReq({ ...req, description: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
           </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-xs font-semibold text-text-primary">Network (optional)
+              <input value={req.network} maxLength={40} placeholder="Own mainnet, BEP20…" onChange={(e) => setReq({ ...req, network: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
+            </label>
+            <label className="text-xs font-semibold text-text-primary">Contract (optional)
+              <input value={req.contract} maxLength={100} autoCapitalize="none" spellCheck={false} placeholder="0x…" onChange={(e) => setReq({ ...req, contract: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 font-mono text-sm" />
+            </label>
+          </div>
           <label className="block text-xs font-semibold text-text-primary">Official website (optional)
             <input value={req.officialWebsite} type="url" inputMode="url" autoCapitalize="none" placeholder="https://" onChange={(e) => setReq({ ...req, officialWebsite: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
           </label>

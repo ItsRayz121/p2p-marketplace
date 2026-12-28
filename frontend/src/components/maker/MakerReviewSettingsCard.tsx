@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useEffect, useState } from 'react'
 import { adminMakerApi, type MakerReviewSettings } from '@/lib/makerApi'
 import { Button } from '@/components/ui/Button'
@@ -38,45 +39,43 @@ export function MakerReviewSettingsCard() {
   }
 
   return (
-    <div className="bg-surface border border-border rounded-xl p-4 mb-5">
-      <h2 className="text-sm font-semibold text-text-primary">Review rules</h2>
-      <p className="text-xs text-text-muted mt-0.5 mb-3">Which new ads wait for your approval before going live. Trusted accounts are never reviewed.</p>
+    <div className="bg-surface border border-border rounded-xl p-3 mb-4 sm:p-4">
+      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-text-primary">Review rules <Hint title="Review rules">Which new ads wait for your approval before going live. Trusted accounts are never reviewed.</Hint></h2>
 
-      <div className="grid sm:grid-cols-2 gap-4">
-        <label className="block">
-          <span className="text-xs text-text-muted">Review each maker&apos;s first … ads</span>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div>
+          <span className="flex items-center gap-1 text-xs text-text-muted"><label htmlFor="mk-first">First ads to review</label><Hint title="First ads to review">How many of each maker&apos;s first ads need approval, 0 to 50. Use 0 to stop reviewing by count.</Hint></span>
           <input
+            id="mk-first"
             value={firstN}
             onChange={(e) => setFirstN(e.target.value)}
             inputMode="numeric"
             className="mt-1 w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
           />
-          <span className="text-[11px] text-text-muted">0 = don&apos;t review by count (0 to 50).</span>
-        </label>
-        <label className="block">
-          <span className="text-xs text-text-muted">Also review any USDT ad larger than … USDT</span>
+        </div>
+        <div>
+          <span className="flex items-center gap-1 text-xs text-text-muted"><label htmlFor="mk-above">Over (USDT)</label><Hint title="Large ads">USDT ads whose largest single order is above this always need approval. Use 0 for no size limit.</Hint></span>
           <input
+            id="mk-above"
             value={above}
             onChange={(e) => setAbove(e.target.value)}
             inputMode="decimal"
             className="mt-1 w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
           />
-          <span className="text-[11px] text-text-muted">0 = no size limit. Uses the ad&apos;s largest single order.</span>
-        </label>
-      </div>
-
-      <label className="block mt-4">
-        <span className="text-xs text-text-muted">Telegram contact shown to people applying to post ads</span>
+        </div>
+      <div className="col-span-2 lg:col-span-1">
+        <span className="flex items-center gap-1 text-xs text-text-muted"><label htmlFor="mk-contact">Telegram contact</label><Hint title="Telegram contact">People applying to post ads are asked to message this account. Leave it blank to hide it.</Hint></span>
         <input
+          id="mk-contact"
           value={contact}
           onChange={(e) => setContact(e.target.value)}
           placeholder="@YourSupportHandle"
           autoCapitalize="none"
           maxLength={100}
-          className="mt-1 w-full sm:w-80 px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+          className="mt-1 w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
         />
-        <span className="text-[11px] text-text-muted">Applicants are asked to message this account on Telegram. Leave blank to hide it.</span>
-      </label>
+      </div>
+      </div>
 
       <div className="mt-3 flex items-center gap-3">
         <Button size="sm" loading={busy} disabled={!valid || !dirty} onClick={save}>Save</Button>

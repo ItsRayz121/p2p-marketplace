@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
@@ -39,7 +40,7 @@ export async function appealRoutes(app: FastifyInstance) {
     const userId = req.user!.id
     const bodySchema = z.object({
       explanation: z.string().min(20).max(2000),
-      evidenceUrls: z.array(z.string().url().max(500)).max(5).optional(),
+      evidenceUrls: z.array(httpUrl().max(500)).max(5).optional(),
     })
     const parsed = bodySchema.safeParse(req.body)
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)

@@ -1,4 +1,6 @@
 'use client'
+import { humanize } from '@/lib/fmt'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Link from 'next/link'
 import { ctmApi } from '@/lib/api'
@@ -39,7 +41,7 @@ interface CtmAdminTrade {
   id: string; tradeRef: string; tokenId: string; status: string
   fiatAmount: string; tokenAmount: string; pricePerUnit: string
   createdAt: string; expiresAt: string; completedAt?: string
-  buyer: { id: string; username: string }; seller: { id: string; username: string }
+  buyer: { id: string; username: string; avatarUrl?: string | null }; seller: { id: string; username: string; avatarUrl?: string | null }
   token: { id: string; name: string; symbol: string }
   proofs?: Array<{ id: string; fileUrl?: string; proofType: string; uploadedBy: string; createdAt: string; description?: string }>
   messages?: Array<{ id: string; senderId: string; senderUsername?: string; message: string; createdAt: string; isAdmin?: boolean }>
@@ -421,7 +423,7 @@ export default function AdminCtmTradesPage() {
       ) : (
         <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="rec w-full text-sm">
             <thead className="bg-surface border-b border-border">
               <tr>
                 <th className="text-left px-4 py-3 text-text-muted font-medium">Ref</th>
@@ -435,36 +437,36 @@ export default function AdminCtmTradesPage() {
             <tbody className="divide-y divide-border">
               {trades.map((t) => (
                 <tr key={t.id} className="hover:bg-surface/50 transition-colors">
-                  <td className="px-4 py-3 font-mono text-xs">
-                    <Link href={`/admin/ctm/trades/${t.tradeRef}`} className="text-primary hover:underline">#{t.tradeRef.slice(-10)}</Link>
+                  <td className="r-4 r-bare r-first px-4 py-3 font-mono text-xs">
+                    <Link href={`/admin/ctm/trades/${t.tradeRef}`} title={t.tradeRef} className="text-primary hover:underline">#{t.tradeRef.slice(-10)}</Link>
                   </td>
-                  <td className="px-4 py-3">
-                    <p className="text-xs">
-                      <Link href={`/admin/users/${t.buyer.id}`} className="text-text-primary hover:text-primary hover:underline">{t.buyer.username}</Link>
-                      <span className="text-text-muted"> → </span>
-                      <Link href={`/admin/users/${t.seller.id}`} className="text-text-primary hover:text-primary hover:underline">{t.seller.username}</Link>
+                  <td className="r-12 r-bare px-4 py-3">
+                    <p className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs lg:flex">
+                      <UserChip id={t.buyer.id} name={t.buyer.username} avatarUrl={t.buyer.avatarUrl} />
+                      <span className="text-text-muted">→</span>
+                      <UserChip id={t.seller.id} name={t.seller.username} avatarUrl={t.seller.avatarUrl} />
                     </p>
                     {t.token && <p className="text-text-muted text-xs max-lg:hidden">{t.token.symbol}</p>}
                   </td>
-                  <td className="px-4 py-3 text-text-primary font-medium">
+                  <td className="r-9 r-bare px-4 py-3 text-text-primary font-medium">
                     PKR {Number(t.fiatAmount).toLocaleString()}
-                    <p className="text-xs text-text-muted">{Number(t.tokenAmount).toLocaleString()} {t.token?.symbol}</p>
+                    <p className="text-xs text-text-muted max-lg:ml-1.5 max-lg:inline">{Number(t.tokenAmount).toLocaleString()} {t.token?.symbol}</p>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="r-5 r-bare r-second px-4 py-3">
                     <Badge variant={STATUS_BADGE[t.status] ?? 'default'} size="sm">
-                      {t.status.replace(/_/g, ' ')}
+                      {humanize(t.status)}
                     </Badge>
                   </td>
-                  <td className={`px-4 py-3 text-xs text-text-muted ${['completed','cancelled','expired','dispute_resolved'].includes(t.status) ? 'max-lg:!hidden' : ''}`}>
+                  <td className={`r-3 r-bare r-end px-4 py-3 text-xs text-text-muted ${['completed','cancelled','expired','dispute_resolved'].includes(t.status) ? 'r-hide' : ''}`}>
                     {['completed','cancelled','expired','dispute_resolved'].includes(t.status)
                       ? '—'
                       : timeLeftLabel(t.expiresAt)}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="r-3 r-bare r-end r-third px-4 py-3">
                     <div className="flex justify-end">
                       <button
                         onClick={() => setViewRef(t.tradeRef)}
-                        className="text-xs border border-border px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white hover:border-primary transition-colors font-medium"
+                        className="rec-btn text-xs border border-border px-3 py-1.5 rounded-lg hover:bg-primary hover:text-white hover:border-primary transition-colors font-medium"
                       >
                         View
                       </button>

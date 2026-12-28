@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -25,15 +26,15 @@ const submitKycSchema = z.object({
   idNumber: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 -]{4,29}$/, 'Enter the ID or passport number exactly as printed (5-30 letters, digits, spaces or dashes)').optional(),
   cnicNumber: z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 -]{4,29}$/, 'Invalid ID number').optional(),
   legalName: z.string().trim().min(3, 'Enter your full name as printed on your ID or passport').max(100).optional(),
-  frontUrl: z.string().url().optional(),
-  backUrl: z.string().url().optional(),
-  selfieUrl: z.string().url().optional(),
-  videoUrl: z.string().url().optional(),
+  frontUrl: httpUrl().optional(),
+  backUrl: httpUrl().optional(),
+  selfieUrl: httpUrl().optional(),
+  videoUrl: httpUrl().optional(),
   socialLinks: z
     .array(
       z.object({
         platform: z.string().min(1),
-        url: z.string().url(),
+        url: httpUrl(),
       }),
     )
     .optional(),
@@ -99,11 +100,11 @@ export async function kycRoutes(app: FastifyInstance) {
 
   // POST /api/kyc/submissions/:id/resubmit — send back ONLY the items a reviewer flagged.
   const resubmitSchema = z.object({
-    frontUrl: z.string().url().optional(),
-    backUrl: z.string().url().optional(),
-    selfieUrl: z.string().url().optional(),
+    frontUrl: httpUrl().optional(),
+    backUrl: httpUrl().optional(),
+    selfieUrl: httpUrl().optional(),
     legalName: z.string().trim().max(100).optional(),
-    socialLinks: z.array(z.object({ platform: z.string().min(1), url: z.string().url() })).max(10).optional(),
+    socialLinks: z.array(z.object({ platform: z.string().min(1), url: httpUrl() })).max(10).optional(),
     whatsappNumber: z.string().trim().max(32).optional(),
     communityLinks: z.array(z.object({ url: z.string().trim().max(300) })).max(5).optional(),
     referenceUrl: z.string().trim().max(500).optional(),

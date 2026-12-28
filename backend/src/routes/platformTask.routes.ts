@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, requireRole, requireAdminStepUp } from '../middleware/auth.middleware'
@@ -42,8 +43,8 @@ const platformEnum = z.enum(PLATFORMS).nullable().optional()
 const createSchema = z.object({
   title: z.string().trim().min(3).max(120),
   description: optText(500),
-  url: z.string().trim().url().max(300).nullable().optional(),
-  logoUrl: z.string().trim().url().max(500).nullable().optional(),
+  url: httpUrl().max(300).nullable().optional(),
+  logoUrl: httpUrl().max(500).nullable().optional(),
   telegramChat: z.string().trim().max(64).nullable().optional(),
   verifyMode: z.enum(VERIFY_MODES),
   rewardType: z.enum(REWARD_TYPES),
@@ -66,8 +67,8 @@ const createSchema = z.object({
 const updateSchema = z.object({
   title: z.string().trim().min(3).max(120).optional(),
   description: optText(500),
-  url: z.string().trim().url().max(300).nullable().optional(),
-  logoUrl: z.string().trim().url().max(500).nullable().optional(),
+  url: httpUrl().max(300).nullable().optional(),
+  logoUrl: httpUrl().max(500).nullable().optional(),
   isActive: z.boolean().optional(),
   isDraft: z.boolean().optional(),
   archived: z.boolean().optional(),

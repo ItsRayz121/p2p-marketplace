@@ -159,17 +159,7 @@ export default function AdminCtmDisputesPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-surface p-4 shadow-card space-y-3">
-        <DisputeFilterBar value={filter} counts={overview?.counts} onChange={(f) => { setFilter(f); setPage(1) }} />
-        <label className="block">
-          <span className="sr-only">Search disputes</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search trade ref or username…"
-            className="w-full sm:max-w-sm rounded-lg border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </label>
+        <DisputeFilterBar value={filter} counts={overview?.counts} onChange={(f) => { setFilter(f); setPage(1) }} search={search} onSearch={setSearch} />
       </div>
 
       {error && !overview ? (

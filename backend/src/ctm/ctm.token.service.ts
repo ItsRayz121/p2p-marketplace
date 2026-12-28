@@ -168,7 +168,7 @@ export async function listTokenRequests(filters: { status?: string | undefined; 
       where,
       skip,
       take: limit,
-      include: { user: { select: { id: true, username: true, email: true } } },
+      include: { user: { select: { id: true, username: true, email: true, avatarUrl: true } } },
       orderBy: { createdAt: 'desc' },
     }),
     db.ctmTokenRequest.count({ where }),

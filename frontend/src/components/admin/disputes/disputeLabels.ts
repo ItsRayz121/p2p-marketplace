@@ -14,12 +14,12 @@ export function disputeOutcomeLabel(status: string, resolutionType: string | nul
     return status === 'escalated' ? 'Escalated' : status === 'awaiting_evidence' ? 'Awaiting evidence' : status === 'under_review' ? 'Under review' : 'Open'
   }
   switch (resolutionType) {
-    case 'buyer_wins': return 'Resolved — buyer'
-    case 'seller_wins': return 'Resolved — seller'
-    case 'split': return 'Resolved — split'
-    case 'settled_by_parties': return 'Closed — settled by parties'
-    case 'dismissed': return 'Closed — dismissed'
-    default: return winner ? `Resolved — ${winner}` : 'Resolved'
+    case 'buyer_wins': return 'Resolved: buyer'
+    case 'seller_wins': return 'Resolved: seller'
+    case 'split': return 'Resolved: split'
+    case 'settled_by_parties': return 'Settled by parties'
+    case 'dismissed': return 'Dismissed'
+    default: return winner ? `Resolved: ${winner}` : 'Resolved'
   }
 }
 

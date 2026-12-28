@@ -1,4 +1,5 @@
 ﻿'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { DateRange } from '@/components/ui/DateField'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
@@ -25,8 +26,8 @@ interface AdminTrade {
   totalPkr?: string
   status: string
   paymentMethod?: string
-  buyer?: { email: string; username: string }
-  seller?: { email: string; username: string }
+  buyer?: { username: string; avatarUrl?: string | null }
+  seller?: { username: string; avatarUrl?: string | null }
   createdAt: string
 }
 
@@ -200,7 +201,7 @@ export default function TradesPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Trade ID</th>
@@ -216,34 +217,29 @@ export default function TradesPage() {
               <tbody className="divide-y divide-border">
                 {trades.map((t) => (
                   <tr key={t.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs" data-label="Trade ID">
+                    <td className="r-7 r-bare r-first px-4 py-3 font-mono text-xs" data-label="Trade ID">
                       <Link
                         href={`/admin/trades/${t.id}`}
                         className="text-primary hover:underline inline-flex items-center gap-1"
                         title={t.id}
                       >
-                        {t.id.slice(0, 10)}…
-                        <ExternalLink size={11} className="opacity-60" />
+                        <span className="max-lg:text-[11px]">{t.id}</span>
                       </Link>
                     </td>
-                    <td className="px-4 py-3" data-label="Buyer">
-                      <p className="text-text-primary">{t.buyer?.username || t.buyerId.slice(0, 8)}</p>
-                    </td>
-                    <td className="px-4 py-3" data-label="Seller">
-                      <p className="text-text-primary">{t.seller?.username || t.sellerId.slice(0, 8)}</p>
-                    </td>
-                    <td className="px-4 py-3" data-label="Coin">
+                    <td className="r-6 r-bare r-third px-4 py-3" data-label="Buyer"><UserChip id={t.buyerId} name={t.buyer?.username} avatarUrl={t.buyer?.avatarUrl} /></td>
+                    <td className="r-6 r-bare r-third px-4 py-3" data-label="Seller"><span className="flex min-w-0 items-center gap-1.5"><span className="text-text-muted lg:hidden" aria-label="sells to them">→</span><UserChip id={t.sellerId} name={t.seller?.username} avatarUrl={t.seller?.avatarUrl} /></span></td>
+                    <td className="r-hide px-4 py-3" data-label="Coin">
                       <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
                         <EntityLogo type="token" slug={t.coin} size="sm" />
                         {t.coin}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-medium text-text-primary" data-label="Amount">{t.amount}</td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-6 r-bare px-4 py-3 font-medium text-text-primary" data-label="Amount"><span className="inline-flex items-center gap-1.5"><span className="lg:hidden"><EntityLogo type="token" slug={t.coin} size="xs" /></span>{Number(t.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })}<span className="lg:hidden">{t.coin}</span></span></td>
+                    <td className="r-5 r-bare r-end r-second px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(t.status)} size="sm">{tradeStatusLabel(t.status)}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Date">{fmtDate(t.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="r-6 r-bare r-end px-4 py-3 text-text-secondary" data-label="Date">{fmtDate(t.createdAt)}</td>
+                    <td className={`r-12 r-bare r-last px-4 py-3 text-right ${['payment_uploaded', 'paid', 'active', 'pending'].includes(t.status) ? '' : 'r-hide'}`}>
                       <div className="flex items-center justify-end gap-2">
                         {(t.status === 'payment_uploaded' || t.status === 'paid') && (
                           <Button

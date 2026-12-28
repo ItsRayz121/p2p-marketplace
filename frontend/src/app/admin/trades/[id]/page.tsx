@@ -1,9 +1,14 @@
 'use client'
+import { Section } from '@/components/ui/Section'
+import { Hint } from '@/components/ui/Hint'
+import { Fact, FactLine, Facts } from '@/components/ui/Facts'
+import { AddressText } from '@/components/ui/AddressText'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Badge } from '@/components/ui/Badge'
@@ -31,15 +36,6 @@ const statusVariant = (s: string): 'success' | 'danger' | 'warning' | 'default' 
   return 'default'
 }
 
-function Row({ label, value }: { label: string; value?: string | number | null }) {
-  return (
-    <div className="flex flex-wrap gap-x-4 gap-y-1 py-2 border-b border-border last:border-0">
-      <dt className="text-sm text-text-muted w-44 flex-shrink-0">{label}</dt>
-      <dd className="text-sm text-text-primary font-mono break-all flex-1">{value ?? 'N/A'}</dd>
-    </div>
-  )
-}
-
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false)
   return (
@@ -52,17 +48,37 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A plain card with a small heading, for parts that are always open. */
+function Card({ title, children }: { title: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
-      <div className="px-5 py-3 border-b border-border">
-        <h2 className="font-semibold text-text-primary">{title}</h2>
-      </div>
-      <div className="p-5">{children}</div>
-    </div>
+    <section className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4">
+      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-text-primary">{title}</h2>
+      {children}
+    </section>
   )
 }
+
+type Person = { id: string; username: string | null; avatarUrl: string | null }
+type Msg = { id: string; senderId: string; message: string; createdAt: string }
+
+function Messages({ list, people }: { list: Msg[]; people: Record<string, Person> }) {
+  return (
+    <ul className="max-h-72 divide-y divide-border overflow-y-auto px-3 sm:px-5">
+      {list.map((m) => (
+        <li key={m.id} className="py-2 text-sm">
+          <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
+            <UserChip id={m.senderId} name={people[m.senderId]?.username} avatarUrl={people[m.senderId]?.avatarUrl} />
+            <span className="shrink-0">{fmtDateTime(m.createdAt)}</span>
+          </div>
+          <p className="mt-0.5 text-text-secondary [overflow-wrap:anywhere]">{m.message}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const kycText = (u?: { kycStatus?: string; kycLevel?: string }) =>
+  u?.kycStatus === 'approved' ? `Level ${u.kycLevel === 'enhanced' ? 2 : 1}` : humanize(u?.kycStatus ?? 'none')
 
 export default function TradeDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -110,229 +126,156 @@ export default function TradeDetailPage() {
   const buyer = trade.buyer
   const seller = trade.seller
 
+  const people: Record<string, Person> = trade.people ?? {}
+  const cancelledBy = trade.cancelledBy ? people[trade.cancelledBy]?.username ?? (trade.cancelledBy === buyer?.id ? buyer.username : trade.cancelledBy === seller?.id ? seller.username : humanize(trade.cancelledBy)) : null
+    const events = [
+      { label: 'Trade created', time: trade.createdAt },
+      { label: 'Payment proof uploaded', time: trade.paymentUploadedAt },
+      { label: 'Payment confirmed', time: trade.paymentConfirmedAt },
+      trade.dispute ? { label: 'Dispute opened', time: trade.dispute.createdAt } : null,
+      trade.cancelledAt ? { label: `Cancelled${cancelledBy ? ` by ${cancelledBy}` : ''}`, time: trade.cancelledAt } : null,
+      ['crypto_released', 'released', 'completed'].includes(trade.status) ? { label: 'Completed', time: trade.updatedAt } : null,
+      trade.expiresAt && ['expired'].includes(trade.status) ? { label: 'Expired', time: trade.expiresAt } : null,
+    ].filter((e): e is { label: string; time: string } => !!e && !!e.time)
+      .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
+  // Verification results are stored as raw data; list the plain values only.
+  const checks = Object.entries((trade.txVerificationDetails ?? {}) as Record<string, unknown>)
+    .filter(([, v]) => ['string', 'number', 'boolean'].includes(typeof v) && v !== '')
+
   return (
-    <div className="space-y-5 max-w-4xl">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <button onClick={() => goBackSafe(router, '/admin/trades')} className="text-text-muted hover:text-text-primary transition-colors">
+    <div className="max-w-4xl space-y-3">
+      <div className="flex items-start gap-2">
+        <button aria-label="Back to trades" onClick={() => goBackSafe(router, '/admin/trades')} className="mt-1 text-text-muted hover:text-text-primary transition-colors">
           <ArrowLeft size={18} />
         </button>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-xl font-bold text-text-primary">Trade Detail</h1>
-            <Badge variant={statusVariant(trade.status)} size="sm">
-              {STATUS_LABELS[trade.status] ?? trade.status}
-            </Badge>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="truncate text-lg font-bold text-text-primary">{trade.orderRef ?? 'Trade'}</h1>
+            <Badge variant={statusVariant(trade.status)} size="sm" className="shrink-0 whitespace-nowrap">{STATUS_LABELS[trade.status] ?? humanize(trade.status)}</Badge>
           </div>
-          <p className="text-xs text-text-muted font-mono mt-0.5 break-all">
-            {trade.id}
-            <CopyButton text={trade.id} />
-          </p>
+          <p className="flex items-center font-mono text-[11px] text-text-muted">{trade.id}<CopyButton text={trade.id} /></p>
         </div>
       </div>
 
-      {/* Core details */}
-      <Section title="Trade Summary">
-        <dl>
-          <Row label="Order Ref" value={trade.orderRef} />
-          <Row label="Coin / Network" value={`${trade.coin} / ${trade.network}`} />
-          <Row label="Amount" value={`${trade.amount} ${trade.coin}`} />
-          <Row label="PKR Value" value={`PKR ${Number(trade.fiatAmount).toLocaleString()}`} />
-          <Row label="Price / Unit" value={`PKR ${Number(trade.price).toLocaleString()}`} />
-          <Row label="Payment Method" value={trade.paymentMethod} />
-          <Row label="Created" value={fmtDateTime(trade.createdAt)} />
-          <Row label="Expires" value={fmtDateTime(trade.expiresAt)} />
-          {trade.paymentUploadedAt && <Row label="Proof Uploaded" value={fmtDateTime(trade.paymentUploadedAt)} />}
-          {trade.paymentConfirmedAt && <Row label="Payment Confirmed" value={fmtDateTime(trade.paymentConfirmedAt)} />}
-          {trade.proofRejectionCount > 0 && <Row label="Proof Rejections" value={`${trade.proofRejectionCount}× — last: ${trade.lastProofRejectReason ?? 'n/a'}`} />}
-          {trade.updatedAt && <Row label="Last Updated" value={fmtDateTime(trade.updatedAt)} />}
-        </dl>
-      </Section>
-
-      {/* Parties */}
-      <div className="grid sm:grid-cols-2 gap-4">
-        <Section title="Buyer">
-          <dl>
-            <Row label="Username" value={buyer?.username} />
-            <Row label="Email" value={buyer?.email} />
-            <Row label="KYC" value={`${buyer?.kycStatus ?? 'N/A'} (L${buyer?.kycLevel === 'enhanced' ? 2 : buyer?.kycLevel === 'basic' ? 1 : 0})`} />
-            <Row label="Delivery Method" value={trade.buyerDeliveryMethod} />
-            <Row label="Delivery Address" value={trade.buyerDeliveryAddress} />
-          </dl>
-          {buyer?.id && (
-            <div className="mt-3">
-              <Link href={`/admin/users/${buyer.id}`} className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-                View User Profile <ExternalLink size={11} />
-              </Link>
-            </div>
-          )}
-        </Section>
-        <Section title="Seller">
-          <dl>
-            <Row label="Username" value={seller?.username} />
-            <Row label="Email" value={seller?.email} />
-            <Row label="KYC" value={`${seller?.kycStatus ?? 'N/A'} (L${seller?.kycLevel === 'enhanced' ? 2 : seller?.kycLevel === 'basic' ? 1 : 0})`} />
-          </dl>
-          {seller?.id && (
-            <div className="mt-3">
-              <Link href={`/admin/users/${seller.id}`} className="text-xs text-primary hover:underline inline-flex items-center gap-1">
-                View User Profile <ExternalLink size={11} />
-              </Link>
-            </div>
-          )}
-        </Section>
-      </div>
-
-      {/* Timeline */}
-      {(() => {
-        const events = [
-          { label: 'Trade created', time: trade.createdAt },
-          { label: 'Payment proof uploaded', time: trade.paymentUploadedAt },
-          { label: 'Payment confirmed', time: trade.paymentConfirmedAt },
-          trade.dispute ? { label: 'Dispute opened', time: trade.dispute.createdAt } : null,
-          trade.cancelledAt ? { label: `Cancelled${trade.cancelledBy ? ` by ${trade.cancelledBy}` : ''}`, time: trade.cancelledAt } : null,
-          ['crypto_released', 'released', 'completed'].includes(trade.status) ? { label: 'Completed', time: trade.updatedAt } : null,
-          trade.expiresAt && ['expired'].includes(trade.status) ? { label: 'Expired', time: trade.expiresAt } : null,
-        ].filter((e): e is { label: string; time: string } => !!e && !!e.time)
-          .sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime())
-        return (
-          <Section title="Timeline">
-            <ol className="relative border-l border-border ml-2 space-y-4">
-              {events.map((e, i) => (
-                <li key={i} className="ml-4">
-                  <span className="absolute -left-[5px] mt-1.5 w-2.5 h-2.5 rounded-full bg-primary" />
-                  <p className="text-sm text-text-primary">{e.label}</p>
-                  <p className="text-xs text-text-muted">{fmtDateTime(e.time)}</p>
-                </li>
-              ))}
-            </ol>
-          </Section>
-        )
-      })()}
-
-      {/* Payment proof */}
-      {trade.paymentProofUrl && (
-        <Section title="Payment Proof">
-          <a href={trade.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm inline-flex items-center gap-1">
-            View Proof Image <ExternalLink size={13} />
-          </a>
-        </Section>
-      )}
-
-      {/* Transaction */}
-      {(trade.sellerTxHash || trade.txVerificationStatus) && (
-        <Section title="Token Delivery">
-          <dl>
-            <Row label="TX Hash" value={trade.sellerTxHash} />
-            <Row label="Verification Status" value={trade.txVerificationStatus} />
-            {trade.txVerificationDetails && (
-              <div className="mt-3">
-                <p className="text-xs text-text-muted mb-1">Verification Details</p>
-                <pre className="text-xs bg-surface border border-border rounded-lg p-3 overflow-auto max-h-40 font-mono text-text-secondary whitespace-pre-wrap">
-                  {JSON.stringify(trade.txVerificationDetails, null, 2)}
-                </pre>
-              </div>
-            )}
-          </dl>
-        </Section>
-      )}
-
-      {/* Chat messages */}
-      {trade.messages && trade.messages.length > 0 && (
-        <Section title={`Chat (${trade.messages.length} messages)`}>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
-            {trade.messages.map((m: { id: string; senderId: string; message: string; createdAt: string }) => (
-              <div key={m.id} className="text-sm border-b border-border pb-2 last:border-0">
-                <div className="flex items-center justify-between gap-2 mb-0.5">
-                  <span className="text-xs font-mono text-text-muted">{m.senderId.slice(0, 8)}…</span>
-                  <span className="text-xs text-text-muted">{fmtDateTime(m.createdAt)}</span>
-                </div>
-                <p className="text-text-secondary">{m.message}</p>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {/* Dispute */}
-      {trade.dispute && (
-        <Section title="Dispute">
-          <dl className="mb-3">
-            <Row label="Dispute ID" value={trade.dispute.id} />
-            <Row label="Status" value={trade.dispute.status} />
-            <Row label="Reason" value={trade.dispute.reason} />
-            <Row label="Opened" value={fmtDateTime(trade.dispute.createdAt)} />
-          </dl>
-          {trade.dispute.messages && trade.dispute.messages.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-text-muted mb-2">Dispute Messages</p>
-              <div className="space-y-2 max-h-48 overflow-y-auto">
-                {trade.dispute.messages.map((m: { id: string; senderId: string; message: string; createdAt: string }) => (
-                  <div key={m.id} className="text-sm border-b border-border pb-2 last:border-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-mono text-text-muted">{m.senderId.slice(0, 8)}…</span>
-                      <span className="text-xs text-text-muted">{fmtDateTime(m.createdAt)}</span>
-                    </div>
-                    <p className="text-text-secondary mt-0.5">{m.message}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </Section>
-      )}
-
-      {/* Ratings */}
-      {trade.ratings && trade.ratings.length > 0 && (
-        <Section title="Ratings">
-          <div className="space-y-3">
-            {trade.ratings.map((r: { id: string; rating: number; comment?: string; ratedByUserId: string }) => (
-              <div key={r.id} className="flex items-start gap-3 text-sm">
-                <span className="text-gold font-bold">{r.rating}/5</span>
-                <div>
-                  <p className="text-text-secondary">{r.comment || '(no comment)'}</p>
-                  <p className="text-xs text-text-muted">By {r.ratedByUserId.slice(0, 8)}…</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Section>
-      )}
-
-      {/* Cancel reason */}
       {trade.cancelReason && (
-        <Section title="Cancellation">
-          <Row label="Reason" value={trade.cancelReason} />
-          <Row label="Cancelled By" value={trade.cancelledBy} />
-          {trade.cancelledAt && <Row label="Cancelled At" value={fmtDateTime(trade.cancelledAt)} />}
-        </Section>
+        <p className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-text-secondary">
+          <span className="min-w-0 truncate"><span className="font-medium text-text-primary">Cancelled:</span> {/^[a-z_]+$/.test(trade.cancelReason) ? humanize(trade.cancelReason) : trade.cancelReason}</span>
+          <Hint kind="info" title="Why it was cancelled">
+            <p>{/^[a-z_]+$/.test(trade.cancelReason) ? humanize(trade.cancelReason) : trade.cancelReason}</p>
+            {trade.cancelledBy && <p>By: {cancelledBy}</p>}
+            {trade.cancelledAt && <p>{fmtDateTime(trade.cancelledAt)}</p>}
+          </Hint>
+        </p>
       )}
 
-      {/* Audit logs */}
-      <Section title={`Audit Logs${trade.auditLogs?.length ? ` (${trade.auditLogs.length})` : ''}`}>
-        {trade.auditLogs?.length ? (
-          <ul className="divide-y divide-border -my-2">
-            {trade.auditLogs.map((a: { id: string; action: string; actorId: string; ipAddress?: string; createdAt: string }) => (
-              <li key={a.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="font-mono text-xs text-text-secondary">{a.action}</span>
-                <span className="text-xs text-text-muted">{a.actorId?.slice(0, 8)}… · {a.ipAddress ?? 'no IP'} · {fmtDateTime(a.createdAt)}</span>
+      <Card title="Trade">
+        <Facts className="sm:grid-cols-4">
+          <Fact label="Amount">{Number(trade.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })} {trade.coin}</Fact>
+          <Fact label="Value">PKR {Number(trade.fiatAmount).toLocaleString()}</Fact>
+          <Fact label="Price">PKR {Number(trade.price).toLocaleString()}</Fact>
+          <Fact label="Network">{trade.network}</Fact>
+          <Fact label="Pays with" className="max-sm:col-span-2">{trade.paymentMethod ? (/^[a-z_]+$/.test(trade.paymentMethod) ? humanize(trade.paymentMethod) : trade.paymentMethod) : '—'}</Fact>
+          {trade.proofRejectionCount > 0 && (
+            <Fact label="Proof rejected"><span className="inline-flex items-center gap-1">{trade.proofRejectionCount}× <Hint kind="issue" title="Last reason">{trade.lastProofRejectReason ?? 'No reason was given.'}</Hint></span></Fact>
+          )}
+        </Facts>
+        {trade.paymentProofUrl && (
+          <a href={trade.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm text-primary hover:underline">
+            Open payment proof <ExternalLink size={13} />
+          </a>
+        )}
+      </Card>
+
+      <Card title="People">
+        <div className="grid grid-cols-2 gap-3">
+          {[{ role: 'Buyer', u: buyer }, { role: 'Seller', u: seller }].map(({ role, u }) => (
+            <div key={role} className="min-w-0">
+              <p className="text-[11px] text-text-muted">{role}</p>
+              <UserChip id={u?.id} name={u?.username} avatarUrl={u?.avatarUrl} className="text-sm" />
+              <p className="text-xs text-text-muted">KYC: {kycText(u)}</p>
+            </div>
+          ))}
+        </div>
+        {trade.buyerDeliveryAddress && (
+          <div className="mt-2 border-t border-border pt-2">
+            <FactLine label={trade.buyerDeliveryMethod ? humanize(trade.buyerDeliveryMethod) : 'Deliver to'}><AddressText value={trade.buyerDeliveryAddress} label="delivery address" /></FactLine>
+          </div>
+        )}
+      </Card>
+
+      {(trade.sellerTxHash || trade.txVerificationStatus) && (
+        <Card title="Token delivery">
+          <div className="space-y-1.5">
+            {trade.sellerTxHash && <FactLine label="Tx hash"><AddressText value={trade.sellerTxHash} label="transaction hash" /></FactLine>}
+            {trade.txVerificationStatus && (
+              <FactLine label="Check">
+                {humanize(trade.txVerificationStatus)}
+                {checks.length > 0 && (
+                  <Hint kind="info" title="What the check found">
+                    {checks.map(([k, v]) => <p key={k} className="[overflow-wrap:anywhere]">{humanize(k.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase())}: {typeof v === 'boolean' ? (v ? 'yes' : 'no') : String(v)}</p>)}
+                  </Hint>
+                )}
+              </FactLine>
+            )}
+          </div>
+        </Card>
+      )}
+
+      <Card title="Timeline">
+        <ol className="space-y-1 text-sm">
+          {events.map((e, i) => (
+            <li key={i} className="flex items-baseline justify-between gap-2">
+              <span className="min-w-0 truncate text-text-primary">{e.label}</span>
+              <span className="shrink-0 text-xs text-text-muted">{fmtDateTime(e.time)}</span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+
+      {trade.dispute && (
+        <Card title={<>Dispute <Badge variant={trade.dispute.status === 'resolved' ? 'default' : 'danger'} size="sm">{humanize(trade.dispute.status)}</Badge></>}>
+          <p className="flex items-center justify-between gap-2 text-sm text-text-secondary">
+            <span className="min-w-0 truncate">{humanize(trade.dispute.reason)}</span>
+            <Link href="/admin/disputes" className="shrink-0 text-primary hover:underline">Open disputes</Link>
+          </p>
+        </Card>
+      )}
+      {trade.dispute?.messages?.length > 0 && <Section title={`Dispute messages (${trade.dispute.messages.length})`}><Messages list={trade.dispute.messages} people={people} /></Section>}
+      {trade.messages?.length > 0 && <Section title={`Chat (${trade.messages.length})`} defaultOpen><Messages list={trade.messages} people={people} /></Section>}
+
+      {trade.ratings?.length > 0 && (
+        <Section title={`Ratings (${trade.ratings.length})`}>
+          <ul className="divide-y divide-border px-3 sm:px-5">
+            {trade.ratings.map((r: { id: string; rating: number; comment?: string; ratedByUserId: string }) => (
+              <li key={r.id} className="py-2 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <UserChip id={r.ratedByUserId} name={people[r.ratedByUserId]?.username} avatarUrl={people[r.ratedByUserId]?.avatarUrl} className="text-xs" />
+                  <span className="font-semibold text-text-primary">{r.rating}/5</span>
+                </div>
+                {r.comment && <p className="mt-0.5 text-text-secondary">{r.comment}</p>}
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm text-text-muted">No admin actions recorded for this trade.</p>
-        )}
-      </Section>
+        </Section>
+      )}
+
+      {trade.auditLogs?.length > 0 && (
+        <Section title={`Admin actions (${trade.auditLogs.length})`}>
+          <ul className="divide-y divide-border px-3 sm:px-5">
+            {trade.auditLogs.map((a: { id: string; action: string; actorId: string; ipAddress?: string; createdAt: string }) => (
+              <li key={a.id} className="py-2 text-xs">
+                <p className="text-sm text-text-primary">{humanize(a.action.toLowerCase())}</p>
+                <p className="flex items-center justify-between gap-2 text-text-muted"><UserChip id={a.actorId} name={people[a.actorId]?.username} plain /><span className="shrink-0">{fmtDateTime(a.createdAt)}</span></p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
 
       {/* Force-complete — only for a trade stuck at crypto_sent (seller delivered,
           buyer never confirmed). Same effect as the buyer's release / auto-complete. */}
       {trade.status === 'crypto_sent' && (
-        <Section title="Force Complete">
-          <p className="text-sm text-text-secondary mb-3">
-            The seller has marked the crypto as sent but the buyer never confirmed. Completing here
-            settles the trade (stats, streaks, maker bond, messaging thread) — USDT is non-custodial
-            so no funds move. If the seller may not have actually delivered, resolve via a dispute instead.
-          </p>
+        <Card title={<>Force complete <Hint title="Force complete">The seller marked the crypto as sent but the buyer never confirmed. This settles the trade: stats, streaks, maker bond and messages. USDT trades are non-custodial, so no funds move. If the seller may not have delivered, resolve it as a dispute instead. Needs your 2FA code.</Hint></>}>
           {!fcOpen ? (
             <Button variant="danger" onClick={() => { setFcOpen(true); setFcErr(null) }}>Force Complete Trade</Button>
           ) : (
@@ -351,21 +294,11 @@ export default function TradeDetailPage() {
                 </Button>
                 <Button variant="secondary" onClick={() => { setFcOpen(false); setFcReason(''); setFcErr(null) }} disabled={fcBusy}>Cancel</Button>
               </div>
-              <p className="text-xs text-text-muted">Requires step-up 2FA.</p>
             </div>
           )}
-        </Section>
+        </Card>
       )}
 
-      {/* Actions */}
-      <div className="flex gap-3">
-        <Button variant="secondary" onClick={() => goBackSafe(router, '/admin/trades')}>← Back to Trades</Button>
-        {trade.dispute?.id && (
-          <Link href={`/admin/disputes`}>
-            <Button variant="secondary">View Dispute</Button>
-          </Link>
-        )}
-      </div>
     </div>
   )
 }

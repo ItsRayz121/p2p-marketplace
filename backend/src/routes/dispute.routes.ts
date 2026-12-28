@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -6,7 +7,7 @@ import { AppError, Errors } from '../lib/errors'
 
 const messageSchema = z.object({
   message: z.string().min(1).max(2000),
-  attachmentUrl: z.string().url().optional(),
+  attachmentUrl: httpUrl().optional(),
 })
 
 export async function disputeRoutes(app: FastifyInstance) {

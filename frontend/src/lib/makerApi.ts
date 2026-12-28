@@ -33,6 +33,7 @@ export interface MakerApplication {
   id: string
   username: string | null
   fullName: string | null
+  avatarUrl?: string | null
   email: string
   kycLevel: string
   kycStatus: string
@@ -60,7 +61,7 @@ export interface PendingAdItem {
   terms: string | null
   tradeWindowMins: number | null
   createdAt: string
-  maker: { id: string; username: string | null; kycLevel: string; tradeStats: { totalTrades: number; completedTrades: number } | null }
+  maker: { id: string; username: string | null; avatarUrl?: string | null; kycLevel: string; tradeStats: { totalTrades: number; completedTrades: number } | null }
 }
 
 /** One past approve / reject decision from the ad review queue. */
@@ -72,7 +73,7 @@ export interface AdReviewHistoryItem {
   reason: string | null
   decidedAt: string
   reviewer: { id: string; username: string | null } | null
-  maker: { id: string; username: string | null } | null
+  maker: { id: string; username: string | null; avatarUrl?: string | null } | null
   title: string
   price: string | null
   minOrder: string | null

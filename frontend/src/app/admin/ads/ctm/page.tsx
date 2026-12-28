@@ -1,4 +1,6 @@
 'use client'
+import { PayMethods } from '@/components/admin/PayMethods'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { ctmApi } from '@/lib/api'
@@ -29,7 +31,7 @@ interface CtmListingRow {
   status: string
   createdAt: string
   token: { id: string; symbol: string; name: string }
-  merchantProfile: { user: { id: string; username: string } }
+  merchantProfile: { user: { id: string; username: string; avatarUrl?: string | null } }
   resolvedPaymentMethods?: Array<{ label: string }>
 }
 
@@ -99,7 +101,7 @@ export default function AdminCtmAdsPage() {
       />
 
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-border overflow-hidden">
+        <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-border max-lg:!col-span-full max-lg:!w-full lg:inline-grid">
           {(['buy', 'sell'] as const).map((s) => (
             <button
               key={s}
@@ -141,14 +143,14 @@ export default function AdminCtmAdsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Token</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Merchant</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Price/Unit</th>
+                  <th className="text-left px-4 py-3 font-medium text-text-muted">Price</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Available</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Order Limits (PKR)</th>
+                  <th className="text-left px-4 py-3 font-medium text-text-muted">Limits (PKR)</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Payment Methods</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Created</th>
@@ -157,21 +159,16 @@ export default function AdminCtmAdsPage() {
               <tbody className="divide-y divide-border">
                 {listings.map((l) => (
                   <tr key={l.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 font-medium text-text-primary" data-label="Token">{l.token.symbol}</td>
-                    <td className="px-4 py-3" data-label="Merchant">
-                      <Link href={`/admin/users/${l.merchantProfile.user.id}`} className="text-primary hover:underline inline-flex items-center gap-1">
-                        {l.merchantProfile.user.username}
-                        <ExternalLink size={11} className="opacity-60" />
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-text-primary" data-label="Price/Unit">{Number(l.pricePerUnit).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-text-primary" data-label="Available">{Number(l.availableAmount).toLocaleString()} / {Number(l.totalAmount).toLocaleString()} {l.token.symbol}</td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Order Limits">{(Number(l.minOrderTokens) * Number(l.pricePerUnit)).toLocaleString()} – {(Number(l.maxOrderTokens) * Number(l.pricePerUnit)).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods">{l.resolvedPaymentMethods?.map((m) => m.label).join(', ') || '—'}</td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-5 r-bare r-first px-4 py-3 font-medium text-text-primary" data-label="Token">{l.token.symbol}<span className="ml-1.5 text-xs font-normal text-text-muted lg:hidden">{fmtDate(l.createdAt)}</span></td>
+                    <td className="r-4 px-4 py-3" data-label="Merchant"><UserChip id={l.merchantProfile.user.id} name={l.merchantProfile.user.username} avatarUrl={l.merchantProfile.user.avatarUrl} /></td>
+                    <td className="r-2 px-4 py-3 text-text-primary" data-label="Price/Unit">{Number(l.pricePerUnit).toLocaleString()}</td>
+                    <td className="r-2 px-4 py-3 text-text-primary" data-label="Available">{Number(l.availableAmount).toLocaleString()}<span className="max-lg:hidden"> / {Number(l.totalAmount).toLocaleString()} {l.token.symbol}</span></td>
+                    <td className="r-4 px-4 py-3 text-text-secondary" data-label="Order Limits">{(Number(l.minOrderTokens) * Number(l.pricePerUnit)).toLocaleString()} – {(Number(l.maxOrderTokens) * Number(l.pricePerUnit)).toLocaleString()}</td>
+                    <td className="r-4 r-bare r-second px-4 py-3 text-text-secondary" data-label="Payment Methods"><PayMethods names={l.resolvedPaymentMethods?.map((m) => m.label)} /></td>
+                    <td className="r-3 r-bare r-end r-third px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(l.status)} size="sm">{humanize(l.status)}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(l.createdAt)}</td>
+                    <td className="r-hide px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(l.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

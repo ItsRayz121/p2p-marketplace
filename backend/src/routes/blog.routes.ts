@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { csvCell } from '../lib/csv'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -54,7 +55,7 @@ const upsertSchema = z.object({
   slug: cap('Slug', 100).optional(),
   excerpt: cap('Excerpt', 500).nullish(),
   bodyHtml: cap('Article body', 200_000),
-  coverImageUrl: z.string().url().max(600).nullish(),
+  coverImageUrl: httpUrl().max(600).nullish(),
   coverImageAlt: cap('Cover image alt text', 200).nullish(),
   coverImageCaption: cap('Cover image caption', 300).nullish(),
   status: z.enum(['draft', 'published']).optional(),
@@ -65,8 +66,8 @@ const upsertSchema = z.object({
   metaTitle: cap('Meta title', 200).nullish(),
   metaDescription: cap('Meta description', 320).nullish(),
   focusKeyword: cap('Focus keyword', 80).nullish(),
-  ogImageUrl: z.string().url().max(600).nullish(),
-  canonicalUrl: z.string().url().max(600).nullish(),
+  ogImageUrl: httpUrl().max(600).nullish(),
+  canonicalUrl: httpUrl().max(600).nullish(),
   noindex: z.boolean().optional(),
 })
 

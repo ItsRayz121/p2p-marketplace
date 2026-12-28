@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -12,7 +13,7 @@ import {
 
 const postSchema = z.object({
   body: z.string().max(2000).optional().default(''),
-  attachmentUrl: z.string().url().optional(),
+  attachmentUrl: httpUrl().optional(),
   // Client-generated key for send-retry idempotency (see postThreadMessage).
   clientId: z.string().min(1).max(64).optional(),
   // One-tap "share my listing" — both present or both absent.

@@ -131,13 +131,13 @@ export async function adminDisputeRoutes(app: FastifyInstance) {
     const counts = Object.fromEntries(FILTERS.map((f, i) => [f, countsArr[i]])) as Record<Filter, number>
 
     const skip = (page - 1) * limit
-    const userSel = { select: { id: true, username: true } } as const
+    const userSel = { select: { id: true, username: true, avatarUrl: true } } as const
 
     type Row = {
       id: string; status: string; reason: string; openedById: string; resolutionType: string | null; winner: string | null
       escalatedAt: Date | null; resolvedAt: Date | null; resolvedBy: string | null; createdAt: Date; resolution: string | null
       _count: { messages: number }
-      trade: { id: string; status: string; ref: string; buyer: { id: string; username: string | null }; seller: { id: string; username: string | null } }
+      trade: { id: string; status: string; ref: string; buyer: { id: string; username: string | null; avatarUrl: string | null }; seller: { id: string; username: string | null; avatarUrl: string | null } }
     }
     let rows: Row[]
     if (market === 'usdt') {
@@ -208,7 +208,7 @@ export async function adminDisputeRoutes(app: FastifyInstance) {
     const { market, id } = req.params as { market: string; id: string }
     if (market !== 'usdt' && market !== 'ctm') throw new AppError('VALIDATION_ERROR', 'Unknown market', 400)
 
-    const userSel = { select: { id: true, username: true } } as const
+    const userSel = { select: { id: true, username: true, avatarUrl: true } } as const
     const d = market === 'usdt'
       ? await db.dispute.findUnique({
           where: { id },
@@ -220,7 +220,7 @@ export async function adminDisputeRoutes(app: FastifyInstance) {
         })
     if (!d) throw new AppError('NOT_FOUND', 'Dispute not found', 404)
 
-    const trade = d.trade as { id: string; status: string; buyer: { id: string; username: string | null }; seller: { id: string; username: string | null } } & Record<string, unknown>
+    const trade = d.trade as { id: string; status: string; buyer: { id: string; username: string | null; avatarUrl: string | null }; seller: { id: string; username: string | null; avatarUrl: string | null } } & Record<string, unknown>
     const nameOf = (uid: string) => (uid === trade.buyer.id ? trade.buyer.username : uid === trade.seller.id ? trade.seller.username : null) ?? null
 
     const [stats, audit] = await Promise.all([

@@ -1,4 +1,6 @@
 'use client'
+import { PayMethods } from '@/components/admin/PayMethods'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -16,6 +18,7 @@ interface AdSeller {
   id: string
   username: string
   fullName?: string | null
+  avatarUrl?: string | null
 }
 
 interface AdRow {
@@ -88,7 +91,7 @@ export default function AdminUsdtAdsPage() {
       />
 
       <div className="bg-surface shadow-card p-4 rounded-xl border border-border admin-filters flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-border overflow-hidden">
+        <div className="grid grid-cols-2 overflow-hidden rounded-lg border border-border max-lg:!col-span-full max-lg:!w-full lg:inline-grid">
           {(['buy', 'sell'] as const).map((s) => (
             <button
               key={s}
@@ -104,7 +107,7 @@ export default function AdminUsdtAdsPage() {
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); setLoading(true) }}
-          className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
+          className="max-lg:!col-span-full max-lg:!w-full px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
         >
           <option value="active">Active</option>
           <option value="paused">Paused</option>
@@ -118,7 +121,7 @@ export default function AdminUsdtAdsPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Seller</th>
@@ -134,23 +137,18 @@ export default function AdminUsdtAdsPage() {
               <tbody className="divide-y divide-border">
                 {ads.map((ad) => (
                   <tr key={ad.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3" data-label="Seller">
-                      <Link href={`/admin/users/${ad.seller.id}`} className="text-primary hover:underline inline-flex items-center gap-1">
-                        {ad.seller.username}
-                        <ExternalLink size={11} className="opacity-60" />
-                      </Link>
+                    <td className="r-5 r-bare r-first px-4 py-3" data-label="Seller"><UserChip id={ad.seller.id} name={ad.seller.username} avatarUrl={ad.seller.avatarUrl} /></td>
+                    <td className="r-3 px-4 py-3 font-medium text-text-primary" data-label="Price">
+                      {Number(ad.price).toLocaleString()} <span className="text-xs text-text-muted max-lg:hidden">({ad.priceType})</span>
                     </td>
-                    <td className="px-4 py-3 font-medium text-text-primary" data-label="Price">
-                      {Number(ad.price).toLocaleString()} <span className="text-xs text-text-muted">({ad.priceType})</span>
-                    </td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Network">{ad.network}</td>
-                    <td className="px-4 py-3 text-text-primary" data-label="Available">{Number(ad.availableAmount).toLocaleString()} USDT</td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Order Limits">{Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Payment Methods"><span className="max-lg:block max-lg:truncate" title={ad.paymentMethods.join(', ')}>{ad.paymentMethods.join(', ') || '—'}</span></td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-2 px-4 py-3 text-text-secondary" data-label="Network">{ad.network}</td>
+                    <td className="r-3 px-4 py-3 text-text-primary" data-label="Available">{Number(ad.availableAmount).toLocaleString()}<span className="max-lg:hidden"> USDT</span></td>
+                    <td className="r-4 px-4 py-3 text-text-secondary" data-label="Order Limits">{Number(ad.minOrder).toLocaleString()} – {Number(ad.maxOrder).toLocaleString()}</td>
+                    <td className="r-4 r-bare r-second px-4 py-3 text-text-secondary" data-label="Payment Methods"><PayMethods names={ad.paymentMethods} /></td>
+                    <td className="r-3 r-bare r-end r-third px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(ad.status)} size="sm">{humanize(ad.status)}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary max-md:!hidden" data-label="Created">{fmtDate(ad.createdAt)}</td>
+                    <td className="r-hide px-4 py-3 text-text-secondary" data-label="Created">{fmtDate(ad.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>

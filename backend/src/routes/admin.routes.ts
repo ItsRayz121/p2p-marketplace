@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { recordWalletSample, walletBlocked } from '../lib/gas/walletSafety'
 import { csvCell } from '../lib/csv'
 import { canonicalTxHash, clearInternalSendersCache } from '../lib/gas/gas.paymentGuards'
@@ -1884,8 +1885,8 @@ export async function adminRoutes(app: FastifyInstance) {
         skip,
         take: limit,
         include: {
-          buyer: { select: { username: true, email: true } },
-          seller: { select: { username: true, email: true } },
+          buyer: { select: { id: true, username: true, avatarUrl: true } },
+          seller: { select: { id: true, username: true, avatarUrl: true } },
           dispute: { select: { id: true, status: true } },
         },
       }),
@@ -1904,8 +1905,8 @@ export async function adminRoutes(app: FastifyInstance) {
     const trade = await db.trade.findUnique({
       where: { id },
       include: {
-        buyer: { select: { id: true, username: true, email: true, kycStatus: true, kycLevel: true } },
-        seller: { select: { id: true, username: true, email: true, kycStatus: true, kycLevel: true } },
+        buyer: { select: { id: true, username: true, email: true, avatarUrl: true, kycStatus: true, kycLevel: true } },
+        seller: { select: { id: true, username: true, email: true, avatarUrl: true, kycStatus: true, kycLevel: true } },
         messages: { orderBy: { createdAt: 'asc' }, select: { id: true, senderId: true, message: true, attachmentUrl: true, createdAt: true } },
         dispute: {
           include: {
@@ -1926,7 +1927,15 @@ export async function adminRoutes(app: FastifyInstance) {
       select: { id: true, action: true, actorId: true, ipAddress: true, metadata: true, createdAt: true },
     })
 
-    return reply.send({ success: true, data: { ...trade, auditLogs } })
+    // Names for everyone who wrote or acted on this trade, so no screen has to show an id.
+    const actorIds = [...new Set([
+      ...trade.messages.map((m) => m.senderId), ...(trade.dispute?.messages ?? []).map((m) => m.senderId),
+      ...trade.ratings.map((r) => r.ratedByUserId), ...auditLogs.map((a) => a.actorId),
+    ].filter((x): x is string => !!x))]
+    const actors = actorIds.length ? await db.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, username: true, avatarUrl: true } }) : []
+    const people = Object.fromEntries(actors.map((u) => [u.id, u]))
+
+    return reply.send({ success: true, data: { ...trade, auditLogs, people } })
   })
 
   app.post('/admin/trades/:id/confirm-payment', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
@@ -6436,8 +6445,8 @@ export async function adminRoutes(app: FastifyInstance) {
       category:           z.string().min(1),
       networkLabel:       z.string().min(1),
       addressType:           z.enum(['TRC20', 'EVM', 'SOL', 'SUI', 'TON', 'APTOS', 'BTC_BECH32', 'BTC_LEGACY', 'BTC_P2SH', 'XRP', 'COSMOS', 'NEAR']),
-      logoUrl:               z.string().url().refine(validateLogoUrl, { message: 'logoUrl must be a direct image URL (png/jpg/svg/webp). Google Drive share links are not supported.' }).nullable().default(null),
-      explorerBase:          z.string().url().nullable().default(null),
+      logoUrl:               httpUrl().refine(validateLogoUrl, { message: 'logoUrl must be a direct image URL (png/jpg/svg/webp). Google Drive share links are not supported.' }).nullable().default(null),
+      explorerBase:          httpUrl().nullable().default(null),
       backendChainId:        z.string().nullable().default(null),
       platformFeeUsdt:       z.number().min(0).default(0.25),
       alertThresholdUsd:     z.number().positive().nullable().default(null),
@@ -6450,8 +6459,8 @@ export async function adminRoutes(app: FastifyInstance) {
       displayOrder:          z.number().int().default(0),
       // Operational / chain-registry fields
       chainType:             z.enum(['EVM', 'APTOS', 'TRON', 'SOLANA', 'TON', 'SUI', 'CUSTOM']).default('EVM'),
-      rpcUrl:                z.string().url().nullable().default(null),
-      rpcUrlFallback:        z.string().url().nullable().default(null),
+      rpcUrl:                httpUrl().nullable().default(null),
+      rpcUrlFallback:        httpUrl().nullable().default(null),
       feeMethod:             z.enum(['EVM_RPC', 'APTOS_API', 'TRON_API', 'SOLANA_API', 'TON_API', 'FIXED', 'CUSTOM']).default('EVM_RPC'),
       fixedFeeUsd:           z.number().positive().nullable().default(null),
       coingeckoId:           z.string().nullable().default(null),
@@ -6825,7 +6834,7 @@ export async function adminRoutes(app: FastifyInstance) {
       // branches on tokenType === 'native', so any named standard is safe to store.
       tokenType:       z.string().regex(/^[a-z0-9_]{2,20}$/, 'tokenType must be a lowercase standard id (e.g. native, erc20, fa)'),
       contractAddress: z.string().nullable().default(null),
-      logoUrl:         z.string().url().refine(validateLogoUrl, { message: 'logoUrl must be a direct image URL (png/jpg/svg/webp). Google Drive share links are not supported.' }).nullable().default(null),
+      logoUrl:         httpUrl().refine(validateLogoUrl, { message: 'logoUrl must be a direct image URL (png/jpg/svg/webp). Google Drive share links are not supported.' }).nullable().default(null),
       priceSymbol:     z.string().min(1),
       platformFeeUsdt: z.number().min(0).nullable().default(null), // null = inherit from chain
       minAmount:       z.number().positive().nullable().default(null), // null = inherit from chain
@@ -8624,7 +8633,7 @@ export async function adminRoutes(app: FastifyInstance) {
       nativeSymbol:     z.string().min(1).max(20),
       networkLabel:     z.string().min(1).max(50),
       minConfirmations: z.number().int().positive(),
-      explorerBase:     z.string().url(),
+      explorerBase:     httpUrl(),
       rpcEnvVar:        z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'rpcEnvVar must be an environment variable NAME like APT_RPC_URL — not a URL').optional(),
     })
     const parsed = schema.safeParse(req.body)
@@ -8644,7 +8653,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const schema = z.object({
       name:             z.string().min(1).max(100).optional(),
       minConfirmations: z.number().int().positive().optional(),
-      explorerBase:     z.string().url().optional(),
+      explorerBase:     httpUrl().optional(),
       rpcEnvVar:        z.string().regex(/^[A-Z][A-Z0-9_]*$/, 'rpcEnvVar must be an environment variable NAME like APT_RPC_URL — not a URL').optional(),
       isActive:         z.boolean().optional(),
     })

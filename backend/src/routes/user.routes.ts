@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { getEarnedBadges } from '../services/earnedBadges.service'
 import { getRankPerks, getRankPerksForBadge } from '../services/rankPerks.service'
 import { getDisputedUserIds } from '../lib/tradingHold'
@@ -426,7 +427,7 @@ export async function userRoutes(app: FastifyInstance) {
 
   const addSocialSchema = z.object({
     platform: z.string().min(1).max(40),
-    url: z.string().url().max(300),
+    url: httpUrl().max(300),
   })
 
   // POST /api/users/me/social-links — add a user-supplied link

@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { csvCell } from '../lib/csv'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -19,14 +20,14 @@ const STAFF = new Set(['admin', 'super_admin'])
 const taskSchema = z.object({
   id: z.string().min(1).max(40),
   label: z.string().trim().min(1).max(120),
-  url: z.string().trim().url().max(500).optional().or(z.literal('')),
+  url: httpUrl().max(500).optional().or(z.literal('')),
   required: z.boolean().default(true),
 })
 
 const createSchema = z.object({
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().max(2000).optional(),
-  thumbnailUrl: z.string().trim().url().max(500).optional().or(z.literal('')),
+  thumbnailUrl: httpUrl().max(500).optional().or(z.literal('')),
   tasks: z.array(taskSchema).max(12).default([]),
   addressLabel: z.string().trim().max(120).optional(),
   winnerCount: z.number().int().min(0).max(100000).default(0),
@@ -236,7 +237,7 @@ export async function promoGiveawayRoutes(app: FastifyInstance) {
   app.patch('/promo-giveaways/:id/results', { preHandler: [authenticate] }, async (req, reply) => {
     const { id } = req.params as { id: string }
     const g = await requireOwnedOrAdmin(id, req.user!.id, req.user!.role)
-    const body = z.object({ resultsSheetUrl: z.string().trim().url().max(500).nullable() }).safeParse(req.body)
+    const body = z.object({ resultsSheetUrl: httpUrl().max(500).nullable() }).safeParse(req.body)
     if (!body.success) throw new AppError('VALIDATION_ERROR', 'A valid image URL is required', 400)
     await db.promoGiveaway.update({ where: { id: g.id }, data: { resultsSheetUrl: body.data.resultsSheetUrl } })
     return reply.send({ success: true })

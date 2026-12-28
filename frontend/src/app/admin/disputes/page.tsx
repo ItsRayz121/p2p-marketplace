@@ -275,17 +275,7 @@ export default function DisputesPage() {
       {error && <div role="alert" className="px-4 py-3 bg-danger/10 border border-danger/20 rounded-xl text-danger text-sm">{error}</div>}
 
       <div className="rounded-xl border border-border bg-surface p-4 shadow-card space-y-3">
-        <DisputeFilterBar value={statusFilter} counts={overview?.counts} onChange={(f) => { setStatusFilter(f); setPage(1) }} />
-        <label className="block">
-          <span className="sr-only">Search disputes</span>
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search order ref or username…"
-            className="w-full sm:max-w-sm rounded-lg border border-border bg-surface px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-        </label>
+        <DisputeFilterBar value={statusFilter} counts={overview?.counts} onChange={(f) => { setStatusFilter(f); setPage(1) }} search={search} onSearch={setSearch} />
       </div>
 
       {!overview || overview.rows.length === 0 ? (
@@ -307,7 +297,7 @@ export default function DisputesPage() {
       )}
 
       {/* ── Dispute Detail Modal ──────────────────────────────────────────────── */}
-      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={`Dispute — Trade #${selected?.trade?.orderRef?.slice(0, 8) ?? ''}`} size="xl">
+      <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)} title={`Dispute — Trade #${selected?.trade?.orderRef ?? ''}`} size="xl">
         {selected && (
           <div className="space-y-5 max-h-[80vh] overflow-y-auto pr-1">
 

@@ -14,13 +14,17 @@ export function DisputeFilterBar({
   value,
   counts,
   onChange,
+  search,
+  onSearch,
 }: {
   value: DisputeFilter
   counts?: Partial<Record<DisputeFilter, number>>
   onChange: (f: DisputeFilter) => void
+  search: string
+  onSearch: (value: string) => void
 }) {
   return (
-    <div role="group" aria-label="Dispute status" className="admin-toolbar gap-2">
+    <div role="group" aria-label="Dispute status" className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center">
       {DISPUTE_FILTERS.map((f) => (
         <button
           key={f.key}
@@ -29,7 +33,7 @@ export function DisputeFilterBar({
           aria-pressed={value === f.key}
           onClick={() => onChange(f.key)}
           className={cn(
-            'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+            'inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg max-sm:px-1 max-sm:text-xs sm:gap-1.5 border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
             value === f.key ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt',
           )}
         >
@@ -39,6 +43,14 @@ export function DisputeFilterBar({
           )}
         </button>
       ))}
+      <input
+        type="search"
+        aria-label="Search by order number or username"
+        value={search}
+        onChange={(e) => onSearch(e.target.value)}
+        placeholder="Search"
+        className="h-9 min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary sm:w-56"
+      />
     </div>
   )
 }

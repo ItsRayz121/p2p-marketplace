@@ -2687,8 +2687,8 @@ export interface DisputeParticipantStats { total: number; open: number; won: num
 export interface DisputeOverviewRow {
   id: string; market: DisputeMarket; tradeId: string; tradeRef: string
   disputeStatus: string; resolutionType: string | null; winner: string | null; tradeStatus: string; reason: string
-  buyer: { id: string; username: string | null; stats: DisputeParticipantStats }
-  seller: { id: string; username: string | null; stats: DisputeParticipantStats }
+  buyer: { id: string; username: string | null; avatarUrl?: string | null; stats: DisputeParticipantStats }
+  seller: { id: string; username: string | null; avatarUrl?: string | null; stats: DisputeParticipantStats }
   openedById: string; createdAt: string; escalatedAt: string | null; resolvedAt: string | null
   reviewer: string | null; resolution: string | null; evidenceCount: number
 }

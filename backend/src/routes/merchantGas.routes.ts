@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { legacyWalletBlocked, walletBlocked } from '../lib/gas/walletSafety'
 import type { FastifyInstance } from 'fastify'
 import { randomBytes } from 'node:crypto'
@@ -64,7 +65,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
   app.post('/merchant/keys', { preHandler: [authenticate] }, async (req, reply) => {
     const schema = z.object({
       name:          z.string().min(1).max(100),
-      webhookUrl:    z.string().url().optional(),
+      webhookUrl:    httpUrl().optional(),
       webhookSecret: z.string().min(16).max(128).optional(),
       rateLimit:     z.number().int().min(10).max(600).default(60),
     })
@@ -146,7 +147,7 @@ export async function merchantGasRoutes(app: FastifyInstance) {
     const { id } = req.params as { id: string }
     const userId = req.user!.id
     const schema = z.object({
-      webhookUrl:    z.string().url().nullable(),
+      webhookUrl:    httpUrl().nullable(),
       webhookSecret: z.string().min(16).max(128).nullable().optional(),
     })
     const parsed = schema.safeParse(req.body)

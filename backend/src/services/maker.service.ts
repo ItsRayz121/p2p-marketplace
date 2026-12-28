@@ -76,7 +76,7 @@ export async function listMakerApplications(status: 'pending' | 'approved' | 're
     orderBy: status === 'pending' ? { makerAppliedAt: 'asc' } : { makerApprovedAt: 'desc' },
     take: 100,
     select: {
-      id: true, username: true, fullName: true, email: true, kycLevel: true, kycStatus: true, createdAt: true,
+      id: true, username: true, fullName: true, avatarUrl: true, email: true, kycLevel: true, kycStatus: true, createdAt: true,
       telegramUsername: true, whatsappNumber: true, makerAppliedAt: true, makerApprovedAt: true, makerReviewNote: true,
       isTrusted: true, tradingHold: true,
       tradeStats: { select: { totalTrades: true, completedTrades: true, completionRate: true } },
@@ -124,9 +124,21 @@ export async function decideMaker(adminId: string, userId: string, approve: bool
 const MAKER_SELECT = {
   id: true,
   username: true,
+  avatarUrl: true,
   kycLevel: true,
   tradeStats: { select: { totalTrades: true, completedTrades: true } },
 } as const
+
+const PAY_LABELS: Record<string, string> = { jazzcash: 'JazzCash', easypaisa: 'Easypaisa', raast: 'Raast', sadapay: 'SadaPay', nayapay: 'NayaPay', upaisa: 'UPaisa', bank_transfer: 'Bank transfer' }
+
+/** Ads store payment methods as record ids; reviewers need the names. Values that are not ids stay as they are. */
+async function paymentMethodNames(lists: string[][]): Promise<(ids: string[]) => string[]> {
+  const ids = [...new Set(lists.flat())]
+  const recs = ids.length ? await db.paymentMethod.findMany({ where: { id: { in: ids } }, select: { id: true, type: true, bankName: true } }) : []
+  const names = new Map(recs.map((r) => [r.id, r.type === 'bank_transfer' ? (r.bankName ?? 'Bank transfer') : (PAY_LABELS[r.type] ?? r.type)]))
+  // A cuid with no record is a method the maker has since removed.
+  return (list) => [...new Set(list.map((id) => names.get(id) ?? PAY_LABELS[id] ?? (/^c[a-z0-9]{24}$/.test(id) ? 'Removed method' : id)))]
+}
 
 export async function listPendingAds() {
   const [ads, listings] = await Promise.all([
@@ -152,6 +164,7 @@ export async function listPendingAds() {
       },
     }),
   ])
+  const payNames = await paymentMethodNames([...ads, ...listings].map((x) => x.paymentMethods))
   return {
     ads: ads.map((a) => ({
       kind: 'usdt' as const,
@@ -162,7 +175,7 @@ export async function listPendingAds() {
       minOrder: a.minOrder.toString(),
       maxOrder: a.maxOrder.toString(),
       totalAmount: a.totalAmount.toString(),
-      paymentMethods: a.paymentMethods,
+      paymentMethods: payNames(a.paymentMethods),
       terms: a.terms,
       tradeWindowMins: a.tradeWindow,
       createdAt: a.createdAt,
@@ -177,7 +190,7 @@ export async function listPendingAds() {
       minOrder: l.minOrderTokens.toString(),
       maxOrder: l.maxOrderTokens.toString(),
       totalAmount: l.totalAmount.toString(),
-      paymentMethods: l.paymentMethods,
+      paymentMethods: payNames(l.paymentMethods),
       terms: l.terms,
       tradeWindowMins: null as number | null,
       createdAt: l.createdAt,
@@ -266,7 +279,7 @@ export interface AdReviewHistoryItem {
   reason: string | null
   decidedAt: Date
   reviewer: { id: string; username: string | null } | null
-  maker: { id: string; username: string | null } | null
+  maker: { id: string; username: string | null; avatarUrl?: string | null } | null
   title: string
   price: string | null
   minOrder: string | null
@@ -298,13 +311,13 @@ export async function listAdReviewHistory(opts: { decision?: AdReviewDecision | 
   const [ads, listings] = await Promise.all([
     adIds.length ? db.ad.findMany({
       where: { id: { in: adIds } },
-      select: { id: true, side: true, coin: true, network: true, price: true, minOrder: true, maxOrder: true, totalAmount: true, paymentMethods: true, terms: true, status: true, user: { select: { id: true, username: true } } },
+      select: { id: true, side: true, coin: true, network: true, price: true, minOrder: true, maxOrder: true, totalAmount: true, paymentMethods: true, terms: true, status: true, user: { select: { id: true, username: true, avatarUrl: true } } },
     }) : [],
     listingIds.length ? db.ctmListing.findMany({
       where: { id: { in: listingIds } },
       select: {
         id: true, side: true, pricePerUnit: true, minOrderTokens: true, maxOrderTokens: true, totalAmount: true, paymentMethods: true, terms: true, status: true,
-        token: { select: { symbol: true, name: true } }, merchantProfile: { select: { user: { select: { id: true, username: true } } } },
+        token: { select: { symbol: true, name: true } }, merchantProfile: { select: { user: { select: { id: true, username: true, avatarUrl: true } } } },
       },
     }) : [],
   ])
@@ -315,9 +328,15 @@ export async function listAdReviewHistory(opts: { decision?: AdReviewDecision | 
     const m = (r.metadata ?? {}) as Record<string, unknown>
     if (typeof m.ownerId === 'string') makerIds.add(m.ownerId)
   }
-  const makers = makerIds.size ? await db.user.findMany({ where: { id: { in: [...makerIds] } }, select: { id: true, username: true } }) : []
+  const makers = makerIds.size ? await db.user.findMany({ where: { id: { in: [...makerIds] } }, select: { id: true, username: true, avatarUrl: true } }) : []
   const makerById = new Map(makers.map((u) => [u.id, u]))
   const str = (v: unknown) => (typeof v === 'string' ? v : null)
+
+  const savedMethods = (m: unknown): string[] | null => {
+    const list = ((m ?? {}) as Record<string, unknown>).paymentMethods
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : null
+  }
+  const payNames = await paymentMethodNames([...rows.map((r) => savedMethods(r.metadata) ?? []), ...ads.map((x) => x.paymentMethods), ...listings.map((x) => x.paymentMethods)])
 
   const items: AdReviewHistoryItem[] = rows.map((r) => {
     const m = (r.metadata ?? {}) as Record<string, unknown>
@@ -354,7 +373,7 @@ export async function listAdReviewHistory(opts: { decision?: AdReviewDecision | 
       minOrder: str(m.minOrder) ?? live?.minOrder ?? null,
       maxOrder: str(m.maxOrder) ?? live?.maxOrder ?? null,
       totalAmount: str(m.totalAmount) ?? live?.totalAmount ?? null,
-      paymentMethods: Array.isArray(m.paymentMethods) ? (m.paymentMethods as unknown[]).filter((x): x is string => typeof x === 'string') : (live?.paymentMethods ?? []),
+      paymentMethods: payNames(savedMethods(r.metadata) ?? live?.paymentMethods ?? []),
       terms: str(m.terms) ?? live?.terms ?? null,
       currentStatus: live?.status ?? null,
     }

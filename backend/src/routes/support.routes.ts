@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate, requireRole } from '../middleware/auth.middleware'
@@ -62,7 +63,7 @@ export const MESSAGE_DELETE_WINDOW_MS = 15 * 60 * 1000
 const sendSchema = z
   .object({
     body: z.string().trim().max(MAX_BODY).optional().default(''),
-    attachmentUrl: z.string().url().max(500).optional(),
+    attachmentUrl: httpUrl().max(500).optional(),
     // Quote-reply: id of an earlier message in the SAME conversation.
     replyToId: z.string().min(1).max(64).optional(),
   })

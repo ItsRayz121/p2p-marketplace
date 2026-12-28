@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { db } from '../lib/prisma'
@@ -102,7 +103,7 @@ async function buildLogosMap(): Promise<LogoMap> {
 const upsertSchema = z.object({
   type:    z.enum(['chain', 'token', 'payment_method', 'bank', 'wallet_provider', 'exchange', 'social']),
   slug:    z.string().min(1).max(100).trim(),
-  logoUrl: z.string().url().max(1000),
+  logoUrl: httpUrl().max(1000),
 })
 
 export async function logosRoutes(app: FastifyInstance) {

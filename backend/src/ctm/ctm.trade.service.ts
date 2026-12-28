@@ -1101,8 +1101,8 @@ export async function getAllTradesAdmin(filters: { status?: string; search?: str
       orderBy: { createdAt: 'desc' },
       include: {
         token: { select: { id: true, name: true, symbol: true } },
-        buyer: { select: { id: true, username: true } },
-        seller: { select: { id: true, username: true } },
+        buyer: { select: { id: true, username: true, avatarUrl: true } },
+        seller: { select: { id: true, username: true, avatarUrl: true } },
         dispute: { select: { id: true, status: true, reason: true } },
       },
     }),

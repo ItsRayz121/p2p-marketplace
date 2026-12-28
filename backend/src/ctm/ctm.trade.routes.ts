@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
@@ -39,7 +40,7 @@ const cancelSchema = z.object({ reason: z.string().min(1).max(500) })
 
 const messageSchema = z.object({
   message: z.string().min(1).max(1000),
-  attachmentUrl: z.string().url().optional(),
+  attachmentUrl: httpUrl().optional(),
 })
 
 const rateSchema = z.object({

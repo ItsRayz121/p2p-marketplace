@@ -1,5 +1,8 @@
 'use client'
-import { humanize } from '@/lib/fmt'
+import { Button } from '@/components/ui/Button'
+import { BadgeCheck, Globe } from 'lucide-react'
+import { UserChip } from '@/components/admin/UserChip'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { useState, useCallback, useEffect } from 'react'
 import { ctmApi } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
@@ -8,7 +11,7 @@ import { Modal } from '@/components/ui/Modal'
 interface TokenRequest {
   id: string; tokenName: string; tokenSymbol: string; description: string
   officialWebsite?: string; evidenceUrl?: string; status: string; adminNote?: string
-  reviewedAt?: string; createdAt: string; user: { id: string; username: string; email: string }
+  reviewedAt?: string; createdAt: string; user: { id: string; username: string; avatarUrl?: string | null; email: string }
 }
 
 const SETTLEMENT_TYPES = ['MANUAL', 'ON_CHAIN', 'HYBRID']
@@ -98,23 +101,26 @@ export default function AdminTokenQueuePage() {
   }
 
   const openApprove = (r: TokenRequest) => {
-    setForm({ slug: r.tokenSymbol.toLowerCase(), symbol: r.tokenSymbol, name: r.tokenName, description: r.description, settlementType: 'MANUAL', riskTier: 'high', network: '', officialWebsite: r.officialWebsite ?? '', logoUrl: '', maxListingAmount: '', minTradeAmountPkr: '' })
+    // The request form saves the network as its own line in the description.
+    const network = /^Network: (.+)$/m.exec(r.description)?.[1]?.trim() ?? ''
+    const description = r.description.replace(/^Network: .+$\n?/m, '').trim()
+    setForm({ slug: r.tokenSymbol.toLowerCase(), symbol: r.tokenSymbol, name: r.tokenName, description, settlementType: 'MANUAL', riskTier: 'high', network, officialWebsite: r.officialWebsite ?? '', logoUrl: '', maxListingAmount: '', minTradeAmountPkr: '' })
     setApproveModal(r)
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-text-primary">Token Request Queue ({total})</h1>
       </div>
 
       {/* Status filter tabs */}
-      <div className="admin-toolbar gap-2">
+      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:gap-2">
         {STATUS_TABS.map((t) => (
           <button
             key={t.value}
             onClick={() => { setStatusTab(t.value); setPage(1) }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
+            className={`rounded-lg border px-1 py-1.5 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
               statusTab === t.value
                 ? 'bg-primary text-white border-primary'
                 : 'bg-surface text-text-secondary border-border hover:bg-surface-alt'
@@ -132,37 +138,30 @@ export default function AdminTokenQueuePage() {
           {statusTab === 'all' ? 'No token requests yet.' : `No ${statusTab} token requests.`}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {requests.map((r) => (
-            <div key={r.id} className="bg-surface shadow-card border border-border rounded-xl p-5">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-bold text-text-primary">{r.tokenName} ({r.tokenSymbol})</h3>
-                    <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${statusBadgeClass(r.status)}`}>{humanize(r.status)}</span>
-                  </div>
-                  <p className="text-sm text-text-muted mb-2">{r.description}</p>
-                  <div className="flex flex-wrap gap-3 text-xs text-text-muted">
-                    <span>By: {r.user.username} ({r.user.email})</span>
-                    {r.officialWebsite && <a href={r.officialWebsite} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Website</a>}
-                    {r.evidenceUrl && <a href={r.evidenceUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Evidence</a>}
-                    <span>Requested {new Date(r.createdAt).toLocaleDateString()}</span>
-                    {r.reviewedAt && <span>Reviewed {new Date(r.reviewedAt).toLocaleDateString()}</span>}
-                  </div>
-                  {r.status === 'rejected' && r.adminNote && (
-                    <p className="mt-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
-                      <span className="font-semibold">Rejection reason:</span> {r.adminNote}
-                    </p>
-                  )}
-                </div>
-                {r.status === 'pending' && (
-                  <div className="flex gap-2 flex-shrink-0">
-                    <button onClick={() => { setRejectModal(r); setRejectNote('') }} className="border border-red-500/30 text-red-600 dark:text-red-400 text-sm px-3 py-1.5 rounded-lg hover:bg-red-500/10">Reject</button>
-                    <button onClick={() => openApprove(r)} className="bg-green-600 text-white text-sm px-3 py-1.5 rounded-lg hover:bg-green-700">Approve & Create Token</button>
-                  </div>
-                )}
+            <article key={r.id} className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="min-w-0 truncate font-semibold text-text-primary">{r.tokenName} <span className="font-normal text-text-muted">{r.tokenSymbol}</span></h3>
+                <span className={`shrink-0 text-xs px-2 py-0.5 rounded-full capitalize ${statusBadgeClass(r.status)}`}>{humanize(r.status)}</span>
               </div>
-            </div>
+              <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-text-secondary [overflow-wrap:anywhere]">{r.description}</p>
+              <div className="mt-2 flex items-center gap-3 border-t border-border pt-2 text-xs text-text-muted">
+                <UserChip id={r.user.id} name={r.user.username} avatarUrl={r.user.avatarUrl} />
+                <span className="ml-auto shrink-0">{fmtDate(r.createdAt)}</span>
+                {r.officialWebsite && <a href={r.officialWebsite} target="_blank" rel="noopener noreferrer" aria-label="Official website" title="Official website" className="shrink-0 text-primary"><Globe className="h-4 w-4" aria-hidden /></a>}
+                {r.evidenceUrl && <a href={r.evidenceUrl} target="_blank" rel="noopener noreferrer" aria-label="Proof link" title="Proof link" className="shrink-0 text-primary"><BadgeCheck className="h-4 w-4" aria-hidden /></a>}
+              </div>
+              {r.status === 'rejected' && r.adminNote && (
+                <p className="mt-2 text-xs text-danger"><span className="font-semibold">Why:</span> {r.adminNote}{r.reviewedAt && ` (${fmtDate(r.reviewedAt)})`}</p>
+              )}
+              {r.status === 'pending' && (
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                  <Button size="sm" variant="secondary" onClick={() => { setRejectModal(r); setRejectNote('') }}>Reject</Button>
+                  <Button size="sm" variant="primary" onClick={() => openApprove(r)}>Approve and create</Button>
+                </div>
+              )}
+            </article>
           ))}
         </div>
       )}

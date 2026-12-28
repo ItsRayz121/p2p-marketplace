@@ -1,11 +1,12 @@
 'use client'
+import { Fact, Facts } from '@/components/ui/Facts'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
-import Link from 'next/link'
 import { adminApi } from '@/lib/api'
 import { adminMakerApi, type MakerApplication } from '@/lib/makerApi'
 import { useAuthStore } from '@/store/auth.store'
 import { usePolling } from '@/hooks/usePolling'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -86,7 +87,7 @@ export default function MakerApplicationsPage() {
 
       <MakerReviewSettingsCard />
 
-      <div className="admin-toolbar mb-4 gap-2">
+      <div className="mb-3 grid grid-cols-3 gap-2 sm:flex">
         {(['pending', 'approved', 'rejected'] as Tab[]).map((t) => (
           <button
             key={t}
@@ -105,25 +106,25 @@ export default function MakerApplicationsPage() {
       ) : (
         <ul className="space-y-2 sm:space-y-3">
           {data.applications.map((a) => (
-            <li key={a.id} className="bg-surface border border-border rounded-xl p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <Link href={`/admin/users/${a.id}`} className="font-semibold text-text-primary hover:text-primary hover:underline">{a.username ?? a.email}</Link>
-                  <p className="text-xs text-text-muted truncate">{a.fullName ?? ''} · {a.email}</p>
-                </div>
-                <div className="flex gap-1.5 flex-wrap">
-                  <Badge variant={a.kycLevel === 'enhanced' ? 'success' : 'warning'} size="sm">KYC {a.kycStatus === 'approved' ? a.kycLevel : a.kycStatus}</Badge>
+            <li key={a.id} className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1">
+                  <UserChip id={a.id} name={a.username ?? a.fullName} avatarUrl={a.avatarUrl} />
+                  {a.fullName && a.username && <Hint kind="info" title="Full name">{a.fullName}</Hint>}
+                </span>
+                <span className="flex shrink-0 gap-1.5">
                   {a.isTrusted && <Badge variant="default" size="sm">Trusted</Badge>}
                   {a.tradingHold && <Badge variant="danger" size="sm">On hold</Badge>}
-                </div>
+                  <Badge variant={a.kycLevel === 'enhanced' ? 'success' : 'warning'} size="sm">KYC {humanize(a.kycStatus === 'approved' ? a.kycLevel : a.kycStatus).toLowerCase()}</Badge>
+                </span>
               </div>
 
-              <dl className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
-                <div><dt className="text-text-muted">Telegram</dt><dd className="text-text-primary">{a.telegramUsername ? `@${a.telegramUsername}` : 'linked'}</dd></div>
-                <div><dt className="text-text-muted">WhatsApp</dt><dd className="text-text-primary">{a.whatsappNumber ?? '—'}</dd></div>
-                <div><dt className="text-text-muted">Trades</dt><dd className="text-text-primary">{a.tradeStats ? `${a.tradeStats.completedTrades}/${a.tradeStats.totalTrades} completed` : 'none yet'}</dd></div>
-                <div><dt className="text-text-muted">Applied</dt><dd className="text-text-primary">{a.makerAppliedAt ? fmtDateTime(a.makerAppliedAt) : '—'}</dd></div>
-              </dl>
+              <Facts cols={2} className="mt-2 text-xs sm:grid-cols-4">
+                <Fact label="Telegram">{a.telegramUsername ? <a className="text-primary hover:underline" href={`https://t.me/${a.telegramUsername}`} target="_blank" rel="noopener noreferrer">@{a.telegramUsername}</a> : 'Linked, no username'}</Fact>
+                <Fact label="WhatsApp">{a.whatsappNumber ? <a className="text-primary hover:underline" href={`https://wa.me/${a.whatsappNumber.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer">{a.whatsappNumber}</a> : '—'}</Fact>
+                <Fact label="Trades">{a.tradeStats ? `${a.tradeStats.completedTrades} of ${a.tradeStats.totalTrades} done` : 'None yet'}</Fact>
+                <Fact label="Applied">{a.makerAppliedAt ? fmtDate(a.makerAppliedAt) : '—'}</Fact>
+              </Facts>
 
               {a.makerReviewNote && <p className="mt-2 text-xs text-text-muted">Note: {a.makerReviewNote}</p>}
 

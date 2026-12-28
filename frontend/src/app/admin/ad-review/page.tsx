@@ -1,10 +1,12 @@
 'use client'
+import { Fact, Facts } from '@/components/ui/Facts'
+import { PayMethods } from '@/components/admin/PayMethods'
+import { UserChip } from '@/components/admin/UserChip'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
-import Link from 'next/link'
 import { adminMakerApi, type PendingAdItem, type AdReviewHistoryPage } from '@/lib/makerApi'
 import { usePolling } from '@/hooks/usePolling'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -18,7 +20,7 @@ const VIEWS: Array<{ key: View; label: string }> = [
   { key: 'queue', label: 'Waiting' },
   { key: 'approved', label: 'Approved' },
   { key: 'rejected', label: 'Rejected' },
-  { key: 'all', label: 'All decisions' },
+  { key: 'all', label: 'All' },
 ]
 
 export default function AdReviewPage() {
@@ -72,7 +74,7 @@ export default function AdReviewPage() {
         <h1 className="text-xl font-bold text-text-primary flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /> Ad Review <Hint title="Ad Review">New makers&apos; first ads wait here and stay hidden until you approve them.</Hint></h1>
       </div>
 
-      <div role="tablist" aria-label="Ad review" className="admin-toolbar mb-5 gap-1 text-sm sm:inline-flex sm:gap-0 sm:rounded-lg sm:border sm:border-border sm:p-0.5">
+      <div role="tablist" aria-label="Ad review" className="mb-4 grid grid-cols-4 rounded-lg border border-border p-0.5 text-xs sm:inline-grid sm:text-sm">
         {VIEWS.map(({ key, label }) => {
           const n = key === 'queue' ? items.length
             : !totals ? null
@@ -83,7 +85,7 @@ export default function AdReviewPage() {
               role="tab"
               aria-selected={view === key}
               onClick={() => setView(key)}
-              className={`px-3 py-1.5 rounded-md font-medium transition-colors ${view === key ? 'bg-primary text-white' : 'text-text-secondary hover:text-text-primary'}`}
+              className={`whitespace-nowrap rounded-md px-1 py-1.5 font-medium sm:px-3 transition-colors ${view === key ? 'bg-primary text-white' : 'text-text-secondary hover:text-text-primary'}`}
             >
               {label}{n !== null ? ` (${n})` : ''}
             </button>
@@ -98,32 +100,35 @@ export default function AdReviewPage() {
       {items.length === 0 ? (
         <EmptyState title="Queue is empty" description="No ads are waiting for review." />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2.5">
           {items.map((it) => {
             const key = `${it.kind}:${it.id}`
             return (
-              <li key={key} className="bg-surface border border-border rounded-xl p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-text-primary">{it.title}</p>
-                    <p className="text-xs text-text-muted">
-                      by{' '}
-                      <Link href={`/admin/users/${it.maker.id}`} className="text-primary hover:underline">{it.maker.username ?? 'user'}</Link>
-                      {' '}· KYC {it.maker.kycLevel} · {it.maker.tradeStats ? `${it.maker.tradeStats.completedTrades}/${it.maker.tradeStats.totalTrades} trades` : 'no trades yet'} · {fmtDateTime(it.createdAt)}
-                    </p>
-                  </div>
-                  <Badge variant={it.kind === 'ctm' ? 'warning' : 'default'} size="sm">{it.kind === 'ctm' ? 'CTM listing' : 'USDT ad'}</Badge>
+              <li key={key} className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate font-semibold text-text-primary">{it.title}</p>
+                  <Badge variant={it.kind === 'ctm' ? 'warning' : 'default'} size="sm">{it.kind === 'ctm' ? 'CTM' : 'USDT'}</Badge>
+                </div>
+                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-text-muted">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <UserChip id={it.maker.id} name={it.maker.username} avatarUrl={it.maker.avatarUrl} />
+                    <Hint kind="info" title="About this maker">
+                      <p>KYC: {humanize(it.maker.kycLevel)}</p>
+                      <p>{it.maker.tradeStats ? `${it.maker.tradeStats.completedTrades} of ${it.maker.tradeStats.totalTrades} trades completed` : 'No trades yet'}</p>
+                    </Hint>
+                  </span>
+                  <span className="shrink-0">{fmtDateTime(it.createdAt)}</span>
                 </div>
 
-                <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
-                  <div><dt className="text-text-muted">Price</dt><dd className="text-text-primary">{Number(it.price).toLocaleString()}</dd></div>
-                  <div><dt className="text-text-muted">Order size</dt><dd className="text-text-primary">{Number(it.minOrder).toLocaleString()} – {Number(it.maxOrder).toLocaleString()}</dd></div>
-                  <div><dt className="text-text-muted">Total</dt><dd className="text-text-primary">{Number(it.totalAmount).toLocaleString()}</dd></div>
-                  <div><dt className="text-text-muted">Pay with</dt><dd className="text-text-primary truncate">{it.paymentMethods.length ? it.paymentMethods.join(', ') : '—'}</dd></div>
-                </dl>
+                <Facts className="mt-2 border-t border-border pt-2 text-xs sm:grid-cols-4">
+                  <Fact label="Price">{Number(it.price).toLocaleString()}</Fact>
+                  <Fact label="Total">{Number(it.totalAmount).toLocaleString()}</Fact>
+                  <Fact label="Pay with"><PayMethods names={it.paymentMethods} /></Fact>
+                  <Fact label="Order size" className="max-sm:col-span-3">{Number(it.minOrder).toLocaleString()} – {Number(it.maxOrder).toLocaleString()}</Fact>
+                </Facts>
                 {it.terms && <p className="mt-2 text-xs text-text-secondary whitespace-pre-wrap border-l-2 border-border pl-2">{it.terms}</p>}
 
-                <div className="mt-3 flex gap-2">
+                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:flex">
                   <Button size="sm" loading={busyKey === key} onClick={() => decide(it, true)}>Approve</Button>
                   <Button size="sm" variant="danger" disabled={busyKey === key} onClick={() => { setRejecting(it); setNote('') }}>Reject</Button>
                 </div>
@@ -191,37 +196,35 @@ function ReviewHistory({ decision: filter }: { decision: DecisionFilter }) {
       {data.items.length === 0 ? (
         <EmptyState title="No decisions yet" description={filter === 'all' ? 'Approved and rejected ads will be listed here.' : `No ${filter} ads yet.`} />
       ) : (
-        <ul className="space-y-3">
+        <ul className="space-y-2.5">
           {data.items.map((h) => (
-            <li key={h.id} className="bg-surface border border-border rounded-xl p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-text-primary">{h.title}</p>
-                  <p className="text-xs text-text-muted">
-                    by{' '}
-                    {h.maker ? <Link href={`/admin/users/${h.maker.id}`} className="text-primary hover:underline">{h.maker.username ?? 'user'}</Link> : 'unknown'}
-                    {' '}· {h.decision} by {h.reviewer?.username ?? 'admin'} · {fmtDateTime(h.decidedAt)}
-                  </p>
-                </div>
-                <div className="flex gap-1.5 shrink-0">
-                  <Badge variant={h.kind === 'ctm' ? 'warning' : 'default'} size="sm">{h.kind === 'ctm' ? 'CTM listing' : 'USDT ad'}</Badge>
-                  <Badge variant={h.decision === 'approved' ? 'success' : 'danger'} size="sm">{h.decision === 'approved' ? 'Approved' : 'Rejected'}</Badge>
-                </div>
+            <li key={h.id} className="bg-surface border border-border rounded-xl p-3 sm:p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate font-semibold text-text-primary">{h.title}</p>
+                <Badge variant={h.decision === 'approved' ? 'success' : 'danger'} size="sm">{h.decision === 'approved' ? 'Approved' : 'Rejected'}</Badge>
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-text-muted">
+                <span className="flex min-w-0 items-center gap-1">
+                  <UserChip id={h.maker?.id} name={h.maker?.username ?? (h.maker ? null : 'Unknown')} avatarUrl={h.maker?.avatarUrl} />
+                  <Hint kind="info" title="This decision">
+                    <p>{h.decision === 'approved' ? 'Approved' : 'Rejected'} by {h.reviewer?.username ?? 'an admin'}</p>
+                    <p>{h.kind === 'ctm' ? 'CTM listing' : 'USDT ad'}, now {h.currentStatus ? humanize(h.currentStatus).toLowerCase() : 'deleted'}</p>
+                    {h.terms && <p>Terms: {h.terms}</p>}
+                  </Hint>
+                </span>
+                <span className="shrink-0">{fmtDateTime(h.decidedAt)}</span>
               </div>
 
               {h.decision === 'rejected' && (
-                <p className="mt-3 text-sm text-text-primary rounded-lg border border-danger/20 bg-danger/5 px-3 py-2">
-                  <span className="font-medium">Reason:</span> {h.reason || 'No reason was recorded.'}
-                </p>
+                <p className="mt-1.5 text-xs text-danger"><span className="font-medium">Why:</span> {h.reason || 'No reason was recorded.'}</p>
               )}
 
-              <dl className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-2 text-xs">
-                <div><dt className="text-text-muted">Price</dt><dd className="text-text-primary">{h.price ? Number(h.price).toLocaleString() : '—'}</dd></div>
-                <div><dt className="text-text-muted">Order size</dt><dd className="text-text-primary">{h.minOrder && h.maxOrder ? `${Number(h.minOrder).toLocaleString()} – ${Number(h.maxOrder).toLocaleString()}` : '—'}</dd></div>
-                <div><dt className="text-text-muted">Total</dt><dd className="text-text-primary">{h.totalAmount ? Number(h.totalAmount).toLocaleString() : '—'}</dd></div>
-                <div><dt className="text-text-muted">Status now</dt><dd className="text-text-primary">{h.currentStatus ? h.currentStatus.replace(/_/g, ' ') : 'deleted'}</dd></div>
-              </dl>
-              {h.terms && <p className="mt-2 text-xs text-text-secondary whitespace-pre-wrap border-l-2 border-border pl-2">{h.terms}</p>}
+              <Facts className="mt-2 border-t border-border pt-2 text-xs sm:grid-cols-4">
+                <Fact label="Price">{h.price ? Number(h.price).toLocaleString() : '—'}</Fact>
+                <Fact label="Total">{h.totalAmount ? Number(h.totalAmount).toLocaleString() : '—'}</Fact>
+                <Fact label="Pay with"><PayMethods names={h.paymentMethods} /></Fact>
+                <Fact label="Order size" className="max-sm:col-span-3">{h.minOrder && h.maxOrder ? `${Number(h.minOrder).toLocaleString()} – ${Number(h.maxOrder).toLocaleString()}` : '—'}</Fact>
+              </Facts>
             </li>
           ))}
         </ul>

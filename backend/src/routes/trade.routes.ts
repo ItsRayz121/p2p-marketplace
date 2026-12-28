@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -39,7 +40,7 @@ const createTradeSchema = z.object({
 // the proof; on-chain wallet deliveries use the hash.
 const cryptoSentSchema = z.object({
   txHash: z.string().optional().default(''),
-  screenshotUrl: z.string().url().optional(),
+  screenshotUrl: httpUrl().optional(),
 }).refine((d) => d.txHash.trim().length > 0 || !!d.screenshotUrl, {
   message: 'Provide a transaction hash or a transfer screenshot as proof.',
 })
@@ -60,7 +61,7 @@ const disputeSchema = z.object({
 
 const messageSchema = z.object({
   message: z.string().min(1).max(500),
-  attachmentUrl: z.string().url().optional(),
+  attachmentUrl: httpUrl().optional(),
 })
 
 const rateSchema = z.object({

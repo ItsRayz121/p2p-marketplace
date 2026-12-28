@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -6,7 +7,7 @@ import { env } from '../lib/env'
 import { Errors } from '../lib/errors'
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url(),
+  endpoint: httpUrl(),
   keys: z.object({
     p256dh: z.string().min(1),
     auth: z.string().min(1),

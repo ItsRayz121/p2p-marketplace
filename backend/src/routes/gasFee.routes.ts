@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import { assertAddressAllowed } from '../lib/blockedAddresses'
 import { legacyWalletBlocked, walletBlocked } from '../lib/gas/walletSafety'
 import type { FastifyInstance } from 'fastify'
@@ -1707,7 +1708,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   const exchangeProofSchema = z.object({
     exchangeUserUid: z.string().trim().min(3).max(64),
     exchangeOrderId: z.string().trim().min(4).max(80).optional(),
-    proofUrl:        z.string().url().optional(),
+    proofUrl:        httpUrl().optional(),
   })
 
   app.post('/gas-fee/orders/:orderRef/exchange-proof', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -2492,7 +2493,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
   const giveawayCreateSchema = z.object({
     code:          z.string().trim().min(2).max(40),
     kolLabel:      z.string().trim().min(1).max(120),
-    thumbnailUrl:  z.string().trim().url().max(500).optional().or(z.literal('')),
+    thumbnailUrl:  httpUrl().max(500).optional().or(z.literal('')),
     tokenConfigId: z.string().min(1),
     amountNative:  z.number().positive(),
     winnerCount:   z.number().int().positive().max(100000),
@@ -2672,7 +2673,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
 
   // ── POST /gas-fee/orders/:orderRef/proof — submit PKR payment proof ─────────
 
-  const proofSchema = z.object({ proofUrl: z.string().url().min(1) })
+  const proofSchema = z.object({ proofUrl: httpUrl().min(1) })
 
   // Only accept Cloudinary-hosted proof screenshots
   function isAllowedProofUrl(url: string): boolean {

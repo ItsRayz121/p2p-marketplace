@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -18,7 +19,7 @@ const updateSchema = z.object({
   name: z.string().trim().min(3).max(60).optional(),
   description: z.string().trim().max(300).optional(),
   visibility: z.enum(['public', 'private']).optional(),
-  avatarUrl: z.string().url().max(500).optional(),
+  avatarUrl: httpUrl().max(500).optional(),
   autoShareListings: z.boolean().optional(),
 })
 const postSchema = z.object({
@@ -28,7 +29,7 @@ const postSchema = z.object({
   clientId: z.string().min(1).max(64).optional(),
   sharedAdMarket: z.enum(['usdt', 'ctm']).optional(),
   sharedAdId: z.string().min(1).max(64).optional(),
-  attachmentUrl: z.string().url().max(500).optional(),
+  attachmentUrl: httpUrl().max(500).optional(),
   // One-tap "share gas fees" — a GasChainConfig slug.
   sharedGasChainSlug: z.string().min(1).max(32).optional(),
 })

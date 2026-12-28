@@ -54,19 +54,19 @@ until the `?` is tapped. Phones come first. Desktop changes only where they clea
 - [x] 2.18 Free gas delivery: warning text in `?`, one short "Sends real funds" line stays because it spends money (S10)
 
 ## Phase 3: trades, markets, disputes
-- [ ] 3.1 USDT trades: "buyer -> seller", coin, amount, status, date in 2-3 lines; full trade ID (S7 S49)
-- [ ] 3.2 CTM trades: same layout, View on line 1 (S52)
-- [ ] 3.3 CTM marketplace: Buy/Sell halves match the selects below; listing in 2 lines, created date beside the token; first payment
+- [x] 3.1 USDT trades: "buyer -> seller", coin, amount, status, date in 2-3 lines; full trade ID (S7 S49)
+- [x] 3.2 CTM trades: same layout, View on line 1 (S52)
+- [x] 3.3 CTM marketplace: Buy/Sell halves match the selects below; listing in 2 lines, created date beside the token; first payment
       method + `?` for the rest (S29 S35)
-- [ ] 3.4 USDT marketplace: same equal tabs, light tidy only, owner is mostly happy with it (S42)
-- [ ] 3.5 Disputes: five filters on an equal 3-column grid with search in the last cell(s); case number links to the case; reviewer
+- [x] 3.4 USDT marketplace: same equal tabs, light tidy only, owner is mostly happy with it (S42)
+- [x] 3.5 Disputes: five filters on an equal 3-column grid with search in the last cell(s); case number links to the case; reviewer
       takes the View spot; reason/messages/duration in `?`; status on one line; Opened + Resolved compact (S57 S65)
-- [ ] 3.6 Trade detail: cancel reason short on one line + `?`; chat shows names, not IDs (S75)
-- [ ] 3.7 CTM tokens: name, listing, Edit, Delist on line 1; status, risk, trades on line 2 (S50)
-- [ ] 3.8 Token requests: description as a clean paragraph; small table with author (link, no email), date, website icon,
+- [x] 3.6 Trade detail: cancel reason short on one line + `?`; chat shows names, not IDs (S75)
+- [x] 3.7 CTM tokens: name, listing, Edit, Delist on line 1; status, risk, trades on line 2 (S50)
+- [x] 3.8 Token requests: description as a clean paragraph; small table with author (link, no email), date, website icon,
       evidence icon; better request form on the user side (S41 S51)
-- [ ] 3.9 Maker applications: all help lines in `?` (S36 S43)
-- [ ] 3.10 Ad review: compact; "Pay with" shows a raw ID, show the method name (S30 S82)
+- [x] 3.9 Maker applications: all help lines in `?` (S36 S43)
+- [x] 3.10 Ad review: compact; "Pay with" shows a raw ID, show the method name (S30 S82)
 
 ## Phase 4: people
 - [ ] 4.1 Users list: photo everywhere, values exactly under their labels, 2 lines (S55)
@@ -148,3 +148,4 @@ Every phase: typecheck, lint, tests, build, browser check, then update this file
 ## Log
 - 2026-12-28 Plan written.
 - 2026-12-28 Phases 1 and 2 done. Shared parts: `table.rec` (globals.css), `DateField`/`DateRange`, `AddressText`, `Facts`, `UserChip`.
+- 2026-12-28 Phase 3 done: trades, marketplaces, disputes, tokens, makers, ad review. Payment methods and chat senders now show names from the API. Also closed a gap: links users send in could be `javascript:` links; `backend/src/lib/httpUrl.ts` now allows http(s) only.

@@ -11,6 +11,7 @@ import { BrandLogo } from '@/components/ui/BrandLogo'
 import { StartupLoader } from '@/components/ui/StartupLoader'
 import CommandPalette, { type PaletteCommand } from './CommandPalette'
 import { AdminTableLabels } from '@/components/admin/AdminTableLabels'
+import { UnsafeLinkGuard } from '@/components/admin/UnsafeLinkGuard'
 
 type AdminRole = 'admin' | 'super_admin' | 'kyc_reviewer' | 'support_agent'
 
@@ -1261,6 +1262,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {/* Page content — column owns the scroll now, so no nested overflow here */}
         <main id="admin-main" className="admin-tables flex-1 p-4 md:p-6">
           <AdminTableLabels rootId="admin-main" />
+          <UnsafeLinkGuard />
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
               <div className="flex items-center gap-3 text-text-muted">

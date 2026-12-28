@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { authenticate } from '../middleware/auth.middleware'
@@ -11,7 +12,7 @@ import { AppError } from '../lib/errors'
 import { createAdminNotif } from '../services/adminNotification.service'
 
 const proofSchema = z.object({
-  proofUrl: z.string().url(),
+  proofUrl: httpUrl(),
 })
 
 const depositSchema = z.object({

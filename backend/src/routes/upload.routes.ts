@@ -1,3 +1,4 @@
+import { httpUrl } from '../lib/httpUrl'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { randomUUID } from 'node:crypto'
@@ -106,7 +107,7 @@ export async function uploadRoutes(app: FastifyInstance) {
   })
 
   // PATCH /api/upload/avatar — save confirmed avatar URL to user profile
-  const avatarSchema = z.object({ avatarUrl: z.string().url().max(500) })
+  const avatarSchema = z.object({ avatarUrl: httpUrl().max(500) })
   app.patch('/upload/avatar', { preHandler: [authenticate] }, async (req, reply) => {
     const { avatarUrl } = avatarSchema.parse(req.body)
     // Only our own Cloudinary uploads — same rule as payment proofs. Prevents
