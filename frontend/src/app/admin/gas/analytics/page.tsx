@@ -1,4 +1,5 @@
 'use client'
+import { DateRange } from '@/components/ui/DateField'
 import { useState, useCallback, useEffect } from 'react'
 import { adminApi } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -62,7 +63,7 @@ function marginLabel(m: number | null) {
 }
 
 function usd(v: number) {
-  return `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 const CHAINS = ['TRON','BSC','OPBNB','ETH','BASE','ARB','OP','MATIC','AVAX','SOL','TON','SUI','APT']
@@ -251,23 +252,9 @@ export default function GasAnalyticsPage() {
 
       {/* ── Profitability Table ───────────────────────────────────────────────── */}
       <section className="space-y-3">
-        <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
-          <h2 className="col-span-3 text-base font-semibold text-text-primary">Profitability</h2>
-          <input
-            type="date"
-            aria-label="Date"
-            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
-            value={profitFrom}
-            onChange={(e) => setProfitFrom(e.target.value)}
-          />
-          <span className="hidden text-text-muted text-sm sm:inline">to</span>
-          <input
-            type="date"
-            aria-label="Date"
-            className="min-w-0 w-full border border-border rounded-lg px-3 py-1.5 text-sm sm:w-auto"
-            value={profitTo}
-            onChange={(e) => setProfitTo(e.target.value)}
-          />
+        <h2 className="text-base font-semibold text-text-primary">Profitability</h2>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
+          <DateRange from={profitFrom} to={profitTo} onFrom={setProfitFrom} onTo={setProfitTo} />
           <button
             onClick={refreshProfitability}
             disabled={profitLoading}
@@ -282,7 +269,7 @@ export default function GasAnalyticsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <thead className="bg-surface border-b border-border">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-text-muted">Chain</th>
@@ -296,11 +283,11 @@ export default function GasAnalyticsPage() {
                 <tbody className="divide-y divide-border">
                   {profitability.map((p) => (
                     <tr key={p.chain} className="hover:bg-surface/50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-text-primary">{p.chain}</td>
+                      <td className="r-6 r-bare r-first px-4 py-3 font-medium text-text-primary">{p.chain}</td>
                       <td className="px-4 py-3 text-right text-text-primary">{usd(p.revenueUsd)}</td>
                       <td className="px-4 py-3 text-right text-text-muted">{usd(p.deliveryCostUsd)}</td>
                       <td className="px-4 py-3 text-right text-text-muted">{usd(p.refundCostUsd)}</td>
-                      <td className={`px-4 py-3 text-right font-semibold ${p.netProfitUsd >= 0 ? 'text-success' : 'text-danger'}`}>
+                      <td className={`r-6 r-bare r-end r-second px-4 py-3 text-right font-semibold ${p.netProfitUsd >= 0 ? 'text-success' : 'text-danger'}`}>
                         {usd(p.netProfitUsd)}
                       </td>
                       <td className={`px-4 py-3 text-right font-medium ${p.margin == null ? 'text-text-muted' : p.margin < 0 ? 'text-danger' : 'text-text-primary'}`}>
@@ -335,7 +322,7 @@ export default function GasAnalyticsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table data-no-stack className="w-full text-sm">
                 <thead className="bg-surface border-b border-border">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-text-muted">Chain</th>

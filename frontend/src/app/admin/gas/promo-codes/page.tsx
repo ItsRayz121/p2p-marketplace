@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useState, useEffect, useCallback } from 'react'
 import { adminApi, type PromoCampaignRow, type PromotionsOverview } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
@@ -321,7 +322,7 @@ export default function GasPromoCodesPage() {
             </label>
           </div>
           <label className="text-xs font-semibold text-text-primary block">Expires (optional)
-            <input type="datetime-local" value={form.expiresAt} onChange={(e) => setForm({ ...form, expiresAt: e.target.value })} className="mt-1 w-full sm:w-64 rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
+            <DateField type="datetime-local" label="No end date" value={form.expiresAt} onChange={(v) => setForm({ ...form, expiresAt: v })} className="mt-1 font-normal sm:w-64" />
           </label>
 
           <div className="text-xs font-semibold text-text-primary">

@@ -1,12 +1,14 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
+import { DateRange } from '@/components/ui/DateField'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, ExternalLink, Search } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, Search } from 'lucide-react'
 import { adminApi, type WalletTransaction, type WalletTransactionsResponse, type WalletTxStatusGroup } from '@/lib/api'
 import { ADMIN_ROUTES, transactionsHref, type TxDirectionFilter } from '@/lib/adminRoutes'
 import { explorerTxUrl } from '@/lib/explorers'
-import { fmtAddress, fmtDateTime } from '@/lib/fmt'
+import { fmtAddress, fmtDateTime, fmtDate } from '@/lib/fmt'
 import { cn } from '@/lib/utils'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -23,8 +25,8 @@ import { Hint } from '@/components/ui/Hint'
 
 const DIRECTIONS: { value: TxDirectionFilter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'in', label: 'In · Deposits' },
-  { value: 'out', label: 'Out · Withdrawals' },
+  { value: 'in', label: 'Deposits' },
+  { value: 'out', label: 'Withdrawals' },
 ]
 
 const STATUS_OPTIONS: { value: '' | WalletTxStatusGroup; label: string }[] = [
@@ -127,9 +129,9 @@ function FlowChart({ series, bucket, asset }: { series: WalletTransactionsRespon
 
 function SummaryCard({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: 'in' | 'out' | 'net' }) {
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-      <p className="text-xs font-semibold text-text-muted uppercase tracking-wider">{label}</p>
-      <p className={cn('text-2xl font-bold mt-1', tone === 'in' && 'text-success', tone === 'out' && 'text-primary', tone === 'net' && 'text-text-primary')}>{value}</p>
+    <div className="bg-surface shadow-card border border-border rounded-xl p-3 sm:p-4">
+      <p className="text-xs text-text-muted">{label}</p>
+      <p className={cn('truncate text-base font-bold sm:mt-1 sm:text-2xl', tone === 'in' && 'text-success', tone === 'out' && 'text-primary', tone === 'net' && 'text-text-primary')}>{value}</p>
       {sub && <p className="text-xs text-text-muted mt-0.5">{sub}</p>}
     </div>
   )
@@ -258,11 +260,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
             ))}
           </div>
           {range === 'custom' && (
-            <div className="flex items-center gap-2 text-sm">
-              <input type="date" value={from} max={to} onChange={(e) => { setFrom(e.target.value); setPage(1) }} aria-label="From date" className="px-2 py-1.5 border border-border rounded-lg bg-surface text-text-primary" />
-              <span className="text-text-muted">→</span>
-              <input type="date" value={to} min={from} onChange={(e) => { setTo(e.target.value); setPage(1) }} aria-label="To date" className="px-2 py-1.5 border border-border rounded-lg bg-surface text-text-primary" />
-            </div>
+            <DateRange from={from} to={to} onFrom={(v) => { setFrom(v); setPage(1) }} onTo={(v) => { setTo(v); setPage(1) }} />
           )}
         </div>
       </div>
@@ -302,7 +300,7 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
           ) : (
             <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="bg-surface border-b border-border">
                     <tr>
                       <th className="text-left px-4 py-3 font-medium text-text-muted">Direction</th>
@@ -322,44 +320,38 @@ function Ledger({ direction, onDirection }: { direction: TxDirectionFilter; onDi
                       const isIn = t.direction === 'in'
                       return (
                         <tr key={t.key} className="hover:bg-surface/50 transition-colors align-middle">
-                          <td className="px-4 py-3" data-label="Direction">
+                          <td className="r-3 r-bare r-first px-4 py-3" data-label="Direction">
                             <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold', isIn ? 'text-success' : 'text-primary')}>
                               {isIn ? <ArrowDownToLine size={14} aria-hidden /> : <ArrowUpFromLine size={14} aria-hidden />}
-                              {isIn ? 'IN · Deposit' : 'OUT · Withdrawal'}
+                              {isIn ? 'In' : 'Out'}<span className="max-lg:hidden">{isIn ? ' · Deposit' : ' · Withdrawal'}</span>
                             </span>
                           </td>
-                          <td className="px-4 py-3" data-label="Amount">
+                          <td className="r-5 r-bare r-second px-4 py-3" data-label="Amount">
                             <p className={cn('font-semibold', isIn ? 'text-success' : 'text-text-primary')}>
                               {isIn ? '+' : '−'}{Number(t.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })} {t.asset}
                             </p>
-                            {t.amountUsd && <p className="text-xs text-text-muted">≈ ${Number(t.amountUsd).toFixed(2)}</p>}
+                            {t.amountUsd && <p className="text-xs text-text-muted max-lg:hidden">≈ ${Number(t.amountUsd).toFixed(2)}</p>}
                           </td>
-                          <td className="px-4 py-3 text-text-primary" data-label="Chain">
+                          <td className="r-2 px-4 py-3 text-text-primary" data-label="Chain">
                             {chainLabel(t.chain)}
-                            {t.network && <span className="text-xs text-text-muted"> · {t.network}</span>}
+                            {t.network && <span className="text-xs text-text-muted max-lg:hidden"> · {t.network}</span>}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs" data-label="Tx Hash">
-                            {t.txHash ? (
-                              url ? (
-                                <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1" title={t.txHash}>
-                                  {fmtAddress(t.txHash, 8, 6)} <ExternalLink size={11} className="opacity-60" />
-                                </a>
-                              ) : <span title={t.txHash}>{fmtAddress(t.txHash, 8, 6)}</span>
-                            ) : <span className="text-text-muted">—</span>}
-                            {t.address && <p className="text-text-muted mt-0.5" title={t.address}>{isIn ? 'from' : 'to'} {fmtAddress(t.address, 6, 4)}</p>}
+                          <td className="r-4 px-4 py-3 text-xs" data-label="Tx Hash">
+                            <AddressText short value={t.txHash} href={url} label="tx hash" />
+                            {t.address && <p className="mt-0.5 font-mono text-text-muted max-lg:hidden" title={t.address}>{isIn ? 'from' : 'to'} {fmtAddress(t.address, 6, 4)}</p>}
                           </td>
-                          <td className="px-4 py-3" data-label="User / Order">
+                          <td className="r-3 px-4 py-3" data-label="User / Order">
                             {t.user ? (
-                              <Link href={`/admin/users/${t.user.id}`} className="text-primary hover:underline">{t.user.username ?? t.user.email ?? 'user'}</Link>
+                              <Link href={`/admin/users/${t.user.id}`} className="text-primary hover:underline">{t.user.username ?? 'user'}</Link>
                             ) : <span className="text-text-muted">—</span>}
-                            {t.relatedOrder && <p className="font-mono text-xs text-text-muted mt-0.5">{t.relatedOrder}</p>}
+                            {t.relatedOrder && <p className="font-mono text-xs text-text-muted mt-0.5 max-lg:hidden">{t.relatedOrder}</p>}
                           </td>
-                          <td className="px-4 py-3 text-text-secondary text-xs" data-label="Type">{SOURCE_LABEL[t.source]}</td>
-                          <td className="px-4 py-3" data-label="Status">
+                          <td className="r-hide px-4 py-3 text-text-secondary text-xs" data-label="Type">{SOURCE_LABEL[t.source]}</td>
+                          <td className="r-4 r-bare r-end r-third px-4 py-3" data-label="Status">
                             <Badge variant={STATUS_VARIANT[t.statusGroup]} size="sm">{t.status.replace(/_/g, ' ')}</Badge>
                           </td>
-                          <td className="px-4 py-3 text-text-secondary whitespace-nowrap" data-label="Time">{fmtDateTime(t.createdAt)}</td>
-                          <td className="px-4 py-3 text-right" data-label="">
+                          <td className="r-3 px-4 py-3 text-text-secondary whitespace-nowrap" data-label="Time"><span className="lg:hidden">{fmtDate(t.createdAt)}</span><span className="max-lg:hidden">{fmtDateTime(t.createdAt)}</span></td>
+                          <td className="r-hide px-4 py-3 text-right" data-label="">
                             <Link href={t.kind === 'withdrawal' ? `${ADMIN_ROUTES.withdrawals}/${t.id}` : `${transactionsHref('in')}&view=queue`}>
                               <Button size="sm" variant="ghost">{t.kind === 'withdrawal' ? 'View' : 'Review'}</Button>
                             </Link>

@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useState, useEffect, useCallback } from 'react'
 import { gasApi } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
@@ -345,7 +346,7 @@ function CreateForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
 
       <div>
         <label className="text-xs font-medium text-text-muted">Entry deadline (optional)</label>
-        <input type="datetime-local" value={entryDeadline} onChange={(e) => setEntryDeadline(e.target.value)} className={`mt-1 ${inputCls}`} />
+        <DateField type="datetime-local" label="No deadline" value={entryDeadline} onChange={setEntryDeadline} className="mt-1" />
       </div>
 
       <div className="flex gap-2 pt-1">

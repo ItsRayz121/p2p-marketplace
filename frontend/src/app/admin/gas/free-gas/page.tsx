@@ -136,9 +136,10 @@ export default function AdminFreeGasPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
-        This sends <b>real funds on-chain</b> at the platform&apos;s expense (base + margin) for <b>every</b> address. Use only for the curated set of users you intend to sponsor.
-      </div>
+      <p className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
+        Sends real funds, paid by the platform
+        <Hint className="text-current" title="Who pays">The platform pays the gas, the network fee and the margin for every address in the list. Use it only for people you mean to sponsor.</Hint>
+      </p>
 
       <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -169,7 +170,7 @@ export default function AdminFreeGasPage() {
         />
 
         <div className="space-y-2">
-          <p className="text-xs font-semibold text-text-primary">Recipient address(es) <span className="font-normal text-text-muted">— same amount goes to each</span></p>
+          <p className="text-xs font-semibold text-text-primary">Recipients <Hint className="ml-1" title="Recipients">Every address gets the same amount.</Hint></p>
           {addressRows.map((row, i) => (
             <div key={i} className="flex items-center gap-2">
               <input

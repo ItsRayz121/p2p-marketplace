@@ -1,4 +1,8 @@
 'use client'
+import { AlertTriangle } from 'lucide-react'
+import { Section } from '@/components/ui/Section'
+import { DateRange } from '@/components/ui/DateField'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useCallback, type FormEvent } from 'react'
 import { adminApi, ApiError, type HotWalletAsset } from '@/lib/api'
 import { fmtDate } from '@/lib/fmt'
@@ -10,7 +14,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
-import { ResponsiveTable } from '@/components/ui/ResponsiveTable'
+import { TokenChainLogo } from '@/components/ui/TokenChainLogo'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -93,8 +97,10 @@ const CHAIN_LABEL: Record<string, string> = {
   APT: 'Aptos', AVAX: 'Avalanche', OPBNB: 'opBNB',
 }
 
+const FAMILY_SHORT: Record<WithdrawFamily, string> = { evm: 'EVM networks', tron: 'TRON', aptos: 'Aptos' }
+
 const FAMILY_LABEL: Record<WithdrawFamily, string> = {
-  evm: 'EVM (BNB Chain, opBNB, Ethereum, Base, Arbitrum, Optimism, Polygon, Avalanche)',
+  evm: 'BNB Chain, opBNB, Ethereum, Base, Arbitrum, Optimism, Polygon and Avalanche.',
   tron: 'TRON (TRC20)',
   aptos: 'Aptos',
 }
@@ -225,6 +231,7 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
   const [editing, setEditing] = useState<Record<WithdrawFamily, string>>({ evm: '', tron: '', aptos: '' })
   const [saving, setSaving]   = useState<WithdrawFamily | null>(null)
   const [err, setErr]         = useState<string | null>(null)
+  const [open, setOpen]       = useState<WithdrawFamily | null>(null)
 
   const families: WithdrawFamily[] = ['evm', 'tron', 'aptos']
 
@@ -235,6 +242,7 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
     try {
       await adminApi.setWithdrawDestination({ family, address })
       setEditing(e => ({ ...e, [family]: '' }))
+      setOpen(null)
       onSaved()
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Failed to save destination')
@@ -245,37 +253,44 @@ function DestinationEditor({ destinations, isSuperAdmin, onSaved }: {
 
   return (
     <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-      <h2 className="text-sm font-semibold text-text-primary mb-1">
+      <h2 className="text-sm font-semibold text-text-primary mb-2">
         Your payout wallets
         <Hint className="ml-1.5" title="Withdrawal destination">Revenue is withdrawn from the hot wallet to these addresses. Set a wallet you control for each network.</Hint>
       </h2>
       {!isSuperAdmin && <p className="text-xs text-text-muted mb-3">Only a super-admin can change these.</p>}
-      <div className={isSuperAdmin ? 'mb-3' : ''} />
       {err && <p className="text-xs text-red-600 dark:text-red-400 mb-2">{err}</p>}
-      <div className="space-y-3">
+      <div className="divide-y divide-border">
         {families.map(family => {
           const current = destinations[family]
+          const isOpen = open === family
           return (
-            <div key={family} className="border border-border rounded-lg p-3">
-              <div className="mb-1 flex items-baseline justify-between gap-3">
-                <span className="shrink-0 text-xs font-semibold text-text-primary uppercase">{family}</span>
-                <span className="truncate text-[10px] text-text-muted" title={FAMILY_LABEL[family]}>{FAMILY_LABEL[family]}</span>
+            <div key={family} className="py-2 first:pt-0 last:pb-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-text-primary">
+                  {FAMILY_SHORT[family]}
+                  {family === 'evm' && <Hint kind="info" title="Networks this wallet covers">{FAMILY_LABEL.evm}</Hint>}
+                </span>
+                {isSuperAdmin && (
+                  <button type="button" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : family); setErr(null) }} className="rec-btn min-h-[32px] rounded-lg border border-border px-3 text-xs font-medium text-text-primary hover:bg-surface-alt">
+                    {isOpen ? 'Close' : current ? 'Change' : 'Add'}
+                  </button>
+                )}
               </div>
-              <p className="text-xs font-mono break-all mb-2">
-                {current
-                  ? <span className="text-emerald-600 dark:text-emerald-400">{current}</span>
-                  : <span className="text-amber-600 dark:text-amber-400">Not set — withdrawals disabled for this network</span>}
-              </p>
-              {isSuperAdmin && (
-                <div className="flex gap-2">
+              {current
+                ? <AddressText value={current} label={`${FAMILY_SHORT[family]} payout address`} />
+                : <p className="flex items-center gap-1.5 text-xs text-warning"><AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />Not set, withdrawals are off</p>}
+              {isSuperAdmin && isOpen && (
+                <div className="mt-2 flex gap-2">
                   <input
                     type="text"
+                    autoFocus
+                    aria-label={`New ${FAMILY_SHORT[family]} address`}
                     value={editing[family]}
                     onChange={e => setEditing(s => ({ ...s, [family]: e.target.value }))}
-                    placeholder={current ? 'Replace address…' : 'Paste your wallet address…'}
-                    className="min-w-0 flex-1 bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted text-xs font-mono"
+                    placeholder="Paste your wallet address"
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2 font-mono text-xs text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
                   />
-                  <Button variant="secondary" onClick={() => save(family)} disabled={saving === family || !(editing[family] ?? '').trim()}>
+                  <Button variant="primary" size="sm" onClick={() => save(family)} disabled={saving === family || !(editing[family] ?? '').trim()}>
                     {saving === family ? 'Saving…' : 'Save'}
                   </Button>
                 </div>
@@ -501,10 +516,21 @@ export default function PlatformRevenuePage() {
     return null
   }
 
+  /** Why this coin cannot be withdrawn now, or null when it can. */
+  function withdrawNote(row: HotWalletAsset): string | null {
+    return !row.supported ? 'This network is withdrawn by hand for now.'
+      : row.readFailed ? "The balance couldn't be read. It is tried again every minute."
+      : row.available <= 0 ? 'Nothing is available: what is there belongs to users or open orders.'
+      : !destinationFor(row) ? 'Set a payout wallet for this network first.'
+      : !isSuperAdmin ? 'Only a super-admin can withdraw.'
+      : null
+  }
+
   if (!summary && !summaryError) return <LoadingState />
   if (summaryError && !summary)  return <ErrorState title={summaryError} onRetry={fetchSummary} />
 
   const s = summary!
+  const hasDailyFees = s.dailyChart.some(d => d.tokenAmount > 0 || d.usdAmount > 0)
   const assets = [...(wConfig?.native ?? []), ...(wConfig?.withdrawable ?? [])]
 
   return (
@@ -565,30 +591,40 @@ export default function PlatformRevenuePage() {
         {!wConfig ? (
           <p className="text-sm text-text-muted">Loading balances…</p>
         ) : (
-          <ResponsiveTable
- dense
-            caption="Hot wallet balances"
-            breakpoint="lg"
-            rows={assets}
-            rowKey={row => `${row.isNative ? 'native' : 'token'}:${row.token}:${row.chain}`}
-            columns={[
-              { key: 'asset', header: 'Coin', primary: true, cell: row => <><span className="font-mono">{row.token}</span> <span className="text-text-muted">on {networkName(row)}</span></> },
-              { key: 'onChain', header: 'In wallet', align: 'right', cell: row => <span className="font-mono text-text-secondary">{row.readFailed ? '—' : fmtAmount(row.onChain)}</span> },
-              { key: 'held', header: 'Held back', align: 'right', cell: row => <span className="font-mono text-text-muted">{row.readFailed ? '—' : fmtAmount(Math.max(0, row.onChain - row.available))}</span> },
-              { key: 'available', header: 'Available', align: 'right', cell: row => <span className="font-mono font-semibold text-text-primary">{row.readFailed ? '—' : fmtDown(row.available)}</span> },
-              { key: 'action', header: <span className="sr-only">Action</span>, align: 'right', actions: true, cell: row => {
-                const note = !row.supported ? 'Manual'
-                  : row.readFailed ? "Couldn't read balance"
-                  : row.available <= 0 ? 'Nothing available'
-                  : !destinationFor(row) ? 'Set destination first'
-                  : !isSuperAdmin ? 'Super-admin only'
-                  : null
-                return note
-                  ? <span className="text-xs text-text-muted">{note}</span>
-                  : <Button variant="primary" size="sm" onClick={() => setWithdrawModal(row)} aria-label={`Withdraw ${row.token} from ${networkName(row)}`}>Withdraw</Button>
-              } },
-            ]}
-          />
+          <table className="rec w-full text-sm">
+            <caption className="sr-only">Hot wallet balances</caption>
+            <thead>
+              <tr className="border-b border-border text-xs text-text-muted">
+                <th scope="col" className="py-2 text-left font-medium">Coin</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">In wallet</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Held</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">Available</th>
+                <th scope="col"><span className="sr-only">Action</span></th>
+              </tr>
+            </thead>
+            <tbody className="lg:divide-y lg:divide-border">
+              {assets.map(row => {
+                const note = withdrawNote(row)
+                return (
+                  <tr key={`${row.isNative ? 'native' : 'token'}:${row.token}:${row.chain}`}>
+                    <td className="r-5 r-bare py-2.5">
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <TokenChainLogo tokenSymbol={row.isNative ? null : row.token} chain={row.chain} size="sm" />
+                        <span className="min-w-0 truncate"><span className="font-semibold">{row.token}</span> <span className="text-text-muted max-lg:block max-lg:truncate max-lg:text-[11px] max-lg:leading-4">{networkName({ chain: row.chain, isNative: true })}</span></span>
+                        {note && <Hint kind="info" title="Why there is no Withdraw button">{note}</Hint>}
+                      </span>
+                    </td>
+                    <td className="r-2 px-3 py-2.5 text-right font-mono text-text-secondary">{row.readFailed ? '—' : fmtAmount(row.onChain)}</td>
+                    <td className="r-2 px-3 py-2.5 text-right font-mono text-text-muted">{row.readFailed ? '—' : fmtAmount(Math.max(0, row.onChain - row.available))}</td>
+                    <td className="r-3 px-3 py-2.5 text-right font-mono font-semibold text-text-primary">{row.readFailed ? '—' : fmtDown(row.available)}</td>
+                    <td className={`r-12 r-bare py-1.5 text-right ${note ? 'r-hide' : ''}`}>
+                      {!note && <Button variant="primary" size="sm" className="max-lg:w-full" onClick={() => setWithdrawModal(row)} aria-label={`Withdraw ${row.token} from ${networkName(row)}`}>Withdraw</Button>}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         )}
       </div>
 
@@ -600,7 +636,7 @@ export default function PlatformRevenuePage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="rec w-full text-xs">
                 <thead>
                   <tr className="text-text-muted border-b border-border">
                     <th className="text-left py-2">Date</th>
@@ -615,15 +651,11 @@ export default function PlatformRevenuePage() {
                     const url = txUrl(e.chain, e.txHash)
                     return (
                       <tr key={e.id} className="border-b border-border hover:bg-surface">
-                        <td className="py-2 text-text-muted whitespace-nowrap">{fmtDate(e.createdAt)}</td>
-                        <td className="py-2 text-primary">{CHAIN_LABEL[e.chain] ?? e.chain}</td>
-                        <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{e.tokenSymbol ? `${fmtAmount(e.tokenAmount)} ${e.tokenSymbol}` : `${fmtAmount(Math.abs(Number(e.nativeAmount)))} ${e.nativeSymbol}`}</td>
-                        <td className="py-2 pl-4">
-                          {url ? (
-                            <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-primary hover:underline">{e.txHash?.slice(0, 12)}…</a>
-                          ) : <span className="text-text-muted font-mono">{e.txHash?.slice(0, 12)}…</span>}
-                        </td>
-                        <td className="py-2 pl-4 font-mono text-text-muted max-w-xs truncate">{e.toAddress ?? '—'}</td>
+                        <td className="r-4 py-2 text-text-muted whitespace-nowrap">{fmtDate(e.createdAt)}</td>
+                        <td className="r-6 r-bare r-end r-second py-2 text-primary">{networkName({ chain: e.chain, isNative: true })}</td>
+                        <td className="r-6 r-bare r-first py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{e.tokenSymbol ? `${fmtAmount(e.tokenAmount)} ${e.tokenSymbol}` : `${fmtAmount(Math.abs(Number(e.nativeAmount)))} ${e.nativeSymbol}`}</td>
+                        <td className="r-4 py-2 pl-4"><AddressText short value={e.txHash} href={url} label="tx hash" /></td>
+                        <td className="r-4 py-2 pl-4"><AddressText short value={e.toAddress} /></td>
                       </tr>
                     )
                   })}
@@ -649,7 +681,7 @@ export default function PlatformRevenuePage() {
         <div className="bg-surface shadow-card border border-border rounded-xl p-4">
           <h2 className="text-sm font-semibold text-text-secondary mb-3">Fees by Token</h2>
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table data-no-stack className="w-full text-xs sm:text-sm">
             <thead><tr className="text-xs text-text-muted border-b border-border"><th className="text-left py-1.5">Token</th><th className="text-right py-1.5">Collected</th><th className="text-right py-1.5">USD</th><th className="text-right py-1.5">Count</th></tr></thead>
             <tbody>
               {s.byToken.map(r => (
@@ -668,12 +700,12 @@ export default function PlatformRevenuePage() {
         <div className="bg-surface shadow-card border border-border rounded-xl p-4">
           <h2 className="text-sm font-semibold text-text-secondary mb-3">Fees by Network</h2>
           <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table data-no-stack className="w-full text-xs sm:text-sm">
             <thead><tr className="text-xs text-text-muted border-b border-border"><th className="text-left py-1.5">Network</th><th className="text-right py-1.5">Collected</th><th className="text-right py-1.5">USD</th><th className="text-right py-1.5">Count</th></tr></thead>
             <tbody>
               {s.byChain.map(r => (
                 <tr key={r.chain} className="border-b border-border hover:bg-surface">
-                  <td className="py-2 font-mono text-primary">{CHAIN_LABEL[r.chain] ?? r.chain}</td>
+                  <td className="py-2 text-primary">{networkName({ chain: r.chain, isNative: true })}</td>
                   <td className="py-2 text-right text-text-primary">{fmtAmount(r.amount)}</td>
                   <td className="py-2 text-right text-text-muted">{fmtUsd(r.usdAmount)}</td>
                   <td className="py-2 text-right text-text-muted">{r.count}</td>
@@ -687,34 +719,35 @@ export default function PlatformRevenuePage() {
       </div>
 
       {/* 30-day chart */}
-      <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <h2 className="text-sm font-semibold text-text-secondary mb-3">Daily Fees — Last 30 Days</h2>
-        <DailyChart data={s.dailyChart} />
-        <p className="text-xs text-text-muted mt-2">Each bar = one day. Hover for exact amount.</p>
-      </div>
+      <Section
+        title="Daily fees, last 30 days"
+        hint={<Hint kind="info" title="Daily fees">Each bar is one day. Tap or point at a bar for the exact amount.</Hint>}
+        summary={hasDailyFees ? undefined : 'No fees collected in this period'}
+        defaultOpen={hasDailyFees}
+      >
+        <div className="p-4"><DailyChart data={s.dailyChart} /></div>
+      </Section>
 
       {/* Fee history */}
       <div className="bg-surface shadow-card border border-border rounded-xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-sm font-semibold text-text-primary">Fee Collection History</h2>
-          <div className="flex flex-wrap gap-2 text-xs">
-            <input type="text" placeholder="Token" value={feeToken} onChange={e => { setFeeToken(e.target.value.toUpperCase()); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted w-24" />
-            <input type="text" placeholder="Network" value={feeChain} onChange={e => { setFeeChain(e.target.value.toUpperCase()); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted w-28" />
-            <input type="date" value={feeFrom} onChange={e => { setFeeFrom(e.target.value); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary w-34" />
-            <span className="text-text-muted self-center">→</span>
-            <input type="date" value={feeTo} onChange={e => { setFeeTo(e.target.value); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary w-34" />
-            <input type="text" placeholder="Search TX" value={feeSearch} onChange={e => { setFeeSearch(e.target.value); setFeePage(1) }} className="bg-surface border border-border rounded px-2 py-1 text-text-primary placeholder-text-muted w-36" />
-            {(feeToken || feeChain || feeFrom || feeTo || feeSearch) && (
-              <button onClick={() => { setFeeToken(''); setFeeChain(''); setFeeFrom(''); setFeeTo(''); setFeeSearch(''); setFeePage(1) }} className="text-text-muted hover:text-text-primary border border-border rounded px-2 py-1">Clear</button>
-            )}
-          </div>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-text-primary">Fee collection history</h2>
+          {(feeToken || feeChain || feeFrom || feeTo || feeSearch) && (
+            <button type="button" onClick={() => { setFeeToken(''); setFeeChain(''); setFeeFrom(''); setFeeTo(''); setFeeSearch(''); setFeePage(1) }} className="text-xs font-medium text-primary hover:underline">Clear filters</button>
+          )}
+        </div>
+        <div className="mb-3 grid grid-cols-3 gap-2 lg:grid-cols-[1fr_1fr_1.5fr_2fr]">
+          {([['Token', feeToken, (v: string) => setFeeToken(v.toUpperCase())], ['Network', feeChain, (v: string) => setFeeChain(v.toUpperCase())], ['Search tx', feeSearch, setFeeSearch]] as const).map(([label, value, set]) => (
+            <input key={label} type="text" aria-label={label} placeholder={label} value={value} onChange={e => { set(e.target.value); setFeePage(1) }} className="h-10 min-w-0 rounded-lg border border-border bg-surface px-3 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:ring-2 focus:ring-primary" />
+          ))}
+          <DateRange className="col-span-3 sm:min-w-0 lg:col-span-1" from={feeFrom} to={feeTo} onFrom={v => { setFeeFrom(v); setFeePage(1) }} onTo={v => { setFeeTo(v); setFeePage(1) }} />
         </div>
         {feeEntries.length === 0 ? (
           <p className="text-text-muted text-sm py-4">No fee entries found.</p>
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+              <table className="rec w-full text-xs">
                 <thead>
                   <tr className="text-text-muted border-b border-border">
                     <th className="text-left py-2">Date</th>
@@ -731,15 +764,13 @@ export default function PlatformRevenuePage() {
                     const wdId = extractWithdrawalId(e.sourceKey)
                     return (
                       <tr key={e.id} className="border-b border-border hover:bg-surface">
-                        <td className="py-2 text-text-muted whitespace-nowrap">{fmtDate(e.createdAt)}</td>
-                        <td className="py-2 text-primary">{CHAIN_LABEL[e.chain] ?? e.chain}</td>
-                        <td className="py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{fmtAmount(e.tokenAmount)} {e.tokenSymbol}</td>
-                        <td className="py-2 text-right text-text-muted">{fmtUsd(e.usdAmount)}</td>
-                        <td className="py-2 pl-3">
-                          {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-primary hover:underline">{e.txHash?.slice(0, 10)}…</a> : <span className="font-mono text-text-muted">{e.txHash?.slice(0, 10) ?? '—'}</span>}
-                        </td>
-                        <td className="py-2 pl-3">
-                          {wdId ? <a href={`/admin/withdrawals/${wdId}`} className="font-mono text-text-muted hover:text-text-primary">{wdId.slice(-8)}</a> : <span className="text-text-muted">—</span>}
+                        <td className="r-3 r-bare r-end r-third py-2 text-text-muted whitespace-nowrap">{fmtDate(e.createdAt)}</td>
+                        <td className="r-4 r-bare r-second py-2 text-primary">{networkName({ chain: e.chain, isNative: true })}</td>
+                        <td className="r-5 r-bare r-first py-2 text-right font-mono text-emerald-600 dark:text-emerald-400">{fmtAmount(e.tokenAmount)} {e.tokenSymbol}</td>
+                        <td className="r-3 py-2 text-right text-text-muted">{fmtUsd(e.usdAmount)}</td>
+                        <td className="r-5 py-2 pl-3"><AddressText short value={e.txHash} href={url} label="tx hash" /></td>
+                        <td className="r-4 py-2 pl-3">
+                          {wdId ? <a href={`/admin/withdrawals/${wdId}`} className="font-mono text-primary hover:underline">{wdId.slice(-8)}</a> : <span className="text-text-muted">—</span>}
                         </td>
                       </tr>
                     )

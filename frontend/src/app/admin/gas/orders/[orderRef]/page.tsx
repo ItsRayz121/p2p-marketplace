@@ -1,9 +1,14 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { cn } from '@/lib/utils'
+import { UserChip } from '@/components/admin/UserChip'
+import { Hint } from '@/components/ui/Hint'
+import { Fact, FactLine, Facts } from '@/components/ui/Facts'
+import { AddressText } from '@/components/ui/AddressText'
+import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Badge } from '@/components/ui/Badge'
@@ -141,32 +146,36 @@ function paymentNetworkChain(network: string | null, fallback: string): string {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
+const TONES = {
+  blue: 'bg-blue-500/10 border-blue-500/30',
+  amber: 'bg-amber-500/10 border-amber-500/30',
+  red: 'bg-red-500/10 border-red-500/30',
+  green: 'bg-green-500/10 border-green-500/30',
+  purple: 'bg-purple-500/10 border-purple-500/30',
+} as const
+
+/** What the order needs from the admin: a title, one short line, and equal-width buttons. */
+function ActionCard({ tone, title, hint, note, children }: {
+  tone: keyof typeof TONES
+  title: string
+  /** The full explanation, behind the "?". */
+  hint?: ReactNode
+  /** One short line that must stay visible. */
+  note?: ReactNode
+  children: ReactNode
+}) {
   return (
-    <div className="grid grid-cols-[36%_minmax(0,1fr)] items-start gap-2 py-1.5 border-b border-border last:border-0">
-      <span className="text-xs sm:text-sm text-text-muted font-medium">{label}</span>
-      <span className="min-w-0 text-xs sm:text-sm text-text-primary [overflow-wrap:anywhere]">{children}</span>
+    <div className={cn('mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3 py-2.5 sm:px-4', TONES[tone])}>
+      <div className="min-w-0 basis-full sm:flex-1 sm:basis-0 [overflow-wrap:anywhere]">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">{title}{hint && <Hint title={title}>{hint}</Hint>}</p>
+        {note && <p className="text-xs text-text-secondary">{note}</p>}
+      </div>
+      <div className="grid w-full auto-cols-fr grid-flow-col gap-2 sm:flex sm:w-auto [&>button]:whitespace-nowrap max-sm:[&>button]:px-1.5">{children}</div>
     </div>
   )
 }
 
-function TxLink({ chain, hash }: { chain: string; hash: string }) {
-  const url = explorerTxUrl(chain, hash)
-  return (
-    <span className="inline-flex max-w-full items-center gap-1.5 font-mono text-xs">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary hover:underline truncate max-w-xs"
-        title={hash}
-      >
-        {hash.slice(0, 12)}...{hash.slice(-8)}
-      </a>
-      <CopyButton text={hash} size="sm" />
-    </span>
-  )
-}
+const CANCEL_REASONS = ['Payment not received in time', 'Customer asked to cancel', 'Wrong amount or network', 'Duplicate order', 'Suspected fraud']
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
@@ -198,6 +207,7 @@ export default function GasOrderDetailPage() {
   const [manualDeliveryOpen, setManualDeliveryOpen] = useState(false)
   const [markPaymentOpen, setMarkPaymentOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
+  const [cancelOther, setCancelOther] = useState(false)
   const [markPaymentTxHash, setMarkPaymentTxHash] = useState('')
   const [cancelReason, setCancelReason] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
@@ -421,14 +431,14 @@ export default function GasOrderDetailPage() {
   // USDT payment_uploaded = user submitted tx hash but deposit address wasn't configured for auto-verify
   const isUsdtProofPending = order.status === 'payment_uploaded' && order.paymentCoin !== 'PKR' && !isExchangeOrder
   const isAwaitingPayment = order.status === 'payment_pending' || order.status === 'expired' || isUsdtProofPending
-  const isOrderExpired = order.expiresAt ? new Date(order.expiresAt) < new Date() : false
+  const isOrderExpired = order.status === 'expired' || (order.expiresAt ? new Date(order.expiresAt) < new Date() : false)
 
   return (
     <div className="max-w-6xl mx-auto">
       {/* Back link */}
       <Link
         href={PAYMENT_ORDERS_ROUTE}
-        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary mb-6"
+        className="inline-flex items-center gap-1.5 text-sm text-text-muted hover:text-text-primary mb-3"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -437,10 +447,9 @@ export default function GasOrderDetailPage() {
       </Link>
 
       {/* Header */}
-      <div className="flex flex-wrap gap-2 items-start justify-between mb-3">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-bold text-text-primary font-mono">{order.orderRef}</h1>
-          <p className="text-sm text-text-muted mt-0.5">Gas Fee Order</p>
+          <h1 className="flex items-center gap-1 whitespace-nowrap font-mono text-[13px] font-bold text-text-primary sm:text-xl">{order.orderRef}<CopyButton text={order.orderRef} size="sm" label="Copy order number" /></h1>
         </div>
         <Badge variant={gasStatusVariant(order.status)} size="md">
           {GAS_STATUS_LABELS[order.status] ?? order.status}
@@ -454,144 +463,77 @@ export default function GasOrderDetailPage() {
         <div className="mb-4 p-3 rounded-lg bg-danger/10 text-danger text-sm [overflow-wrap:anywhere]">{actionError}</div>
       )}
 
-      {/* Actions — PKR proof review */}
+      {/* PKR or exchange proof waiting for review */}
       {isPkrProof && (
-        <div className={`mb-6 p-4 rounded-xl border ${isOrderExpired ? 'bg-red-500/10 border-red-500/30' : 'bg-amber-500/10 border-amber-500/30'}`}>
-          {isOrderExpired && (
-            <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-red-500/15 border border-red-500/30">
-              <svg className="w-4 h-4 text-red-600 dark:text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <p className="text-xs font-semibold text-red-700 dark:text-red-300">
-                This order is expired. Approving it would queue gas delivery for an expired order. Reject it so the user can create a new order.
-              </p>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 items-start">
-            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
-              <p className={`text-sm font-semibold mb-0.5 ${isOrderExpired ? 'text-red-900 dark:text-red-200' : 'text-amber-900 dark:text-amber-200'}`}>{isExchangeOrder ? 'Exchange Transfer Submitted' : 'PKR Payment Proof Submitted'}</p>
-              <p className={`text-xs ${isOrderExpired ? 'text-red-700 dark:text-red-300' : 'text-amber-700 dark:text-amber-300'}`}>
-                {isOrderExpired ? 'Order expired — cannot approve. Reject to close this order.' : (isExchangeOrder ? `Find the transfer from UID ${order.exchangeUserUid ?? ''} in your ${order.exchangeName ?? 'exchange'} history, check the amount against the screenshot, then approve or reject.` : 'Verify the screenshot below, then approve or reject.')}
-              </p>
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setApprovePkrOpen(true)} disabled={isOrderExpired}>Approve</Button>
-            <Button variant="danger" size="sm" onClick={() => setRejectPkrOpen(true)}>Reject</Button>
-          </div>
-        </div>
+        <ActionCard
+          tone={isOrderExpired ? 'red' : 'amber'}
+          title={isExchangeOrder ? 'Exchange transfer submitted' : 'PKR payment proof submitted'}
+          note={isOrderExpired ? 'Order expired: reject it to close it.' : isExchangeOrder ? `From UID ${order.exchangeUserUid ?? 'unknown'} on ${order.exchangeName ?? 'the exchange'}` : 'Check the screenshot before approving.'}
+          hint={isOrderExpired
+            ? 'Approving would deliver gas for an expired order. Reject it so the customer can create a new one.'
+            : isExchangeOrder
+              ? `Find the transfer from this UID in your ${order.exchangeName ?? 'exchange'} history and check the amount against the screenshot, then approve or reject.`
+              : 'Open the screenshot below and check that the money reached your account, then approve or reject.'}
+        >
+          <Button variant="primary" size="sm" onClick={() => setApprovePkrOpen(true)} disabled={isOrderExpired}>Approve</Button>
+          <Button variant="danger" size="sm" onClick={() => setRejectPkrOpen(true)}>Reject</Button>
+        </ActionCard>
       )}
 
-      {/* Actions — payment auto-verified by poller, awaiting admin release */}
+      {/* Payment verified by the poller, waiting for release */}
       {isPaymentVerified && (
-        <div className="mb-6 p-4 rounded-xl border bg-green-500/10 border-green-500/30">
-          <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-green-500/15 border border-green-500/30">
-            <svg className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="text-xs font-semibold text-green-800 dark:text-green-300">
-              Payment auto-verified on-chain by the payment poller.{' '}
-              {order.verifiedAmount && order.verifiedAsset && (
-                <span>{parseFloat(order.verifiedAmount).toFixed(4)} {order.verifiedAsset} confirmed</span>
-              )}
-              {order.verifiedConfirmations != null && (
-                <span> · {order.verifiedConfirmations} block confirmations</span>
-              )}
-              . Click <strong>Release Gas</strong> to queue delivery.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 items-start">
-            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
-              <p className="text-sm font-semibold mb-0.5 text-green-900 dark:text-green-200">Payment Verified — Ready to Release Gas</p>
-              {order.paymentTxHash && (
-                <p className="text-xs font-mono text-green-700 dark:text-green-300">
-                  {order.paymentTxHash.slice(0, 20)}…{order.paymentTxHash.slice(-10)}
-                </p>
-              )}
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setMarkPaymentOpen(true)}>Release Gas</Button>
-            <Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}>Cancel Order</Button>
-          </div>
-        </div>
+        <ActionCard
+          tone="green"
+          title="Payment verified, ready to release"
+          note={<>
+            {order.verifiedAmount && order.verifiedAsset && <>{parseFloat(order.verifiedAmount).toFixed(4)} {order.verifiedAsset} confirmed</>}
+            {order.verifiedConfirmations != null && <> · {order.verifiedConfirmations} blocks</>}
+          </>}
+          hint="The payment was found and checked on the blockchain automatically. Release gas to queue the delivery."
+        >
+          <Button variant="primary" size="sm" onClick={() => setMarkPaymentOpen(true)}>Release gas</Button>
+          <Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}>Cancel order</Button>
+        </ActionCard>
       )}
 
-      {/* Actions — awaiting payment / USDT proof submitted */}
+      {/* Waiting for payment, expired, or a submitted USDT transaction */}
       {isAwaitingPayment && (
-        <div className={`mb-6 p-4 rounded-xl border ${
-          isUsdtProofPending ? 'bg-purple-500/10 border-purple-500/30' :
-          isOrderExpired ? 'bg-amber-500/10 border-amber-500/30' : 'bg-blue-500/10 border-blue-500/30'
-        }`}>
-          {isUsdtProofPending && (
-            <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-purple-500/15 border border-purple-500/30">
-              <svg className="w-4 h-4 text-purple-600 dark:text-purple-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-xs font-semibold text-purple-800 dark:text-purple-300">
-                Verify {order.paymentAmount} {order.paymentCoin} on {order.paymentNetwork} before release.
-              </p>
-            </div>
-          )}
-          {isOrderExpired && !isUsdtProofPending && (
-            <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-amber-500/15 border border-amber-500/30">
-              <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                Order expired. If the user paid before expiry, mark it to still deliver gas.
-              </p>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 items-start">
-            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
-              <p className={`text-sm font-semibold mb-0.5 ${
-                isUsdtProofPending ? 'text-purple-900 dark:text-purple-200' : isOrderExpired ? 'text-amber-900 dark:text-amber-200' : 'text-blue-900 dark:text-blue-200'
-              }`}>
-                {isUsdtProofPending ? 'Submitted transaction' : isOrderExpired ? 'Order Expired' : 'Awaiting Payment'}
-              </p>
-              <p className={`text-xs font-mono ${
-                isUsdtProofPending ? 'text-purple-700 dark:text-purple-300' : isOrderExpired ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300'
-              }`}>
-                {isUsdtProofPending && order.paymentTxHash
-                  ? order.paymentTxHash
-                  : isOrderExpired
-                  ? 'Check settlement before releasing gas.'
-                  : 'Verify receipt in the receiving account before release.'}
-              </p>
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setMarkPaymentOpen(true)}>
-              {isUsdtProofPending ? 'Confirm & Release Gas' : 'Mark Payment Received'}
-            </Button>
-            <Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}>
-              {isUsdtProofPending ? 'Reject' : 'Cancel Order'}
-            </Button>
-          </div>
-        </div>
+        <ActionCard
+          tone={isUsdtProofPending ? 'purple' : isOrderExpired ? 'amber' : 'blue'}
+          title={isUsdtProofPending ? 'Transaction submitted' : isOrderExpired ? 'Order expired' : 'Waiting for payment'}
+          note={isUsdtProofPending ? `Check that ${order.paymentAmount} ${order.paymentCoin} arrived on ${order.paymentNetwork} first.` : undefined}
+          hint={isUsdtProofPending
+            ? 'The customer sent a transaction hash that could not be checked automatically. A hash alone does not prove payment: look at the receiving wallet before you release gas.'
+            : isOrderExpired
+              ? 'If the customer paid before it expired, mark the payment as received and the gas is still delivered. Check the receiving account first.'
+              : 'Check the receiving account before you mark the payment as received. Gas is released straight after.'}
+        >
+          <Button variant="primary" size="sm" onClick={() => setMarkPaymentOpen(true)}>
+            {isUsdtProofPending ? 'Confirm and release' : 'Mark payment received'}
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => setCancelOpen(true)}>
+            {isUsdtProofPending ? 'Reject' : 'Cancel order'}
+          </Button>
+        </ActionCard>
       )}
 
-      {/* Actions — paid order stuck before delivery (e.g. empty hot wallet) */}
+      {/* Paid, but the delivery has not gone out (for example an empty hot wallet) */}
       {isStuckDetected && (
-        <div className="mb-6 p-4 rounded-xl border bg-amber-500/10 border-amber-500/30">
-          <div className="flex items-center gap-2 mb-3 p-2 rounded-lg bg-amber-500/15 border border-amber-500/30">
-            <svg className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-              {isInsufficientBalance
-                ? `Delivery paused — the ${chainName} hot wallet doesn't have enough balance to send this gas. Refill the wallet then Retry, or Refund the user.`
-                : 'Payment confirmed but delivery has not completed. Retry delivery, or refund the user.'}
-              {' '}If left unresolved it auto-refunds when the order expires.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 items-start">
-            <div className="w-full min-w-0 sm:flex-1 [overflow-wrap:anywhere]">
-              <p className="text-sm font-semibold mb-0.5 text-amber-900 dark:text-amber-200">Paid — Awaiting Gas Delivery</p>
-              <p className="text-xs text-amber-700 dark:text-amber-300">
-                {parseFloat(order.gasAmountNative).toFixed(6)} {nativeSymbol} to {order.toAddress.slice(0, 10)}…
-              </p>
-            </div>
-            <Button variant="primary" size="sm" onClick={() => setRetryOpen(true)}>Retry Delivery</Button>
-            <Button variant="secondary" size="sm" onClick={() => setManualDeliveryOpen(true)}>Manual Delivery</Button>
-            <Button variant="danger" size="sm" onClick={() => setRefundOpen(true)}>Refund</Button>
-          </div>
-        </div>
+        <ActionCard
+          tone="amber"
+          title={isInsufficientBalance ? 'Delivery paused: hot wallet is low' : 'Paid, delivery not completed'}
+          note={`${parseFloat(order.gasAmountNative).toFixed(6)} ${gasAssetSymbol} still to send`}
+          hint={<>
+            <p>{isInsufficientBalance
+              ? `The ${chainName} hot wallet does not hold enough to send this gas. Refill it and retry, or refund the customer.`
+              : 'The payment is confirmed but the gas has not been delivered. Retry the delivery, or refund the customer.'}</p>
+            <p>If nothing is done, the order is refunded automatically when it expires.</p>
+          </>}
+        >
+          <Button variant="primary" size="sm" onClick={() => setRetryOpen(true)}>Retry</Button>
+          <Button variant="secondary" size="sm" onClick={() => setManualDeliveryOpen(true)}>Deliver manually</Button>
+          <Button variant="danger" size="sm" onClick={() => setRefundOpen(true)}>Refund</Button>
+        </ActionCard>
       )}
 
       {/* Actions — failed or stuck-refund order */}
@@ -655,160 +597,79 @@ export default function GasOrderDetailPage() {
         </div>
       )}
 
-      {/* Order Details */}
+      {/* Order details */}
       <div className="rounded-xl border border-border bg-card p-3 sm:p-4">
-        <div className="grid gap-x-6 gap-y-4 lg:grid-cols-2">
-          <section className="min-w-0">
+        <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+          <section className="min-w-0 space-y-2">
             <SectionHeading>Order</SectionHeading>
-            <div>
-              <InfoRow label="Reference">{order.orderRef}</InfoRow>
-              <InfoRow label="Chain">
-                <span className="font-medium">{chainName}</span>
-                <span className="ml-2 text-xs text-text-muted font-mono">({order.chain})</span>
-              </InfoRow>
-              <InfoRow label="Tier">{order.tier ?? '—'}</InfoRow>
-              <InfoRow label={`${nativeSymbol} Amount`}>
-                {parseFloat(order.gasAmountNative).toFixed(6)} {nativeSymbol}
-              </InfoRow>
-              <InfoRow label="Price at Order">
-                {order.priceAtOrder ? `${parseFloat(order.priceAtOrder).toFixed(4)} USD/${nativeSymbol}` : '—'}
-              </InfoRow>
-            </div>
-          </section>
-          <section className="min-w-0">
-            <SectionHeading>Payment</SectionHeading>
-            <div>
-              <InfoRow label="Method">
-                <span className="inline-flex items-center gap-2">
-                  {order.paymentCoin && order.paymentCoin !== 'PKR'
-                    ? <TokenChainLogo tokenSymbol={order.paymentCoin} chain={order.paymentNetwork === 'TRC20' ? 'TRON' : order.chain} size="sm" />
-                    : <EntityLogo type="payment_method" slug={order.pkrPaymentMethod ?? 'PKR'} size="sm" />}
-                  <span>{order.paymentCoin ?? 'USDT'}{order.paymentNetwork && order.paymentCoin !== 'PKR' ? ` · ${order.paymentNetwork}` : ''}</span>
-                </span>
-              </InfoRow>
-              <InfoRow label="Amount">{parseFloat(order.paymentAmount).toFixed(2)} {order.paymentCoin ?? 'USDT'}</InfoRow>
-              {order.paymentCoin === 'PKR' && (
-                <>
-                  <InfoRow label="PKR Amount">PKR {order.pkrAmount ? parseFloat(order.pkrAmount).toFixed(0) : '—'}</InfoRow>
-                  <InfoRow label="PKR Method">{order.pkrPaymentMethod?.replace('_', ' ') ?? '—'}</InfoRow>
-                </>
-              )}
-              {isExchangeOrder && (
-                <>
-                  <InfoRow label="Exchange">{order.exchangeName ?? '—'}</InfoRow>
-                  <InfoRow label="Our UID (paid to)">{order.exchangeAccountUid ?? '—'}</InfoRow>
-                  <InfoRow label="Customer UID">{order.exchangeUserUid ?? '—'}</InfoRow>
-                  {order.exchangeOrderId && <InfoRow label="Transfer order ID">{order.exchangeOrderId}</InfoRow>}
-                </>
-              )}
-              <InfoRow label="Network">{order.paymentNetwork ?? '—'}</InfoRow>
-              <InfoRow label="Payment Tx">
-                {order.paymentTxHash
-                  ? <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.paymentTxHash} />
-                  : '—'}
-              </InfoRow>
-              {order.paymentSenderAddress && (
-                <InfoRow label="Paid From">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="font-mono text-xs break-all">{order.paymentSenderAddress}</span>
-                    <CopyButton text={order.paymentSenderAddress} size="sm" />
-                  </span>
-                </InfoRow>
-              )}
-              {order.refundTxHash && (
-                <InfoRow label="Refund Tx">
-                  <TxLink chain={paymentNetworkChain(order.paymentNetwork, order.chain)} hash={order.refundTxHash} />
-                </InfoRow>
-              )}
-              {order.refundAmount && (
-                <InfoRow label="Refund Amount">{parseFloat(order.refundAmount).toFixed(2)} USDT</InfoRow>
-              )}
-              {order.paymentProofUrl && (
-                <InfoRow label="Payment Proof">
-                  <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-xs">
-                    View Screenshot ↗
-                  </a>
-                </InfoRow>
-              )}
-              {order.verifiedAmount && order.verifiedAsset && (
-                <InfoRow label="Verified Amount">
-                  <span className="text-green-700 dark:text-green-300 font-semibold">{parseFloat(order.verifiedAmount).toFixed(4)} {order.verifiedAsset}</span>
-                </InfoRow>
-              )}
-              {order.verifiedConfirmations != null && (
-                <InfoRow label="Confirmations">{order.verifiedConfirmations} blocks</InfoRow>
-              )}
-              {order.paymentVerifiedAt && (
-                <InfoRow label="Verified At">{fmtDateTime(order.paymentVerifiedAt)}</InfoRow>
-              )}
-            </div>
-          </section>
-          <section className="min-w-0">
-            <SectionHeading>Delivery</SectionHeading>
-            <div>
-              <InfoRow label="Destination">
+            <Facts>
+              <Fact label="Chain">{chainName}</Fact>
+              <Fact label="Gas">{Number(parseFloat(order.gasAmountNative).toFixed(6))} {gasAssetSymbol}</Fact>
+              <Fact label="Price at order">{order.priceAtOrder ? `$${Number(parseFloat(order.priceAtOrder).toFixed(4))}` : '—'}</Fact>
+              <Fact label="Method">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="font-mono text-xs break-all">{order.toAddress}</span>
-                  <CopyButton text={order.toAddress} size="sm" />
+                  {order.paymentCoin && order.paymentCoin !== 'PKR'
+                    ? <TokenChainLogo tokenSymbol={order.paymentCoin} chain={paymentNetworkChain(order.paymentNetwork, order.chain)} size="sm" />
+                    : <EntityLogo type="payment_method" slug={order.pkrPaymentMethod ?? 'PKR'} size="sm" />}
+                  {order.paymentCoin === 'PKR' ? humanize(order.pkrPaymentMethod ?? 'PKR') : order.paymentCoin ?? 'USDT'}
                 </span>
-              </InfoRow>
-              <InfoRow label="Delivery method">
-                {order.deliveryMode === 'manual'
-                  ? <span className="text-warning font-medium">Manual — sent from an external wallet by an admin</span>
-                  : order.deliveryTxHash ? 'Automated (hot wallet)' : '—'}
-              </InfoRow>
-              {order.deliveryNote && <InfoRow label="Delivery note">{order.deliveryNote}</InfoRow>}
-              <InfoRow label="From Wallet">
-                {order.deliveryMode === 'manual' ? (
-                  <span className="text-text-muted italic">External wallet (not a platform hot wallet)</span>
-                ) : order.fromHotWallet ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="font-mono text-xs">{order.fromHotWallet}</span>
-                    <CopyButton text={order.fromHotWallet} size="sm" />
-                  </span>
-                ) : '—'}
-              </InfoRow>
-              <InfoRow label="Delivery Tx">
-                {order.deliveryTxHash ? <TxLink chain={order.chain} hash={order.deliveryTxHash} /> : '—'}
-              </InfoRow>
-              <InfoRow label="Confirmed On-Chain">
-                {order.deliveryTxHash ? (
-                  order.deliveryConfirmed
-                    ? <span className="text-success font-medium">Yes</span>
-                    : <span className="text-warning font-medium">Pending</span>
-                ) : '—'}
-              </InfoRow>
-              <InfoRow label="Delivered At">{fmtDateTime(order.deliveredAt)}</InfoRow>
-            </div>
-
-            {order.failureReason && (
-              <>
-                <SectionHeading>Failure</SectionHeading>
-                <div className="rounded-lg bg-danger/10 p-3 text-sm text-danger font-mono [overflow-wrap:anywhere]">
-                  {order.failureReason}
-                </div>
-              </>
-            )}
+              </Fact>
+              <Fact label="Paid">
+                {order.paymentCoin === 'PKR'
+                  ? `PKR ${order.pkrAmount ? Math.round(parseFloat(order.pkrAmount)).toLocaleString() : '—'}`
+                  : `${parseFloat(order.paymentAmount).toFixed(2)} ${order.paymentCoin ?? 'USDT'}`}
+              </Fact>
+              <Fact label="Network">{isExchangeOrder ? order.exchangeName ?? 'Exchange' : order.paymentNetwork ?? '—'}</Fact>
+              {order.paymentCoin === 'PKR' && <Fact label="Worth">{parseFloat(order.paymentAmount).toFixed(2)} USDT</Fact>}
+              {order.verifiedAmount && order.verifiedAsset && <Fact label="Verified"><span className="text-success">{Number(parseFloat(order.verifiedAmount).toFixed(4))} {order.verifiedAsset}</span></Fact>}
+              {order.verifiedConfirmations != null && <Fact label="Confirmations">{order.verifiedConfirmations}</Fact>}
+              {Number(order.refundAmount) > 0 && <Fact label="Refunded">{Number(order.refundAmount).toFixed(2)} USDT</Fact>}
+              {isExchangeOrder && <>
+                <Fact label="Customer UID">{order.exchangeUserUid ?? '—'}</Fact>
+                <Fact label="Our UID">{order.exchangeAccountUid ?? '—'}</Fact>
+              </>}
+            </Facts>
           </section>
-          <section className="min-w-0">
-            <SectionHeading>Account</SectionHeading>
-            <div>
-              <InfoRow label="User">
-                {order.user
-                  ? `${order.user.username} (${order.user.email})`
-                  : <span className="text-text-muted italic">Guest</span>}
-              </InfoRow>
-            </div>
 
-            <SectionHeading>Timestamps</SectionHeading>
-            <div>
-              <InfoRow label="Created">{fmtDateTime(order.createdAt)}</InfoRow>
-              <InfoRow label="Expires">{fmtDateTime(order.expiresAt)}</InfoRow>
-              <InfoRow label="Delivered">{fmtDateTime(order.deliveredAt)}</InfoRow>
-              <InfoRow label="Refunded">{fmtDateTime(order.refundedAt)}</InfoRow>
+          <section className="min-w-0">
+            <SectionHeading>Payment and delivery</SectionHeading>
+            <div className="space-y-0.5">
+              <FactLine label="Destination"><AddressText value={order.toAddress} label="destination address" /></FactLine>
+              <FactLine label="Paid from"><AddressText value={order.paymentSenderAddress} label="sender address" /></FactLine>
+              <FactLine label="Payment tx">{order.paymentTxHash ? <AddressText value={order.paymentTxHash} href={explorerTxUrl(paymentNetworkChain(order.paymentNetwork, order.chain), order.paymentTxHash)} label="payment tx" /> : '—'}</FactLine>
+              {order.exchangeOrderId && <FactLine label="Transfer ID"><AddressText value={order.exchangeOrderId} label="transfer ID" /></FactLine>}
+              {order.paymentProofUrl && <FactLine label="Proof"><a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View screenshot</a></FactLine>}
+              <FactLine label="Sent from">{order.deliveryMode === 'manual' ? <span className="text-xs text-text-muted">Outside wallet</span> : <AddressText value={order.fromHotWallet} label="hot wallet address" />}</FactLine>
+              <FactLine label="Delivery tx">{order.deliveryTxHash ? <AddressText value={order.deliveryTxHash} href={explorerTxUrl(order.chain, order.deliveryTxHash)} label="delivery tx" /> : '—'}</FactLine>
+              {order.deliveryTxHash && (
+                <FactLine label="Delivery">
+                  <span className="text-xs">
+                    <span className={order.deliveryConfirmed ? 'text-success' : 'text-warning'}>{order.deliveryConfirmed ? 'Confirmed on-chain' : 'Not confirmed yet'}</span>
+                    {order.deliveryMode === 'manual' && ' · sent by hand by an admin'}
+                  </span>
+                </FactLine>
+              )}
+              {order.deliveryNote && <FactLine label="Note"><span className="text-xs [overflow-wrap:anywhere]">{order.deliveryNote}</span></FactLine>}
+              {order.refundTxHash && <FactLine label="Refund tx"><AddressText value={order.refundTxHash} href={explorerTxUrl(paymentNetworkChain(order.paymentNetwork, order.chain), order.refundTxHash)} label="refund tx" /></FactLine>}
             </div>
+          </section>
+
+          <section className="min-w-0 space-y-2 lg:col-span-2">
+            <SectionHeading>Customer and times</SectionHeading>
+            <Facts className="sm:grid-cols-6 [&_dd]:text-xs">
+              <Fact label="Customer">{order.user ? <UserChip id={order.userId} name={order.user.username} /> : 'Guest'}</Fact>
+              <Fact label="Created">{fmtDateTime(order.createdAt)}</Fact>
+              <Fact label="Expires">{fmtDateTime(order.expiresAt)}</Fact>
+              {order.paymentVerifiedAt && <Fact label="Payment verified">{fmtDateTime(order.paymentVerifiedAt)}</Fact>}
+              {order.deliveredAt && <Fact label="Delivered">{fmtDateTime(order.deliveredAt)}</Fact>}
+              {order.refundedAt && <Fact label="Refunded">{fmtDateTime(order.refundedAt)}</Fact>}
+            </Facts>
           </section>
         </div>
+
+        {order.failureReason && (
+          <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger [overflow-wrap:anywhere]"><b>Failed:</b> {order.failureReason}</p>
+        )}
 
         {order.audit && order.audit.length > 0 && (
           <>
@@ -1012,32 +873,45 @@ export default function GasOrderDetailPage() {
       {/* Cancel Order modal */}
       <Modal
         isOpen={cancelOpen}
-        onClose={() => { setCancelOpen(false); setCancelReason('') }}
+        onClose={() => { setCancelOpen(false); setCancelReason(''); setCancelOther(false) }}
         title="Cancel Order"
         size="sm"
         footer={
           <div className="flex gap-3 justify-end">
-            <Button variant="ghost" size="sm" onClick={() => { setCancelOpen(false); setCancelReason('') }}>Back</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setCancelOpen(false); setCancelReason(''); setCancelOther(false) }}>Back</Button>
             <Button variant="danger" size="sm" onClick={handleCancel}>Cancel Order</Button>
           </div>
         }
       >
-        <div className="space-y-4">
-          <p className="text-sm text-text-muted">
-            Cancel order <span className="font-mono font-medium">{order.orderRef}</span>. The order will be closed as cancelled and no gas will be sent.
+        <div className="space-y-2.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-text-primary">
+            Why are you cancelling?
+            <Hint title="Cancelling an order">{order.orderRef} is closed as cancelled and no gas is sent. The reason is kept in the order history.</Hint>
           </p>
-          <div>
-            <label className="block text-xs font-medium text-text-muted mb-1">
-              Reason <span className="text-text-muted font-normal">(optional)</span>
-            </label>
+          <div role="radiogroup" aria-label="Reason" className="grid gap-1.5 sm:grid-cols-2">
+            {[...CANCEL_REASONS, 'Another reason'].map((r) => {
+              const other = r === 'Another reason'
+              const on = other ? cancelOther : !cancelOther && cancelReason === r
+              return (
+                <button key={r} type="button" role="radio" aria-checked={on} onClick={() => { setCancelOther(other); setCancelReason(other ? '' : r) }}
+                  className={cn('rounded-lg border px-3 py-2 text-left text-sm transition-colors', on ? 'border-primary bg-primary/10 font-medium text-primary' : 'border-border text-text-primary hover:bg-surface-alt')}>
+                  {r}
+                </button>
+              )
+            })}
+          </div>
+          {cancelOther && (
             <input
               type="text"
-              placeholder="e.g. Expired, fraud suspected, user request…"
+              autoFocus
+              aria-label="Your reason"
+              placeholder="Write the reason"
+              maxLength={300}
               value={cancelReason}
               onChange={e => setCancelReason(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-danger"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary"
             />
-          </div>
+          )}
         </div>
       </Modal>
     </div>

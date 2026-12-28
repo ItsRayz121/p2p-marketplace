@@ -17,6 +17,7 @@ export interface LogoMap {
 // Map known name variants to the canonical slug used in GasChainConfig / DB.
 
 const CHAIN_ALIASES: Record<string, string> = {
+  BITCOIN: 'BTC',
   // BSC / BNB variants
   'BNB':                    'BSC',
   'BINANCE':                'BSC',
@@ -203,6 +204,7 @@ export const CHAIN_LOGO_LOCAL: Record<string, string> = {
   SUI:   `${CHAIN_MARK_DIR}/sui.png`,
   APTOS: `${CHAIN_MARK_DIR}/aptos.png`,
   APT:   `${CHAIN_MARK_DIR}/aptos.png`,
+  BTC:   `${CHAIN_MARK_DIR}/btc.png`,
 }
 
 // Generic fallback so any bank slug renders a bank glyph rather than initials.

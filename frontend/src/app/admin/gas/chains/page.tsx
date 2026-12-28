@@ -1,4 +1,5 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { adminApi, type AdminGasChain, type GasChainCheckResult, type AdminGasToken, type AdminDepositToken, type TokenLookupResult, type GasChainLookupResult, type TokenAddressLookupResult } from '@/lib/api'
 import { CHAIN_META, CHAIN_CATEGORIES, ADDRESS_TYPES } from '@/lib/chainTokenStandards'
@@ -1602,9 +1603,8 @@ function NonEvmSetupPanel({
       <div className="px-5 py-4 border-b border-border">
         <h3 className="text-sm font-semibold text-text-primary">
           Non-EVM Hot Wallet Setup
-          <Hint className="ml-1.5" title="Non-EVM hot wallets">SOL, TON and SUI need a hot wallet derived from your mnemonic before they can be activated.</Hint>
+          <Hint className="ml-1.5" title="Non-EVM hot wallets">SOL, TON and SUI need a hot wallet made from your seed phrase. Seed it, fund it, activate it, then switch the chain on.</Hint>
         </h3>
-        <p className="text-xs text-text-muted mt-0.5">Seed → Fund → Activate, then set the chain to Active.</p>
       </div>
       <div className="divide-y divide-border">
         {nonEvmChains.map((chain) => {
@@ -1615,36 +1615,25 @@ function NonEvmSetupPanel({
           const loading = !(bid in wallets)
 
           return (
-            <div key={bid} className="px-5 py-4 flex items-start justify-between gap-4">
+            <div key={bid} className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 mb-1 flex-wrap">
                   <EntityLogo type="chain" slug={chain.slug} logoUrl={chain.logoUrl} size="sm" />
                   <span className="font-medium text-text-primary text-sm">{chain.name}</span>
-                  <Badge variant="default" size="sm">{bid}</Badge>
                   {loading ? (
                     <Badge variant="default" size="sm">Checking…</Badge>
                   ) : wallet?.isActive ? (
-                    <Badge variant="success" size="sm">Hot Wallet Active ✓</Badge>
+                    <Badge variant="success" size="sm">Wallet active</Badge>
                   ) : wallet ? (
-                    <Badge variant="warning" size="sm">Seeded — Not Active</Badge>
+                    <><Badge variant="warning" size="sm">Seeded, not active</Badge><Hint title="Next step">Send {bid} to the address below, then press Activate. After that you can switch the chain on.</Hint></>
                   ) : (
-                    <Badge variant="danger" size="sm">No Hot Wallet</Badge>
+                    <><Badge variant="danger" size="sm">No wallet</Badge><Hint title="Next step">Seed the wallet first, then fund it with {bid}.</Hint></>
                   )}
-                  {chain.isActive && <Badge variant="success" size="sm">Chain Active</Badge>}
+                  {chain.isActive && <Badge variant="success" size="sm">Chain on</Badge>}
                 </div>
 
                 {wallet?.address && (
-                  <p className="text-xs font-mono text-text-muted break-all mt-0.5">{displayWalletAddress(wallet)}</p>
-                )}
-                {!wallet && !loading && (
-                  <p className="text-xs text-text-muted mt-0.5">
-                    No hot wallet yet. Seed it, then fund it with {bid}.
-                  </p>
-                )}
-                {wallet && !wallet.isActive && (
-                  <p className="text-xs text-text-muted mt-0.5">
-                    Fund the address above with {bid}, then click Activate Wallet. Once active, you can enable the chain.
-                  </p>
+                  <AddressText value={displayWalletAddress(wallet)} label="wallet address" />
                 )}
                 {msg?.text && (
                   <p className={`text-xs mt-1 ${msg.ok ? 'text-success' : 'text-danger'}`}>{msg.text}</p>
@@ -1655,7 +1644,7 @@ function NonEvmSetupPanel({
                 <div className="flex-shrink-0 flex gap-2">
                   {!wallet && (
                     <Button size="sm" variant="secondary" disabled={isBusy} onClick={() => void handleSeed(bid)}>
-                      {isBusy ? 'Seeding…' : 'Seed Wallet'}
+                      {isBusy ? 'Seeding…' : 'Seed'}
                     </Button>
                   )}
                   {wallet && (
@@ -1665,7 +1654,7 @@ function NonEvmSetupPanel({
                       disabled={isBusy}
                       onClick={() => void handleToggle(bid, wallet.id)}
                     >
-                      {isBusy ? '…' : wallet.isActive ? 'Deactivate' : 'Activate Wallet'}
+                      {isBusy ? '…' : wallet.isActive ? 'Deactivate' : 'Activate'}
                     </Button>
                   )}
                 </div>
@@ -2138,7 +2127,7 @@ export default function GasChainsAdminPage() {
           {!chainsLoading && activeChains.length > 0 && (
             <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="bg-surface border-b border-border">
                     <tr>
                       <th className="text-left px-3 py-2 font-medium text-text-muted">Chain</th>
@@ -2155,41 +2144,41 @@ export default function GasChainsAdminPage() {
                   <tbody className="divide-y divide-border">
                     {activeChains.map((c) => (
                       <tr key={c.id} className="align-middle hover:bg-surface/50 transition-colors">
-                        <td className="px-3 py-2">
+                        <td className="r-8 r-bare r-first px-3 py-2">
                           <div className="flex items-center gap-2">
                             <EntityLogo type="chain" slug={c.slug} logoUrl={c.logoUrl} size="sm" />
                             <span className="font-medium text-text-primary">{c.name}</span>
                             <span className="text-text-muted text-xs">({c.symbol})</span>
                           </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="r-hide px-3 py-2">
                           <code className="text-xs bg-surface px-1.5 py-0.5 rounded">{c.slug}</code>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="r-3 px-3 py-2">
                           {c.backendChainId
                             ? <Badge variant="success" size="sm">{c.backendChainId}</Badge>
                             : <Badge variant="default" size="sm">Not Set</Badge>}
                           {isAddedEvmChain(c) && (
-                            <div className="text-xs text-text-muted mt-0.5">EVM · chain ID {c.evmChainId}</div>
+                            <div className="text-xs text-text-muted mt-0.5 max-lg:hidden">EVM · chain ID {c.evmChainId}</div>
                           )}
                         </td>
-                        <td className="px-3 py-2">
-                          <div className="text-sm font-semibold text-text-primary">${c.platformFeeUsdt ?? 0.25} USDT</div>
+                        <td className="r-3 px-3 py-2">
+                          <div className="font-semibold text-text-primary lg:text-sm">${c.platformFeeUsdt ?? 0.25}<span className="max-lg:hidden"> USDT</span></div>
                           {c.alertThresholdUsd != null && (
-                            <div className="text-xs text-text-muted">Alert ${c.alertThresholdUsd} / Pause ${c.pauseThresholdUsd ?? '—'}</div>
+                            <div className="text-xs text-text-muted max-lg:hidden">Alert ${c.alertThresholdUsd} / Pause ${c.pauseThresholdUsd ?? '—'}</div>
                           )}
                         </td>
-                        <td className="px-3 py-2 text-xs text-text-muted">
+                        <td className="r-12 r-bare r-last px-3 py-2 text-xs text-text-muted">
                           {(c.defaultMinAmount != null || c.defaultMaxUsdValue != null)
                             ? [
                                 c.defaultMinAmount != null ? `Min: ${c.defaultMinAmount}` : null,
                                 c.defaultMaxUsdValue != null ? `Max: $${c.defaultMaxUsdValue}` : null,
                               ].filter(Boolean).join(' · ')
-                            : <span className="text-text-muted/50">—</span>}
+                            : <span className="text-text-muted/50 max-lg:hidden">—</span>}
                         </td>
-                        <td className="px-3 py-2 text-text-muted">{c._count?.tokens ?? c.tokens?.length ?? 0}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap items-center gap-1">
+                        <td className="r-3 px-3 py-2 text-text-muted">{c._count?.tokens ?? c.tokens?.length ?? 0}</td>
+                        <td className="r-4 r-bare r-end r-second px-3 py-2">
+                          <div className="flex items-center gap-1 lg:flex-wrap">
                             <Badge variant={c.isActive ? 'success' : 'default'} size="sm">
                               {c.isActive ? 'Active' : 'Inactive'}
                             </Badge>
@@ -2198,7 +2187,7 @@ export default function GasChainsAdminPage() {
                             </Badge>
                           </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="r-3 px-3 py-2">
                           {c.readinessState === 'stable'
                             ? <Badge variant="success" size="sm">Stable</Badge>
                             : c.readinessState === 'beta'
@@ -2208,8 +2197,8 @@ export default function GasChainsAdminPage() {
                             : <Badge variant="default" size="sm">Inactive</Badge>
                           }
                         </td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <td className="r-12 r-bare r-last px-3 py-2 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap max-lg:grid max-lg:auto-cols-fr max-lg:grid-flow-col [&>*]:max-lg:min-h-[2rem] [&>*]:max-lg:whitespace-nowrap [&>*]:max-lg:border [&>*]:max-lg:border-border [&>*]:max-lg:!px-1 [&>*]:max-lg:text-xs">
                             <Button size="sm" variant="ghost" onClick={() => openEditChain(c)}>Edit</Button>
                             {isAddedEvmChain(c) && (
                               <Button size="sm" variant="ghost" onClick={() => setCheckingChain(c)}>Test</Button>
@@ -2294,7 +2283,7 @@ export default function GasChainsAdminPage() {
           {!tokensLoading && activeTokens.length > 0 && (
             <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="bg-surface border-b border-border">
                     <tr>
                       <th className="text-left px-3 py-2 font-medium text-text-muted">Token</th>
@@ -2311,27 +2300,27 @@ export default function GasChainsAdminPage() {
                   <tbody className="divide-y divide-border">
                     {activeTokens.map((t) => (
                       <tr key={t.id} className="align-middle hover:bg-surface/50 transition-colors">
-                        <td className="px-3 py-2">
+                        <td className="r-7 r-bare r-first px-3 py-2">
                           <div className="flex items-center gap-2">
                             <EntityLogo type="token" slug={t.symbol} logoUrl={t.logoUrl} size="sm" />
                             <span className="font-medium text-text-primary">{t.name}</span>
                             <span className="text-text-muted text-xs">({t.symbol})</span>
                           </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="r-2 px-3 py-2">
                           <code className="text-xs bg-surface px-1.5 py-0.5 rounded">{t.chain?.slug}</code>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="r-2 px-3 py-2">
                           <Badge variant={t.tokenType === 'native' ? 'success' : 'default'} size="sm">
                             {t.tokenType}
                           </Badge>
                         </td>
-                        <td className="px-3 py-2 text-xs text-text-muted">{getEffectiveFee(t)}</td>
-                        <td className="px-3 py-2 text-xs text-text-muted">{getEffectiveMin(t)}</td>
-                        <td className="px-3 py-2 text-xs text-text-muted">{getEffectiveMax(t)}</td>
-                        <td className="px-3 py-2 text-text-muted text-xs">{presetDisplay(t.presetAmounts)}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex flex-wrap items-center gap-1">
+                        <td className="r-3 px-3 py-2 text-xs text-text-muted">{getEffectiveFee(t)}</td>
+                        <td className="r-2 px-3 py-2 text-xs text-text-muted">{getEffectiveMin(t)}</td>
+                        <td className="r-3 px-3 py-2 text-xs text-text-muted">{getEffectiveMax(t)}</td>
+                        <td className="r-12 r-bare r-last px-3 py-2 text-text-muted text-xs">{presetDisplay(t.presetAmounts)}</td>
+                        <td className="r-5 r-bare r-end r-second px-3 py-2">
+                          <div className="flex items-center gap-1 lg:flex-wrap">
                             <Badge variant={t.isActive ? 'success' : 'default'} size="sm">
                               {t.isActive ? 'Active' : 'Inactive'}
                             </Badge>
@@ -2351,8 +2340,8 @@ export default function GasChainsAdminPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                        <td className="r-12 r-bare r-last px-3 py-2 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap max-lg:grid max-lg:auto-cols-fr max-lg:grid-flow-col [&>*]:max-lg:min-h-[2rem] [&>*]:max-lg:whitespace-nowrap [&>*]:max-lg:border [&>*]:max-lg:border-border [&>*]:max-lg:!px-1 [&>*]:max-lg:text-xs">
                             <Button size="sm" variant="ghost" onClick={() => openEditToken(t)}>Edit</Button>
                             <Button
                               size="sm"

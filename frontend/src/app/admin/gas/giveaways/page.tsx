@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { humanize } from '@/lib/fmt'
 import { useState, useEffect, useCallback } from 'react'
 import { adminApi, type AdminGasChain, type AdminGasToken } from '@/lib/api'
@@ -289,7 +290,7 @@ export default function GasGiveawaysAdminPage() {
               <input value={form.winnerCount} onChange={(e) => setForm({ ...form, winnerCount: e.target.value })} inputMode="numeric" className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
             </label>
             <label className="text-xs font-semibold text-text-primary">Entry deadline (optional)
-              <input type="datetime-local" value={form.entryDeadline} onChange={(e) => setForm({ ...form, entryDeadline: e.target.value })} className="mt-1 w-full rounded-lg border border-border bg-surface-alt px-3 py-2 text-sm" />
+              <DateField type="datetime-local" label="No deadline" value={form.entryDeadline} onChange={(v) => setForm({ ...form, entryDeadline: v })} className="mt-1 font-normal" />
             </label>
           </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-text-primary">

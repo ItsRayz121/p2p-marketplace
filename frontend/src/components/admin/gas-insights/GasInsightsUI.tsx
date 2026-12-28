@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useState, type ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -42,19 +43,10 @@ export function GasRangePicker({
           </button>
         ))}
         {range === 'custom' && (
-          <span className="flex items-center gap-1.5 text-xs text-text-muted">
-            <input
-              type="date" aria-label="From date" value={customFrom ?? from} max={today}
-              onChange={(e) => { setFrom(e.target.value); apply(e.target.value, customTo ?? to) }}
-              className="border border-border rounded-lg px-2 py-1 text-xs bg-surface text-text-primary"
-            />
-            –
-            <input
-              type="date" aria-label="To date" value={customTo ?? to} max={today}
-              onChange={(e) => { setTo(e.target.value); apply(customFrom ?? from, e.target.value) }}
-              className="border border-border rounded-lg px-2 py-1 text-xs bg-surface text-text-primary"
-            />
-          </span>
+          <div className="grid w-full grid-cols-2 gap-2 sm:w-80">
+            <DateField label="From" value={customFrom ?? from} max={today} onChange={(v) => { setFrom(v); apply(v, customTo ?? to) }} />
+            <DateField label="To" value={customTo ?? to} max={today} onChange={(v) => { setTo(v); apply(customFrom ?? from, v) }} />
+          </div>
         )}
       </div>
       <p className="text-[11px] text-text-muted">{label} · {tz}</p>

@@ -1,5 +1,6 @@
 'use client'
 
+import { DateRange } from '@/components/ui/DateField'
 import { useEffect, useRef, useState } from 'react'
 import type { Currency, PerformanceResponse } from '@/lib/portfolio/types'
 import { PERIOD_LABEL, resolvePeriod, type PeriodPreset } from '@/lib/portfolio/periods'
@@ -85,16 +86,7 @@ export function PerformanceSection({ currency, load, refreshKey }: Props) {
       </div>
 
       {preset === 'custom' && (
-        <div className="flex flex-wrap gap-3 items-end">
-          <label className="text-xs text-text-secondary flex flex-col gap-1">
-            From
-            <input type="date" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary" />
-          </label>
-          <label className="text-xs text-text-secondary flex flex-col gap-1">
-            To
-            <input type="date" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-text-primary" />
-          </label>
-        </div>
+        <DateRange className="max-w-md" from={custom.from} to={custom.to} onFrom={(from) => setCustom((c) => ({ ...c, from }))} onTo={(to) => setCustom((c) => ({ ...c, to }))} />
       )}
 
       {rangeError ? (

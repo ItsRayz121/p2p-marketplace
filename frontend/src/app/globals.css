@@ -256,7 +256,7 @@
 .admin-tables select { max-width: 100%; }
 
 /* ─── Admin tables become compact cards below 1024 px ─────────────────────────
-   Every real table in the admin panel (not sr-only ones, not [data-no-stack])
+   Every real table in the admin panel (not sr-only ones, not [data-no-stack], not .rec)
    turns each row into a compact block separated by a line: the first cell is the
    title, a single action button sits beside it, the other cells follow three per
    line as "label over value". Labels come from the column headers via data-label,
@@ -264,57 +264,120 @@
    states, expanded detail rows) use the full width. Markup and handlers are
    unchanged. */
 @media (max-width: 1023.98px) {
-  .admin-tables table:not(.sr-only):not([data-no-stack]) { display: block; width: 100%; min-width: 0 !important; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > thead {
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) { display: block; width: 100%; min-width: 0 !important; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > thead {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
   }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot { display: block; width: 100%; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr {
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tfoot { display: block; width: 100%; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tfoot > tr {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.375rem 0.625rem;
     padding: 0.625rem 0.75rem; background: rgb(var(--color-surface));
   }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr + tr { border-top: 1px solid rgb(var(--color-border)); }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr > td {
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr + tr { border-top: 1px solid rgb(var(--color-border)); }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tfoot > tr > td {
     display: block; min-width: 0; width: auto !important; max-width: none !important; padding: 0 !important;
     border: 0 !important; text-align: left; white-space: normal !important; overflow-wrap: anywhere;
     font-size: 0.8125rem; line-height: 1.25rem;
   }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label]::before {
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label]::before {
     content: attr(data-label); display: block;
     font-size: 0.6875rem; font-weight: 400; line-height: 1rem; color: rgb(var(--color-text-muted));
   }
   /* Title line, and cells that hold only controls. */
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:first-child,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:not([data-label]),
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""] { grid-column: 1 / -1; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:first-child::before,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label=""]::before { content: none; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td:first-child,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td:not([data-label]),
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label=""] { grid-column: 1 / -1; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td:first-child::before,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label=""]::before { content: none; }
   /* One action button: on the title line, at the right. */
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 3; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) {
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 3; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) {
     grid-column: 3; grid-row: 1; justify-self: end;
   }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .justify-end { justify-content: flex-start; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .items-end { align-items: flex-start; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td .text-right { text-align: left; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td .justify-end { justify-content: flex-start; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td .items-end { align-items: flex-start; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td .text-right { text-align: left; }
   /* Second lines (emails, ids) stay on one line; the detail page has them in full. */
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label] p.text-text-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label] p.text-text-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* A bare rank number or a decorative chevron says nothing once the row is a card. */
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label] > code { display: block; max-width: 100%; padding-inline: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td[data-label="#"],
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td.stack-hide,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr > td:empty { display: none; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label] > code { display: block; max-width: 100%; padding-inline: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td[data-label="#"],
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td.stack-hide,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr > td:empty { display: none; }
   /* Wrappers no longer need to scroll sideways. */
-  .admin-tables div:has(> table:not(.sr-only):not([data-no-stack])) { overflow-x: visible; background: none; }
+  .admin-tables div:has(> table:not(.sr-only):not([data-no-stack], .rec)) { overflow-x: visible; background: none; }
 }
 @media (min-width: 640px) and (max-width: 1023.98px) {
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr,
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tfoot > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 4; }
-  .admin-tables table:not(.sr-only):not([data-no-stack]) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) { grid-column: 4; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr,
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tfoot > tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:first-child:not(:last-child) { grid-column: 1 / 4; }
+  .admin-tables table:not(.sr-only):not([data-no-stack], .rec) > tbody > tr:has(> td[data-label=""]:last-child :is(a, button)):not(:has(> td:last-child :is(a, button) ~ :is(a, button))) > td:last-child:not(:first-child) { grid-column: 4; }
+}
+
+/* ─── Record rows: <table className="rec"> ───────────────────────────────────
+   Tidier than the generic cards above: each row is a 12-column grid, so a page
+   decides what sits on line 1 and how the values line up on line 2.
+     r-1 … r-12  how many of the 12 columns the cell takes (default 3)
+     r-bare      no label (names, statuses and buttons on line 1)
+     r-first / r-second / r-third   pull the cell to the front, in that order
+     r-last      push the cell to the end
+     r-end       right-aligned
+     r-wrap      let the text wrap (everything else stays on one line)
+     r-hide      desktop only
+   Labels come from the column headers (AdminTableLabels.tsx). */
+@media (max-width: 1023.98px) {
+  table.rec { display: block; width: 100%; min-width: 0 !important; }
+  table.rec > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  table.rec > tbody { display: block; width: 100%; }
+  table.rec > tbody > tr {
+    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: center; gap: 0.3125rem 0.5rem;
+    padding: 0.5625rem 0.75rem; background: rgb(var(--color-surface));
+  }
+  :is(.p-4, .p-3) > table.rec > tbody > tr, :is(.p-4, .p-3) > div > table.rec > tbody > tr { padding-left: 0; padding-right: 0; }
+  table.rec > tbody > tr { border-bottom: 0; }
+  table.rec > tbody > tr + tr { border-top: 1px solid rgb(var(--color-border)); }
+  table.rec > tbody > tr > td {
+    display: block; grid-column: span 3; min-width: 0; width: auto !important; max-width: 100% !important; padding: 0 !important;
+    border: 0 !important; text-align: left; font-size: 0.8125rem; line-height: 1.25rem;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  table.rec > tbody > tr > td[data-label]:not([data-label=""], .r-bare) { align-self: start; }
+  table.rec > tbody > tr > td[data-label]:not([data-label=""], .r-bare)::before {
+    content: attr(data-label); display: block; overflow: hidden; text-overflow: ellipsis;
+    font-family: var(--font-sans, inherit); font-size: 0.6875rem; font-weight: 400; line-height: 0.9375rem; color: rgb(var(--color-text-muted));
+  }
+  table.rec > tbody > tr > td[colspan] { grid-column: 1 / -1; white-space: normal; }
+  table.rec > tbody > tr > td.r-1 { grid-column: span 1; }
+  table.rec > tbody > tr > td.r-2 { grid-column: span 2; }
+  table.rec > tbody > tr > td.r-3 { grid-column: span 3; }
+  table.rec > tbody > tr > td.r-4 { grid-column: span 4; }
+  table.rec > tbody > tr > td.r-5 { grid-column: span 5; }
+  table.rec > tbody > tr > td.r-6 { grid-column: span 6; }
+  table.rec > tbody > tr > td.r-7 { grid-column: span 7; }
+  table.rec > tbody > tr > td.r-8 { grid-column: span 8; }
+  table.rec > tbody > tr > td.r-9 { grid-column: span 9; }
+  table.rec > tbody > tr > td.r-10 { grid-column: span 10; }
+  table.rec > tbody > tr > td.r-12 { grid-column: 1 / -1; }
+  table.rec > tbody > tr > td.r-first { order: -3; }
+  table.rec > tbody > tr > td.r-second { order: -2; }
+  table.rec > tbody > tr > td.r-third { order: -1; }
+  table.rec > tbody > tr > td.r-last { order: 1; }
+  table.rec > tbody > tr > td.r-end { justify-self: end; text-align: right; }
+  table.rec > tbody > tr > td.r-wrap { white-space: normal; overflow-wrap: anywhere; }
+  table.rec > tbody > tr > td.r-hide, table.rec > tbody > tr > td:empty { display: none; }
+  table.rec > tbody > tr > td > :is(p, span, a, code) { max-width: 100%; }
+  table.rec > tbody > tr > td > p { overflow: hidden; text-overflow: ellipsis; }
+  table.rec > tbody > tr > td .justify-end { justify-content: flex-start; }
+  table.rec > tbody > tr > td.r-end .justify-end { justify-content: flex-end; }
+  /* Row buttons are small so they fit on the name line; the hit area stays 40px tall. */
+  table.rec > tbody > tr > td.r-bare :is(a, button).rec-btn, table.rec > tbody > tr > td .rec-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: 1.75rem; padding: 0.125rem 0.5rem; font-size: 0.75rem;
+  }
+  table.rec .rec-btn::after { content: ""; position: absolute; inset: -0.375rem 0; }
+  .admin-tables div:has(> table.rec) { overflow-x: visible; background: none; }
 }
 
 /* ─── Admin tabs and filters: equal boxes on phones, never a sideways scroll ──
@@ -357,6 +420,17 @@
   .admin-tables .py-4 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
   .admin-tables :is(.space-y-5, .space-y-6) > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
 }
+
+/* ─── Date and time inputs ───────────────────────────────────────────────────
+   iPhones give these a fixed width that ignores the column, so two side by side
+   overlapped, and draw nothing at all while they are empty. Reset the width here;
+   DateField.tsx adds the "From" / "To" text for the empty state. */
+input:is([type="date"], [type="datetime-local"], [type="time"]) {
+  -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 2.5rem; text-align: left;
+}
+input::-webkit-date-and-time-value { text-align: left; min-height: 1.25rem; }
+input::-webkit-calendar-picker-indicator { margin-left: 0.25rem; }
+html.dark input::-webkit-calendar-picker-indicator { filter: invert(0.8); }
 
 /* Generic scrollbar-hide helper for any horizontal strip. */
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

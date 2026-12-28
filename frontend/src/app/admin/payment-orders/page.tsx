@@ -1,4 +1,7 @@
 'use client'
+import { cn } from '@/lib/utils'
+import { AddressText } from '@/components/ui/AddressText'
+import { DateRange } from '@/components/ui/DateField'
 import { useState, useCallback, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -374,13 +377,7 @@ function PaymentOrdersInner() {
               {chains.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </label>
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <input type="date" aria-label="Created from" value={from} onChange={(e) => apply(() => setFrom(e.target.value))}
-              className="min-w-0 flex-1 sm:w-40 sm:flex-none px-2 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary" />
-            <span className="text-text-muted text-xs">to</span>
-            <input type="date" aria-label="Created to" value={to} onChange={(e) => apply(() => setTo(e.target.value))}
-              className="min-w-0 flex-1 sm:w-40 sm:flex-none px-2 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary" />
-          </div>
+          <DateRange className="w-full sm:w-auto" from={from} to={to} onFrom={(v) => apply(() => setFrom(v))} onTo={(v) => apply(() => setTo(v))} />
         </div>
 
         {/* Phones: two selects instead of nineteen buttons. */}
@@ -453,7 +450,7 @@ function PaymentOrdersInner() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="rec w-full text-xs">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Order Ref</th>
@@ -468,7 +465,7 @@ function PaymentOrdersInner() {
               <tbody className="divide-y divide-border">
                 {orders.map((o) => (
                   <tr key={o.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3">
+                    <td className="r-7 r-bare r-first px-4 py-3">
                       <Link
                         href={`/admin/gas/orders/${o.orderRef}`}
                         className="font-mono text-xs text-primary hover:underline"
@@ -476,32 +473,36 @@ function PaymentOrdersInner() {
                         {o.orderRef}
                       </Link>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="r-4 px-4 py-3">
                       <div className="flex items-center gap-1.5">
                         <EntityLogo type="chain" slug={o.chain} size="xs" />
                         <Badge variant="outline" size="sm">{o.chain}</Badge>
-                        {o.tier && <Badge variant="default" size="sm">{o.tier}</Badge>}
+                        {o.tier && <Badge variant="default" size="sm" className="max-lg:hidden">{o.tier}</Badge>}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">
+                    <td className="r-5 px-4 py-3 text-text-secondary">
                       <span className="font-medium">{fmtNative(o.gasAmountNative)} {CHAIN_SYMBOL[o.chain] ?? o.chain}</span>
                       <span className="text-text-muted text-xs ml-1">/ ${parseFloat(String(o.paymentAmount)).toFixed(2)}</span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-text-secondary">
-                      <span className="block max-w-[12rem] break-all max-lg:truncate" title={o.toAddress}>{o.toAddress}</span>
+                    <td className="r-12 r-bare r-last px-4 py-3 text-text-secondary">
+                      <span className="lg:hidden"><AddressText value={o.toAddress} /></span>
+                      <span className="hidden max-w-[12rem] break-all font-mono text-xs lg:block">{o.toAddress}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <div>
+                    <td className="r-5 r-bare r-end r-second px-4 py-3">
+                      <div className="flex items-center gap-1 lg:block">
                         <Badge variant={gasStatusVariant(o.status)} size="sm">{GAS_STATUS_LABELS[o.status] ?? o.status}</Badge>
                         {o.failureReason && (
-                          <p className="text-xs text-danger mt-0.5 max-w-[160px] truncate" title={o.failureReason}>{o.failureReason}</p>
+                          <>
+                            <p className="mt-0.5 hidden max-w-[160px] truncate text-xs text-danger lg:block" title={o.failureReason}>{o.failureReason}</p>
+                            <Hint kind="issue" className="lg:hidden" title="Why it stopped">{o.failureReason}</Hint>
+                          </>
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">{fmtDate(o.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link href={gasOrderHref(o.orderRef)}>
+                    <td className="r-3 px-4 py-3 text-text-secondary">{fmtDate(o.createdAt)}</td>
+                    <td className={cn('r-12 r-bare r-last px-4 py-3 text-right', o.status !== 'payment_uploaded' && !isPaidFailed(o) && 'r-hide')}>
+                      <div className="flex items-center justify-end gap-2 max-lg:[&>button]:flex-1">
+                        <Link href={gasOrderHref(o.orderRef)} className="max-lg:hidden">
                           <Button size="sm" variant="ghost">View</Button>
                         </Link>
                         {o.status === 'payment_uploaded' && (o.paymentCoin === 'PKR' || o.paymentNetwork === 'EXCHANGE') && (

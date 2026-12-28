@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CheckCircle2, ExternalLink, FileText, Link2, Search } from 'lucide-react'
 import {
@@ -108,8 +109,8 @@ export function ReviewInbox({
           <option value="points">Points</option>
           <option value="usdt">USDT</option>
         </select>
-        <label className="block text-xs text-text-secondary"><span className="mb-1 block">From</span><input type="date" value={filters.from} onChange={(e) => setFilters({ from: e.target.value, page: '1' })} className={cn(inputCls, 'w-full')} /></label>
-        <label className="block text-xs text-text-secondary"><span className="mb-1 block">To</span><input type="date" value={filters.to} onChange={(e) => setFilters({ to: e.target.value, page: '1' })} className={cn(inputCls, 'w-full')} /></label>
+        <DateField label="From" value={filters.from} onChange={(v) => setFilters({ from: v, page: '1' })} />
+        <DateField label="To" value={filters.to} onChange={(v) => setFilters({ to: v, page: '1' })} />
         </div>
       </div>
 

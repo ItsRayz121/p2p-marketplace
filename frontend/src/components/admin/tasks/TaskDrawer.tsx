@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
@@ -198,8 +199,8 @@ export function TaskDrawer({ task, open, onClose, onSaved }: { task: AdminPlatfo
             <section className="space-y-3">
               <h3 className="text-sm font-semibold text-text-primary">Availability</h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div><label className={labelCls} htmlFor="t-s">Starts (optional)</label><input id="t-s" type="datetime-local" className={inputCls} value={f.startsAt} onChange={(e) => set('startsAt', e.target.value)} /></div>
-                <div><label className={labelCls} htmlFor="t-e">Ends (optional)</label><input id="t-e" type="datetime-local" className={inputCls} value={f.endsAt} onChange={(e) => set('endsAt', e.target.value)} /></div>
+                <div><label className={labelCls} htmlFor="t-s">Starts (optional)</label><DateField id="t-s" type="datetime-local" label="Starts now" value={f.startsAt} onChange={(v) => set('startsAt', v)} /></div>
+                <div><label className={labelCls} htmlFor="t-e">Ends (optional)</label><DateField id="t-e" type="datetime-local" label="No end date" value={f.endsAt} onChange={(v) => set('endsAt', v)} /></div>
               </div>
               <label className="flex items-center gap-2 text-sm text-text-primary"><input type="checkbox" checked={f.requireKyc} onChange={(e) => set('requireKyc', e.target.checked)} />Require KYC</label>
             </section>

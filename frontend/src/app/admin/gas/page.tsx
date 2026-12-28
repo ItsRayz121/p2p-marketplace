@@ -1,4 +1,7 @@
 'use client'
+import { Fact, Facts } from '@/components/ui/Facts'
+import { Hint } from '@/components/ui/Hint'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useCallback, useEffect } from 'react'
 import { Suspense } from 'react'
 import Link from 'next/link'
@@ -170,104 +173,64 @@ function WalletCard({
   const estDeliveries = estimatedDeliveries(wallet)
 
   return (
-    <div className={`bg-surface border rounded-xl p-5 ${
+    <div className={`bg-surface border rounded-xl p-3 sm:p-4 ${
       wallet.status === 'paused' || wallet.status === 'rpc_error' ? 'border-danger/40 bg-red-500/10'
       : wallet.status === 'low' ? 'border-warning/40 bg-yellow-500/10'
       : wallet.status === 'price_unavailable' ? 'border-orange-500/50 bg-orange-500/10'
       : 'border-border'
     }`}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-        <div className="flex-1 min-w-0">
-          {/* Title row */}
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${walletHealthDot(wallet.status)}`} />
-            <EntityLogo type="chain" slug={wallet.chain} size="sm" />
-            <h2 className="text-sm font-semibold text-text-primary">{chainDisplayName(wallet.chain)} Hot Wallet</h2>
-            <Badge variant={walletStatusVariant(wallet.status)} size="sm">
-              {walletStatusLabel(wallet.status, wallet.pauseReason)}
-            </Badge>
-            {REFUND_GAS_CHAINS.has(wallet.chain) && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-alt text-text-muted border border-border">
-                {wallet.nativeSymbol} Refund Gas
-              </span>
-            )}
-          </div>
+      <div className="flex items-center gap-2">
+        <EntityLogo type="chain" slug={wallet.chain} size="sm" />
+        <h2 className="min-w-0 truncate text-sm font-semibold text-text-primary">
+          <Link href={`/admin/gas/wallet/${wallet.chain}`} className="hover:underline">{chainDisplayName(wallet.chain)}</Link>
+        </h2>
+        {REFUND_GAS_CHAINS.has(wallet.chain) && (
+          <Hint kind="info" title="Also pays for refunds">USDT refunds on this network are paid with {wallet.nativeSymbol} from this wallet.</Hint>
+        )}
+        <span className="ml-auto shrink-0 whitespace-nowrap">
+          <Badge variant={walletStatusVariant(wallet.status)} size="sm">
+            {walletStatusLabel(wallet.status, wallet.pauseReason)}
+          </Badge>
+        </span>
+      </div>
 
-          {/* Address — TON shows user-friendly UQ… form */}
-          <p className="text-xs font-mono text-text-muted truncate mb-3">{wallet.chain === 'TON' && wallet.friendlyAddress ? wallet.friendlyAddress : wallet.address}</p>
+      {/* TON shows its user-friendly UQ… form */}
+      <AddressText value={wallet.chain === 'TON' && wallet.friendlyAddress ? wallet.friendlyAddress : wallet.address} label="wallet address" />
 
-          {/* Metrics */}
-          <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-            <div>
-              <span className="text-text-muted">Balance: </span>
-              <span className={`font-bold ${
-                wallet.balance === null ? 'text-text-muted'
-                : wallet.status === 'paused' ? 'text-danger'
-                : wallet.status === 'low' ? 'text-warning'
-                : 'text-success'
-              }`}>
-                {wallet.balance !== null
-                  ? `${fmtNative(wallet.balance)} ${wallet.nativeSymbol}`
-                  : 'Unknown'}
-                {wallet.balanceUsd != null && wallet.balanceUsd > 0
-                  ? <span className="ml-1 font-normal text-text-muted">(~${wallet.balanceUsd.toFixed(2)})</span>
-                  : wallet.balance !== null && wallet.status === 'price_unavailable'
-                  ? <span className="ml-1 font-normal text-orange-500 italic">(price unavailable)</span>
-                  : null
-                }
-              </span>
-            </div>
+      <Facts className="mt-1.5 text-xs sm:grid-cols-5" cols={3}>
+        <Fact label="Balance">
+          <span className={`font-bold ${
+            wallet.balance === null ? 'text-text-muted'
+            : wallet.status === 'paused' ? 'text-danger'
+            : wallet.status === 'low' ? 'text-warning'
+            : 'text-success'
+          }`}>
+            {wallet.balance !== null ? `${fmtNative(wallet.balance)} ${wallet.nativeSymbol}` : 'Unknown'}
+          </span>
+        </Fact>
+        <Fact label="Worth">
+          {wallet.balanceUsd != null && wallet.balanceUsd > 0 ? `$${wallet.balanceUsd.toFixed(2)}`
+            : wallet.balance !== null && wallet.status === 'price_unavailable' ? 'No price yet' : '—'}
+        </Fact>
+        <Fact label="Deliveries left"><span className={estDeliveries !== null && estDeliveries < 20 ? 'text-warning' : ''}>{estDeliveries !== null ? `~${estDeliveries.toLocaleString()}` : '—'}</span></Fact>
+        <Fact label="Alert / pause at">{wallet.alertThresholdUsd != null ? `$${wallet.alertThresholdUsd}` : '—'} / {wallet.pauseThresholdUsd != null ? `$${wallet.pauseThresholdUsd}` : '—'}</Fact>
+        <Fact label="Checked">{fmtRelativeTime(wallet.lastBalanceRefreshAt)}</Fact>
+      </Facts>
 
-            {estDeliveries !== null && (
-              <div>
-                <span className="text-text-muted">Est. deliveries: </span>
-                <span className={`font-medium ${estDeliveries < 20 ? 'text-warning' : 'text-text-primary'}`}>
-                  ~{estDeliveries.toLocaleString()}
-                </span>
-              </div>
-            )}
-
-            {wallet.alertThresholdUsd != null && (
-              <div>
-                <span className="text-text-muted">Alert at: </span>
-                <span className="font-medium text-text-primary">${wallet.alertThresholdUsd}</span>
-              </div>
-            )}
-            {wallet.pauseThresholdUsd != null && (
-              <div>
-                <span className="text-text-muted">Pause at: </span>
-                <span className="font-medium text-text-primary">${wallet.pauseThresholdUsd}</span>
-              </div>
-            )}
-
-            <div>
-              <span className="text-text-muted">Refreshed: </span>
-              <span className="text-text-secondary">{fmtRelativeTime(wallet.lastBalanceRefreshAt)}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Actions — row that wraps on mobile (sits below the info), stacked
-            column on desktop. Prevents the controls overlapping the title. */}
-        <div className="flex flex-row flex-wrap gap-1.5 sm:flex-col sm:shrink-0">
-          <Link
-            href={`/admin/gas/wallet/${wallet.chain}`}
-            className="text-center text-xs font-medium text-primary border border-primary/20 rounded-lg px-3 py-1.5 hover:bg-primary/5 transition-colors"
-          >
-            View tokens →
-          </Link>
-          <Button size="sm" variant="ghost" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? 'Refreshing…' : 'Refresh Balance'}
+      <div className={`mt-2.5 grid gap-1.5 [&>*]:whitespace-nowrap max-sm:[&>*]:!px-1 max-sm:[&>*]:text-xs ${isSuperAdmin ? 'grid-cols-4' : 'grid-cols-3'}`}>
+        <Link
+          href={`/admin/gas/wallet/${wallet.chain}`}
+          className="inline-flex items-center justify-center rounded-lg border border-border px-3 text-sm font-medium text-text-primary transition-colors hover:bg-surface-alt"
+        >
+          Tokens
+        </Link>
+        <Button size="sm" variant="secondary" onClick={onRefresh} disabled={refreshing}>{refreshing ? '…' : 'Refresh'}</Button>
+        <Button size="sm" variant="secondary" onClick={onTestRpc} disabled={testingRpc}>{testingRpc ? '…' : 'Test RPC'}</Button>
+        {isSuperAdmin && (
+          <Button size="sm" variant={wallet.isActive ? 'danger' : 'primary'} onClick={onToggle} disabled={toggling}>
+            {wallet.isActive ? 'Pause' : 'Resume'}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onTestRpc} disabled={testingRpc}>
-            {testingRpc ? 'Testing…' : 'Test RPC'}
-          </Button>
-          {isSuperAdmin && (
-            <Button size="sm" variant={wallet.isActive ? 'secondary' : 'primary'} onClick={onToggle} disabled={toggling}>
-              {wallet.isActive ? 'Pause Chain' : 'Resume Chain'}
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   )
@@ -406,24 +369,19 @@ function ChainHealthCard() {
           <Button size="sm" variant="ghost" onClick={load} loading={loading}>Refresh</Button>
         </div>
       </div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+      <div className="grid gap-x-6 divide-y divide-border sm:grid-cols-2 sm:divide-y-0">
         {(data?.chains ?? []).map((c) => (
-          <div key={c.chain} className="rounded-lg border border-border p-2.5">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-sm font-medium text-text-primary">{c.name}</span>
-              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${c.status === 'green' ? 'bg-success' : c.status === 'yellow' ? 'bg-warning' : 'bg-danger'}`} title={c.status} />
-            </div>
-            <div className="text-[10px] text-text-muted mt-0.5 space-y-0.5">
-              <p>{c.networkLabel} · {c.nativeSymbol}</p>
-              {c.reachable ? (
-                <>
-                  <p>block {c.blockNumber?.toLocaleString() ?? '—'} · {c.latencyMs}ms{c.isStale ? ' · stale' : ''}</p>
-                  {c.usingFallback && <p className="text-warning truncate" title={c.usingFallback}>primary down · using {c.usingFallback}</p>}
-                </>
-              ) : (
-                <p className="text-danger truncate" title={c.error ?? undefined}>unreachable{c.error ? `: ${c.error}` : ''}</p>
-              )}
-            </div>
+          <div key={c.chain} className="flex min-w-0 items-center gap-2 py-1.5 text-xs">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${c.status === 'green' ? 'bg-success' : c.status === 'yellow' ? 'bg-warning' : 'bg-danger'}`} role="img" aria-label={c.status === 'green' ? 'Healthy' : c.status === 'yellow' ? 'Slow' : 'Down'} />
+            <span className="min-w-0 truncate text-sm font-medium text-text-primary">{c.name}</span>
+            {(c.error || c.usingFallback) && (
+              <Hint kind="issue" title={c.reachable ? 'Using the backup connection' : 'Not reachable'}>
+                {c.reachable ? `The main connection is down. Using ${c.usingFallback}.` : c.error}
+              </Hint>
+            )}
+            <span className="ml-auto shrink-0 whitespace-nowrap font-mono text-text-muted">
+              {c.reachable ? `${c.blockNumber?.toLocaleString() ?? '—'} · ${c.latencyMs}ms${c.isStale ? ' · stale' : ''}` : 'not reachable'}
+            </span>
           </div>
         ))}
       </div>
@@ -567,23 +525,27 @@ function GasAdminPageInner() {
     <div className="space-y-5">
       {/* ── Global Pause Banner ──────────────────────────────────────────────── */}
       {globalPaused && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5 sm:py-4 bg-red-600 text-white rounded-xl shadow-md">
-          <svg className="w-6 h-6 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 9v6m4-6v6m7-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          <div className="flex-1 min-w-0">
-            <p className="font-bold max-sm:text-sm">All payouts are paused: gas, refunds and withdrawals.</p>
-            {globalPauseReason && <p className="text-sm opacity-90 mt-0.5 break-words">Reason: {globalPauseReason}</p>}
-            {heldOrders > 0 && <p className="text-sm opacity-90 mt-0.5">{heldOrders} paid order{heldOrders === 1 ? '' : 's'} waiting.</p>}
+        <div className="flex items-center gap-3 rounded-xl bg-red-600 px-3 py-2.5 text-white shadow-md sm:px-5 sm:py-3">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-sm font-bold sm:text-base">
+              All payouts are paused
+              <Hint className="text-white hover:text-white/80" title="All payouts are paused">
+                <p>Gas deliveries, refunds and withdrawals are all stopped until a super-admin resumes them.</p>
+                {globalPauseReason && <p>Reason: {globalPauseReason}</p>}
+              </Hint>
+            </p>
+            {(heldOrders > 0 || globalPauseReason) && (
+              <p className="truncate text-xs opacity-90">{[heldOrders > 0 ? `${heldOrders} paid order${heldOrders === 1 ? '' : 's'} waiting` : null, globalPauseReason].filter(Boolean).join(' · ')}</p>
+            )}
           </div>
           {isSuperAdmin && (
             <Button
               size="sm"
               variant="secondary"
               onClick={() => setConfirmGlobalPause(false)}
-              className="bg-white text-red-700 hover:bg-red-50 border-white font-semibold flex-shrink-0 max-sm:w-full"
+              className="shrink-0 border-white bg-white font-semibold text-red-700 hover:bg-red-50"
             >
-              Resume Delivery
+              Resume
             </Button>
           )}
         </div>
@@ -686,83 +648,45 @@ function GasAdminPageInner() {
 
       {/* ── Critical Wallet Alert ────────────────────────────────────────────── */}
       {stats?.wallets?.some(w => w.status === 'paused') && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-800 dark:text-red-300">
-          <svg className="w-5 h-5 flex-shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-          <span>
-            <strong>Hot wallet paused:</strong>{' '}
-            {stats.wallets
-              .filter(w => w.status === 'paused')
-              .map(w => `${chainDisplayName(w.chain)} (${w.pauseReason === 'manual' ? 'manually' : 'low balance'})`)
-              .join(', ')}.
-            {' '}New orders are paused on these chains.
-          </span>
+        <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-800 dark:text-red-300">
+          <span className="min-w-0"><strong>Hot wallet paused:</strong> {stats.wallets.filter(w => w.status === 'paused').map(w => `${chainDisplayName(w.chain)} (${w.pauseReason === 'manual' ? 'by hand' : 'low balance'})`).join(', ')}</span>
+          <Hint className="text-current" title="Hot wallet paused">New orders are paused on these networks until the wallet is refilled or resumed.</Hint>
         </div>
       )}
 
       {/* ── Price Unavailable Warning ────────────────────────────────────────── */}
       {stats?.wallets?.some(w => w.status === 'price_unavailable') && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-orange-500/10 border border-orange-500/30 rounded-xl text-sm text-orange-800 dark:text-orange-300">
-          <svg className="w-5 h-5 flex-shrink-0 text-orange-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-          <span>
-            <strong>Price unavailable:</strong>{' '}
-            {stats.wallets.filter(w => w.status === 'price_unavailable').map(w => `${chainDisplayName(w.chain)} (${w.nativeSymbol})`).join(', ')}.
-            {' '}Live balance is fetched successfully, but USD value cannot be calculated yet. Price feed will sync automatically.
-          </span>
+        <div className="flex items-center gap-2 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-sm text-orange-800 dark:text-orange-300">
+          <span className="min-w-0"><strong>No price yet:</strong> {stats.wallets.filter(w => w.status === 'price_unavailable').map(w => chainDisplayName(w.chain)).join(', ')}</span>
+          <Hint className="text-current" title="No price yet">The balance is read correctly, but its dollar value cannot be worked out until the price feed syncs. That happens on its own.</Hint>
         </div>
       )}
 
       {/* ── RPC Error Warning ────────────────────────────────────────────────── */}
       {stats?.wallets?.some(w => w.status === 'rpc_error') && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-800 dark:text-red-300">
-          <svg className="w-5 h-5 flex-shrink-0 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-          <span>
-            <strong>RPC error:</strong>{' '}
-            {stats.wallets.filter(w => w.status === 'rpc_error').map(w => w.chain).join(', ')}.
-            {' '}Balance fetch failed — use &ldquo;Test RPC&rdquo; to diagnose.
-          </span>
+        <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-800 dark:text-red-300">
+          <span className="min-w-0"><strong>Balance not read:</strong> {stats.wallets.filter(w => w.status === 'rpc_error').map(w => chainDisplayName(w.chain)).join(', ')}</span>
+          <Hint className="text-current" title="Balance not read">The network connection (RPC) failed. Use Test RPC on that wallet to see why.</Hint>
         </div>
       )}
 
       {/* ── Aptos Hot Wallet Card ────────────────────────────────────────────── */}
       {stats?.aptosGas && (
-        <div className={`bg-surface border rounded-xl p-5 ${stats.aptosGas.lowApt ? 'border-warning/40 bg-yellow-500/10' : 'border-border'}`}>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${stats.aptosGas.lowApt ? 'bg-yellow-400' : 'bg-green-500'}`} />
-                <EntityLogo type="chain" slug="APT" size="sm" />
-                <h2 className="text-sm font-semibold text-text-primary">Aptos Hot Wallet</h2>
-                <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${stats.aptosGas.lowApt ? 'bg-warning/20 text-warning' : 'bg-success/20 text-success'}`}>
-                  {stats.aptosGas.lowApt ? 'Low Balance' : 'Healthy'}
-                </span>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-surface-alt text-text-muted border border-border">APT Refund Gas</span>
-              </div>
-              <p className="text-xs font-mono text-text-muted truncate mb-3">{stats.aptosGas.address}</p>
-              <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-                <div>
-                  <span className="text-text-muted">Balance: </span>
-                  <span className={`font-bold ${stats.aptosGas.lowApt ? 'text-warning' : 'text-success'}`}>
-                    {stats.aptosGas.balance !== null ? `${stats.aptosGas.balance.toFixed(4)} APT` : 'Unknown'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-text-muted">Min APT: </span>
-                  <span className="font-medium text-text-primary">{stats.aptosGas.minApt} APT</span>
-                </div>
-              </div>
-              {stats.aptosGas.lowApt && (
-                <p className="text-xs mt-2 text-warning font-medium">
-                  Low on APT gas — USDT refunds on Aptos require APT to pay transaction fees. Top up this wallet to prevent refund failures.
-                </p>
-              )}
-            </div>
-            <Link
-              href="/admin/gas/wallet/APT"
-              className="shrink-0 text-center text-xs font-medium text-primary border border-primary/20 rounded-lg px-3 py-1.5 hover:bg-primary/5 transition-colors"
-            >
-              View tokens →
-            </Link>
+        <div className={`bg-surface border rounded-xl p-3 sm:p-4 ${stats.aptosGas.lowApt ? 'border-warning/40 bg-yellow-500/10' : 'border-border'}`}>
+          <div className="flex items-center gap-2">
+            <EntityLogo type="chain" slug="APT" size="sm" />
+            <h2 className="text-sm font-semibold text-text-primary"><Link href="/admin/gas/wallet/APT" className="hover:underline">Aptos</Link></h2>
+            <Hint kind={stats.aptosGas.lowApt ? 'issue' : 'info'} title={stats.aptosGas.lowApt ? 'Low on APT' : 'Also pays for refunds'}>
+              USDT refunds on Aptos need APT for the network fee.{stats.aptosGas.lowApt && ' Top up this wallet so refunds do not fail.'}
+            </Hint>
+            <span className="ml-auto shrink-0 whitespace-nowrap"><Badge variant={stats.aptosGas.lowApt ? 'warning' : 'success'} size="sm">{stats.aptosGas.lowApt ? 'Low balance' : 'Healthy'}</Badge></span>
           </div>
+          <AddressText value={stats.aptosGas.address} label="wallet address" />
+          <Facts className="mt-1.5 text-xs">
+            <Fact label="Balance"><span className={`font-bold ${stats.aptosGas.lowApt ? 'text-warning' : 'text-success'}`}>{stats.aptosGas.balance !== null ? `${stats.aptosGas.balance.toFixed(4)} APT` : 'Unknown'}</span></Fact>
+            <Fact label="Keep at least">{stats.aptosGas.minApt} APT</Fact>
+            <Fact label="Tokens"><Link href="/admin/gas/wallet/APT" className="text-primary hover:underline">View</Link></Fact>
+          </Facts>
         </div>
       )}
 

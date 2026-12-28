@@ -1,4 +1,5 @@
 'use client'
+import { DateField } from '@/components/ui/DateField'
 import { useState } from 'react'
 import { adminApi } from '@/lib/api'
 import { fmtDateTime } from '@/lib/fmt'
@@ -152,12 +153,7 @@ export function ModerationPanel({
       </div>
       <div className="flex items-center gap-2">
         <span className="text-xs text-text-muted">or custom:</span>
-        <input
-          type="datetime-local"
-          value={customDate}
-          onChange={(e) => { setCustomDate(e.target.value); setPresetHours(null) }}
-          className="px-2 py-1 border border-border rounded-md text-sm bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-        />
+        <DateField type="datetime-local" label="Pick a date and time" className="flex-1 sm:max-w-xs" value={customDate} onChange={(v) => { setCustomDate(v); setPresetHours(null) }} />
       </div>
     </div>
   )

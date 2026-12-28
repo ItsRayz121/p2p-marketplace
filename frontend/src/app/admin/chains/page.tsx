@@ -329,19 +329,19 @@ function AddChainPanel({ onSuccess, onCancel }: { onSuccess: (warning?: string) 
   }
 
   return (
-    <div className="bg-surface shadow-card rounded-xl border border-border p-6 space-y-5">
+    <div className="bg-surface shadow-card rounded-xl border border-border p-4 space-y-3 sm:p-6 sm:space-y-5">
       <h2 className="text-lg font-semibold text-text-primary">Add New Blockchain</h2>
 
       {/* Non-EVM quick templates */}
       <div>
-        <p className="text-sm font-medium text-text-secondary mb-2">Quick templates <span className="text-text-muted font-normal">(click to pre-fill for non-EVM chains)</span></p>
-        <div className="flex flex-wrap gap-2">
+        <p className="mb-1.5 text-sm font-medium text-text-secondary">Templates <Hint title="Templates">Fills in the form for networks that are not EVM. EVM networks can be searched below.</Hint></p>
+        <div className="grid grid-flow-col auto-cols-fr gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
           {NON_EVM_TEMPLATES.map((t) => (
             <button
               key={t.slug}
               type="button"
               onClick={() => applyTemplate(t)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-border hover:bg-blue-500/10 hover:border-blue-500/50 transition-colors"
+              className="truncate rounded-lg border border-border px-1 py-1.5 text-xs font-medium sm:px-3 hover:bg-blue-500/10 hover:border-blue-500/50 transition-colors"
             >
               {t.label}
             </button>
@@ -351,15 +351,13 @@ function AddChainPanel({ onSuccess, onCancel }: { onSuccess: (warning?: string) 
 
       {/* Chain search */}
       <div className="relative">
-        <label className="block text-sm font-medium text-text-secondary mb-1">
-          Search chain <span className="font-normal text-text-muted">(EVM auto-lookup — or use a quick template above / fill manually)</span>
-        </label>
+        <label className="mb-1 flex items-center gap-1.5 text-sm font-medium text-text-secondary">Search <Hint title="Search">Finds EVM networks and fills in the form. For Solana, TON or Sui use a template, or type the details yourself.</Hint></label>
         <input
           type="text"
           value={query}
           onChange={e => handleQueryChange(e.target.value)}
           onFocus={() => results.length > 0 && setShowDropdown(true)}
-          placeholder="e.g. ZetaChain, Linea — or type manually for SOL/TON/SUI"
+          placeholder="ZetaChain, Linea…"
           className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         {searching && (
@@ -384,56 +382,50 @@ function AddChainPanel({ onSuccess, onCancel }: { onSuccess: (warning?: string) 
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+      <form onSubmit={handleSubmit} className="space-y-3 sm:space-y-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Name *</label>
+            <label className="mb-1 block whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Name *</label>
             <input value={name} onChange={e => setName(e.target.value)} placeholder="ZetaChain" required
               className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Slug * <span className="text-text-muted font-normal">(lowercase, no spaces)</span></label>
+            <label className="mb-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Slug * <Hint title="Slug">Short name used in links and settings: lowercase, no spaces.</Hint></label>
             <input value={slug} onChange={e => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} placeholder="zeta" required
               className="w-full border border-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Family *</label>
+            <label className="mb-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Family * <Hint title="Family">The kind of network. For anything that is not EVM, fill in the fields yourself, then go to Gas → Chains to choose the backend chain and set up the hot wallet.</Hint></label>
             <select value={family} onChange={e => setFamily(e.target.value as Family)}
               className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
               {FAMILIES.map(f => <option key={f}>{f}</option>)}
             </select>
-            {family !== 'EVM' && (
-              <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">
-                Non-EVM chain — auto-lookup is EVM-only. Fill all fields manually below.
-                After creating, go to Gas → Chains to assign a Backend Chain ID and seed the hot wallet.
-              </p>
-            )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Native Symbol *</label>
+            <label className="mb-1 block whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Native Symbol *</label>
             <input value={nativeSymbol} onChange={e => setNativeSymbol(e.target.value.toUpperCase())} placeholder="ZETA" required
               className="w-full border border-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Network Label * <span className="text-text-muted font-normal">(shown in UI)</span></label>
+            <label className="mb-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Network label * <Hint title="Network label">The name people see, for example BEP20.</Hint></label>
             <input value={networkLabel} onChange={e => setNetworkLabel(e.target.value.toUpperCase())} placeholder="ZETA" required
               className="w-full border border-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Min Confirmations *</label>
+            <label className="mb-1 block whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Confirmations *</label>
             <input type="number" min={1} value={minConf} onChange={e => setMinConf(e.target.value)} required
               className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-text-secondary mb-1">Explorer Base URL * <span className="text-text-muted font-normal">(no trailing slash — system appends the tx hash, or /tx/hash if the URL has no tx path)</span></label>
+          <label className="mb-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">Explorer URL * <Hint title="Explorer URL">Leave out the last slash. The transaction hash is added to the end, with /tx/ first if the link has no path.</Hint></label>
           <input value={explorerBase} onChange={e => setExplorerBase(e.target.value)} placeholder="https://explorer.zetachain.com" required
             className="w-full border border-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-text-secondary mb-1">RPC Env Var <span className="text-text-muted font-normal">(optional — e.g. ZETA_RPC_URL)</span></label>
+          <label className="mb-1 flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-text-secondary sm:text-sm">RPC variable (optional) <Hint title="RPC variable (optional)">The name of the server setting that holds the connection link, for example ZETA_RPC_URL. Not the link itself.</Hint></label>
           <input value={rpcEnvVar} onChange={e => setRpcEnvVar(e.target.value)} placeholder="ZETA_RPC_URL"
             className="w-full border border-border rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" />
 
@@ -469,18 +461,18 @@ function AddChainPanel({ onSuccess, onCancel }: { onSuccess: (warning?: string) 
           )}
         </div>
 
-        <label className="flex items-center gap-3 cursor-pointer select-none">
+        <div className="flex items-center gap-1.5">
+          <label className="flex cursor-pointer select-none items-center gap-2">
           <input type="checkbox" checked={addToGas} onChange={e => setAddToGas(e.target.checked)}
             className="w-4 h-4 rounded border-border text-blue-600 dark:text-blue-400 focus:ring-blue-500" />
-          <div>
-            <span className="text-sm font-medium text-text-primary">Also add to Gas section</span>
-            <p className="text-xs text-text-muted">Creates an inactive Gas chain entry so you can configure it under Gas → Chains later.</p>
-          </div>
-        </label>
+          <span className="text-sm font-medium text-text-primary">Also add to Gas section</span>
+          </label>
+          <Hint title="Also add to Gas section">Adds it under Gas → Chains as inactive, so you can finish setting it up there.</Hint>
+        </div>
 
         {error && <p className="text-sm text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">{error}</p>}
 
-        <div className="flex gap-3 pt-1">
+        <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:gap-3">
           <Button type="submit" disabled={submitting}>
             {submitting ? 'Adding…' : 'Add Blockchain'}
           </Button>
@@ -560,7 +552,7 @@ export default function DepositChainsPage() {
 
       <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="rec w-full text-sm">
           <thead className="bg-surface-alt border-b border-border-subtle">
             <tr>
               <th className="px-4 py-3 text-left font-medium text-text-secondary">Chain</th>
@@ -575,37 +567,37 @@ export default function DepositChainsPage() {
           <tbody className="divide-y divide-border-subtle">
             {chains.map((chain) => (
               <tr key={chain.slug} className="hover:bg-surface-alt transition-colors">
-                <td className="px-4 py-3">
+                <td className="r-7 r-bare r-first px-4 py-3">
                   <div className="flex items-center gap-2">
                     <EntityLogo type="chain" slug={chain.slug} size="sm" />
-                    <div>
-                      <div className="font-medium text-text-primary">{chain.name}</div>
-                      <div className="text-xs text-text-muted">{chain.slug}</div>
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-text-primary">{chain.name}</div>
+                      <div className="text-xs text-text-muted max-lg:hidden">{chain.slug}</div>
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-3">
-                  <span className="text-xs font-mono bg-surface-alt px-2 py-0.5 rounded">{chain.family}</span>
+                <td className="r-2 px-4 py-3">
+                  <span className="rounded font-mono text-xs lg:bg-surface-alt lg:px-2 lg:py-0.5">{chain.family}</span>
                 </td>
-                <td className="px-4 py-3">
+                <td className="r-3 px-4 py-3">
                   <span className="text-xs font-mono">{chain.networkLabel}</span>
                 </td>
-                <td className="px-4 py-3 text-center">
+                <td className="r-2 px-4 py-3 text-center">
                   <button
                     onClick={() => router.push(`/admin/chains/${chain.slug}/tokens`)}
                     className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                   >
-                    {chain.activeTokens} tokens
+                    {chain.activeTokens}<span className="max-lg:hidden"> tokens</span>
                   </button>
                 </td>
-                <td className="px-4 py-3 text-center text-text-secondary">{chain.minConfirmations}</td>
-                <td className="px-4 py-3 text-center">
-                  <Badge variant={chain.isActive ? 'success' : 'default'}>
+                <td className="r-2 px-4 py-3 text-center text-text-secondary">{chain.minConfirmations}</td>
+                <td className="r-3 px-4 py-3 text-center">
+                  <Badge size="sm" variant={chain.isActive ? 'success' : 'default'}>
                     {chain.isActive ? 'Active' : 'Inactive'}
                   </Badge>
                 </td>
-                <td className="px-4 py-3 text-center">
-                  <div className="flex items-center gap-2 lg:justify-center">
+                <td className="r-5 r-bare r-end r-second px-4 py-3 text-center">
+                  <div className="flex items-center gap-1.5 lg:justify-center [&>button]:max-lg:min-h-[2rem] [&>button]:max-lg:px-2 [&>button]:max-lg:text-xs">
                     <Button
                       size="sm"
                       variant="secondary"

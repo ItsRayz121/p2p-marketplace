@@ -1,4 +1,5 @@
 ﻿'use client'
+import { DateRange } from '@/components/ui/DateField'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
@@ -182,18 +183,7 @@ export default function TradesPage() {
             onChange={(e) => { setCoinFilter(e.target.value.toUpperCase()); setPage(1) }}
           />
         </div>
-        <input
-          type="date"
-          value={dateFrom}
-          onChange={(e) => { setDateFrom(e.target.value); setPage(1) }}
-          className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
-        />
-        <input
-          type="date"
-          value={dateTo}
-          onChange={(e) => { setDateTo(e.target.value); setPage(1) }}
-          className="px-3 py-2 border border-border rounded-lg text-sm text-text-primary bg-surface focus:outline-none focus:ring-2 focus:ring-primary"
-        />
+        <DateRange from={dateFrom} to={dateTo} onFrom={(v) => { setDateFrom(v); setPage(1) }} onTo={(v) => { setDateTo(v); setPage(1) }} />
         {(statusFilter !== 'all' || coinFilter || dateFrom || dateTo || search) && (
           <Button
             size="sm"

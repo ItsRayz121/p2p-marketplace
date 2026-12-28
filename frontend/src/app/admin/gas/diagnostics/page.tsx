@@ -1,10 +1,12 @@
 'use client'
+import { FactLine } from '@/components/ui/Facts'
+import { Hint } from '@/components/ui/Hint'
+import { AddressText } from '@/components/ui/AddressText'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { adminApi } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
 import { toast } from '@/lib/toast'
-import { CopyButton } from '@/components/ui/CopyButton'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
@@ -25,11 +27,6 @@ const VERDICT_META: Record<Verdict, { label: string; variant: BadgeVariant; seve
   INACTIVE:         { label: 'Inactive',         variant: 'default', severity: 4, blurb: 'Healthy but hidden (token inactive)' },
   CANONICAL_UNKNOWN:{ label: 'Verified',         variant: 'success', severity: 5, blurb: 'Token verified on-chain (no canonical ref)' },
   OK:               { label: 'OK',               variant: 'success', severity: 6, blurb: 'Verified and canonical' },
-}
-
-function short(addr: string | null): string {
-  if (!addr) return '—'
-  return addr.length > 22 ? `${addr.slice(0, 10)}…${addr.slice(-8)}` : addr
 }
 
 export default function GasTokenDiagnosticsPage() {
@@ -84,7 +81,7 @@ export default function GasTokenDiagnosticsPage() {
   )
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-4 max-w-4xl">
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <button
@@ -106,13 +103,13 @@ export default function GasTokenDiagnosticsPage() {
       </div>
 
       {/* Intro */}
-      <div className="bg-surface border border-border rounded-xl p-5">
-        <h1 className="text-base font-bold text-text-primary mb-1">Gas Token Diagnostics</h1>
-        <p className="text-xs text-text-muted">
-          Every configured non-native token is probed live on-chain. For each one this shows whether it will appear in the
-          hot-wallet view, whether the stored contract address is the canonical one, and — when a read fails — whether the
-          cause is a wrong address, an unhealthy/rate-limited RPC, or a chain with no reader yet.
-        </p>
+      <div>
+        <h1 className="flex items-center gap-2 text-lg font-bold text-text-primary">Gas Token Diagnostics
+          <Hint title="Gas Token Diagnostics">
+            <p>Every token is checked live on its network: is the contract address the right one, and can the balance be read?</p>
+            <p>When a read fails, the reason shows whether the address is wrong, the network connection is unhealthy, or the network has no reader yet.</p>
+          </Hint>
+        </h1>
         {/* Summary chips */}
         <div className="flex flex-wrap gap-2 mt-3">
           {Object.entries(counts)
@@ -126,57 +123,31 @@ export default function GasTokenDiagnosticsPage() {
       </div>
 
       {/* Rows */}
-      <div className="space-y-3">
+      <div className="divide-y divide-border rounded-xl border border-border bg-surface">
         {sorted.map((d) => {
           const meta = VERDICT_META[d.verdict]
           const mismatch = d.canonicalAddress && d.addressMatchesCanonical === false
+          const healthy = d.verdict === 'OK' || d.verdict === 'CANONICAL_UNKNOWN'
           return (
-            <div key={d.chainSlug + d.symbol} className="bg-surface border border-border rounded-xl p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-text-primary">{d.chainSlug}</span>
-                    <span className="text-text-muted">·</span>
-                    <span className="font-medium text-text-primary">{d.symbol}</span>
-                    {d.name && <span className="text-[11px] text-text-muted truncate max-w-[200px]">{d.name}</span>}
-                    {!d.willShowInWalletView && <Badge variant="outline" size="sm">hidden from wallet view</Badge>}
-                    {d.deliveryLive && <Badge variant="gold" size="sm">delivery live</Badge>}
-                  </div>
-                  <p className="text-[11px] text-text-muted mt-0.5">{meta.blurb}</p>
-                </div>
-                <Badge variant={meta.variant} size="sm">{meta.label}</Badge>
+            <div key={d.chainSlug + d.symbol} className="px-3 py-2.5 sm:px-4">
+              <div className="mb-0.5 flex items-center gap-1.5">
+                <span className="min-w-0 truncate text-sm font-semibold text-text-primary">{d.symbol} <span className="font-normal text-text-muted">on {d.chainSlug}</span></span>
+                <Hint kind={healthy ? 'info' : 'issue'} title={meta.label} {...(healthy ? {} : { fix: d.remediation })}>
+                  <p>{meta.blurb}.</p>
+                  {healthy && d.remediation && <p>{d.remediation}</p>}
+                  {!d.willShowInWalletView && d.verdict !== 'INACTIVE' && <p>Not shown in the hot wallet view.</p>}
+                </Hint>
+                <span className="ml-auto flex shrink-0 gap-1 whitespace-nowrap">
+                  {d.deliveryLive && <Badge variant="gold" size="sm">Live</Badge>}
+                  <Badge variant={meta.variant} size="sm">{meta.label}</Badge>
+                </span>
               </div>
-
-              {/* Address rows */}
-              <div className="mt-3 space-y-1.5 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="text-text-muted w-20 shrink-0">Stored</span>
-                  <span className="font-mono text-text-secondary break-all">{short(d.configuredAddress)}</span>
-                  {d.configuredAddress && <CopyButton text={d.configuredAddress} />}
-                </div>
-                {mismatch && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-text-muted w-20 shrink-0">Canonical</span>
-                    <span className="font-mono text-success break-all">{short(d.canonicalAddress)}</span>
-                    {d.canonicalAddress && <CopyButton text={d.canonicalAddress} />}
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <span className="text-text-muted w-20 shrink-0">Probe</span>
-                  <span className={d.probeError ? 'text-danger break-all' : 'text-text-secondary'}>
-                    {d.probeError ? d.probeError : d.probeOk ? `ok (decimals=${d.probeDecimals})` : '—'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-text-muted w-20 shrink-0">RPC</span>
-                  <span className="font-mono text-text-muted break-all">{d.rpcUrl}</span>
-                </div>
-              </div>
-
-              {/* Remediation */}
-              <div className="mt-3 bg-surface-alt border border-border rounded-lg px-3 py-2">
-                <p className="text-[11px] text-text-secondary"><span className="font-semibold">Fix: </span>{d.remediation}</p>
-              </div>
+              <FactLine label="Contract"><AddressText value={d.configuredAddress} label="contract address" /></FactLine>
+              {mismatch && <FactLine label="Should be"><AddressText value={d.canonicalAddress} label="correct address" className="text-success" /></FactLine>}
+              <FactLine label="Check">
+                <span className={`truncate text-xs ${d.probeError ? 'text-danger' : ''}`}>{d.probeError ? d.probeError : d.probeOk ? `Read fine, ${d.probeDecimals} decimals` : '—'}</span>
+                <span className="ml-auto max-w-[45%] shrink-0 truncate font-mono text-[11px] text-text-muted" title={d.rpcUrl ?? undefined}>{(d.rpcUrl ?? '').replace(/^https?:\/\//, '')}</span>
+              </FactLine>
             </div>
           )
         })}

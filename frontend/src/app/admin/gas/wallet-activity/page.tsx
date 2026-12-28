@@ -1,4 +1,6 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
+import { DateRange } from '@/components/ui/DateField'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
@@ -57,6 +59,7 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   refill_hot_from_treasury:    'Treasury Refill',
   drain_hot_to_treasury:       'Drain to Treasury',
   platform_fee:                'Platform Fee',
+  platform_fee_sweep:          'Fee Withdrawal',
   external_hot_wallet_deposit: 'Hot Wallet Deposit',
 }
 
@@ -66,7 +69,8 @@ const ENTRY_TYPE_COLORS: Record<string, string> = {
   delivery_refund:             'text-warning bg-warning/10',
   refill_hot_from_treasury:    'text-success bg-success/10',
   drain_hot_to_treasury:       'text-danger bg-danger/10',
-  platform_fee:                'text-text-muted bg-surface',
+  platform_fee:                'text-text-muted bg-surface-alt',
+  platform_fee_sweep:          'text-text-muted bg-surface-alt',
   external_hot_wallet_deposit: 'text-purple-700 dark:text-purple-300 bg-purple-500/10',
 }
 
@@ -153,11 +157,6 @@ function explorerTxUrl(chain: string, hash: string): string | null {
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function shortHash(h: string) {
-  if (h.length <= 16) return h
-  return `${h.slice(0, 8)}…${h.slice(-6)}`
-}
 
 function fmt(iso: string) {
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' })
@@ -608,25 +607,7 @@ export default function GasWalletActivityPage() {
               <option key={t} value={t}>{ENTRY_TYPE_LABELS[t]}</option>
             ))}
           </select>
-          {/* Two date pickers need two columns: a date input will not shrink below ~130px. */}
-          <div className="col-span-2 grid min-w-0 grid-cols-2 gap-2">
-            <input
-              type="date"
-              className="min-w-0 w-full border border-border rounded-lg px-3 py-2 text-sm"
-              aria-label="From date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              title="From date"
-            />
-            <input
-              type="date"
-              className="min-w-0 w-full border border-border rounded-lg px-3 py-2 text-sm"
-              aria-label="To date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              title="To date"
-            />
-          </div>
+          <DateRange className="col-span-2 sm:min-w-0" from={from} to={to} onFrom={setFrom} onTo={setTo} />
         </div>
         {(search || chain || entryType || from || to) && (
           <button onClick={clearFilters} className="mt-2 text-xs text-primary hover:underline">
@@ -648,7 +629,7 @@ export default function GasWalletActivityPage() {
       {!loading && items.length > 0 && (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Type</th>
@@ -673,29 +654,29 @@ export default function GasWalletActivityPage() {
 
                   return (
                     <tr key={entry.id} className="hover:bg-surface/50 transition-colors">
-                      <td className="px-4 py-3">
+                      <td className="r-6 r-bare r-first px-4 py-3">
                         <span className={cn(
                           'inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide whitespace-nowrap',
                           ENTRY_TYPE_COLORS[entry.entryType] ?? 'text-text-muted bg-surface',
                         )}>
                           {ENTRY_TYPE_LABELS[entry.entryType] ?? entry.entryType}
                         </span>
-                        <p className="text-[10px] text-text-muted mt-0.5">
+                        <p className="mt-0.5 hidden text-[10px] text-text-muted lg:block">
                           {ORIGIN_LABELS[entry.entryType] ?? '—'} · {entry.txHash ? 'on-chain' : 'internal'}
                         </p>
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="r-5 r-bare r-third px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <TokenChainLogo tokenSymbol={hasToken ? entry.tokenSymbol : null} chain={entry.chain} size="sm" />
-                          <div className="flex flex-col gap-0.5">
-                            {hasToken && <span className="text-xs font-semibold text-text-primary leading-none">{entry.tokenSymbol}</span>}
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            {hasToken && <span className="text-xs font-semibold text-text-primary leading-none max-lg:hidden">{entry.tokenSymbol}</span>}
                             <Badge variant="default" size="sm">{chainDisplayName(entry.chain)}</Badge>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="r-4 r-bare r-third px-4 py-3">
                         <p className={cn(
                           'text-sm font-semibold',
                           inflow ? 'text-success' : 'text-danger',
@@ -703,60 +684,30 @@ export default function GasWalletActivityPage() {
                           {inflow ? '+' : '−'}{Number(amountAbs.toFixed(6))} {symbol}
                         </p>
                         {usd > 0 && (
-                          <p className="text-[10px] text-text-muted">${usd.toFixed(4)}</p>
+                          <p className="text-[10px] text-text-muted max-lg:hidden">${usd.toFixed(4)}</p>
                         )}
                       </td>
 
-                      <td className="px-4 py-3">
-                        {entry.txHash ? (
-                          (() => {
-                            const txExplorer = explorerTxUrl(entry.chain, entry.txHash)
-                            return (
-                              <div className="flex items-center gap-1">
-                                {txExplorer ? (
-                                  <a href={txExplorer} target="_blank" rel="noopener noreferrer"
-                                    className="font-mono text-[11px] text-primary hover:underline" title={entry.txHash}>
-                                    {shortHash(entry.txHash)}
-                                  </a>
-                                ) : (
-                                  <span className="font-mono text-[11px] text-text-secondary" title={entry.txHash}>
-                                    {shortHash(entry.txHash)}
-                                  </span>
-                                )}
-                                <CopyButton text={entry.txHash} title="Copy tx hash" />
-                                {txExplorer && (
-                                  <a href={txExplorer} target="_blank" rel="noopener noreferrer"
-                                    title="Open in explorer" className="shrink-0 text-text-muted hover:text-primary transition-colors">
-                                    <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                    </svg>
-                                  </a>
-                                )}
+                      <td className={cn('r-4 r-last px-4 py-3', !entry.txHash && 'r-hide')}>
+                        <AddressText short value={entry.txHash} href={entry.txHash ? explorerTxUrl(entry.chain, entry.txHash) : null} label="tx hash" />
+                      </td>
+
+                      <td className={cn('r-8 r-bare px-4 py-3', !entry.fromAddress && !entry.toAddress && 'r-hide')}>
+                        {entry.fromAddress || entry.toAddress ? (
+                          <div className="grid grid-cols-2 gap-x-2 lg:grid-cols-1">
+                            {([['From', entry.fromAddress], ['To', entry.toAddress]] as const).map(([label, address]) => (
+                              <div key={label} className="min-w-0 lg:flex lg:items-center lg:gap-1.5 lg:whitespace-nowrap">
+                                <p className="text-[11px] leading-[0.9375rem] text-text-muted lg:w-7">{label}</p>
+                                <AddressText short value={address} />
                               </div>
-                            )
-                          })()
+                            ))}
+                          </div>
                         ) : (
-                          <span className="text-text-muted text-xs">—</span>
+                          <span className="text-text-muted text-xs max-lg:hidden">—</span>
                         )}
                       </td>
 
-                      <td className="px-4 py-3 max-w-[180px]">
-                        {entry.fromAddress && (
-                          <p className="font-mono text-[10px] text-text-muted truncate" title={entry.fromAddress}>
-                            from {shortHash(entry.fromAddress)}
-                          </p>
-                        )}
-                        {entry.toAddress && (
-                          <p className="font-mono text-[10px] text-text-muted truncate" title={entry.toAddress}>
-                            to {shortHash(entry.toAddress)}
-                          </p>
-                        )}
-                        {!entry.fromAddress && !entry.toAddress && (
-                          <span className="text-text-muted text-xs">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3">
+                      <td className={cn('r-12 r-bare r-last px-4 py-3', !entry.relatedOrder && 'r-hide')}>
                         {entry.relatedOrder ? (
                           <Link
                             href={`/admin/gas/orders/${entry.relatedOrder.orderRef}`}
@@ -769,7 +720,7 @@ export default function GasWalletActivityPage() {
                         )}
                       </td>
 
-                      <td className="px-4 py-3">
+                      <td className="r-3 r-bare r-end r-third px-4 py-3">
                         {(() => {
                           const v = verify[entry.id]
                           if (!entry.txHash) return <span className="text-[10px] text-text-muted">Internal ledger</span>
@@ -790,7 +741,7 @@ export default function GasWalletActivityPage() {
                         })()}
                       </td>
 
-                      <td className="px-4 py-3 text-xs text-text-muted whitespace-nowrap">
+                      <td className="r-6 r-bare r-end r-second px-4 py-3 text-xs text-text-muted whitespace-nowrap">
                         {fmt(entry.createdAt)}
                       </td>
                     </tr>
