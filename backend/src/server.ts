@@ -1,20 +1,11 @@
 import { hostExistingTokenLogos } from './lib/hostedLogo'
 import 'dotenv/config'
 import './lib/env'
-import * as Sentry from '@sentry/node'
-
-// Initialize Sentry before anything else so it can capture startup errors.
-// No-ops when SENTRY_DSN is not set.
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment: process.env.NODE_ENV ?? 'development',
-  enabled: !!process.env.SENTRY_DSN,
-})
-
 import { buildApp } from './app'
 import { connectRedis, disconnectRedis } from './lib/redis'
 import { db } from './lib/prisma'
 import { logger } from './lib/logger'
+import { flushErrorReporting, initErrorReporting, reportError } from './lib/errorReporting'
 import { env } from './lib/env'
 import { startWorkers } from './queues/workers'
 import { stopAllSweeps } from './queues/scheduler'
@@ -31,6 +22,7 @@ async function start() {
 
   try {
     logger.info('Starting RupChain backend...')
+    await initErrorReporting()
 
     // Validate wallet custody config before accepting traffic. Throws if the
     // master key/ciphertext are half-configured or fail to decrypt. Logs
@@ -106,6 +98,8 @@ async function start() {
     void hostExistingTokenLogos()
   } catch (err) {
     logger.error({ err }, 'Failed to start server')
+    reportError(err, 'startup')
+    await flushErrorReporting()
     process.exit(1)
   }
 
@@ -116,6 +110,7 @@ async function start() {
       if (app) await app.close()
       await disconnectRedis()
       await db.$disconnect()
+      await flushErrorReporting()
       logger.info('Graceful shutdown complete')
       process.exit(0)
     } catch (err) {

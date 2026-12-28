@@ -4,6 +4,7 @@ import { runTopicDigest } from '../services/topicIdeas.service'
 import { Worker, type Processor } from 'bullmq'
 import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'
+import { reportError } from '../lib/errorReporting'
 import { QUEUE_NAMES, queues } from './definitions'
 import { scheduleSweep } from './scheduler'
 import { runTelegramMessageCleanup } from '../lib/telegram.messageLog'
@@ -60,6 +61,7 @@ export function createWorker(queueName: string, processor: Processor<any, any, s
     )
 
     if (job && job.attemptsMade >= (job.opts.attempts ?? 3)) {
+      reportError(err, `job ${queueName}`)
       // Only include safe, non-sensitive fields from job.data in the alert email.
       // Never serialize the full data object — it may contain private keys or credentials.
       const rawOrderId = (job.data as Record<string, unknown>)?.orderId

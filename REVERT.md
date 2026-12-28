@@ -1,5 +1,23 @@
 # How to revert
 
+## 2026-12-28 — Error monitoring (Sentry) wired up properly
+
+**What changed:** new `backend/src/lib/errorReporting.ts`. It reports unexpected route errors,
+database errors, background jobs that failed for good, failing sweeps, startup failures and
+crashes. With no `SENTRY_DSN` it is off and the SDK is never loaded.
+
+- Only approved fields are sent: error type, scrubbed message, stack trace, route pattern or job
+  name, release. No users, requests, headers, bodies or variables.
+- Same error at most once per 30 minutes, 100 reports a day in total (per server start).
+- A crash still stops the server so Railway restarts it, as before.
+
+**Turn it off with no code change:** remove `SENTRY_DSN` from the `P2P Market Place` service.
+
+**Symptom that would mean it broke:** log line `Error monitoring could not start` (the server
+keeps running), or no `Error monitoring (Sentry) enabled` line after the key is set.
+
+**Revert:** `git revert <this commit>` and push to `main`. No data or money is affected.
+
 ## 2026-12-22 — Real USD/PKR rate (keyless source) and no more silent 278.5
 
 **What changed:** `EXCHANGERATE_API_KEY` was never set on Railway, so every USD/PKR fetch got

@@ -6,9 +6,9 @@ import rateLimit from '@fastify/rate-limit'
 import cookie from '@fastify/cookie'
 import { Prisma } from '@prisma/client'
 import { ZodError } from 'zod'
-import * as Sentry from '@sentry/node'
 import { env } from './lib/env'
 import { logger } from './lib/logger'
+import { reportError } from './lib/errorReporting'
 import { rateLimitRedis } from './lib/redis'
 import { MemoryRateLimiter, fallbackBudget } from './lib/memoryRateLimit'
 import { registerRoutes } from './routes/index'
@@ -213,7 +213,9 @@ export async function buildApp() {
 
   // Catch-all hook — fires for every error regardless of which error handler runs.
   // Global error handler
-  app.setErrorHandler((error: FastifyError, _req, reply) => {
+  app.setErrorHandler((error: FastifyError, req, reply) => {
+    // Route pattern (/trades/:id), never the real URL.
+    const area = `${req.method} ${req.routeOptions?.url ?? 'unknown route'}`
     // AppError must be checked FIRST — it has a statusCode property that would
     // otherwise be caught by the generic httpStatus >= 400 fallback below,
     // causing the specific error.code (e.g. EMAIL_NOT_VERIFIED) to be lost.
@@ -272,6 +274,7 @@ export async function buildApp() {
         return reply.status(409).send({ success: false, error: 'CONFLICT', message: 'A record with this data already exists' })
       }
       logger.error({ err: error, prismaCode: error.code }, 'Prisma error')
+      reportError(error, area)
       return reply.status(500).send({ success: false, error: 'DATABASE_ERROR', message: 'A database error occurred' })
     }
 
@@ -280,21 +283,24 @@ export async function buildApp() {
       error instanceof Prisma.PrismaClientRustPanicError
     ) {
       logger.error({ err: error }, 'Database connection error')
+      reportError(error, area)
       return reply.status(503).send({ success: false, error: 'DATABASE_UNAVAILABLE', message: 'Database is temporarily unavailable' })
     }
 
     if (error instanceof Prisma.PrismaClientValidationError) {
       logger.error({ err: error, message: error.message }, 'Prisma validation error — likely schema/query mismatch')
+      reportError(error, area)
       return reply.status(500).send({ success: false, error: 'DATABASE_ERROR', message: 'A database error occurred' })
     }
 
     if (error instanceof Prisma.PrismaClientUnknownRequestError) {
       logger.error({ err: error, message: error.message }, 'Prisma unknown request error')
+      reportError(error, area)
       return reply.status(500).send({ success: false, error: 'DATABASE_ERROR', message: 'A database error occurred' })
     }
 
     logger.error({ err: error, message: error.message, stack: error.stack }, 'Unhandled error')
-    Sentry.captureException(error)
+    reportError(error, area)
 
     return reply.status(500).send({
       success: false,

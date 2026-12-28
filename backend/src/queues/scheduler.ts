@@ -1,4 +1,5 @@
 import { logger } from '../lib/logger'
+import { reportError } from '../lib/errorReporting'
 import { createAdminNotif } from '../services/adminNotification.service'
 import { shouldAlertSweepFailure } from './sweepAlert'
 
@@ -30,6 +31,7 @@ export function scheduleSweep(name: string, fn: () => Promise<unknown>, interval
       logger.error({ err, sweep: name }, `Scheduled sweep failed: ${name}`)
       if (!shouldAlertSweepFailure(lastAlertAt, Date.now())) return
       lastAlertAt = Date.now()
+      reportError(err, `sweep ${name}`)
       // Every Group-A sweep ran with attempts:1 in BullMQ, so a failure was
       // already "final" on first occurrence and triggered an admin alert.
       // Preserve that exact behavior here.
