@@ -1,4 +1,7 @@
 'use client'
+import { humanize, fmtDateTime } from '@/lib/fmt'
+import { UserChip } from '@/components/admin/UserChip'
+import Link from 'next/link'
 import { useState, useEffect, useCallback } from 'react'
 import { shareApi } from '@/lib/api'
 import type { ShareRewardAdminRow } from '@/lib/api'
@@ -79,7 +82,7 @@ export default function AdminShareRewardsPage() {
             onClick={() => setStatus(f)}
             className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${status === f ? 'bg-primary text-white' : 'bg-surface-alt text-text-secondary hover:text-text-primary'}`}
           >
-            {f.replace('_', ' ')}
+            {humanize(f)}
           </button>
         ))}
       </div>
@@ -90,26 +93,27 @@ export default function AdminShareRewardsPage() {
 
       <div className="space-y-3">
         {rows?.map((r) => (
-          <div key={r.id} className="rounded-xl border border-border bg-surface p-4 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-text-primary">
-                {r.user.username} <span className="font-normal text-text-muted">· {r.user.email}</span>
-              </p>
+          <div key={r.id} className="space-y-1.5 rounded-xl border border-border bg-surface p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <UserChip id={r.user.id} name={r.user.username} />
               <Badge variant={r.status === 'approved' || r.status === 'used' ? 'success' : r.status === 'rejected' ? 'outline' : 'default'} size="sm">
-                {r.status}{r.discountPct ? ` · ${r.discountPct}%` : ''}
+                {humanize(r.status)}{r.discountPct ? ` · ${r.discountPct}%` : ''}
               </Badge>
             </div>
-            <p className="text-xs text-text-muted">
-              {r.order ? `Order ${r.order.orderRef} · ${r.order.amount} ${r.order.chain}` : 'Order not found'} · submitted {new Date(r.createdAt).toLocaleString()}
-            </p>
-            <a href={r.postUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all text-sm text-primary hover:underline">
-              {r.postUrl} <ExternalLink className="h-3.5 w-3.5 flex-shrink-0" />
+            <div className="flex items-center justify-between gap-2 text-xs text-text-muted">
+              {r.order
+                ? <span className="flex min-w-0 items-center gap-1.5"><Link href={`/admin/gas/orders/${r.order.orderRef}`} className="truncate font-mono text-primary hover:underline">{r.order.orderRef}</Link><span className="shrink-0">{r.order.amount} {r.order.chain}</span></span>
+                : <span>Order not found</span>}
+              <span className="shrink-0 whitespace-nowrap">{fmtDateTime(r.createdAt)}</span>
+            </div>
+            <a href={r.postUrl} target="_blank" rel="noopener noreferrer" className="flex min-w-0 items-center gap-1 text-sm text-primary hover:underline">
+              <span className="truncate">{r.postUrl.replace(/^https?:\/\//, '')}</span><ExternalLink className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
             </a>
             {r.verifyStatus && (
               <div className={`rounded-lg border p-2 text-xs ${r.verifyStatus === 'passed' ? 'border-success/30 bg-success/10 text-success' : r.verifyStatus === 'failed' ? 'border-warning/30 bg-warning/10 text-warning' : 'border-border bg-surface-alt text-text-secondary'}`}>
                 <p className="font-semibold">
                   Automated check: {r.verifyStatus === 'passed' ? 'all requirements found' : r.verifyStatus === 'failed' ? 'needs changes' : 'inconclusive, check by hand'}
-                  {r.postAuthor ? ` · by @${r.postAuthor}` : ''}{r.postCreatedAt ? ` · posted ${new Date(r.postCreatedAt).toLocaleString()}` : ''}
+                  {r.postAuthor ? ` · by @${r.postAuthor}` : ''}{r.postCreatedAt ? ` · posted ${fmtDateTime(r.postCreatedAt)}` : ''}
                 </p>
                 {r.verifyIssues.length > 0 && <ul className="mt-1 list-disc pl-4">{r.verifyIssues.map((i) => <li key={i}>{i}</li>)}</ul>}
                 {r.verifyStatus === 'passed' && <p className="mt-1 opacity-80">The post carries this order&apos;s link, but it cannot prove who wrote it. Glance at the author before approving.</p>}
@@ -117,10 +121,10 @@ export default function AdminShareRewardsPage() {
             )}
             {r.rejectionReason && <p className="text-xs text-danger">Reason: {r.rejectionReason}</p>}
             {(r.status === 'submitted' || r.status === 'changes_required') && (
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="grid grid-cols-3 gap-2 pt-1 sm:flex">
                 <Button size="sm" loading={busyId === r.id} onClick={() => approve(r.id)}>Approve</Button>
                 <Button size="sm" variant="secondary" disabled={busyId === r.id} onClick={() => reject(r.id)}>Reject</Button>
-                <Button size="sm" variant="ghost" disabled={busyId === r.id} onClick={() => recheck(r.id)}>Re-check on X</Button>
+                <Button size="sm" variant="secondary" disabled={busyId === r.id} onClick={() => recheck(r.id)}>Re-check</Button>
               </div>
             )}
           </div>

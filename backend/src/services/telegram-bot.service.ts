@@ -9,6 +9,7 @@
 //   3. Reply with a welcome message + a button that opens the Mini App.
 //
 // Everything no-ops gracefully when TELEGRAM_BOT_TOKEN is unset.
+import { findStaffByTelegram, linkStaffTelegram } from './staffContacts.service'
 import { env } from '../lib/env'
 import { logger } from '../lib/logger'
 import { db } from '../lib/prisma'
@@ -63,14 +64,11 @@ function openAppKeyboard() {
   return { inline_keyboard: [[{ text: '🚀 Open RupChain', web_app: { url: miniAppUrl() } }]] }
 }
 
-const STAFF_ROLES = new Set(['admin', 'super_admin', 'kyc_reviewer', 'dispute_agent', 'support_agent'])
-
 // Staff get an admin entry first. The user dashboard stays one tap away (`view=user` tells the
 // Mini App bridge not to send staff to /admin), so an admin never has to switch accounts.
 async function isStaffTelegramUser(telegramId: number): Promise<boolean> {
   try {
-    const u = await db.user.findUnique({ where: { telegramId: BigInt(telegramId) }, select: { role: true } })
-    return !!u && STAFF_ROLES.has(u.role)
+    return (await findStaffByTelegram(BigInt(telegramId))) !== null
   } catch (err) {
     logger.warn({ err, telegramId }, 'Staff lookup for Telegram menu failed')
     return false
@@ -152,6 +150,16 @@ async function handleAccountLink(
 ): Promise<void> {
   let outcome: Awaited<ReturnType<typeof linkTelegramViaToken>>
   try {
+    const staff = await linkStaffTelegram(token, BigInt(telegramId), username)
+    if (staff !== 'not_mine') {
+      const text = {
+        linked: '✅ Done! This Telegram now gets your admin alerts and opens the admin panel as you.',
+        in_use: '🚫 This Telegram already belongs to another RupChain account, so it can’t be added.',
+        refused: '⌛ This link can’t be used. Create a new one in Admin > Settings > Connections.',
+      }[staff]
+      await callTelegram('sendMessage', { chat_id: chatId, text, ...(staff === 'linked' ? { reply_markup: openAppKeyboard() } : {}) })
+      return
+    }
     outcome = await linkTelegramViaToken({
       token,
       telegramId,
@@ -210,6 +218,7 @@ export async function handleTelegramUpdate(update: TgUpdate): Promise<void> {
   db.user
     .updateMany({ where: { telegramId: BigInt(fromId), telegramBlockedAt: { not: null } }, data: { telegramBlockedAt: null } })
     .catch(() => {})
+  db.staffTelegram.updateMany({ where: { telegramId: BigInt(fromId), blockedAt: { not: null } }, data: { blockedAt: null } }).catch(() => {})
 
   if (text.startsWith('/start')) {
     // "/start ref_ABC123" → payload after the first space

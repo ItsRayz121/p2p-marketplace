@@ -3175,6 +3175,8 @@ export const adminApi = {
         toAddress: string | null
         notes: string | null
         createdAt: string
+        chainStatus: string | null
+        chainNote: string | null
         relatedOrder: { orderRef: string; status: string; paymentCoin: string; paymentNetwork: string } | null
       }>
       pagination: { total: number; page: number; limit: number; pages: number }
@@ -3304,16 +3306,7 @@ export const adminApi = {
   cleanQueueFailed: (name: string) =>
     apiRequest<{ removed: number }>(`/admin/gas/queues/${name}/clean-failed`, { method: 'POST' }),
   verifyWalletActivity: (id: string) =>
-    apiRequest<{
-      status: string
-      verified: boolean | null
-      message: string
-      entryId: string
-      chain: string
-      txHash: string | null
-      onChain?: { from: string | null; to: string | null; nativeValue: number; blockNumber: number | null; explorerUrl: string | null }
-      expected?: { to: string | null; nativeAmount: number; tokenAmount?: number | null; tokenSymbol?: string }
-    }>(`/admin/gas/wallet-activity/${id}/verify`),
+    apiRequest<{ status: string; message: string }>(`/admin/gas/wallet-activity/${id}/verify`),
 
   // Gas Analytics (dedicated page) + Payment Orders / Gas Trades summary strips
   getGasInsights: (params: { from?: string; to?: string; tz?: string }) =>
@@ -3712,6 +3705,17 @@ export const adminApi = {
   deleteOldAdminNotifs: () =>
     apiRequest<{ deleted: number }>('/admin/notifications/old', { method: 'DELETE' }),
 
+  // ── My own extra Telegram accounts and alert emails ──
+  getMyContacts: () => apiRequest<StaffContacts>('/admin/me/contacts'),
+  addMyTelegram: (password: string) =>
+    apiRequest<{ deepLink: string; expiresAt: string }>('/admin/me/telegrams', { method: 'POST', body: JSON.stringify({ password }) }),
+  removeMyTelegram: (id: string) => apiRequest<void>(`/admin/me/telegrams/${id}`, { method: 'DELETE' }),
+  addMyAlertEmail: (password: string, email: string) =>
+    apiRequest<void>('/admin/me/alert-emails', { method: 'POST', body: JSON.stringify({ password, email }) }),
+  confirmMyAlertEmail: (email: string, code: string) =>
+    apiRequest<StaffContacts>('/admin/me/alert-emails/confirm', { method: 'POST', body: JSON.stringify({ email, code }) }),
+  removeMyAlertEmail: (id: string) => apiRequest<void>(`/admin/me/alert-emails/${id}`, { method: 'DELETE' }),
+
   // ── Announcements (broadcast) ──
   getAnnouncementAudience: () =>
     apiRequest<{ bell: number; telegram: number }>('/admin/announcements/audience'),
@@ -3720,13 +3724,24 @@ export const adminApi = {
       announcements: Announcement[]
       pagination: { page: number; limit: number; total: number; pages: number }
     }>('/admin/announcements' + buildQs(params as Record<string, string | number | undefined>)),
-  createAnnouncement: (data: { title: string; body: string; linkUrl?: string; channels: AnnouncementChannel[] }) =>
+  getAnnouncementSources: () => apiRequest<AnnouncementSource[]>('/admin/announcements/sources'),
+  createAnnouncement: (data: { title: string; body: string; linkUrl?: string; channels: AnnouncementChannel[]; allowReplies?: boolean }) =>
     apiRequest<Announcement>('/admin/announcements', { method: 'POST', body: JSON.stringify(data) }),
   deactivateAnnouncement: (id: string) =>
     apiRequest<void>(`/admin/announcements/${id}/deactivate`, { method: 'PATCH' }),
 }
 
-export type AnnouncementChannel = 'web' | 'bell' | 'telegram'
+export type AnnouncementChannel = 'web' | 'bell' | 'telegram' | 'inbox'
+
+/** Something live that can be announced, with its text already written. */
+export interface AnnouncementSource { key: string; group: string; label: string; title: string; body: string; linkUrl: string }
+
+export interface InboxAnnouncement { id: string; title: string; body: string; linkUrl: string | null; allowReplies: boolean; createdAt: string }
+
+export interface StaffContacts {
+  telegrams: Array<{ id: string; username: string | null; blockedAt: string | null; createdAt: string }>
+  emails: Array<{ id: string; email: string }>
+}
 
 export interface Announcement {
   id: string
@@ -3734,6 +3749,7 @@ export interface Announcement {
   body: string
   linkUrl: string | null
   channels: AnnouncementChannel[]
+  allowReplies?: boolean
   isActive: boolean
   bellRecipients: number
   telegramSent: number
@@ -3754,6 +3770,7 @@ export interface AnnouncementBanner {
 export const announcementApi = {
   getActiveBanners: () =>
     apiRequest<{ banners: AnnouncementBanner[] }>('/announcements/active'),
+  getInbox: () => apiRequest<{ items: InboxAnnouncement[]; seenAt: string | null }>('/announcements/inbox'),
   dismissBanner: (id: string) =>
     apiRequest<void>(`/announcements/${id}/dismiss`, { method: 'POST' }),
   getPreferences: () =>
@@ -4246,15 +4263,14 @@ export interface XSettings {
   enabled: boolean
   autoApprove: boolean
   provider: string
-  baseUrl: string
+  providers: { id: string; label: string; site: string; keyHint: string | null }[]
   hasKey: boolean
-  keyHint: string | null
   dailyBudget: number
   usedToday: number
-  lowCreditsAlert: number
+  lowBalanceUsd: number
   officialHandle: string | null
   lastError: string | null
-  lastCredits: number | null
+  lastBalanceUsd: number | null
 }
 
 export const shareApi = {
@@ -4271,9 +4287,9 @@ export const shareApi = {
   adminRecheck: (id: string) =>
     apiRequest<{ ran: boolean; outcome?: string; reason?: string }>(`/admin/gas/share-rewards/${id}/recheck`, { method: 'POST' }),
   adminGetXSettings: () => apiRequest<XSettings>('/admin/gas/share-rewards/x-settings'),
-  adminSaveXSettings: (body: Partial<Pick<XSettings, 'enabled' | 'autoApprove' | 'baseUrl' | 'dailyBudget' | 'lowCreditsAlert'>> & { apiKey?: string; officialHandle?: string }) =>
+  adminSaveXSettings: (body: Partial<Pick<XSettings, 'enabled' | 'autoApprove' | 'provider' | 'dailyBudget' | 'lowBalanceUsd'>> & { apiKey?: string; officialHandle?: string }) =>
     apiRequest<XSettings>('/admin/gas/share-rewards/x-settings', { method: 'PUT', body: JSON.stringify(body) }),
-  adminTestX: () => apiRequest<{ ok: boolean; credits: number | null; message: string }>('/admin/gas/share-rewards/x-settings/test', { method: 'POST' }),
+  adminTestX: () => apiRequest<{ ok: boolean; message: string }>('/admin/gas/share-rewards/x-settings/test', { method: 'POST' }),
 }
 
 // ─── Points shop ──────────────────────────────────────────────────────────────
@@ -4386,5 +4402,7 @@ export interface ScammerListRow {
   tradingHoldSince: string | null
   /** Tied to a blocked wallet address: used it, shares IP and name with someone who did, or only the name. */
   blockedAddressLink: 'address' | 'ip' | 'name' | null
+  /** A gas, withdrawal or saved address no real wallet has, such as 0xcdcd… */
+  unusualAddress?: string | null
   openDisputes: Array<{ market: 'usdt' | 'ctm'; tradeId: string; tradeRef: string | null; openedAt: string }>
 }

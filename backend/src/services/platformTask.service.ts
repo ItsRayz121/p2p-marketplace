@@ -13,6 +13,7 @@
  *    unique across all claims.
  *  - Self-claim tasks can only pay points, and every USDT task must carry a budget or max-claims cap.
  */
+import { checkAddress } from '../lib/addressRisk'
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/prisma'
 import { AppError } from '../lib/errors'
@@ -69,6 +70,7 @@ function dec8(n: number): Prisma.Decimal { return new Prisma.Decimal(n.toFixed(8
 function validateAddress(network: string, address: string): boolean {
   const net = network.toUpperCase()
   const addr = address.trim()
+  if (checkAddress(addr)?.level === 'fake') return false
   if (net === 'TRC20') return /^T[A-Za-z1-9]{33}$/.test(addr)
   if (net === 'BEP20' || net === 'ERC20') return /^0x[0-9a-fA-F]{40}$/.test(addr)
   if (net === 'APTOS') return /^0x[0-9a-fA-F]{64}$/.test(addr)
@@ -131,7 +133,7 @@ export async function createTask(adminId: string, t: TaskInput) {
   assertTaskConfig(t)
   if (t.platform && !(PLATFORMS as readonly string[]).includes(t.platform)) throw new AppError('VALIDATION_ERROR', 'Unknown platform.', 400)
   if (t.verifyMode === 'x_follow' && !t.isDraft && !(await hasXProviderKey())) {
-    throw new AppError('VALIDATION_ERROR', 'Save the twitterapi.io API key first (Admin → Gas → Share rewards → X verification), then publish this task.', 400)
+    throw new AppError('VALIDATION_ERROR', 'Save an X lookup key first (Admin → Gas → Share rewards → X verification), then publish this task.', 400)
   }
   const created = await db.platformTask.create({
     data: {

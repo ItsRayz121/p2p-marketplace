@@ -1,4 +1,5 @@
 ﻿'use client'
+import { AddressFlag } from '@/components/admin/AddressFlag'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback } from 'react'
 import { adminApi } from '@/lib/api'
@@ -543,7 +544,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
               </div>
 
               <div className="col-span-2">
-                <p className="text-text-muted">Destination Address</p>
+                <p className="flex items-center gap-1 text-text-muted">Destination Address <AddressFlag address={selected.toAddress} /></p>
                 <p className="font-mono text-xs text-text-primary break-all mt-0.5">{selected.toAddress}</p>
               </div>
               <div>

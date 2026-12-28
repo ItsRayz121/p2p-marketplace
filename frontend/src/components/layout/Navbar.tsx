@@ -134,7 +134,7 @@ export default function Navbar() {
       items.splice(ri >= 0 ? ri + 1 : items.length, 0, airdrop)
     }
     if (!msgSummary?.enabled) return items
-    const badge = msgSummary.activeTrades || msgSummary.unreadThreads || 0
+    const badge = msgSummary.activeTrades || msgSummary.unreadThreads + (msgSummary.officialUnread ? 1 : 0)
     const idx = items.findIndex((it) => it.href === '/my-ads')
     const messaging = { href: '/messages', Icon: MessageSquare, label: 'Messaging', group: 'trading', badge }
     if (idx >= 0) items.splice(idx + 1, 0, messaging)

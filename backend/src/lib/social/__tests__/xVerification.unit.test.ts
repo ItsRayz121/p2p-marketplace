@@ -5,7 +5,8 @@ vi.mock('../../prisma', () => ({ db: {} }))
 vi.mock('../../logger', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 
-import { checkPost, parseTweet, encryptSecret, decryptSecret, type XPost } from '../xVerification'
+import { checkPost, parseTweet, encryptSecret, decryptSecret } from '../xVerification'
+import type { XPost } from '../xProviders'
 
 const start = new Date('2026-10-17T03:00:00Z')
 const end = new Date('2026-10-17T04:00:00Z')

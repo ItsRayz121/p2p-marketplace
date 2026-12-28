@@ -11,14 +11,15 @@ import { Prisma } from '@prisma/client'
 import { logger } from '../lib/logger'
 import { sendTelegramAnnouncement } from '../lib/telegram.notify'
 
-export type AnnouncementChannel = 'web' | 'bell' | 'telegram'
-export const ANNOUNCEMENT_CHANNELS: readonly AnnouncementChannel[] = ['web', 'bell', 'telegram'] as const
+export type AnnouncementChannel = 'web' | 'bell' | 'telegram' | 'inbox'
+export const ANNOUNCEMENT_CHANNELS: readonly AnnouncementChannel[] = ['web', 'bell', 'telegram', 'inbox'] as const
 
 export interface CreateAnnouncementInput {
   title: string
   body: string
   linkUrl?: string
   channels: AnnouncementChannel[]
+  allowReplies?: boolean
   adminId: string
 }
 
@@ -43,6 +44,7 @@ export async function createAnnouncement(input: CreateAnnouncementInput) {
       body:     input.body,
       linkUrl:  input.linkUrl ?? null,
       channels: input.channels,
+      allowReplies: input.allowReplies === true && input.channels.includes('inbox'),
       sentByAdminId: input.adminId,
     },
   })
@@ -207,6 +209,93 @@ export async function getActiveBanners(userId: string) {
     select: { id: true, title: true, body: true, linkUrl: true, createdAt: true },
   })
   return rows
+}
+
+// ── RupChain Official inbox ──────────────────────────────────────────────────
+// One stored announcement that everyone reads, so sending costs one row, not one per user.
+
+/** Newest inbox announcement, cached briefly because every page's message badge asks for it. */
+let newestInbox: { at: number; createdAt: Date | null } | null = null
+export function clearInboxCache(): void { newestInbox = null }
+
+export async function hasUnreadInbox(userId: string): Promise<boolean> {
+  if (!newestInbox || Date.now() - newestInbox.at > 60_000) {
+    const row = await db.announcement.findFirst({ where: { isActive: true, channels: { has: 'inbox' } }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } })
+    newestInbox = { at: Date.now(), createdAt: row?.createdAt ?? null }
+  }
+  const newest = newestInbox.createdAt
+  // Almost always nothing new: skip the user lookup for anything older than 30 days.
+  if (!newest || Date.now() - newest.getTime() > 30 * 24 * 60 * 60_000) return false
+  const me = await db.user.findUnique({ where: { id: userId }, select: { officialInboxSeenAt: true, announcementsEnabled: true, createdAt: true } })
+  return !!me?.announcementsEnabled && newest > (me.officialInboxSeenAt ?? me.createdAt)
+}
+
+export async function getInboxAnnouncements(userId: string) {
+  const [items, me] = await Promise.all([
+    db.announcement.findMany({
+      where: { isActive: true, channels: { has: 'inbox' } },
+      orderBy: { createdAt: 'desc' }, take: 50,
+      select: { id: true, title: true, body: true, linkUrl: true, allowReplies: true, createdAt: true },
+    }),
+    db.user.findUnique({ where: { id: userId }, select: { officialInboxSeenAt: true, createdAt: true } }),
+  ])
+  return { items, seenAt: me?.officialInboxSeenAt ?? me?.createdAt ?? null }
+}
+
+export async function markInboxSeen(userId: string): Promise<void> {
+  await db.user.update({ where: { id: userId }, data: { officialInboxSeenAt: new Date() } })
+}
+
+// ── Ready-made announcements ─────────────────────────────────────────────────
+
+export interface AnnouncementSource { key: string; group: 'Tasks' | 'Giveaways' | 'Promo codes' | 'Blog'; label: string; title: string; body: string; linkUrl: string }
+
+const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' })
+
+/** What is live right now and worth announcing, with the text already written. Admin can still edit it. */
+export async function getAnnouncementSources(): Promise<AnnouncementSource[]> {
+  const now = new Date()
+  const [tasks, giveaways, promos, posts] = await Promise.all([
+    db.platformTask.findMany({
+      where: { isActive: true, isDraft: false, AND: [{ OR: [{ endsAt: null }, { endsAt: { gt: now } }] }, { OR: [{ startsAt: null }, { startsAt: { lte: now } }] }] },
+      orderBy: { createdAt: 'desc' }, take: 30,
+      select: { id: true, title: true, description: true, rewardPoints: true, rewardUsdt: true, endsAt: true },
+    }),
+    db.gasGiveawayCampaign.findMany({
+      where: { isActive: true, status: 'open', OR: [{ entryDeadline: null }, { entryDeadline: { gt: now } }] },
+      orderBy: { createdAt: 'desc' }, take: 20,
+      select: { id: true, code: true, kolLabel: true, winnerCount: true, amountNative: true, gasTokenConfigId: true, entryDeadline: true },
+    }),
+    // A code made for one person must never be offered to everyone.
+    db.gasPromoCode.findMany({
+      where: { isActive: true, allowedUserId: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, code: true, expiresAt: true },
+    }),
+    db.blogPost.findMany({ where: { status: 'published' }, orderBy: { publishedAt: 'desc' }, take: 10, select: { id: true, slug: true, title: true, excerpt: true } }),
+  ])
+  const tokens = new Map((await db.gasTokenConfig.findMany({ where: { id: { in: giveaways.map((g) => g.gasTokenConfigId) } }, select: { id: true, symbol: true } })).map((t) => [t.id, t.symbol]))
+  return [
+    ...tasks.map((t): AnnouncementSource => {
+      const reward = [t.rewardPoints && Number(t.rewardPoints) > 0 ? `${Number(t.rewardPoints)} points` : '', t.rewardUsdt && Number(t.rewardUsdt) > 0 ? `${Number(t.rewardUsdt)} USDT` : ''].filter(Boolean).join(' and ')
+      return {
+        key: `task:${t.id}`, group: 'Tasks', label: t.title, title: `New task: ${t.title}`.slice(0, 140),
+        body: [t.description?.trim(), reward && `Reward: ${reward}.`, t.endsAt && `Open until ${day(t.endsAt)}.`].filter(Boolean).join('\n').slice(0, 2000) || 'A new task is open.',
+        linkUrl: '/points?tab=tasks&bucket=available',
+      }
+    }),
+    ...giveaways.map((g): AnnouncementSource => ({
+      key: `giveaway:${g.id}`, group: 'Giveaways', label: `${g.kolLabel} (${g.code})`, title: `Gas giveaway: ${g.kolLabel}`.slice(0, 140),
+      body: `${g.winnerCount} winner${g.winnerCount === 1 ? '' : 's'} will each get ${Number(g.amountNative)} ${tokens.get(g.gasTokenConfigId) ?? 'in gas'}.${g.entryDeadline ? ` Enter before ${day(g.entryDeadline)}.` : ''}`,
+      linkUrl: `/gas/giveaway/${encodeURIComponent(g.code)}`,
+    })),
+    ...promos.map((p): AnnouncementSource => ({
+      key: `promo:${p.id}`, group: 'Promo codes', label: p.code, title: `Gas discount: use code ${p.code}`,
+      body: `Enter ${p.code} when you buy gas to pay a lower platform fee.${p.expiresAt ? ` Valid until ${day(p.expiresAt)}.` : ''}`, linkUrl: '/gas',
+    })),
+    ...posts.map((p): AnnouncementSource => ({
+      key: `blog:${p.id}`, group: 'Blog', label: p.title, title: p.title.slice(0, 140), body: p.excerpt?.trim().slice(0, 2000) || 'New on the RupChain blog.', linkUrl: `/blog/${p.slug}`,
+    })),
+  ]
 }
 
 /** Hide a banner for one user (idempotent). */

@@ -1,4 +1,5 @@
 'use client'
+import { AddressFlag } from '@/components/admin/AddressFlag'
 import { cn } from '@/lib/utils'
 import { AddressText } from '@/components/ui/AddressText'
 import { DateRange } from '@/components/ui/DateField'
@@ -485,7 +486,7 @@ function PaymentOrdersInner() {
                       <span className="text-text-muted text-xs ml-1">/ ${parseFloat(String(o.paymentAmount)).toFixed(2)}</span>
                     </td>
                     <td className="r-12 r-bare r-last px-4 py-3 text-text-secondary">
-                      <span className="lg:hidden"><AddressText value={o.toAddress} /></span>
+                      <span className="lg:hidden"><AddressText value={o.toAddress} /></span><AddressFlag address={o.toAddress} />
                       <span className="hidden max-w-[12rem] break-all font-mono text-xs lg:block">{o.toAddress}</span>
                     </td>
                     <td className="r-5 r-bare r-end r-second px-4 py-3">

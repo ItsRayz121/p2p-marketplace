@@ -35,6 +35,20 @@ export function canonicalTxHash(hash: string): string {
   return /^(0x)?[0-9a-f]{64}$/i.test(v) ? v.toLowerCase() : v
 }
 
+/**
+ * A wallet address is not a transaction hash, but on Aptos and Sui an address is 0x + 64 characters, just
+ * like a hash. One order was saved with our own wallet as its delivery, so reconciliation kept reporting it.
+ */
+export function deliveryHashProblem(txHash: string, order: { chain: string; isEvm: boolean; addresses: Array<string | null | undefined> }, ownWallets: Set<string>): string | null {
+  const h = normalizeAddress(txHash)
+  if (ownWallets.has(h)) return 'That is one of our own wallet addresses, not a transaction hash. Copy the hash from the block explorer.'
+  if (order.addresses.some((a) => a && normalizeAddress(a) === h)) return 'That is a wallet address, not a transaction hash. Copy the hash from the block explorer.'
+  const okShape = order.isEvm || order.chain === 'APT' ? /^0x[0-9a-f]{64}$/i.test(txHash)
+    : order.chain === 'TRON' ? /^[0-9a-f]{64}$/i.test(txHash)
+    : txHash.length >= 40
+  return okShape ? null : 'That is not a full transaction hash. Copy it from the block explorer.'
+}
+
 /** Same ±1% tolerance the matcher uses for amounts. */
 export const AMOUNT_TOLERANCE = 0.01
 
@@ -85,19 +99,28 @@ export function isInternalSender(sender: string | null | undefined, internal: Se
 let cache: { at: number; set: Set<string> } | null = null
 const CACHE_MS = 60_000
 
+/** Wallets the platform itself runs (from env), without anything the owner lists. */
+function platformWallets(): Set<string> {
+  const set = new Set<string>()
+  const readers = [getEvmHotWalletAddress, getEvmTreasuryAddress, getTronHotWalletAddress, getTronTreasuryAddress, getAptosHotWalletAddress,
+    ...Object.values(GAS_CHAINS).map((c) => c.getDepositAddress)]
+  for (const read of readers) {
+    try { const a = read(); if (a && a.trim()) set.add(normalizeAddress(a)) } catch { /* not configured */ }
+  }
+  return set
+}
+
+/** Our own wallets. Never a place to deliver gas or a withdrawal to, and never a transaction hash. */
+export async function getOwnWallets(): Promise<Set<string>> {
+  const set = platformWallets()
+  for (const w of await db.gasHotWallet.findMany({ select: { address: true } })) set.add(normalizeAddress(w.address))
+  return set
+}
+
 /** The platform's own wallets plus owner-listed addresses, lowercased. Cached for 60s. */
 export async function getInternalSenders(): Promise<Set<string>> {
   if (cache && Date.now() - cache.at < CACHE_MS) return cache.set
-  const set = new Set<string>()
-  const add = (a: string | null | undefined) => { if (a && a.trim()) set.add(normalizeAddress(a)) }
-  try { add(getEvmHotWalletAddress()) } catch { /* wallet not configured */ }
-  try { add(getEvmTreasuryAddress()) } catch { /* wallet not configured */ }
-  try { add(getTronHotWalletAddress()) } catch { /* wallet not configured */ }
-  try { add(getTronTreasuryAddress()) } catch { /* wallet not configured */ }
-  try { add(getAptosHotWalletAddress()) } catch { /* wallet not configured */ }
-  for (const chain of Object.values(GAS_CHAINS)) {
-    try { add(chain.getDepositAddress()) } catch { /* not configured */ }
-  }
+  const set = platformWallets()
   try {
     const rows = await db.platformConfig.findMany({
       // Owner-listed addresses, deposit overrides, and the owner's revenue payout wallets

@@ -242,6 +242,11 @@ export async function linkTelegramViaToken(input: {
     return target.telegramId === tgId ? { ok: true } : { ok: false, reason: 'already_linked_self' }
   }
 
+  if (await db.staffTelegram.findUnique({ where: { telegramId: tgId }, select: { id: true } })) {
+    await db.otpCode.update({ where: { id: otp.id }, data: { usedAt: new Date() } })
+    return { ok: false, reason: 'telegram_in_use' }
+  }
+
   // Who currently owns this Telegram id, if anyone?
   const existing = await db.user.findUnique({ where: { telegramId: tgId }, select: { id: true } })
 

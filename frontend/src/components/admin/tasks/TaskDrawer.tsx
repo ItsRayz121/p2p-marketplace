@@ -150,7 +150,7 @@ export function TaskDrawer({ task, open, onClose, onSaved }: { task: AdminPlatfo
                 <select id="t-ver" className={inputCls} disabled={editing} value={f.verifyMode} onChange={(e) => set('verifyMode', e.target.value as VerifyMode)}>
                   <option value="manual_proof">Manual review (member submits proof)</option>
                   <option value="telegram_auto">Telegram auto-check (bot)</option>
-                  <option value="x_follow">X follow auto-check (twitterapi.io)</option>
+                  <option value="x_follow">X follow auto-check</option>
                   <option value="self_claim" disabled={f.rewardType === 'usdt'}>Self-claim (points only, not verified)</option>
                   <option value="profile_photo" disabled={f.rewardType === 'usdt'}>Profile photo auto-check (points only)</option>
                 </select></div>
@@ -161,7 +161,7 @@ export function TaskDrawer({ task, open, onClose, onSaved }: { task: AdminPlatfo
               {f.verifyMode === 'x_follow' && (
                 <p className="rounded-lg bg-surface-alt px-3 py-2 text-[11px] text-text-secondary">
                   Set the task link above to the profile to follow (https://x.com/YourHandle). Members follow it, put their personal code in their X bio and enter their username; we check both automatically.
-                  Needs the twitterapi.io key in Admin → Gas → Share rewards → X verification. Each check uses 2 lookups from its daily budget.
+                  Needs an X lookup key in Admin → Gas → Share rewards → X verification. Each check uses 2 or 3 lookups from its daily budget.
                 </p>
               )}
               {f.verifyMode === 'manual_proof' && (

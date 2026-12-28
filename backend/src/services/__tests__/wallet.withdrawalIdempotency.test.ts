@@ -78,7 +78,7 @@ vi.mock('../withdrawal-security.service', () => ({
 
 const { requestWithdrawal } = await import('../wallet.service')
 
-const GOOD_ADDR = 'T' + 'a'.repeat(33)
+const GOOD_ADDR = 'TKzxdSv2FZKQrEqkKVgp5DcwEXBEKMg2Ax'
 const base = { coin: 'USDT', network: 'TRC20', amount: 10, toAddress: GOOD_ADDR }
 
 beforeEach(() => {

@@ -1,6 +1,7 @@
 import { db } from '../lib/prisma'
 import { normalizeAddress } from '../lib/gas/gas.paymentGuards'
 import { getBlockedAddresses } from '../lib/blockedAddresses'
+import { addressPattern } from '../lib/addressRisk'
 
 /**
  * Accounts that look like one person, for the admin Scammer List.
@@ -39,6 +40,22 @@ export function mergeLinks(edges: Edge[]): RawGroup[] {
 
 const MAX_GROUPS = 50
 const nameKey = (n: string) => n.trim().toLowerCase()
+
+/**
+ * Users who gave an address nobody normal has (0xcdcd…, all zeros). New orders to those are refused,
+ * so this mostly finds what came in earlier. The database only narrows it down; addressPattern decides.
+ */
+export async function getUnusualAddresses(): Promise<Map<string, string>> {
+  const rows = await db.$queryRaw<Array<{ uid: string; address: string }>>`
+    SELECT uid, address FROM (
+      SELECT "userId" AS uid, "toAddress" AS address FROM "GasFeeOrder" WHERE "userId" IS NOT NULL
+      UNION SELECT "userId", "toAddress" FROM "Withdrawal"
+      UNION SELECT "userId", address FROM "SavedAddress"
+    ) used
+    WHERE length(address) >= 32 AND address ~* '(.)\\1{6}|(.{2,9})\\2\\2|(.{10,32})\\3'
+    LIMIT 2000`
+  return new Map(rows.filter((r) => addressPattern(r.address)).map((r) => [r.uid, r.address]))
+}
 
 export async function getLinkedAccounts() {
   const blocked = await getBlockedAddresses()

@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { authenticate } from '../middleware/auth.middleware'
+import type { FastifyReply, FastifyRequest } from 'fastify'
+import { authenticate, requireTotpIfEnabled } from '../middleware/auth.middleware'
+import { isStaffRole } from '../services/staffContacts.service'
 import { AppError } from '../lib/errors'
 import {
   startEmailLink,
@@ -21,6 +23,11 @@ const emailVerifySchema = z.object({
   password: z.string().min(8).max(128).optional(),
 })
 
+/** Staff only: a stolen session must not be enough to add a new way into an admin account. */
+async function staffTotp(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (req.user && isStaffRole(req.user.role)) await requireTotpIfEnabled(req, reply)
+}
+
 // Account linking — connect a real email and/or a Telegram identity to the
 // signed-in account. All routes require auth; the user links onto THEIR OWN
 // account only.
@@ -28,7 +35,7 @@ export async function accountLinkRoutes(app: FastifyInstance) {
   // POST /api/v1/account/email/start — send an OTP to the new email
   app.post(
     '/account/email/start',
-    { preHandler: [authenticate], config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } },
+    { preHandler: [authenticate, staffTotp], config: { rateLimit: { max: 5, timeWindow: '10 minutes' } } },
     async (req, reply) => {
       const parsed = emailStartSchema.safeParse(req.body)
       if (!parsed.success) {
@@ -57,7 +64,7 @@ export async function accountLinkRoutes(app: FastifyInstance) {
   // POST /api/v1/account/telegram/link-token — mint a bot deep-link token
   app.post(
     '/account/telegram/link-token',
-    { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } },
+    { preHandler: [authenticate, staffTotp], config: { rateLimit: { max: 10, timeWindow: '10 minutes' } } },
     async (req, reply) => {
       const result = await createTelegramLinkToken(req.user!.id)
       return reply.send({

@@ -1,4 +1,5 @@
 'use client'
+import { ExtraContacts } from '@/components/admin/ExtraContacts'
 import { Section } from '@/components/ui/Section'
 import { useState, useEffect, useCallback, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -549,6 +550,7 @@ function ConnectionsTab() {
             )}
           </>
         )}
+        {telegramLinked && <ExtraContacts kind="telegram" />}
       </div>
 
       {/* ── Email ── */}
@@ -642,6 +644,7 @@ function ConnectionsTab() {
             </div>
           </div>
         )}
+        {hasRealEmail && <ExtraContacts kind="email" />}
       </div>
     </div>
   )

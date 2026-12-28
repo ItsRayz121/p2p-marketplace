@@ -9,6 +9,10 @@ import {
   getAudienceCounts,
   getActiveBanners,
   dismissBanner,
+  clearInboxCache,
+  getAnnouncementSources,
+  getInboxAnnouncements,
+  markInboxSeen,
   ANNOUNCEMENT_CHANNELS,
   type AnnouncementChannel,
 } from '../services/announcement.service'
@@ -51,6 +55,11 @@ export async function announcementRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: counts })
   })
 
+  // GET /admin/announcements/sources: live tasks, giveaways, codes and posts with ready-made text
+  app.get('/admin/announcements/sources', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
+    return reply.send({ success: true, data: await getAnnouncementSources() })
+  })
+
   // GET /admin/announcements — history (most recent first)
   app.get('/admin/announcements', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
     const q = req.query as Record<string, string>
@@ -76,7 +85,7 @@ export async function announcementRoutes(app: FastifyInstance) {
 
   // POST /admin/announcements — compose + broadcast
   app.post('/admin/announcements', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
-    const b = req.body as { title?: unknown; body?: unknown; linkUrl?: unknown; channels?: unknown }
+    const b = req.body as { title?: unknown; body?: unknown; linkUrl?: unknown; channels?: unknown; allowReplies?: unknown }
 
     const title = typeof b.title === 'string' ? b.title.trim() : ''
     const body  = typeof b.body  === 'string' ? b.body.trim()  : ''
@@ -107,9 +116,11 @@ export async function announcementRoutes(app: FastifyInstance) {
     }
 
     const announcement = await createAnnouncement({
-      title, body, channels, adminId: req.user!.id,
+      title, body, channels, adminId: req.user!.id, allowReplies: b.allowReplies === true,
       ...(linkUrl ? { linkUrl } : {}),
     })
+
+    clearInboxCache()
 
     // Fan-out (bell + Telegram) runs in the background; web banner is live.
     if (channels.includes('bell') || channels.includes('telegram')) {
@@ -132,6 +143,7 @@ export async function announcementRoutes(app: FastifyInstance) {
     await db.announcement.update({ where: { id }, data: { isActive: false } }).catch(() => {
       throw Errors.NOT_FOUND('Announcement')
     })
+    clearInboxCache()
     return reply.send({ success: true })
   })
 
@@ -141,6 +153,13 @@ export async function announcementRoutes(app: FastifyInstance) {
   app.get('/announcements/active', { preHandler: [authenticate] }, async (req, reply) => {
     const banners = await getActiveBanners(req.user!.id)
     return reply.send({ success: true, data: { banners } })
+  })
+
+  // GET /announcements/inbox: the RupChain Official messages. Opening it marks them seen.
+  app.get('/announcements/inbox', { preHandler: [authenticate] }, async (req, reply) => {
+    const data = await getInboxAnnouncements(req.user!.id)
+    await markInboxSeen(req.user!.id)
+    return reply.send({ success: true, data })
   })
 
   // POST /announcements/:id/dismiss — hide a banner for this user

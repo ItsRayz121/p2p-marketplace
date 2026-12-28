@@ -1,7 +1,7 @@
 /**
  * X post verification for Share & Earn.
  *
- * Read-only: the provider (twitterapi.io by default) only looks a public post up by id. Nothing
+ * Read-only: the provider (see xProviders.ts) only looks a public post up by id. Nothing
  * here posts, likes or follows on anyone's behalf, and no X credentials are ever handled.
  *
  * A check can never approve a reward by itself unless an admin switched on auto-approve. It
@@ -16,19 +16,22 @@ import { env } from '../env'
 import { logger } from '../logger'
 import { AppError } from '../errors'
 import { createAdminNotif } from '../../services/adminNotification.service'
+import { DEFAULT_X_PROVIDER, X_PROVIDERS, X_PROVIDER_IDS, isXProviderId, type XPost, type XProvider, type XProviderId } from './xProviders'
+
+export { parseTweet } from './xProviders'
 
 const X_VERIFY_ENABLED_KEY = 'x_verify_enabled'            // default OFF until an admin sets it up
 export const X_VERIFY_AUTO_APPROVE_KEY = 'x_verify_auto_approve'  // default OFF
-const X_PROVIDER_BASE_KEY = 'x_provider_base_url'          // default https://api.twitterapi.io
-const X_PROVIDER_KEY_ENC = 'x_provider_api_key_enc'        // AES-256-GCM, never returned to the browser
+const X_PROVIDER_ID_KEY = 'x_provider_id'
+/** One key per provider, AES-256-GCM, never returned to the browser. Switching provider keeps the other keys. */
+const providerKeyConfig = (id: XProviderId) => `x_provider_key_enc_${id}`
 const X_VERIFY_DAILY_BUDGET_KEY = 'x_verify_daily_budget'  // max provider lookups per UTC day
-const X_VERIFY_LOW_CREDITS_KEY = 'x_verify_low_credits'    // alert admins below this many credits
+const X_VERIFY_LOW_BALANCE_KEY = 'x_verify_low_balance_usd' // alert admins below this many US dollars
 const X_VERIFY_LAST_ERROR_KEY = 'x_verify_last_error'
-const X_VERIFY_LAST_CREDITS_KEY = 'x_verify_last_credits'
+const X_VERIFY_LAST_BALANCE_KEY = 'x_verify_last_balance_usd'
+const DEFAULT_LOW_BALANCE_USD = 1
 
-const DEFAULT_PROVIDER_BASE = 'https://api.twitterapi.io'
 const MAX_ATTEMPTS_PER_REWARD = 4
-const REQUEST_TIMEOUT_MS = 8_000
 /** A post may be a little late relative to the offer window (clock skew, slow posting). */
 const WINDOW_GRACE_MS = 10 * 60_000
 
@@ -70,128 +73,20 @@ export async function writeConfig(key: string, value: string): Promise<void> {
   await db.platformConfig.upsert({ where: { key }, update: { value }, create: { key, value } })
 }
 
-async function getApiKey(): Promise<string | null> {
-  const enc = await readConfig(X_PROVIDER_KEY_ENC)
-  const fromDb = enc ? decryptSecret(enc) : null
-  return fromDb ?? process.env.TWITTERAPI_IO_KEY?.trim() ?? null
+async function activeProviderId(): Promise<XProviderId> {
+  const id = await readConfig(X_PROVIDER_ID_KEY)
+  return isXProviderId(id) ? id : DEFAULT_X_PROVIDER
 }
 
-// ── Provider adapter ─────────────────────────────────────────────────────────
-
-export interface XPost {
-  id: string
-  text: string
-  createdAt: Date | null
-  authorHandle: string | null
-  /** Expanded URLs when the provider returns entity data; null when it only gives shortened links. */
-  urls: string[] | null
-  hasMedia: boolean | null
-  isReply: boolean
-  isRetweet: boolean
+async function getApiKey(id: XProviderId): Promise<string | null> {
+  const enc = await readConfig(providerKeyConfig(id))
+  return enc ? decryptSecret(enc) : null
 }
 
-export class ProviderError extends Error {
-  constructor(message: string, readonly kind: 'auth' | 'budget' | 'transient' | 'not_found') {
-    super(message)
-  }
-}
-
-export interface XProvider {
-  readonly name: string
-  getPost(id: string): Promise<XPost | null>
-  getCredits(): Promise<number | null>
-  /** Profile bio text of an account, or null when the account does not exist. */
-  getProfileBio(handle: string): Promise<string | null>
-  /** Whether `source` follows `target`; null when the provider did not say. */
-  isFollowing(source: string, target: string): Promise<boolean | null>
-}
-
-type Json = Record<string, unknown>
-const asStr = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
-
-/** Tolerant of both the nested (`author.userName`, `entities.urls`) and flattened tweet shapes. */
-export function parseTweet(raw: Json): XPost | null {
-  const id = asStr(raw.id) ?? (typeof raw.id === 'number' ? String(raw.id) : null)
-  const text = asStr(raw.text)
-  if (!id || text === null) return null
-  const author = (raw.author ?? null) as Json | null
-  const authorHandle = asStr(author?.userName) ?? asStr(author?.screen_name) ?? asStr(raw.authorUserName)
-  const entities = (raw.entities ?? null) as Json | null
-  const urlList = entities && Array.isArray(entities.urls) ? (entities.urls as Json[]) : null
-  const urls = urlList ? urlList.map((u) => asStr(u.expanded_url) ?? asStr(u.url)).filter((u): u is string => !!u) : null
-  const created = asStr(raw.createdAt) ?? asStr(raw.created_at)
-  const createdMs = created ? Date.parse(created) : NaN
-  const mediaCount = typeof raw.mediaCount === 'number' ? raw.mediaCount : null
-  const ext = (raw.extendedEntities ?? raw.extended_entities ?? null) as Json | null
-  const hasMedia = typeof raw.hasMedia === 'boolean' ? raw.hasMedia : mediaCount !== null ? mediaCount > 0 : ext ? Array.isArray(ext.media) && ext.media.length > 0 : null
-  return {
-    id, text,
-    createdAt: Number.isFinite(createdMs) ? new Date(createdMs) : null,
-    authorHandle,
-    urls,
-    hasMedia,
-    isReply: raw.isReply === true,
-    isRetweet: raw.retweeted_tweet != null || /^RT @/.test(text),
-  }
-}
-
-class TwitterApiIoProvider implements XProvider {
-  readonly name = 'twitterapi.io'
-  constructor(private readonly base: string, private readonly apiKey: string) {}
-
-  private async get(path: string): Promise<Json> {
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS)
-    try {
-      const res = await fetch(`${this.base}${path}`, { headers: { 'X-API-Key': this.apiKey, accept: 'application/json' }, signal: ctrl.signal })
-      if (res.status === 401 || res.status === 403) throw new ProviderError('The provider rejected the API key', 'auth')
-      if (res.status === 402) throw new ProviderError('The provider account is out of credits', 'budget')
-      if (res.status === 404 || res.status === 400) throw new ProviderError('Not found', 'not_found')
-      if (!res.ok) throw new ProviderError(`Provider answered HTTP ${res.status}`, 'transient')
-      return (await res.json()) as Json
-    } catch (err) {
-      if (err instanceof ProviderError) throw err
-      throw new ProviderError('The provider could not be reached', 'transient')
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  async getPost(id: string): Promise<XPost | null> {
-    const body = await this.get(`/twitter/tweets?tweet_ids=${encodeURIComponent(id)}`)
-    const tweets = Array.isArray(body.tweets) ? (body.tweets as Json[]) : []
-    const first = tweets[0]
-    return first ? parseTweet(first) : null
-  }
-
-  async getProfileBio(handle: string): Promise<string | null> {
-    const body = await this.get(`/twitter/user/info?userName=${encodeURIComponent(handle)}`)
-    const data = (body.data ?? null) as Json | null
-    if (body.status === 'error' || !data) return null
-    return typeof data.description === 'string' ? data.description : typeof data.profile_bio === 'string' ? data.profile_bio : ''
-  }
-
-  async isFollowing(source: string, target: string): Promise<boolean | null> {
-    const body = await this.get(`/twitter/user/check_follow_relationship?source_user_name=${encodeURIComponent(source)}&target_user_name=${encodeURIComponent(target)}`)
-    const data = (body.data ?? null) as Json | null
-    return typeof data?.following === 'boolean' ? data.following : null
-  }
-
-  async getCredits(): Promise<number | null> {
-    const body = await this.get('/oapi/my/info')
-    const a = typeof body.recharge_credits === 'number' ? body.recharge_credits : 0
-    const b = typeof body.total_bonus_credits === 'number' ? body.total_bonus_credits : 0
-    return typeof body.recharge_credits === 'number' || typeof body.total_bonus_credits === 'number' ? a + b : null
-  }
-}
-
-async function buildProvider(): Promise<XProvider | null> {
-  const key = await getApiKey()
-  if (!key) return null
-  const base = ((await readConfig(X_PROVIDER_BASE_KEY)) ?? DEFAULT_PROVIDER_BASE).replace(/\/$/, '')
-  // Only ever call an https provider: the key travels in a header.
-  if (!/^https:\/\//i.test(base)) return null
-  return new TwitterApiIoProvider(base, key)
+async function buildProvider(): Promise<{ api: XProvider; id: XProviderId } | null> {
+  const id = await activeProviderId()
+  const key = await getApiKey(id)
+  return key ? { api: X_PROVIDERS[id].make(key), id } : null
 }
 
 // ── X follow tasks (Platform Tasks) ──────────────────────────────────────────
@@ -240,7 +135,7 @@ async function takeLookups(n: number): Promise<boolean> {
 
 /** Whether a provider key is saved (used to refuse publishing an X task that could never verify). */
 export async function hasXProviderKey(): Promise<boolean> {
-  return !!(await getApiKey())
+  return !!(await getApiKey(await activeProviderId()))
 }
 
 /**
@@ -248,17 +143,12 @@ export async function hasXProviderKey(): Promise<boolean> {
  * `target`. A provider failure is `unavailable`, never "not following".
  */
 export async function checkXFollowTask(handle: string, target: string, userId: string): Promise<XTaskCheck> {
-  const provider = await buildProvider()
-  if (!provider) return 'unavailable'
+  const built = await buildProvider()
+  if (!built) return 'unavailable'
+  const provider = built.api
   try {
-    if (!(await takeLookups(2))) return 'unavailable'
-    let bio: string | null
-    try {
-      bio = await provider.getProfileBio(handle)
-    } catch (err) {
-      if (err instanceof ProviderError && err.kind === 'not_found') return 'not_found'
-      throw err
-    }
+    if (!(await takeLookups(X_PROVIDERS[built.id].followLookups))) return 'unavailable'
+    const bio = await provider.getProfileBio(handle)
     if (bio === null) return 'not_found'
     if (!bio.toUpperCase().includes(xOwnershipCode(userId))) return 'code_missing'
     const following = await provider.isFollowing(handle, target)
@@ -353,7 +243,7 @@ export interface VerifyOutcome {
 export async function verifyShareReward(rewardId: string, opts: { force?: boolean } = {}): Promise<VerifyOutcome> {
   const enabled = (await readConfig(X_VERIFY_ENABLED_KEY)) === 'true'
   if (!enabled) return { ran: false, reason: 'Automatic verification is off.' }
-  const provider = await buildProvider()
+  const provider = (await buildProvider())?.api
   if (!provider) return { ran: false, reason: 'No provider API key is configured.' }
 
   const budget = Number((await readConfig(X_VERIFY_DAILY_BUDGET_KEY)) ?? '200')
@@ -410,9 +300,9 @@ export async function verifyShareReward(rewardId: string, opts: { force?: boolea
     },
   })
   await recordError(null)
-  // Every tenth lookup of the day, refresh the balance so admins hear about low credits in time.
+  // Every tenth lookup of the day, refresh the balance so admins hear about a low one in time.
   if ((await usageToday()) % 10 === 0) {
-    provider.getCredits().then(async (c) => { await writeConfig(X_VERIFY_LAST_CREDITS_KEY, c === null ? '' : String(c)); await alertIfLow(c) }).catch(() => {})
+    provider.getBalance().then(async (b) => { await writeConfig(X_VERIFY_LAST_BALANCE_KEY, b === null ? '' : String(b)); await alertIfLow(b) }).catch(() => {})
   }
   return { ran: true, outcome: result.outcome }
 }
@@ -420,49 +310,56 @@ export async function verifyShareReward(rewardId: string, opts: { force?: boolea
 export interface XSettingsView {
   enabled: boolean
   autoApprove: boolean
-  provider: string
-  baseUrl: string
+  provider: XProviderId
+  providers: { id: XProviderId; label: string; site: string; keyHint: string | null }[]
   hasKey: boolean
-  keyHint: string | null
   dailyBudget: number
   usedToday: number
-  lowCreditsAlert: number
+  lowBalanceUsd: number
   officialHandle: string | null
   lastError: string | null
-  lastCredits: number | null
+  lastBalanceUsd: number | null
+}
+
+const lowBalance = async () => {
+  const v = await readConfig(X_VERIFY_LOW_BALANCE_KEY)
+  return v !== null && Number.isFinite(Number(v)) ? Number(v) : DEFAULT_LOW_BALANCE_USD
 }
 
 export async function getXSettings(): Promise<XSettingsView> {
-  const [enabled, auto, base, enc, budget, low, handle, lastError, lastCredits, used] = await Promise.all([
-    readConfig(X_VERIFY_ENABLED_KEY), readConfig(X_VERIFY_AUTO_APPROVE_KEY), readConfig(X_PROVIDER_BASE_KEY),
-    readConfig(X_PROVIDER_KEY_ENC), readConfig(X_VERIFY_DAILY_BUDGET_KEY), readConfig(X_VERIFY_LOW_CREDITS_KEY),
-    readConfig('share_reward_x_handle'), readConfig(X_VERIFY_LAST_ERROR_KEY), readConfig(X_VERIFY_LAST_CREDITS_KEY), usageToday(),
+  const [enabled, auto, provider, budget, low, handle, lastError, lastBalance, used, keys] = await Promise.all([
+    readConfig(X_VERIFY_ENABLED_KEY), readConfig(X_VERIFY_AUTO_APPROVE_KEY), activeProviderId(),
+    readConfig(X_VERIFY_DAILY_BUDGET_KEY), lowBalance(),
+    readConfig('share_reward_x_handle'), readConfig(X_VERIFY_LAST_ERROR_KEY), readConfig(X_VERIFY_LAST_BALANCE_KEY), usageToday(),
+    Promise.all(X_PROVIDER_IDS.map((id) => getApiKey(id))),
   ])
-  const key = await getApiKey()
+  const providers = X_PROVIDER_IDS.map((id, i) => ({
+    id, label: X_PROVIDERS[id].label, site: X_PROVIDERS[id].site,
+    // Only the last four characters, never the key itself.
+    keyHint: keys[i] ? `••••${keys[i]!.slice(-4)}` : null,
+  }))
   return {
     enabled: enabled === 'true',
     autoApprove: auto === 'true',
-    provider: 'twitterapi.io',
-    baseUrl: base ?? DEFAULT_PROVIDER_BASE,
-    hasKey: !!key || !!enc,
-    // Only the last four characters, never the key itself.
-    keyHint: key ? `••••${key.slice(-4)}` : null,
+    provider,
+    providers,
+    hasKey: !!providers.find((p) => p.id === provider)?.keyHint,
     dailyBudget: Number(budget ?? '200') || 200,
     usedToday: used,
-    lowCreditsAlert: Number(low ?? '10000') || 10000,
+    lowBalanceUsd: low,
     officialHandle: handle?.replace(/^@/, '') ?? null,
     lastError,
-    lastCredits: lastCredits !== null && lastCredits !== '' ? Number(lastCredits) : null,
+    lastBalanceUsd: lastBalance !== null ? Number(lastBalance) : null,
   }
 }
 
 export interface XSettingsInput {
   enabled?: boolean | undefined
   autoApprove?: boolean | undefined
+  provider?: XProviderId | undefined
   apiKey?: string | undefined
-  baseUrl?: string | undefined
   dailyBudget?: number | undefined
-  lowCreditsAlert?: number | undefined
+  lowBalanceUsd?: number | undefined
   officialHandle?: string | undefined
 }
 
@@ -470,48 +367,51 @@ export async function saveXSettings(i: XSettingsInput): Promise<void> {
   if (i.enabled !== undefined) await writeConfig(X_VERIFY_ENABLED_KEY, String(i.enabled))
   if (i.autoApprove !== undefined) await writeConfig(X_VERIFY_AUTO_APPROVE_KEY, String(i.autoApprove))
   if (i.dailyBudget !== undefined) await writeConfig(X_VERIFY_DAILY_BUDGET_KEY, String(Math.max(1, Math.min(100_000, Math.floor(i.dailyBudget)))))
-  if (i.lowCreditsAlert !== undefined) await writeConfig(X_VERIFY_LOW_CREDITS_KEY, String(Math.max(0, Math.floor(i.lowCreditsAlert))))
+  if (i.lowBalanceUsd !== undefined) await writeConfig(X_VERIFY_LOW_BALANCE_KEY, String(Math.max(0, i.lowBalanceUsd)))
   if (i.officialHandle !== undefined) {
     const h = i.officialHandle.trim().replace(/^@/, '')
     if (h && !/^[A-Za-z0-9_]{1,15}$/.test(h)) throw new AppError('VALIDATION_ERROR', 'That is not a valid X handle', 400)
     await writeConfig('share_reward_x_handle', h)
   }
-  if (i.baseUrl !== undefined) {
-    const b = i.baseUrl.trim().replace(/\/$/, '')
-    if (b && !/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(b)) throw new AppError('VALIDATION_ERROR', 'The provider URL must start with https://', 400)
-    await writeConfig(X_PROVIDER_BASE_KEY, b)
+  const current = await activeProviderId()
+  const provider = i.provider ?? current
+  if (i.apiKey !== undefined && i.apiKey.trim()) await writeConfig(providerKeyConfig(provider), encryptSecret(i.apiKey.trim()))
+  if (provider !== current) {
+    await writeConfig(X_PROVIDER_ID_KEY, provider)
+    // The old provider's balance and error say nothing about the new one.
+    await writeConfig(X_VERIFY_LAST_BALANCE_KEY, '')
+    await recordError(null)
   }
-  if (i.apiKey !== undefined && i.apiKey.trim()) await writeConfig(X_PROVIDER_KEY_ENC, encryptSecret(i.apiKey.trim()))
 }
 
-async function alertIfLow(credits: number | null): Promise<void> {
-  if (credits === null) return
-  const low = Number((await readConfig(X_VERIFY_LOW_CREDITS_KEY)) ?? '10000') || 10000
-  if (credits >= low) return
+const usd = (n: number) => `$${n.toFixed(2)}`
+
+async function alertIfLow(balance: number | null): Promise<void> {
+  if (balance === null || balance >= (await lowBalance())) return
   void createAdminNotif({
     category: 'GAS',
-    title: 'X verification credits are low',
+    title: 'X check balance is low',
     repeatKey: 'x-credits-low',
-    body: `Only ${credits.toLocaleString('en-US')} provider credits are left. Top up so Share & Earn posts keep being checked automatically.`,
+    body: `Only ${usd(balance)} is left with the X lookup provider. Top up so Share & Earn posts keep being checked automatically.`,
     href: '/admin/gas/share-rewards',
     roles: ['admin', 'super_admin'],
     telegram: false,
   })
 }
 
-/** Calls the provider once to prove the key works and read the remaining credits. */
-export async function testXConnection(): Promise<{ ok: boolean; credits: number | null; message: string }> {
-  const provider = await buildProvider()
-  if (!provider) return { ok: false, credits: null, message: 'No API key is saved yet.' }
+/** Calls the provider once to prove the key works and read what is left on the account. */
+export async function testXConnection(): Promise<{ ok: boolean; message: string }> {
+  const built = await buildProvider()
+  if (!built) return { ok: false, message: 'No API key is saved for this provider yet.' }
   try {
-    const credits = await provider.getCredits()
-    await writeConfig(X_VERIFY_LAST_CREDITS_KEY, credits === null ? '' : String(credits))
+    const balance = await built.api.getBalance()
+    await writeConfig(X_VERIFY_LAST_BALANCE_KEY, balance === null ? '' : String(balance))
     await recordError(null)
-    await alertIfLow(credits)
-    return { ok: true, credits, message: credits === null ? 'Connected. The provider did not report a credit balance.' : `Connected. ${credits.toLocaleString('en-US')} credits left.` }
+    await alertIfLow(balance)
+    return { ok: true, message: balance === null ? 'Connected. The provider did not report a balance.' : `Connected. ${usd(balance)} left.` }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Could not reach the provider'
     await recordError(message)
-    return { ok: false, credits: null, message }
+    return { ok: false, message }
   }
 }

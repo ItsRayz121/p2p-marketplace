@@ -182,7 +182,8 @@ export async function adminNotificationRoutes(app: FastifyInstance) {
     const sent = { push: false, telegram: false }
     if (prefs.push) { await sendPushToUser(req.user!.id, { title, body, url: '/admin/notifications' }); sent.push = true }
     if (prefs.telegram) {
-      const me = await db.user.findUnique({ where: { id: req.user!.id }, select: { telegramId: true, telegramBlockedAt: true } })
+      const me = await db.user.findUnique({ where: { id: req.user!.id }, select: { telegramId: true, telegramBlockedAt: true, staffTelegrams: { where: { blockedAt: null }, select: { telegramId: true } } } })
+      for (const t of me?.staffTelegrams ?? []) void sendTelegramAdminAlert(t.telegramId, title, body, '/admin/notifications').catch(() => null)
       if (me?.telegramId && !me.telegramBlockedAt) {
         const r = await sendTelegramAdminAlert(me.telegramId, title, body, '/admin/notifications').catch(() => null)
         sent.telegram = !!r && !r.blocked

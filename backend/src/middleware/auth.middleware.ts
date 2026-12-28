@@ -90,7 +90,7 @@ export async function requireTotpIfEnabled(req: FastifyRequest, _reply: FastifyR
 
   const code = (req.headers['x-totp-code'] as string | undefined)?.trim()
   if (!code) {
-    throw new AppError('TOTP_REQUIRED', '2FA code required for this action — provide it in X-TOTP-Code header', 403)
+    throw new AppError('TOTP_REQUIRED', 'Enter your 2FA code to do this', 403)
   }
 
   await verifyTotpCode(req.user.id, code, record.twoFaSecret)
@@ -148,7 +148,7 @@ export async function requireAdminStepUp(req: FastifyRequest, _reply: FastifyRep
     // Within an active grace window? Allow without re-prompting for a fresh code.
     const grace = await redis.get(graceKey)
     if (grace) return
-    throw new AppError('TOTP_REQUIRED', '2FA code required for this action — provide it in X-TOTP-Code header', 403)
+    throw new AppError('TOTP_REQUIRED', 'Enter your 2FA code to do this', 403)
   }
 
   await verifyTotpCode(req.user.id, code, record.twoFaSecret)

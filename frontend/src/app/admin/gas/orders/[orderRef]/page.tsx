@@ -1,4 +1,5 @@
 'use client'
+import { AddressFlag } from '@/components/admin/AddressFlag'
 import { cn } from '@/lib/utils'
 import { UserChip } from '@/components/admin/UserChip'
 import { Hint } from '@/components/ui/Hint'
@@ -634,7 +635,7 @@ export default function GasOrderDetailPage() {
           <section className="min-w-0">
             <SectionHeading>Payment and delivery</SectionHeading>
             <div className="space-y-0.5">
-              <FactLine label="Destination"><AddressText value={order.toAddress} label="destination address" /></FactLine>
+              <FactLine label="Destination"><AddressText value={order.toAddress} label="destination address" /><AddressFlag address={order.toAddress} /></FactLine>
               <FactLine label="Paid from"><AddressText value={order.paymentSenderAddress} label="sender address" /></FactLine>
               <FactLine label="Payment tx">{order.paymentTxHash ? <AddressText value={order.paymentTxHash} href={explorerTxUrl(paymentNetworkChain(order.paymentNetwork, order.chain), order.paymentTxHash)} label="payment tx" /> : '—'}</FactLine>
               {order.exchangeOrderId && <FactLine label="Transfer ID"><AddressText value={order.exchangeOrderId} label="transfer ID" /></FactLine>}

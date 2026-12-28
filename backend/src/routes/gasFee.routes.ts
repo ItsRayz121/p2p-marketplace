@@ -2459,6 +2459,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     if (!validateAddress(receivingAddress, tokenCfg.chain.addressType)) {
       throw new AppError('INVALID_ADDRESS', `Invalid ${tokenCfg.chain.networkLabel} address format`, 400)
     }
+    await assertAddressAllowed(receivingAddress, req.user!.id, 'A giveaway entry')
 
     // Load the account (identity gate + capture email for winner contact). Entry requires a
     // real platform identity: a set username always, plus KYC1 when the campaign requires it.

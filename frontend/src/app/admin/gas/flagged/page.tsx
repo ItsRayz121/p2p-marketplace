@@ -1,4 +1,9 @@
 'use client'
+import { cn } from '@/lib/utils'
+import { humanize, fmtDateTime } from '@/lib/fmt'
+import { AddressText } from '@/components/ui/AddressText'
+import { AddressFlag } from '@/components/admin/AddressFlag'
+import Link from 'next/link'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import { adminApi } from '@/lib/api'
@@ -35,8 +40,6 @@ type FlaggedOrder = {
   }
 }
 
-const STATUS_FILTERS = ['', 'pending_review', 'reviewed_ok', 'reviewed_blocked']
-
 function riskColor(score: number) {
   if (score >= 80) return 'text-danger font-bold'
   if (score >= 50) return 'text-warning font-semibold'
@@ -54,8 +57,25 @@ function parseReasons(raw: string): string[] {
   try { return JSON.parse(raw) as string[] } catch { return [raw] }
 }
 
-function fmt(iso: string) {
-  return new Date(iso).toLocaleString()
+/** The codes the risk check stores, in words. */
+const REASON: Record<string, string> = {
+  UNUSUAL_ADDRESS: 'Unusual address',
+  LOOKALIKE_ADDRESS: 'Copy of a known address',
+  KNOWN_EXCHANGE_WALLET: 'Exchange wallet',
+  HIGH_DEST_FREQUENCY: 'Many orders to this address',
+  SUSPICIOUS_VELOCITY: 'Many orders in one hour',
+  GUEST_LIMIT_CYCLING: 'Guest at the daily limit',
+}
+const reasonText = (r: string) => REASON[r] ?? humanize(r)
+
+const STATUS_LABEL: Record<string, string> = { pending_review: 'To review', reviewed_ok: 'Approved', reviewed_blocked: 'Blocked' }
+
+function Reasons({ raw }: { raw: string }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {parseReasons(raw).map((r) => <Badge key={r} variant="warning" size="sm">{reasonText(r)}</Badge>)}
+    </span>
+  )
 }
 
 export default function GasFlaggedPage() {
@@ -110,7 +130,7 @@ export default function GasFlaggedPage() {
     setReviewSaving(true)
     try {
       await adminApi.reviewFlaggedOrder(reviewing.id, reviewAction, reviewNote || undefined)
-      flash(`Order ${reviewing.order.orderRef} marked as ${reviewAction}.`)
+      flash(`Order ${reviewing.order.orderRef} ${reviewAction === 'reviewed_ok' ? 'approved' : 'blocked'}.`)
       setReviewing(null)
       fetchItems(page)
     } catch (e: unknown) {
@@ -130,14 +150,15 @@ export default function GasFlaggedPage() {
           hint={<Hint title="Flagged Orders">Gas orders the risk check found unusual. They wait here until you approve or block them.</Hint>}
         />
         <select
+          aria-label="Status"
           className="border border-border rounded-lg px-3 py-2 text-sm"
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); fetchItems(1, e.target.value) }}
         >
           <option value="">All statuses</option>
-          <option value="pending_review">Pending Review</option>
-          <option value="reviewed_ok">Reviewed OK</option>
-          <option value="reviewed_blocked">Reviewed Blocked</option>
+          <option value="pending_review">To review</option>
+          <option value="reviewed_ok">Approved</option>
+          <option value="reviewed_blocked">Blocked</option>
         </select>
       </div>
 
@@ -151,74 +172,44 @@ export default function GasFlaggedPage() {
       {loading && <LoadingState message="Loading flagged orders..." />}
       {!loading && error && <ErrorState title={error} onRetry={() => fetchItems(1)} />}
       {!loading && !error && items.length === 0 && (
-        <EmptyState icon={Flag} title="No flagged orders" description={statusFilter ? `No orders with status "${statusFilter}".` : 'No orders have been flagged.'} />
+        <EmptyState icon={Flag} title="No flagged orders" description={statusFilter ? 'No orders with this status.' : 'No orders have been flagged.'} />
       )}
 
       {!loading && items.length > 0 && (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-surface border-b border-border">
-                <tr>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Order</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Chain</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Destination</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Risk Score</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Reasons</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Status</th>
-                  <th className="text-left px-4 py-3 font-medium text-text-muted">Flagged</th>
-                  <th className="px-4 py-3 text-right font-medium text-text-muted">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3">
-                      <div>
-                        <p className="font-medium text-text-primary">{item.order.orderRef}</p>
-                        <p className="text-xs text-text-muted">{usd(item.order.gasAmountUSD)}</p>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1.5">
-                        <EntityLogo type="chain" slug={item.order.chain} size="xs" />
-                        <Badge variant="default" size="sm">{item.order.chain}</Badge>
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <code className="text-xs bg-surface px-1.5 py-0.5 rounded" title={item.order.toAddress}>
-                        {item.order.toAddress.slice(0, 6)}…{item.order.toAddress.slice(-4)}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={riskColor(item.riskScore)}>{item.riskScore}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {parseReasons(item.reasons).map((r) => (
-                          <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium max-lg:line-clamp-2" title={r}>{r}</span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={statusVariant(item.status)} size="sm">
-                        {item.status.replace(/_/g, ' ')}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-text-muted text-xs">{fmt(item.createdAt)}</td>
-                    <td className="px-4 py-3 text-right">
-                      {item.status === 'pending_review' && isAdmin && (
-                        <Button size="sm" variant="ghost" onClick={() => openReview(item)}>Review</Button>
-                      )}
-                      {item.status !== 'pending_review' && item.adminNote && (
-                        <span className="text-xs text-text-muted italic" title={item.adminNote}>Note</span>
-                      )}
-                    </td>
-                  </tr>
+          <table className="rec w-full text-sm">
+            <thead className="border-b border-border bg-surface">
+              <tr>
+                {['Order', 'Destination', 'Risk', 'Reasons', 'Status', 'Flagged', 'Actions'].map((h) => (
+                  <th key={h} className="px-4 py-3 text-left font-medium text-text-muted last:text-right">{h}</th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {items.map((item) => (
+                <tr key={item.id} className="transition-colors hover:bg-surface-alt/40">
+                  <td className="r-8 r-bare r-first px-4 py-3">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <EntityLogo type="chain" slug={item.order.chain} size="xs" />
+                      <Link href={`/admin/gas/orders/${item.order.orderRef}`} className="min-w-0 truncate font-mono text-xs text-primary hover:underline">{item.order.orderRef}</Link>
+                      <span className="shrink-0 text-xs text-text-muted">{usd(item.order.gasAmountUSD)}</span>
+                    </span>
+                  </td>
+                  <td className="r-12 r-bare px-4 py-3">
+                    <span className="flex min-w-0 items-center gap-1 lg:max-w-[15rem]"><AddressText value={item.order.toAddress} label="destination address" /><AddressFlag address={item.order.toAddress} /></span>
+                  </td>
+                  <td className="r-2 px-4 py-3"><span className={riskColor(item.riskScore)}>{item.riskScore}</span></td>
+                  <td className="r-7 r-bare px-4 py-3"><Reasons raw={item.reasons} /></td>
+                  <td className="r-4 r-bare r-end r-second px-4 py-3"><Badge variant={statusVariant(item.status)} size="sm">{STATUS_LABEL[item.status] ?? humanize(item.status)}</Badge></td>
+                  <td className="r-hide whitespace-nowrap px-4 py-3 text-xs text-text-muted">{fmtDateTime(item.createdAt)}</td>
+                  <td className="r-3 r-bare r-end px-4 py-3 text-right">
+                    {item.status === 'pending_review' && isAdmin && <Button size="sm" variant="secondary" onClick={() => openReview(item)}>Review</Button>}
+                    {item.status !== 'pending_review' && item.adminNote && <Hint kind="info" title="Admin note">{item.adminNote}</Hint>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -268,12 +259,12 @@ export default function GasFlaggedPage() {
                 <span className={riskColor(reviewing.riskScore)}>{reviewing.riskScore} / 100</span>
               </div>
               <div>
-                <span className="text-text-muted block mb-1">Reasons</span>
-                <div className="flex flex-wrap gap-1">
-                  {parseReasons(reviewing.reasons).map((r) => (
-                    <span key={r} className="px-1.5 py-0.5 bg-warning/10 text-warning text-xs rounded font-medium max-lg:line-clamp-2" title={r}>{r}</span>
-                  ))}
-                </div>
+                <span className="mb-1 block text-text-muted">Destination</span>
+                <span className="flex items-center gap-1"><AddressText value={reviewing.order.toAddress} label="destination address" /><AddressFlag address={reviewing.order.toAddress} /></span>
+              </div>
+              <div>
+                <span className="mb-1 block text-text-muted">Reasons</span>
+                <Reasons raw={reviewing.reasons} />
               </div>
               {reviewing.order.ipAddress && (
                 <div className="flex justify-between">
@@ -284,16 +275,12 @@ export default function GasFlaggedPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium text-text-muted block">Decision</label>
-              <div className="flex gap-3">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="radio" value="reviewed_ok" checked={reviewAction === 'reviewed_ok'} onChange={() => setReviewAction('reviewed_ok')} className="accent-success" />
-                  <span className="text-sm text-success font-medium">Approve (OK)</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="radio" value="reviewed_blocked" checked={reviewAction === 'reviewed_blocked'} onChange={() => setReviewAction('reviewed_blocked')} className="accent-danger" />
-                  <span className="text-sm text-danger font-medium">Block</span>
-                </label>
+              <p className="text-xs font-medium text-text-muted">Decision</p>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Decision">
+                {([['reviewed_ok', 'Approve', 'border-success bg-success/10 text-success'], ['reviewed_blocked', 'Block', 'border-danger bg-danger/10 text-danger']] as const).map(([id, label, on]) => (
+                  <button key={id} type="button" role="radio" aria-checked={reviewAction === id} onClick={() => setReviewAction(id)}
+                    className={cn('min-h-[44px] rounded-lg border text-sm font-semibold', reviewAction === id ? on : 'border-border text-text-secondary')}>{label}</button>
+                ))}
               </div>
             </div>
 

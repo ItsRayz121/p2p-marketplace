@@ -16,7 +16,7 @@ import { LinkedAccounts } from '@/components/admin/LinkedAccounts'
 
 type Filter = 'all' | 'suspected' | 'hold' | 'disputes' | 'linked'
 
-const isSuspected = (r: ScammerListRow) => r.blockedAddressLink !== null
+const isSuspected = (r: ScammerListRow) => r.blockedAddressLink !== null || !!r.unusualAddress
 const LINK_TEXT = {
   address: 'Used a blocked wallet address',
   ip: 'Same IP and name as an account that used a blocked address',
@@ -53,7 +53,7 @@ export default function ScammerListPage() {
         title={<><ShieldAlert className="mr-2 inline h-5 w-5 align-[-3px] text-danger" aria-hidden />Scammer List</>}
         hint={
           <Hint title="Who is listed here">
-            <p>Accounts tied to a blocked wallet address, accounts on hold or banned, and accounts with an open dispute against them.</p>
+            <p>Accounts tied to a blocked or made-up wallet address, accounts on hold or banned, and accounts with an open dispute against them.</p>
             <p>Being listed does not stop anyone. Use Linked accounts to put a whole group on hold, or open a user to apply or release a hold.</p>
           </Hint>
         }
@@ -98,6 +98,7 @@ export default function ScammerListPage() {
                   <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} />
                   <Hint kind="info" title="Why this account is listed">
                     {r.blockedAddressLink && <p>{LINK_TEXT[r.blockedAddressLink]}</p>}
+                    {r.unusualAddress && <p>Gave an address no real wallet has: <span className="break-all font-mono text-xs">{r.unusualAddress}</span></p>}
                     {r.tradingHold && <p>On hold{r.tradingHoldSince ? ` since ${fmtDateTime(r.tradingHoldSince)}` : ''}: {r.tradingHoldReason || 'no reason given'}</p>}
                     {r.openDisputes.length > 0 && <p>{r.openDisputes.length} open dispute{r.openDisputes.length === 1 ? '' : 's'} against them</p>}
                     <p>KYC: {humanize(r.kycStatus === 'approved' ? r.kycLevel : r.kycStatus)}</p>

@@ -8,6 +8,7 @@
  *   - stuck_sending           : order in `sending` state for > 30 min
  */
 
+import { createHash } from 'node:crypto'
 import type { GasChain } from './gas.chains'
 import { parseEther } from 'viem'
 import { db } from '../prisma'
@@ -72,6 +73,16 @@ async function checkDeliveryAmount(
 
 // ── Main entry ────────────────────────────────────────────────────────────────
 
+/** One payment must pay for one order. Text compares 0xAB and 0xab as different, so look in lower case. */
+async function detectReusedPaymentHash(): Promise<Array<{ orderId?: string; type: string; description: string }>> {
+  const rows = await db.$queryRaw<Array<{ hash: string; refs: string[]; first_id: string }>>`
+    SELECT lower("paymentTxHash") AS hash, array_agg("orderRef" ORDER BY "createdAt") AS refs, min(id) AS first_id
+    FROM "GasFeeOrder"
+    WHERE "paymentTxHash" ~* '^(0x)?[0-9a-f]{64}$' AND status::text NOT IN ('expired', 'cancelled')
+    GROUP BY 1 HAVING count(*) > 1 LIMIT 50`
+  return rows.map((r) => ({ orderId: r.first_id, type: 'payment_reused', description: `One payment (${r.hash}) is on ${r.refs.length} orders: ${r.refs.join(', ')}`.slice(0, 1000) }))
+}
+
 export async function runReconciliation(chain?: GasChain) {
   const run = await db.gasReconciliationRun.create({
     data: { chain: chain ?? null, status: 'running' },
@@ -104,6 +115,8 @@ export async function runReconciliation(chain?: GasChain) {
     // A9: detect payments recorded in DB that aren't actually on-chain (EVM payment networks)
     const paymentResult = await detectPaymentNotOnChain()
     discrepancies.push(...paymentResult)
+
+    discrepancies.push(...await detectReusedPaymentHash())
 
     // Write discrepancy rows
     if (discrepancies.length > 0) {
@@ -140,6 +153,8 @@ export async function runReconciliation(chain?: GasChain) {
           discrepancies.map((d) => `[${d.type}] Order ${d.orderId ?? 'N/A'}: ${d.description}`).join('\n'),
         href: `/admin/gas/reconciliation/${run.id}`,
         telegram: true,
+        // The same unresolved orders come up every day. A new one makes a new key and alerts again.
+        repeatKey: `gas-recon:${createHash('sha256').update(discrepancies.map((d) => `${d.type}:${d.orderId ?? d.description}`).sort().join('|')).digest('hex').slice(0, 24)}`,
       })
     }
 

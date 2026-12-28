@@ -2,8 +2,9 @@
 import { AddressText } from '@/components/ui/AddressText'
 import { DateRange } from '@/components/ui/DateField'
 import { Hint } from '@/components/ui/Hint'
-import { useState, useCallback, useEffect } from 'react'
+import { Suspense, useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { adminApi } from '@/lib/api'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -35,6 +36,9 @@ type LedgerEntry = {
   toAddress: string | null
   notes: string | null
   createdAt: string
+  /** Saved result of the one-time check. Null until it ran. */
+  chainStatus: string | null
+  chainNote: string | null
   relatedOrder: { orderRef: string; status: string; paymentCoin: string; paymentNetwork: string } | null
 }
 
@@ -89,29 +93,19 @@ const ORIGIN_LABELS: Record<string, string> = {
   external_hot_wallet_deposit: 'External on-chain',
 }
 
-const VERIFY_TONE: Record<string, string> = {
-  verified:          'text-success bg-success/10',
-  token_confirmed:   'text-success bg-success/10',
-  mismatch_amount:   'text-danger bg-danger/10',
-  mismatch_receiver: 'text-danger bg-danger/10',
-  not_found:         'text-danger bg-danger/10',
-  unsupported_chain: 'text-text-muted bg-surface',
-  no_tx_hash:        'text-text-muted bg-surface',
-  rpc_unavailable:   'text-warning bg-warning/10',
-  rpc_error:         'text-warning bg-warning/10',
-  error:             'text-warning bg-warning/10',
-}
-const VERIFY_LABEL: Record<string, string> = {
-  verified:          'Verified',
-  token_confirmed:   'On-chain',
-  mismatch_amount:   'Amount mismatch',
-  mismatch_receiver: 'Receiver mismatch',
-  not_found:         'Not on-chain',
-  unsupported_chain: 'Manual check',
-  no_tx_hash:        'Internal',
-  rpc_unavailable:   'RPC missing',
-  rpc_error:         'RPC error',
-  error:             'Error',
+type Tone = 'success' | 'danger' | 'warning' | 'default'
+const CHECK: Record<string, { label: string; tone: Tone }> = {
+  verified:          { label: 'Verified', tone: 'success' },
+  token_confirmed:   { label: 'On-chain', tone: 'success' },
+  contract:          { label: 'On-chain', tone: 'success' },
+  mismatch_amount:   { label: 'Wrong amount', tone: 'danger' },
+  mismatch_receiver: { label: 'Wrong receiver', tone: 'danger' },
+  lookalike:         { label: 'Lookalike', tone: 'danger' },
+  reverted:          { label: 'Failed', tone: 'danger' },
+  not_found:         { label: 'Not found', tone: 'danger' },
+  no_tx_hash:        { label: 'Internal', tone: 'default' },
+  unknown:           { label: 'Unclear', tone: 'warning' },
+  error:             { label: 'Unclear', tone: 'warning' },
 }
 
 // Hook: fetch active gas chains from DB so dropdowns include SOL/TON/SUI automatically
@@ -490,7 +484,11 @@ function ManualDepositForm({ onSuccess, chains }: { onSuccess: () => void; chain
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-export default function GasWalletActivityPage() {
+export default function WalletActivityPage() {
+  return <Suspense fallback={<LoadingState message="Loading wallet activity…" />}><WalletActivity /></Suspense>
+}
+
+function WalletActivity() {
   const user = useAuthStore((s) => s.user)
   const isSuperAdmin = user?.role === 'super_admin'
   const gasChainIds = useGasChainIds()
@@ -501,23 +499,25 @@ export default function GasWalletActivityPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState<string | null>(null)
 
-  const [draftSearch, setDraftSearch] = useState('')
-  const [search, setSearch]     = useState('')
+  // Alerts link here with ?search=<tx hash>.
+  const linked = useSearchParams().get('search') ?? ''
+  const [draftSearch, setDraftSearch] = useState(linked)
+  const [search, setSearch]     = useState(linked)
   const [chain, setChain]       = useState('')
   const [entryType, setEntryType] = useState('')
   const [from, setFrom]         = useState('')
   const [to, setTo]             = useState('')
 
-  // Forensic on-chain verification results, keyed by ledger entry id.
-  const [verify, setVerify] = useState<Record<string, { loading?: boolean; status?: string; verified?: boolean | null; message?: string }>>({})
+  // Rows are checked once by the server. This only holds the ones checked again by hand.
+  const [checking, setChecking] = useState<string | null>(null)
   const verifyEntry = useCallback(async (id: string) => {
-    setVerify((v) => ({ ...v, [id]: { loading: true } }))
+    setChecking(id)
     try {
       const res = await adminApi.verifyWalletActivity(id)
-      setVerify((v) => ({ ...v, [id]: { status: res.status, verified: res.verified, message: res.message } }))
+      setItems((list) => list.map((i) => (i.id === id ? { ...i, chainStatus: res.status, chainNote: res.message } : i)))
     } catch (e) {
-      setVerify((v) => ({ ...v, [id]: { status: 'error', verified: false, message: e instanceof Error ? e.message : 'Verification failed' } }))
-    }
+      setItems((list) => list.map((i) => (i.id === id ? { ...i, chainStatus: 'error', chainNote: e instanceof Error ? e.message : 'The check failed' } : i)))
+    } finally { setChecking(null) }
   }, [])
 
   const LIMIT = 25
@@ -666,12 +666,13 @@ export default function GasWalletActivityPage() {
                         </p>
                       </td>
 
-                      <td className="r-5 r-bare r-third px-4 py-3">
+                      <td className="r-3 r-bare r-third px-4 py-3">
                         <div className="flex items-center gap-2.5">
                           <TokenChainLogo tokenSymbol={hasToken ? entry.tokenSymbol : null} chain={entry.chain} size="sm" />
                           <div className="flex min-w-0 flex-col gap-0.5">
                             {hasToken && <span className="text-xs font-semibold text-text-primary leading-none max-lg:hidden">{entry.tokenSymbol}</span>}
-                            <Badge variant="default" size="sm">{chainDisplayName(entry.chain)}</Badge>
+                            <Badge variant="default" size="sm" className="max-lg:hidden">{chainDisplayName(entry.chain)}</Badge>
+                            <span className="truncate text-xs text-text-secondary lg:hidden">{entry.chain.toUpperCase()}</span>
                           </div>
                         </div>
                       </td>
@@ -720,25 +721,18 @@ export default function GasWalletActivityPage() {
                         )}
                       </td>
 
-                      <td className="r-3 r-bare r-end r-third px-4 py-3">
-                        {(() => {
-                          const v = verify[entry.id]
-                          if (!entry.txHash) return <span className="text-[10px] text-text-muted">Internal ledger</span>
-                          if (v?.loading) return <span className="text-[11px] text-text-muted">Checking…</span>
-                          if (v?.status) {
-                            return (
-                              <span
-                                className={cn('inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide cursor-help', VERIFY_TONE[v.status] ?? 'text-text-muted bg-surface')}
-                                title={v.message}
-                              >
-                                {VERIFY_LABEL[v.status] ?? v.status}
-                              </span>
-                            )
-                          }
-                          return (
-                            <Button size="sm" variant="ghost" className="max-lg:!min-h-0 max-lg:!p-0 max-lg:text-primary" onClick={() => verifyEntry(entry.id)}>Verify</Button>
-                          )
-                        })()}
+                      <td className="r-5 r-bare r-end r-third px-4 py-3">
+                        {!entry.txHash ? <span className="text-[10px] text-text-muted">Internal ledger</span>
+                          : checking === entry.id ? <span className="text-[11px] text-text-muted">Checking…</span>
+                          : entry.chainStatus ? (
+                            <span className="inline-flex items-center gap-0.5">
+                              <Badge variant={CHECK[entry.chainStatus]?.tone ?? 'default'} size="sm">{CHECK[entry.chainStatus]?.label ?? 'Unclear'}</Badge>
+                              <Hint kind="info" title="Blockchain check">
+                                <p>{entry.chainNote}</p>
+                                <button type="button" onClick={() => void verifyEntry(entry.id)} className="mt-1 min-h-[32px] font-semibold text-primary hover:underline">Check again</button>
+                              </Hint>
+                            </span>
+                          ) : <Button size="sm" variant="ghost" className="max-lg:!min-h-0 max-lg:!p-0 max-lg:text-primary" onClick={() => void verifyEntry(entry.id)}>Verify</Button>}
                       </td>
 
                       <td className="r-6 r-bare r-end r-second px-4 py-3 text-xs text-text-muted whitespace-nowrap">

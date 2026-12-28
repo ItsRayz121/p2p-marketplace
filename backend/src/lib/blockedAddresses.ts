@@ -1,7 +1,8 @@
 import { db } from './prisma'
 import { AppError } from './errors'
+import { checkAddress } from './addressRisk'
 import { logger } from './logger'
-import { normalizeAddress, parseAddressList } from './gas/gas.paymentGuards'
+import { getOwnWallets, normalizeAddress, parseAddressList } from './gas/gas.paymentGuards'
 import { computeModerationStatus, recordModerationAction } from './moderation'
 import { pauseUserListings } from './tradingHold'
 import { createAdminNotif } from '../services/adminNotification.service'
@@ -84,7 +85,23 @@ export async function onBlockedAddressUsed(address: string, userId: string | nul
 
 export async function assertAddressAllowed(address: unknown, userId: string | null, what: string): Promise<void> {
   if (typeof address !== 'string' || !address.trim()) return // the route's own validation reports this
-  if (!(await getBlockedAddresses()).has(normalizeAddress(address))) return
-  await onBlockedAddressUsed(address.trim(), userId, what)
-  throw new AppError('ADDRESS_BLOCKED', 'We cannot send to this address. Contact support if you think this is a mistake.', 403)
+  const a = normalizeAddress(address)
+  if ((await getBlockedAddresses()).has(a)) {
+    await onBlockedAddressUsed(address.trim(), userId, what)
+    throw new AppError('ADDRESS_BLOCKED', 'We cannot send to this address. Contact support if you think this is a mistake.', 403)
+  }
+  const risk = checkAddress(address)
+  const reason = risk?.level === 'fake' ? risk.reason
+    : (await getOwnWallets()).has(a) ? 'This is a RupChain wallet. Enter the address of your own wallet.' : null
+  if (!reason) return
+  await createAdminNotif({
+    category: 'GAS',
+    title: 'Fake or wrong address refused',
+    body: `${what} asked us to pay ${address.trim()}. ${reason} Nothing was created.`,
+    href: userId ? `/admin/users/${userId}` : '/admin/scammer-list',
+    metadata: { address: address.trim(), userId },
+    repeatKey: `fake-address:${userId ?? 'guest'}`, // per person, so typing many addresses cannot flood admins
+    telegram: false,
+  })
+  throw new AppError('INVALID_ADDRESS', reason, 400)
 }

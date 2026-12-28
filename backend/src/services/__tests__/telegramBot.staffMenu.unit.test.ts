@@ -9,11 +9,15 @@ vi.mock('../../lib/telegram.client', () => ({ telegramRequest: m.tg }))
 vi.mock('../../lib/env', () => ({ env: m.env }))
 vi.mock('../../lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 vi.mock('../../lib/prisma', () => ({
-  db: { user: { findUnique: m.findUnique, updateMany: () => Promise.resolve({ count: 0 }) }, telegramPendingReferral: { upsert: vi.fn() } },
+  db: { user: { findUnique: m.findUnique, updateMany: () => Promise.resolve({ count: 0 }) }, staffTelegram: { findUnique: async () => null, findFirst: async () => null, updateMany: () => Promise.resolve({ count: 0 }) }, telegramPendingReferral: { upsert: vi.fn() } },
 }))
 vi.mock('../../lib/telegram', () => ({ parseReferralStartParam: () => null }))
-vi.mock('../accountLink.service', () => ({ linkTelegramViaToken: vi.fn() }))
+vi.mock('../accountLink.service', () => ({ linkTelegramViaToken: vi.fn(), isEstablishedAccount: vi.fn() }))
 vi.mock('../telegramGasActions.service', () => ({ handleGasCallback: vi.fn() }))
+
+vi.mock('../auth.service', () => ({ SYNTHETIC_EMAIL_DOMAIN: 'x.invalid' }))
+vi.mock('../email.service', () => ({ sendOtpEmail: vi.fn() }))
+vi.mock('../../lib/hash', () => ({}))
 
 import { handleTelegramUpdate } from '../telegram-bot.service'
 

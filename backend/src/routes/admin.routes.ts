@@ -1,3 +1,5 @@
+import { checkAddress } from '../lib/addressRisk'
+import { createAdminNotif } from '../services/adminNotification.service'
 import { httpUrl } from '../lib/httpUrl'
 import { recordWalletSample, walletBlocked } from '../lib/gas/walletSafety'
 import { csvCell } from '../lib/csv'
@@ -54,7 +56,7 @@ import { listReconciliationRuns, getReconciliationRun, resolveDiscrepancy } from
 import { getChainBurnRates, getChainRunways, getProfitabilityByChain, getVolumeTimeSeries } from '../lib/gas/gas.analytics'
 import { countHeldOrders, resumePayouts } from '../lib/payoutGuard'
 import { holdAccounts, setAddressBlocked } from '../lib/blockedAddresses'
-import { getLinkedAccounts } from '../services/linkedAccounts.service'
+import { getLinkedAccounts, getUnusualAddresses } from '../services/linkedAccounts.service'
 import { listFlaggedOrders, reviewFlaggedOrder } from '../lib/gas/gas.risk'
 import { listMerchantAccounts, createMerchantAccount, updateMerchantAccount, getMerchantAccount, listMerchantSettlements, approveSettlement } from '../lib/gas/gas.merchant-settlement'
 import { adminListAffiliates, adminReviewAffiliate, adminVerifyAffiliateSocial, splitSocials } from '../lib/gas/gas.affiliate'
@@ -96,6 +98,12 @@ async function resolveGasHotWalletOwner(dbChain: string): Promise<string | null>
 // TOTP_REQUIRED). Strongly recommended: enable 2FA on all admin accounts.
 const adminStepUp = [authenticate, adminOrSuper, requireAdminStepUp]
 const superStepUp = [authenticate, superAdminOnly, requireAdminStepUp]
+
+/** Settings only the server may write. */
+const SYSTEM_CONFIG_KEYS = new Set(['gas_global_pause', 'gas_global_pause_reason', 'payout_guard_resumed_at', 'payout_guard_released_orders', 'blocked_payout_addresses'])
+/** Settings that decide where customers pay, or how much may leave. Every change alerts the admins. */
+const MONEY_CONFIG = /^(gas_usdt_.*_address|gas_pkr_.*_(number|iban|name)|gas_internal_sender_addresses|payout_guard_.*)$/
+
 // Hot-wallet payouts: a new 2FA code on every request (no grace window).
 const superFreshTotp = [authenticate, superAdminOnly, requireFreshTotp]
 
@@ -1007,8 +1015,9 @@ export async function adminRoutes(app: FastifyInstance) {
   // Scammer list: accounts on hold or banned, accounts tied to a blocked wallet address, and everyone
   // with an open dispute against them, so admins see risky accounts before a hold is even applied.
   app.get('/admin/scammer-list', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
-    const [linked, held, usdt, ctm] = await Promise.all([
+    const [linked, unusual, held, usdt, ctm] = await Promise.all([
       getLinkedAccounts(),
+      getUnusualAddresses(),
       db.user.findMany({ where: { OR: [{ tradingHold: true }, { isBanned: true }] }, select: { id: true } }),
       db.dispute.findMany({ where: { status: { not: 'resolved' } }, select: { openedById: true, createdAt: true, trade: { select: { id: true, buyerId: true, sellerId: true } } } }),
       db.ctmDispute.findMany({ where: { status: { not: 'resolved' } }, select: { openedById: true, createdAt: true, trade: { select: { id: true, tradeRef: true, buyerId: true, sellerId: true } } } }),
@@ -1025,7 +1034,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const suspects = new Map(linked
       .filter((g) => g.addresses.some((a) => a.blocked))
       .flatMap((g) => g.members.filter((m) => !m.isStaff).map((m) => [m.id, m.link] as const)))
-    const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...disputes.keys()]))
+    const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...unusual.keys(), ...disputes.keys()]))
     const users = ids.length === 0 ? [] : await db.user.findMany({
       where: { id: { in: ids } },
       select: { id: true, username: true, avatarUrl: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true },
@@ -1034,6 +1043,7 @@ export async function adminRoutes(app: FastifyInstance) {
       ...u,
       openDisputes: disputes.get(u.id) ?? [],
       blockedAddressLink: suspects.get(u.id) ?? null,
+      unusualAddress: unusual.get(u.id) ?? null,
     })).sort((a, b) => Number(b.tradingHold) - Number(a.tradingHold) || b.openDisputes.length - a.openDisputes.length)
     return reply.send({ success: true, data: rows })
   })
@@ -3892,6 +3902,23 @@ export async function adminRoutes(app: FastifyInstance) {
       throw new AppError('VALIDATION_ERROR', 'Change the withdrawal destination on the Platform Revenue page.', 400)
     }
 
+    const { key, value } = parsed.data
+    if (!/^[a-z0-9_]{3,80}$/.test(key)) throw new AppError('VALIDATION_ERROR', 'That is not a setting name.', 400)
+    // Written by the payout guard itself. Editing them here would switch the guard off or skip its review.
+    if (SYSTEM_CONFIG_KEYS.has(key) || /^x_provider_key_enc_/.test(key)) {
+      throw new AppError('VALIDATION_ERROR', 'This value is managed by its own page and cannot be edited here.', 400)
+    }
+    if (/^gas_usdt_.*_address$/.test(key) && value.trim() && checkAddress(value)?.level === 'fake') {
+      throw new AppError('VALIDATION_ERROR', checkAddress(value)!.reason, 400)
+    }
+    if (MONEY_CONFIG.test(key)) {
+      await createAdminNotif({
+        category: 'SYSTEM', title: 'Payment setting changed',
+        body: `${key} was changed by ${req.user!.email}. If this was not you or your team, press Emergency Pause on the Gas page and change your password.`,
+        href: '/admin/audit-log', roles: ['super_admin'], telegram: true, email: true,
+      })
+    }
+
     const updated = await db.platformConfig.upsert({
       where: { key: parsed.data.key },
       create: { key: parsed.data.key, value: parsed.data.value },
@@ -4600,7 +4627,7 @@ export async function adminRoutes(app: FastifyInstance) {
           id: true, entryType: true, chain: true,
           nativeAmount: true, nativeSymbol: true, tokenSymbol: true, tokenAmount: true, usdAmount: true,
           txHash: true, fromAddress: true, toAddress: true,
-          notes: true, createdAt: true,
+          notes: true, createdAt: true, chainStatus: true, chainNote: true,
           relatedOrder: { select: { orderRef: true, status: true, paymentCoin: true, paymentNetwork: true } },
         },
       }),
@@ -4613,123 +4640,15 @@ export async function adminRoutes(app: FastifyInstance) {
     })
   })
 
-  // GET /admin/gas/wallet-activity/:id/verify — forensic on-chain verification of a
-  // single ledger entry. Confirms the recorded txHash actually exists on-chain and
-  // that the native receiver + amount match what the ledger claims. Answers
-  // questions like "is this +6 BNB hot-wallet deposit a real transaction?".
-  app.get('/admin/gas/wallet-activity/:id/verify', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+  // GET /admin/gas/wallet-activity/:id/verify: ask the blockchain about one row again and save the answer.
+  // Rows are checked once on their own shortly after they are written (lib/gas/ledgerVerify.ts).
+  app.get('/admin/gas/wallet-activity/:id/verify', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
     const { id } = req.params as { id: string }
-    const entry = await db.gasLedgerEntry.findUnique({
-      where: { id },
-      select: { id: true, chain: true, entryType: true, txHash: true, fromAddress: true, toAddress: true, nativeAmount: true, nativeSymbol: true, tokenSymbol: true, tokenAmount: true },
-    })
+    const entry = await db.gasLedgerEntry.findUnique({ where: { id } })
     if (!entry) throw Errors.NOT_FOUND('Ledger entry')
-
-    const { fromDbChain, GAS_CHAINS } = await import('../lib/gas/gas.chains')
-    const EVM_CHAINS = ['BSC', 'ETHEREUM', 'BASE', 'ARB', 'OP', 'MATIC', 'AVAX']
-
-    const respond = (status: string, verified: boolean | null, message: string, extra: Record<string, unknown> = {}) =>
-      reply.send({ success: true, data: { status, verified, message, entryId: entry.id, chain: entry.chain, txHash: entry.txHash, ...extra } })
-
-    if (!entry.txHash) {
-      return respond('no_tx_hash', null, 'This is an internal ledger entry with no on-chain transaction to verify.')
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let chainId: any
-    try { chainId = fromDbChain(entry.chain as string) } catch { chainId = null }
-    if (!chainId || !EVM_CHAINS.includes(chainId)) {
-      return respond('unsupported_chain', null, `Automated verification isn't available for ${entry.chain} yet — verify this transaction on the block explorer.`)
-    }
-
-    const cfg = GAS_CHAINS[chainId as keyof typeof GAS_CHAINS]
-    const rpcUrl = cfg?.getRpcUrl?.()
-    if (!rpcUrl) {
-      return respond('rpc_unavailable', null, `No RPC endpoint is configured for ${entry.chain}; cannot verify automatically.`)
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let tx: any
-    try {
-      tx = await getTransactionByHash(rpcUrl, chainId, entry.txHash)
-    } catch (err) {
-      return respond('rpc_error', null, `RPC error while fetching the transaction: ${(err as Error)?.message ?? 'unknown'}`)
-    }
-    if (!tx) {
-      return respond('not_found', false, '⚠ Transaction not found on-chain. This may be an internal adjustment, an import artifact, or a wrong/old hash — investigate.')
-    }
-
-    const onChain = {
-      from: tx.from ?? null,
-      to: (tx.to as string | null) ?? null,
-      nativeValue: Number(tx.value) / 1e18,
-      blockNumber: tx.blockNumber != null ? Number(tx.blockNumber) : null,
-      explorerUrl: cfg.explorerBase ? `${cfg.explorerBase.replace(/\/$/, '')}/tx/${entry.txHash}` : null,
-    }
-    const expectedTo = (entry.toAddress ?? '').toLowerCase()
-    const receiverMatch = !expectedTo || (onChain.to ?? '').toLowerCase() === expectedTo
-
-    // Token transfers (e.g. USDT order payments) carry native value 0 — the amount
-    // lives in an ERC20 Transfer log. For chains where we know the USDT contract we
-    // parse the receipt logs and verify the exact token amount + receiver.
-    if (entry.tokenSymbol) {
-      const USDT_CONTRACTS: Record<string, { addr: string; decimals: number }> = {
-        BSC:      { addr: '0x55d398326f99059fF775485246999027B3197955', decimals: 18 },
-        ETHEREUM: { addr: '0xdAC17F958D2ee523a2206206994597C13D831ec7', decimals: 6 },
-      }
-      const usdtCfg = /usdt/i.test(entry.tokenSymbol) ? USDT_CONTRACTS[chainId] : undefined
-      const expectedTokenAmt = entry.tokenAmount != null ? Math.abs(Number(entry.tokenAmount)) : null
-
-      if (usdtCfg) {
-        const { getTransactionReceiptWithLogs, parseErc20Transfers } = await import('../lib/evmRpc')
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        let receipt: any
-        try {
-          receipt = await getTransactionReceiptWithLogs(rpcUrl, chainId, entry.txHash)
-        } catch (err) {
-          return respond('rpc_error', null, `RPC error while fetching the receipt: ${(err as Error)?.message ?? 'unknown'}`)
-        }
-        if (!receipt) return respond('not_found', false, '⚠ Transaction receipt not found on-chain — investigate.')
-        if (receipt.status === '0x0') return respond('reverted', false, '⚠ On-chain transaction reverted (status 0) — no tokens moved.')
-
-        const transfers = parseErc20Transfers(receipt.logs, usdtCfg.addr)
-        const tol = expectedTokenAmt != null ? Math.max(1e-6, expectedTokenAmt * 0.001) : 0
-        const toMatches = transfers.filter((t) => !expectedTo || t.to.toLowerCase() === expectedTo)
-        const exact = toMatches.find((t) => expectedTokenAmt == null || Math.abs(Number(t.value) / 10 ** usdtCfg.decimals - expectedTokenAmt) <= tol)
-        const tokenOnChain = { to: exact?.to ?? toMatches[0]?.to ?? null, amount: exact ? Number(exact.value) / 10 ** usdtCfg.decimals : (toMatches[0] ? Number(toMatches[0].value) / 10 ** usdtCfg.decimals : null), blockNumber: receipt.blockNumber != null ? Number(receipt.blockNumber) : null, explorerUrl: onChain.explorerUrl }
-
-        if (exact) {
-          return respond('verified', true, `✓ Verified: ${tokenOnChain.amount} ${entry.tokenSymbol} to ${exact.to} confirmed on-chain at block ${tokenOnChain.blockNumber}.`,
-            { onChain: tokenOnChain, expected: { to: entry.toAddress, tokenAmount: expectedTokenAmt, tokenSymbol: entry.tokenSymbol } })
-        }
-        if (toMatches.length > 0) {
-          return respond('mismatch_amount', false, `Amount mismatch: on-chain ${tokenOnChain.amount} ${entry.tokenSymbol} to the wallet, ledger recorded ${expectedTokenAmt} ${entry.tokenSymbol}.`,
-            { onChain: tokenOnChain, expected: { to: entry.toAddress, tokenAmount: expectedTokenAmt, tokenSymbol: entry.tokenSymbol } })
-        }
-        return respond('mismatch_receiver', false, `No ${entry.tokenSymbol} transfer to ${entry.toAddress} found in this transaction.`,
-          { onChain: tokenOnChain, expected: { to: entry.toAddress, tokenAmount: expectedTokenAmt, tokenSymbol: entry.tokenSymbol } })
-      }
-
-      // Unknown token contract for this chain — fall back to existence + receiver.
-      return respond(receiverMatch ? 'token_confirmed' : 'mismatch_receiver', receiverMatch,
-        receiverMatch
-          ? `On-chain transaction confirmed (block ${onChain.blockNumber}). ${entry.tokenSymbol} token-amount verification isn't automated for ${entry.chain} — confirm on the explorer.`
-          : `Receiver mismatch: on-chain recipient is ${onChain.to}, ledger expected ${entry.toAddress}.`,
-        { onChain, expected: { to: entry.toAddress, nativeAmount: Number(entry.nativeAmount), tokenAmount: expectedTokenAmt, tokenSymbol: entry.tokenSymbol } })
-    }
-
-    const expectedAmount = Math.abs(Number(entry.nativeAmount))
-    const tolerance = Math.max(1e-9, expectedAmount * 0.001)
-    const amountMatch = Math.abs(onChain.nativeValue - expectedAmount) <= tolerance
-
-    let status: string
-    let message: string
-    if (!receiverMatch) { status = 'mismatch_receiver'; message = `Receiver mismatch: on-chain recipient is ${onChain.to}, ledger expected ${entry.toAddress}.` }
-    else if (!amountMatch) { status = 'mismatch_amount'; message = `Amount mismatch: on-chain ${onChain.nativeValue} ${entry.nativeSymbol}, ledger recorded ${expectedAmount} ${entry.nativeSymbol}.` }
-    else { status = 'verified'; message = `✓ Verified: ${onChain.nativeValue} ${entry.nativeSymbol} to ${onChain.to} confirmed on-chain at block ${onChain.blockNumber}.` }
-
-    return respond(status, status === 'verified', message,
-      { onChain, expected: { to: entry.toAddress, nativeAmount: expectedAmount } })
+    const { verifyLedgerEntry } = await import('../lib/gas/ledgerVerify')
+    const { status, note } = await verifyLedgerEntry(entry, true)
+    return reply.send({ success: true, data: { status, message: note } })
   })
 
   // GET /admin/gas/hot-wallet-balances — live on-chain balance for every active hot wallet
@@ -7102,6 +7021,21 @@ export async function adminRoutes(app: FastifyInstance) {
   // Legacy alias — kept so older admin clients keep working.
   app.post('/admin/gas/orders/:id/reject-pkr', { preHandler: [authenticate, adminOrSuper] }, rejectGasProof)
 
+  /** Stops a wallet address, a cut-off hash or a failed transaction from being saved as a delivery. */
+  async function assertDeliveryHash(txHash: string, order: { chain: string; toAddress: string; fromHotWallet: string | null }): Promise<void> {
+    const { deliveryHashProblem, getOwnWallets } = await import('../lib/gas/gas.paymentGuards')
+    const { isEvmGasChain, getTxStatus } = await import('../lib/gas/gas.confirmation')
+    const { ensureCustomEvmChainsLoaded } = await import('../lib/gas/customEvmChains')
+    await ensureCustomEvmChainsLoaded()
+    const problem = deliveryHashProblem(txHash, { chain: order.chain, isEvm: isEvmGasChain(order.chain), addresses: [order.toAddress, order.fromHotWallet] }, await getOwnWallets())
+    if (problem) throw new AppError('VALIDATION_ERROR', problem, 400)
+    // TON hashes are written in several ways and cannot be looked up for a transfer from another wallet.
+    if (order.chain === 'TON') return
+    const status = await getTxStatus(order.chain, txHash).catch(() => null) // the network is unreachable: reconciliation checks it later
+    if (status?.state === 'reverted') throw new AppError('VALIDATION_ERROR', 'That transaction failed on the blockchain, so nothing was sent.', 400)
+    if (status?.state === 'not_found') throw new AppError('VALIDATION_ERROR', `We cannot find that transaction on ${order.chain}. Check the hash, or wait a minute if you just sent it.`, 400)
+  }
+
   // ── POST /admin/gas/orders/:id/manual-deliver — record gas sent from an external wallet ──
   // The platform does NOT send anything here. The admin already transferred the gas
   // from their own wallet and supplies the tx hash. No hot-wallet ledger entry is
@@ -7118,6 +7052,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!order) throw Errors.NOT_FOUND('Gas fee order')
     const blocked = manualDeliveryIneligibleReason(order)
     if (blocked) throw new AppError('CONFLICT', blocked, 409)
+    await assertDeliveryHash(txHash, order)
 
     // A broadcast from the platform that never confirmed may STILL land (stuck in the
     // mempool) — recording a manual delivery now could pay the customer twice.
@@ -7293,6 +7228,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (order.status !== 'delivered' || !oldHash) throw new AppError('CONFLICT', 'Only a delivered order can have its delivery transaction replaced.', 409)
     if (order.deliveryConfirmed) throw new AppError('CONFLICT', 'This delivery is already confirmed on-chain — it cannot be replaced.', 409)
     if (oldHash.toLowerCase() === txHash.toLowerCase()) throw new AppError('VALIDATION_ERROR', 'That is already the recorded delivery transaction.', 400)
+    await assertDeliveryHash(txHash, order)
 
     const dup = await db.gasFeeOrder.findFirst({ where: { deliveryTxHash: txHash, NOT: { id } }, select: { orderRef: true } })
     if (dup) throw new AppError('CONFLICT', `That transaction hash is already recorded as the delivery of order ${dup.orderRef}.`, 409)

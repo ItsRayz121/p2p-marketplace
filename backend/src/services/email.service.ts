@@ -304,8 +304,9 @@ export async function sendBadgeEmail(
   )
 }
 
-export async function sendAdminAlertEmail(subject: string, body: string): Promise<void> {
-  if (!env.ADMIN_ALERT_EMAIL) {
+export async function sendAdminAlertEmail(subject: string, body: string, extra: string[] = []): Promise<void> {
+  const to = [...new Set([...(env.ADMIN_ALERT_EMAIL ? [env.ADMIN_ALERT_EMAIL] : []), ...extra])]
+  if (to.length === 0) {
     logger.warn({ subject }, 'ADMIN_ALERT_EMAIL is not set — admin alert email skipped')
     return
   }
@@ -313,5 +314,5 @@ export async function sendAdminAlertEmail(subject: string, body: string): Promis
     <h2 style="margin: 0 0 16px; color: #dc2626;">Admin Alert</h2>
     <pre style="background: #f8fafc; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 13px;">${body}</pre>
   `)
-  await send(env.ADMIN_ALERT_EMAIL, `[RupChain Alert] ${subject}`, html, 'admin_alert')
+  await Promise.all(to.map((address) => send(address, `[RupChain Alert] ${subject}`, html, 'admin_alert')))
 }

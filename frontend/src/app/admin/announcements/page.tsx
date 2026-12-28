@@ -1,27 +1,36 @@
 'use client'
 import { useState, useCallback, useEffect } from 'react'
-import { adminApi, type Announcement, type AnnouncementChannel } from '@/lib/api'
+import { adminApi, type Announcement, type AnnouncementChannel, type AnnouncementSource } from '@/lib/api'
+import { fmtDateTime } from '@/lib/fmt'
 import { cn } from '@/lib/utils'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
 
 const CHANNELS: { id: AnnouncementChannel; label: string; hint: string }[] = [
-  { id: 'web',      label: 'Website banner', hint: 'Dismissible bar at the top of the app' },
+  { id: 'web',      label: 'Site banner', hint: 'Dismissible bar at the top of the app' },
   { id: 'bell',     label: 'In-app bell',    hint: 'Appears in each user’s notifications list' },
   { id: 'telegram', label: 'Telegram bot',   hint: 'DMs every user who linked Telegram' },
+  { id: 'inbox',    label: 'Official inbox', hint: 'Stays in Messages under RupChain Official, for every user' },
 ]
 
 const CHANNEL_BADGE: Record<AnnouncementChannel, string> = {
   web:      'bg-blue-500/15 text-blue-700 dark:text-blue-300',
   bell:     'bg-purple-500/15 text-purple-700 dark:text-purple-300',
   telegram: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
+  inbox:    'bg-amber-500/15 text-amber-700 dark:text-amber-300',
 }
+
+const CHANNEL_SHORT: Record<AnnouncementChannel, string> = { web: 'Banner', bell: 'Bell', telegram: 'Telegram', inbox: 'Inbox' }
+const ALL_CHANNELS = CHANNELS.map((c) => c.id)
 
 export default function AdminAnnouncementsPage() {
   const [title, setTitle]       = useState('')
   const [body, setBody]         = useState('')
   const [linkUrl, setLinkUrl]   = useState('')
   const [channels, setChannels] = useState<AnnouncementChannel[]>(['web', 'bell'])
+  const [allowReplies, setAllowReplies] = useState(false)
+  const [sources, setSources]   = useState<AnnouncementSource[]>([])
+  const [source, setSource]     = useState('')
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending]   = useState(false)
   const [error, setError]       = useState<string | null>(null)
@@ -46,6 +55,28 @@ export default function AdminAnnouncementsPage() {
 
   useEffect(() => { void loadHistory() }, [loadHistory])
 
+  // Pick something live: its text and link are filled in and every channel is ticked. Still editable.
+  const pick = useCallback((s: AnnouncementSource | undefined) => {
+    setSource(s?.key ?? '')
+    if (!s) return
+    setTitle(s.title); setBody(s.body); setLinkUrl(s.linkUrl); setChannels(ALL_CHANNELS); setConfirming(false)
+  }, [])
+
+  // "Announce" buttons on tasks, giveaways and promo codes open this page with ?source=task:ID.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('source')
+    adminApi.getAnnouncementSources()
+      .then((list) => {
+        setSources(list)
+        if (!wanted) return
+        const found = list.find((s) => s.key === wanted)
+        if (found) pick(found)
+        else setError('That item is not live any more, so there is nothing to announce.')
+      })
+      .catch(() => {})
+  }, [pick])
+
+
   const toggleChannel = (id: AnnouncementChannel) => {
     setChannels((prev) => prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id])
   }
@@ -58,6 +89,7 @@ export default function AdminAnnouncementsPage() {
     if (channels.includes('bell')) reachLines.push(`${audience.bell.toLocaleString()} on the in-app bell`)
     if (channels.includes('telegram')) reachLines.push(`${audience.telegram.toLocaleString()} on Telegram`)
     if (channels.includes('web')) reachLines.push('everyone who opens the site (banner)')
+    if (channels.includes('inbox')) reachLines.push('every user’s official inbox')
   }
 
   const send = async () => {
@@ -68,9 +100,10 @@ export default function AdminAnnouncementsPage() {
         title: title.trim(),
         body: body.trim(),
         channels,
+        ...(channels.includes('inbox') ? { allowReplies } : {}),
         ...(linkUrl.trim() ? { linkUrl: linkUrl.trim() } : {}),
       })
-      setTitle(''); setBody(''); setLinkUrl(''); setChannels(['web', 'bell'])
+      setTitle(''); setBody(''); setLinkUrl(''); setChannels(['web', 'bell']); setAllowReplies(false); setSource('')
       setConfirming(false)
       void loadHistory()
     } catch (e) {
@@ -95,7 +128,20 @@ export default function AdminAnnouncementsPage() {
       />
 
       {/* Composer */}
-      <div className="bg-surface shadow-card rounded-xl border border-border p-5 space-y-4 max-w-2xl">
+      <div className="bg-surface shadow-card rounded-xl border border-border p-4 space-y-3 max-w-2xl sm:p-5">
+        {sources.length > 0 && (
+          <div>
+            <label htmlFor="ann-source" className="mb-1 block text-xs font-semibold text-text-secondary">Announce something live</label>
+            <select id="ann-source" value={source} onChange={(e) => pick(sources.find((s) => s.key === e.target.value))} className="w-full rounded-lg border border-border bg-canvas px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/40">
+              <option value="">Write my own</option>
+              {[...new Set(sources.map((s) => s.group))].map((g) => (
+                <optgroup key={g} label={g}>
+                  {sources.filter((s) => s.group === g).map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        )}
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-1">Title</label>
           <input
@@ -131,10 +177,10 @@ export default function AdminAnnouncementsPage() {
         {/* Channels */}
         <div>
           <label className="block text-xs font-semibold text-text-secondary mb-2">Channels</label>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2">
             {CHANNELS.map((ch) => (
-              <div key={ch.id} className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
-                <label className="flex min-w-0 cursor-pointer select-none items-center gap-2.5 text-sm font-medium text-text-primary">
+              <div key={ch.id} className="flex items-center justify-between gap-1 rounded-lg border border-border px-2.5 py-2">
+                <label className="flex min-w-0 cursor-pointer select-none items-center gap-2 text-sm font-medium text-text-primary">
                   <input type="checkbox" checked={channels.includes(ch.id)} onChange={() => toggleChannel(ch.id)} className="rounded" />
                   {ch.label}
                 </label>
@@ -143,6 +189,16 @@ export default function AdminAnnouncementsPage() {
             ))}
           </div>
         </div>
+
+        {channels.includes('inbox') && (
+          <div className="flex items-center gap-1.5">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm font-medium text-text-primary">
+              <input type="checkbox" checked={allowReplies} onChange={(e) => setAllowReplies(e.target.checked)} className="rounded" />
+              Allow replies
+            </label>
+            <Hint title="Allow replies">Adds a Reply button to the inbox message. Replies arrive in Support chat. Off means people can only read it.</Hint>
+          </div>
+        )}
 
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -197,38 +253,27 @@ export default function AdminAnnouncementsPage() {
           ) : (
             <div className="divide-y divide-border">
               {history.map((a) => (
-                <div key={a.id} className="px-5 py-4">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-text-primary">{a.title}</p>
-                      <p className="text-xs text-text-muted mt-0.5 line-clamp-1 sm:line-clamp-2">{a.body}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {a.channels.map((c) => (
-                        <span key={c} className={cn('px-2 py-0.5 rounded text-[10px] font-bold uppercase', CHANNEL_BADGE[c])}>
-                          {c}
-                        </span>
-                      ))}
-                    </div>
+                <div key={a.id} className="px-3 py-2.5 sm:px-5 sm:py-3">
+                  <div className="flex items-center gap-1">
+                    <p className="min-w-0 truncate text-sm font-semibold text-text-primary">{a.title}</p>
+                    <Hint kind="info" title={a.title}>
+                      <span className="whitespace-pre-wrap">{a.body}</span>
+                      {a.linkUrl && <span className="mt-1 block break-all text-text-muted">{a.linkUrl}</span>}
+                      <span className="mt-1 block text-text-muted">
+                        {[a.sentByAdmin?.username && `Sent by ${a.sentByAdmin.username}`,
+                          a.channels.includes('bell') && `${a.bellRecipients.toLocaleString()} on the bell`,
+                          a.channels.includes('telegram') && `${a.telegramSent.toLocaleString()} on Telegram${a.telegramFailed ? `, ${a.telegramFailed} failed` : ''}`,
+                          a.channels.includes('inbox') && (a.allowReplies ? 'Replies allowed' : 'Read only'),
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </Hint>
+                    <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] text-text-muted">{fmtDateTime(a.createdAt)}</span>
                   </div>
-                  <div className="flex items-center justify-between gap-3 mt-1 flex-wrap">
-                    <p className="text-[11px] text-text-muted">
-                      {new Date(a.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
-                      {a.sentByAdmin?.username ? ` · by ${a.sentByAdmin.username}` : ''}
-                      {a.channels.includes('bell') ? ` · ${a.bellRecipients.toLocaleString()} bell` : ''}
-                      {a.channels.includes('telegram') ? ` · ${a.telegramSent.toLocaleString()} TG${a.telegramFailed ? ` (${a.telegramFailed} failed)` : ''}` : ''}
-                    </p>
-                    {a.channels.includes('web') && a.isActive && (
-                      <button
-                        onClick={() => deactivate(a.id)}
-                        className="text-[11px] px-2.5 py-1 rounded-lg border border-border text-text-secondary hover:bg-surface transition-colors"
-                      >
-                        Retire banner
-                      </button>
-                    )}
-                    {a.channels.includes('web') && !a.isActive && (
-                      <span className="text-[11px] text-text-muted">Banner retired</span>
-                    )}
+                  <div className="mt-1 flex items-center gap-1">
+                    {a.channels.map((c) => <span key={c} className={cn('whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-semibold', CHANNEL_BADGE[c])}>{CHANNEL_SHORT[c]}</span>)}
+                    {a.isActive && (a.channels.includes('web') || a.channels.includes('inbox')) ? (
+                      <button type="button" onClick={() => deactivate(a.id)} className="ml-auto min-h-[28px] whitespace-nowrap text-[11px] font-semibold text-primary hover:underline">Take down</button>
+                    ) : !a.isActive && <span className="ml-auto text-[11px] text-text-muted">Taken down</span>}
                   </div>
                 </div>
               ))}

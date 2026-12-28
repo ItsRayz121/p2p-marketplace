@@ -135,7 +135,7 @@ async function dispatchExternal(payload: AdminNotifPayload): Promise<void> {
       // Preferences are per admin account: only deliver to the staff who want this group on that channel.
       const staff = await db.user.findMany({
         where: { role: { in: roles } },
-        select: { id: true, telegramId: true, telegramBlockedAt: true },
+        select: { id: true, telegramId: true, telegramBlockedAt: true, staffTelegrams: { select: { telegramId: true, blockedAt: true } } },
       })
       const prefs = await getPrefsForUsers(staff.map((s) => s.id))
 
@@ -148,8 +148,9 @@ async function dispatchExternal(payload: AdminNotifPayload): Promise<void> {
       const wantsTelegram = payload.telegram ?? TELEGRAM_CATEGORIES.has(payload.category)
       if (wantsTelegram) {
         for (const s of staff) {
-          if (!s.telegramId || s.telegramBlockedAt || !prefs.get(s.id)![group].telegram) continue
-          const tgId = s.telegramId
+          if (!prefs.get(s.id)![group].telegram) continue
+          const main = s.telegramId && !s.telegramBlockedAt ? [s.telegramId] : []
+          for (const tgId of [...main, ...s.staffTelegrams.filter((t) => !t.blockedAt).map((t) => t.telegramId)]) {
           const rows = payload.gasOrderId ? await buildGasKeyboard(payload.gasOrderId, tgId).catch(() => []) : []
           sendTelegramAdminAlert(tgId, payload.title, payload.body, href, rows)
             .then((r) => {
@@ -157,9 +158,11 @@ async function dispatchExternal(payload: AdminNotifPayload): Promise<void> {
               if (r.ok && payload.gasOrderId) void recordTelegramMessage(tgId, r, { kind: 'gas', refKey: payload.gasOrderId })
               if (r.blocked) {
                 db.user.updateMany({ where: { telegramId: tgId }, data: { telegramBlockedAt: new Date() } }).catch(() => {})
+                db.staffTelegram.updateMany({ where: { telegramId: tgId }, data: { blockedAt: new Date() } }).catch(() => {})
               }
             })
             .catch(() => {})
+          }
         }
       }
     } catch (err) {
@@ -172,7 +175,9 @@ async function dispatchExternal(payload: AdminNotifPayload): Promise<void> {
   if (claimed && payload.email) {
     try {
       if (await isFlagEnabled(FLAGS.ADMIN_EMAIL_NOTIFS)) {
-        await sendAdminAlertEmail(payload.title, payload.body)
+        // The platform alert inbox, plus the extra addresses of the staff this alert is meant for.
+        const extra = await db.staffAlertEmail.findMany({ where: { user: { role: { in: roles }, isBanned: false, isSuspended: false } }, select: { email: true }, distinct: ['email'] })
+        await sendAdminAlertEmail(payload.title, payload.body, extra.map((e) => e.email))
       }
     } catch (err) {
       logger.warn({ err, title: payload.title }, 'Admin alert email failed')

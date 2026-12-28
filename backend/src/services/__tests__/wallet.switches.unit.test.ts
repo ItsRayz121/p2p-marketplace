@@ -55,7 +55,7 @@ vi.mock('../withdrawal-security.service', () => ({
 
 import { confirmWithdrawal, getDepositAddress, getMaxWithdrawalAmount, requestWithdrawal } from '../wallet.service'
 
-const small = { coin: 'USDT', network: 'BEP20', amount: 1, toAddress: '0x' + 'ab'.repeat(20) }
+const small = { coin: 'USDT', network: 'BEP20', amount: 1, toAddress: '0x467da810050d0e426875d350c6ae10e4508f4ed2' }
 
 beforeEach(() => { vi.clearAllMocks(); m.depositsValue = undefined; m.tierRow = null; m.paused = false })
 

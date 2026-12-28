@@ -11,6 +11,8 @@
  * show a validation indicator at all.
  */
 
+import { addressPattern } from './addressRisk'
+
 export type AddressKind = 'evm' | 'aptos' | 'tron' | 'unknown'
 
 const EVM_RE = /^0x[0-9a-fA-F]{40}$/
@@ -41,6 +43,8 @@ export interface AddressValidationResult {
 export function validateAddressForNetwork(address: string, network: string): AddressValidationResult {
   const addr = (address ?? '').trim()
   if (!addr) return { valid: false, reason: 'Receiving address is required' }
+  const risk = addressKindForNetwork(network) === 'unknown' ? null : addressPattern(addr)
+  if (risk?.level === 'fake') return { valid: false, reason: risk.reason }
 
   switch (addressKindForNetwork(network)) {
     case 'evm':

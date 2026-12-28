@@ -17,7 +17,7 @@ vi.mock('../../prisma', () => ({ db: m.db }))
 vi.mock('../../logger', () => ({ logger: { warn: vi.fn(), info: vi.fn() } }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 
-import { verifyShareReward, saveXSettings, getXSettings } from '../xVerification'
+import { encryptSecret, verifyShareReward, saveXSettings, getXSettings } from '../xVerification'
 
 const order = { orderRef: 'GF-1', deliveredAt: new Date('2026-10-17T03:00:00Z'), updatedAt: new Date('2026-10-17T03:00:00Z') }
 const reward = { id: 'r1', status: 'submitted', postKey: '555', sourceOrderId: 'o1' }
@@ -40,7 +40,7 @@ beforeEach(() => {
   m.db.gasShareReward.updateMany.mockResolvedValue({ count: 1 })
   m.db.gasShareReward.update.mockResolvedValue({})
   m.db.gasFeeOrder.findUnique.mockResolvedValue(order)
-  vi.stubEnv('TWITTERAPI_IO_KEY', 'test-key-1234')
+  m.cfg.set('x_provider_key_enc_getxapi', encryptSecret('test-key-1234'))
 })
 
 const lastUpdate = () => m.db.gasShareReward.update.mock.calls.at(-1)![0].data as Record<string, unknown>
@@ -50,13 +50,13 @@ describe('verifyShareReward', () => {
     m.cfg.set('x_verify_enabled', 'false')
     expect((await verifyShareReward('r1')).ran).toBe(false)
     m.cfg.set('x_verify_enabled', 'true')
-    vi.stubEnv('TWITTERAPI_IO_KEY', '')
+    m.cfg.delete('x_provider_key_enc_getxapi')
     expect((await verifyShareReward('r1')).ran).toBe(false)
     expect(m.db.gasShareReward.updateMany).not.toHaveBeenCalled()
   })
 
   it('records a passed check without changing the status', async () => {
-    provider({ tweets: [tweet()] })
+    provider({ data: tweet() })
     expect(await verifyShareReward('r1')).toMatchObject({ ran: true, outcome: 'passed' })
     const d = lastUpdate()
     expect(d.verifyStatus).toBe('passed')
@@ -65,7 +65,7 @@ describe('verifyShareReward', () => {
   })
 
   it('asks for changes when the post is missing required parts', async () => {
-    provider({ tweets: [tweet({ text: 'hello' })] })
+    provider({ data: tweet({ text: 'hello' }) })
     expect((await verifyShareReward('r1')).outcome).toBe('failed')
     expect(lastUpdate()).toMatchObject({ status: 'changes_required', verifyStatus: 'failed' })
   })
@@ -80,11 +80,11 @@ describe('verifyShareReward', () => {
     provider({}, 401)
     const r = await verifyShareReward('r1')
     expect(r.outcome).toBe('inconclusive')
-    expect(r.reason).toMatch(/rejected the API key/)
+    expect(r.reason).toMatch(/check the API key/)
   })
 
   it('asks for a public, correct link when the provider finds no post', async () => {
-    provider({ tweets: [] })
+    provider({ error: 'gone' }, 404)
     expect((await verifyShareReward('r1')).outcome).toBe('failed')
     expect(lastUpdate().status).toBe('changes_required')
   })
@@ -111,24 +111,27 @@ describe('verifyShareReward', () => {
     expect((await verifyShareReward('r1')).ran).toBe(false)
   })
 
-  it('only ever calls the provider over https with the key in a header', async () => {
-    m.cfg.set('x_provider_base_url', 'http://insecure.example')
-    expect((await verifyShareReward('r1')).ran).toBe(false)
+  it('sends the key in a header, over https, and never follows a redirect', async () => {
+    provider({ data: tweet() })
+    await verifyShareReward('r1')
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(String(url)).toMatch(/^https:/)
+    expect(String(url)).not.toContain('test-key-1234')
+    expect(init).toMatchObject({ redirect: 'error', headers: { authorization: 'Bearer test-key-1234' } })
   })
 })
 
 describe('settings', () => {
   it('stores the key encrypted and only reveals its last four characters', async () => {
-    vi.stubEnv('TWITTERAPI_IO_KEY', '')
-    await saveXSettings({ apiKey: 'sk-live-secret-9876' })
-    expect(m.cfg.get('x_provider_api_key_enc')).not.toContain('secret')
+    await saveXSettings({ provider: 'socialdata', apiKey: 'sk-live-secret-9876' })
+    expect(m.cfg.get('x_provider_key_enc_socialdata')).not.toContain('secret')
     const view = await getXSettings()
-    expect(view.hasKey).toBe(true)
-    expect(view.keyHint).toBe('••••9876')
+    expect(view).toMatchObject({ hasKey: true, provider: 'socialdata' })
+    // Each provider keeps its own key, so switching back needs no new one.
+    expect(view.providers.map((p) => p.keyHint)).toEqual(['••••1234', '••••9876', null])
     expect(JSON.stringify(view)).not.toContain('sk-live')
   })
-  it('rejects a non-https provider URL and a bad handle', async () => {
-    await expect(saveXSettings({ baseUrl: 'http://x.example' })).rejects.toThrow()
+  it('rejects a bad handle', async () => {
     await expect(saveXSettings({ officialHandle: 'not a handle!' })).rejects.toThrow()
   })
 })

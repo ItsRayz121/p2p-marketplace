@@ -384,6 +384,8 @@ model User {
   // them NO bot messages — continuing to DM blocked users is the #1 Telegram
   // ban trigger. Cleared automatically when they next /start the bot.
   telegramBlockedAt DateTime?
+  // Last time the user opened the RupChain Official inbox (announcements sent to the "inbox" channel).
+  officialInboxSeenAt DateTime?
 
   // Set once the user self-reports leaving a Trustpilot review (honor system —
   // no reward is attached, so there's no fraud incentive to verify against).
@@ -575,6 +577,8 @@ model User {
   favoritedBy            UserFavorite[]         @relation("FavoritedTrader")
   supportConversations   SupportConversation[]
   announcementsSent      Announcement[]          @relation("AnnouncementsSent")
+  staffTelegrams         StaffTelegram[]
+  staffAlertEmails       StaffAlertEmail[]
   announcementDismissals AnnouncementDismissal[]
   gasReferralCodes       GasReferralCode[]       @relation("GasRefCodeOwner")
   gasReferralAsReferred  GasReferral?            @relation("GasReferredUser")
@@ -1249,7 +1253,7 @@ model Announcement {
   body           String
   // Optional call-to-action link (internal path like /gas, or absolute URL).
   linkUrl        String?
-  // Subset of: "web" | "bell" | "telegram" — chosen per announcement by admin.
+  // Subset of: "web" | "bell" | "telegram" | "inbox" — chosen per announcement by admin.
   channels       String[]
   // Controls the website banner only. Admin can retire a banner without
   // affecting bell/telegram copies already delivered.
@@ -1259,12 +1263,39 @@ model Announcement {
   // Delivery telemetry, stamped by the broadcast job.
   bellRecipients Int      @default(0)
   telegramSent   Int      @default(0)
+  // Only for the "inbox" channel: show a Reply button (replies land in the support inbox).
+  allowReplies   Boolean  @default(false)
   telegramFailed Int      @default(0)
   createdAt      DateTime @default(now())
 
   dismissals     AnnouncementDismissal[]
 
   @@index([isActive, createdAt])
+}
+
+// Extra Telegram accounts of a STAFF member. They get the same alerts and can open the admin panel as this
+// user, so linking needs the password and a 2FA code. Ignored as soon as the user is no longer staff.
+model StaffTelegram {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telegramId BigInt    @unique
+  username   String?
+  blockedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Extra addresses that receive admin alert emails. Never usable to sign in or reset a password.
+model StaffAlertEmail {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, email])
 }
 
 // Per-user dismissal of the website banner. Bell/Telegram copies are not
@@ -2919,6 +2950,11 @@ model GasLedgerEntry {
   relatedRefillId String?
   relatedRefill  GasRefillRequest?    @relation(fields: [relatedRefillId], references: [id], onDelete: SetNull)
   notes          String?              @db.VarChar(500)
+  // Result of the one-time on-chain check (lib/gas/ledgerVerify.ts). Not part of the accounting record.
+  chainStatus    String?
+  chainNote      String?              @db.VarChar(400)
+  chainCheckedAt DateTime?
+  chainAttempts  Int                  @default(0)
   createdAt      DateTime             @default(now())
 
   @@index([chain, entryType])

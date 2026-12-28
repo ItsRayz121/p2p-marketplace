@@ -1,4 +1,5 @@
 'use client'
+import { AnnounceButton } from '@/components/admin/AnnounceButton'
 import { humanize } from '@/lib/fmt'
 import { CopyButton } from '@/components/ui/CopyButton'
 import Link from 'next/link'
@@ -401,8 +402,9 @@ export default function GasPromoCodesPage() {
                       </p>
                     )}
                   </div>
-                  <div className="mt-2 grid auto-cols-fr grid-flow-col gap-2 sm:mt-0 sm:flex">
+                  <div className="mt-2 flex gap-2 sm:mt-0 [&>button]:max-sm:flex-1">
                     <Button size="sm" variant="secondary" onClick={() => void openRedemptions(c)}>Redemptions</Button>
+                    {c.isActive && !c.allowedUserId && <AnnounceButton compact source={`promo:${c.id}`} name={c.code} />}
                     {isSuperAdmin && (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => bumpBudget(c)} disabled={busyId === c.id}>Budget</Button>

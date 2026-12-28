@@ -4,7 +4,7 @@ import { ArrowLeft, BadgeCheck, Headphones } from 'lucide-react'
 import { SupportChatThread } from '@/components/support/SupportChatThread'
 
 /**
- * Full-page RupChain Official support thread. Opened from the Messages inbox so
+ * Full-page RupChain support thread. Opened from the Messages inbox so
  * the official channel behaves like the trader threads (back arrow + header +
  * messages + composer) instead of a floating popup. The quick popup launcher
  * (Help Centre / notifications) still uses the same <SupportChatThread/> body.
@@ -17,7 +17,7 @@ export default function SupportThreadPage() {
     // Mirror the trader-thread layout: fill the viewport below the navbar and, on
     // mobile, clear the fixed BottomNav so the composer sits just above it.
     <div className="max-w-2xl w-full mx-auto flex flex-col flex-1 min-h-0">
-      {/* Header — sticky so the "RupChain Official" identity stays visible even
+      {/* Header — sticky so the "RupChain Support" identity stays visible even
           while scrolling the thread or when the mobile keyboard reflows the layout. */}
       <div className="sticky top-0 z-10 flex items-center gap-3 px-4 py-3 border-b border-border bg-surface flex-shrink-0">
         <Link href="/messages" className="p-1 -ml-1 rounded hover:bg-muted" aria-label="Back">
@@ -28,7 +28,7 @@ export default function SupportThreadPage() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-text-primary truncate flex items-center gap-1">
-            RupChain Official
+            RupChain Support
             <BadgeCheck className="w-4 h-4 text-sky-500 flex-shrink-0" aria-label="Verified" />
           </p>
           <p className="text-[11px] text-text-muted mt-0.5">Support &amp; account help — we typically reply within a few hours</p>

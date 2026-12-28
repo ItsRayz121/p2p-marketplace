@@ -49,6 +49,8 @@ export interface EvmTxBasic {
   blockNumber: bigint | null
   /** `null` when the tx is still in the mempool. */
   blockHash: string | null
+  /** Call data. '0x' for a plain transfer. */
+  input?: string
 }
 
 async function rpcCall<T>(url: string, chain: string, method: string, params: unknown[]): Promise<T> {
@@ -264,6 +266,7 @@ export async function getTransactionByHash(
     value?: string
     blockNumber?: string | null
     blockHash?: string | null
+    input?: string
   } | null>(rpcUrl, chain, 'eth_getTransactionByHash', [txHash])
   if (!raw || !raw.hash || !raw.from) return null
   return {
@@ -273,5 +276,6 @@ export async function getTransactionByHash(
     value: BigInt(raw.value ?? '0x0'),
     blockNumber: raw.blockNumber ? BigInt(raw.blockNumber) : null,
     blockHash: raw.blockHash ?? null,
+    ...(raw.input ? { input: raw.input } : {}),
   }
 }

@@ -38,6 +38,7 @@ vi.mock('../prisma', () => ({
 vi.mock('../logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
 vi.mock('../gas/gas.paymentGuards', () => ({
   normalizeAddress: (a: string) => a.trim().toLowerCase(),
+  getOwnWallets: async () => new Set(['0xourwallet']),
   parseAddressList: (s: string) => s.split(',').filter(Boolean),
 }))
 vi.mock('../moderation', () => ({ computeModerationStatus: () => 'active', recordModerationAction: async () => {} }))

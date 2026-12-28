@@ -107,23 +107,23 @@ until the `?` is tapped. Phones come first. Desktop changes only where they clea
 - [x] 5.13 User home card: greeting, KYC and level on one line, volume and daily limit moved up (S26)
 
 ## Phase 6: new behaviour (backend)
-- [ ] 6.1 **X post checks: twitterapi.io closed for good on 2026-12-19** (its API answers 410). RupChain supports only that one.
+- [x] 6.1 **X post checks: twitterapi.io closed for good on 2026-12-19** (its API answers 410). RupChain supports only that one.
       Add a provider picker with a separately encrypted key each and the existing Test connection. Candidates from the Twitter
       Automation project: official X API, SocialData, GetXAPI, TwitterAPIs, TweetAPI, TwexAPI. That project only reads timelines
       and has tried none with a live key. RupChain needs post by id, profile bio and "does A follow B": list only providers whose
       docs cover those, and mark anything not tested live. Help text in `?` (S18)
-- [ ] 6.2 Unusual addresses: detect repeated patterns, zero/burn addresses and our own wallets, in the gas form and on the server;
+- [x] 6.2 Unusual addresses: detect repeated patterns, zero/burn addresses and our own wallets, in the gas form and on the server;
       show a flag to admins on the order and in the scammer list. 0xcdcd... passes today because only the shape is checked (S32)
-- [ ] 6.3 Automatic "Verified on-chain": check once, save the result, show a badge, warn on mismatch or lookalike (poisoning)
+- [x] 6.3 Automatic "Verified on-chain": check once, save the result, show a badge, warn on mismatch or lookalike (poisoning)
       addresses. Today it is a manual button for EVM chains only. No checks on every page view, and none through Alchemy
       (monthly quota already used up) (S48 S56)
-- [ ] 6.4 More than one Telegram for admin alerts (one per account today). Needs a table, confirmation in the bot, unlink (S54)
-- [ ] 6.5 "RupChain Official" in Messages, as a fourth announcement channel. One stored copy read by everyone, not one row per
+- [x] 6.4 More than one Telegram for admin alerts (one per account today). Needs a table, confirmation in the bot, unlink (S54)
+- [x] 6.5 "RupChain Official" in Messages, as a fourth announcement channel. One stored copy read by everyone, not one row per
       user (S62)
-- [ ] 6.6 Delivery hash guard: refuse our own wallet address as a tx hash. Order GF-20261213-3AB833916F92 has the Aptos hot wallet
+- [x] 6.6 Delivery hash guard: refuse our own wallet address as a tx hash. Order GF-20261213-3AB833916F92 has the Aptos hot wallet
       address saved as its delivery hash, which is why reconciliation reports it repeatedly (S60). The owner must supply the real hash
-- [ ] 6.7 One-click Announce for tasks, giveaways and promo codes, linked from their admin pages
-- [ ] 6.8 Security gaps still open from the gas hack
+- [x] 6.7 One-click Announce for tasks, giveaways and promo codes, linked from their admin pages
+- [x] 6.8 Security gaps still open from the gas hack
 
 ## Phase 7: final sweep
 - [ ] 7.1 Apply R1-R10 to admin pages without a screenshot
@@ -151,3 +151,4 @@ Every phase: typecheck, lint, tests, build, browser check, then update this file
 - 2026-12-28 Phase 3 done: trades, marketplaces, disputes, tokens, makers, ad review. Payment methods and chat senders now show names from the API. Also closed a gap: links users send in could be `javascript:` links; `backend/src/lib/httpUrl.ts` now allows http(s) only.
 - 2026-12-28 Phase 4 done: users, profile, moderation, KYC, scammer list, audit log, notifications, referrals, affiliates. `lib/describeDetails.ts` turns saved admin-action details into readable text; use it instead of printing JSON.
 - 2026-12-28 Phase 5 done: dashboard, promotions, promo codes, giveaways, blog, logos, settings, analytics, listing interest, user home card. The plus icon in 5.9 comes with 6.4, when a second Telegram can really be linked.
+- 2026-12-28 Phase 6 done: new X lookup services (a new key is needed), fake and lookalike address checks, saved blockchain check on wallet activity, extra Telegram accounts and alert emails, RupChain Official inbox, one-click Announce, delivery hash guard, protected payment settings. No X service was tried with a live key.

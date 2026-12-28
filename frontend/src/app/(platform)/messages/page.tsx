@@ -17,7 +17,7 @@ import { UserAvatar } from '@/components/ui/UserAvatar'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { ChannelsTab } from '@/components/channels/ChannelsTab'
 import { activeLabel } from '@/lib/onlineStatus'
-import { MessageSquare, BadgeCheck, Headphones, Search, X, Check, CheckCheck, FileText, Radio } from 'lucide-react'
+import { MessageSquare, BadgeCheck, Headphones, Search, X, Check, CheckCheck, FileText, Megaphone, Radio } from 'lucide-react'
 
 /** True when a search query (after trimming + stripping a leading "@") is the
  *  viewer's own username — searchUsers deliberately excludes the caller, so
@@ -55,6 +55,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
   const [showSearch, setShowSearch] = useState(false)
   const [filter, setFilterState] = useState<'all' | 'unread'>('all')
   const [officialUnread, setOfficialUnread] = useState(false)
+  const [newsUnread, setNewsUnread] = useState(false)
 
   // Remember the All/Unread choice for the session so opening a thread and
   // coming back lands on the same filter instead of resetting to All.
@@ -115,6 +116,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
         router.replace('/dashboard')
         return
       }
+      setNewsUnread(!!summary.officialUnread)
       const inbox = await messagingApi.getInbox()
       swrSet(inboxKey, inbox)
       setItems(inbox)
@@ -229,7 +231,21 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
 
       {filter === 'all' && (
         <>
-          {/* Official RupChain channel — pinned at the top; opens the full-page support
+          <Link href="/messages/official" className="w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-primary/5 border border-primary/30 hover:border-primary/50 transition-colors text-left">
+            <span className="w-10 h-10 rounded-full bg-primary/15 flex items-center justify-center flex-shrink-0">
+              <Megaphone className="w-5 h-5 text-primary" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <span className="font-semibold text-text-primary">RupChain Official</span>
+                <BadgeCheck className="w-4 h-4 text-sky-500" aria-label="Verified" />
+                {newsUnread && <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" aria-label="unread" />}
+              </div>
+              <p className="text-xs text-text-muted truncate mt-0.5">News and updates from the RupChain team</p>
+            </div>
+          </Link>
+
+          {/* RupChain support, pinned at the top; opens the full-page support
               thread so it behaves like the trader threads below (not a floating popup). */}
           <Link
             href="/messages/support"
@@ -240,7 +256,7 @@ function MessagesListTab({ tabBar }: { tabBar: React.ReactNode }) {
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <span className="font-semibold text-text-primary">RupChain Official</span>
+                <span className="font-semibold text-text-primary">RupChain Support</span>
                 <BadgeCheck className="w-4 h-4 text-sky-500" aria-label="Verified" />
                 {officialUnread && <span className="w-2 h-2 rounded-full bg-primary flex-shrink-0" aria-label="unread" />}
               </div>

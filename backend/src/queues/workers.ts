@@ -1,3 +1,4 @@
+import { runLedgerVerify } from '../lib/gas/ledgerVerify'
 import { fixedInterval } from './intervals'
 import { runTopicDigest } from '../services/topicIdeas.service'
 import { Worker, type Processor } from 'bullmq'
@@ -196,7 +197,9 @@ export function startWorkers() {
         case 'check-delivery':
           return checkGasDelivery(job as Parameters<typeof checkGasDelivery>[0])
         case 'monitor-balances':
-          return runGasMonitorBalances()
+          await runGasMonitorBalances()
+          await runLedgerVerify().catch((err) => logger.warn({ err }, 'ledger check run failed'))
+          return
         case 'process-refund':
           return processGasRefund(job as Parameters<typeof processGasRefund>[0])
         default:

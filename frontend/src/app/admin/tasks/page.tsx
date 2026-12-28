@@ -65,8 +65,8 @@ function Workspace() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:items-start sm:gap-3">
-        <PageHeader className="min-w-0 basis-full sm:flex-1 sm:basis-0"
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 lg:items-start lg:gap-3">
+        <PageHeader className="min-w-0 basis-full lg:flex-1 lg:basis-0"
           title="Community Tasks"
           hint={<Hint title="Community Tasks">Create tasks, review member submissions and proof, and track rewards.</Hint>}
         />

@@ -1,4 +1,5 @@
 'use client'
+import { addressPattern } from '@/lib/addressRisk'
 import { Hint } from '@/components/ui/Hint'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -39,6 +40,7 @@ export function GasAddressStep() {
               <div className="rounded-lg border border-border px-3 py-2 space-y-1.5">
                 <p className="font-semibold text-text-primary">Check the full address on {selectedChain.name}</p>
                 <bdi dir="ltr" className="block break-all font-mono text-sm text-text-primary select-all">{address}</bdi>
+                {addressPattern(address)?.level === 'doubtful' && <p className="rounded-md bg-warning/10 px-2 py-1.5 font-semibold text-warning">{addressPattern(address)?.reason}</p>}
                 <p className="text-text-secondary">Compare with your wallet’s Receive screen. Recent transfers can contain lookalikes.</p>
               </div>
             ) : <p className="text-text-muted">Only fund a wallet you control. Never use a stranger’s recovery phrase.</p>}

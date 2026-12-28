@@ -8,6 +8,7 @@ import {
   rejectShareReward, submitSharePost,
 } from '../lib/gas/gas.share'
 import { getXSettings, saveXSettings, testXConnection, verifyShareReward } from '../lib/social/xVerification'
+import { X_PROVIDER_IDS } from '../lib/social/xProviders'
 
 const adminOrSuper = requireRole('admin', 'super_admin')
 
@@ -74,9 +75,9 @@ export async function gasShareRoutes(app: FastifyInstance) {
       enabled: z.boolean().optional(),
       autoApprove: z.boolean().optional(),
       apiKey: z.string().min(8).max(200).optional(),
-      baseUrl: z.string().max(200).optional(),
+      provider: z.enum(X_PROVIDER_IDS).optional(),
       dailyBudget: z.number().int().min(1).max(100_000).optional(),
-      lowCreditsAlert: z.number().int().min(0).max(100_000_000).optional(),
+      lowBalanceUsd: z.number().min(0).max(100_000).optional(),
       officialHandle: z.string().max(16).optional(),
     }).strict().safeParse(req.body ?? {})
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Check the settings and try again', 400)

@@ -1,3 +1,4 @@
+import { findStaffByTelegram } from './staffContacts.service'
 import { randomBytes } from 'node:crypto'
 import { db } from '../lib/prisma'
 import { redis } from '../lib/redis'
@@ -121,7 +122,7 @@ export async function handleGasCallback(cb: TgCallbackQuery): Promise<boolean> {
   // The tap must come from the account the button was made for, and that account must be a current admin.
   const tgId = BigInt(cb.from.id)
   if (stored.tgId !== tgId.toString()) { await answer(cb.id, 'This button is not for you.', true); return true }
-  const staff = await db.user.findUnique({ where: { telegramId: tgId }, select: { id: true, role: true, username: true } })
+  const staff = await findStaffByTelegram(tgId)
   if (!staff || (staff.role !== 'admin' && staff.role !== 'super_admin')) {
     logger.warn({ tgId: cb.from.id, orderId: stored.orderId }, 'Telegram gas action refused: not an admin')
     await answer(cb.id, 'You are not allowed to do this.', true)

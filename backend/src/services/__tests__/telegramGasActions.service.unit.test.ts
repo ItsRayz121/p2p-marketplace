@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
   retry: vi.fn(),
 }))
 
-vi.mock('../../lib/prisma', () => ({ db: { gasFeeOrder: { findUnique: m.orderFind }, user: { findUnique: m.userFind } } }))
+vi.mock('../../lib/prisma', () => ({ db: { gasFeeOrder: { findUnique: m.orderFind }, user: { findUnique: m.userFind }, staffTelegram: { findUnique: async () => null } } }))
 vi.mock('../../lib/redis', () => ({
   redis: {
     get: async (k: string) => m.store.get(k) ?? null,

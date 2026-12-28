@@ -1,4 +1,5 @@
 'use client'
+import { addressPattern } from '@/lib/addressRisk'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -333,6 +334,8 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
       setAddressError(`Invalid ${selectedChain?.networkLabel ?? ''} address format`)
       return false
     }
+    const risk = addressPattern(val)
+    if (risk?.level === 'fake') { setAddressError(risk.reason); return false }
     setAddressError(''); return true
   }
 

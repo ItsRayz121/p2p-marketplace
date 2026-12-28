@@ -1,4 +1,5 @@
 'use client'
+import { AnnounceButton } from '@/components/admin/AnnounceButton'
 import { UserChip } from '@/components/admin/UserChip'
 import Link from 'next/link'
 import { DateField } from '@/components/ui/DateField'
@@ -373,6 +374,7 @@ export default function GasGiveawaysAdminPage() {
                 <span className="text-[11px] text-text-muted shrink-0">Entry link</span>
                 <span className="text-xs font-mono text-text-secondary truncate flex-1">{giveawayLink(c.code)}</span>
                 <CopyButton text={giveawayLink(c.code)} />
+                {c.status === 'open' && <AnnounceButton compact source={`giveaway:${c.id}`} name={c.kolLabel} />}
               </div>
               <div className="mt-2.5 grid grid-cols-5 gap-x-2 text-xs sm:gap-3">
                 <div><p className="text-text-muted">Each wins</p><p className="font-semibold text-text-primary">{c.amountNative}</p></div>

@@ -5,6 +5,8 @@
  *   HIGH_DEST_FREQUENCY   — same toAddress in >5 orders across different IPs in 1 hour
  *   GUEST_LIMIT_CYCLING   — guest IP hitting exactly $10/day limit multiple times
  *   KNOWN_EXCHANGE_WALLET — toAddress matches a known exchange hot wallet
+ *   UNUSUAL_ADDRESS       — the address looks made up (see lib/addressRisk)
+ *   LOOKALIKE_ADDRESS     — nearly the same as an address this buyer used before (address poisoning)
  *   SUSPICIOUS_VELOCITY   — >3 orders to the same dest from the same IP in 1 hour
  *
  * flagIfRisky() is fire-and-forget (called after order creation, doesn't block response).
@@ -16,6 +18,8 @@ import { env } from '../env'
 import { logger } from '../logger'
 import { ipLimitKey } from '../clientIpKey'
 import { normalizeAddress } from './gas.paymentGuards'
+import { checkAddress, isLookalike } from '../addressRisk'
+import { createAdminNotif } from '../../services/adminNotification.service'
 import type { GasFeeOrder } from '@prisma/client'
 
 // ── Known exchange deposit address prefixes (first 10 chars) ──────────────────
@@ -65,6 +69,22 @@ export async function scoreOrder(
   if (matchesExchangeWallet(order.toAddress)) {
     reasons.push('KNOWN_EXCHANGE_WALLET')
     score += 40
+  }
+
+  // Fake addresses are refused before an order exists, so only the doubtful ones reach this point.
+  if (checkAddress(order.toAddress)) {
+    reasons.push('UNUSUAL_ADDRESS')
+    score += 60
+  }
+  if (order.userId) {
+    const earlier = await db.gasFeeOrder.findMany({
+      where: { userId: order.userId, id: { not: order.id } },
+      orderBy: { createdAt: 'desc' }, take: 50, select: { toAddress: true },
+    })
+    if (earlier.some((o) => isLookalike(o.toAddress, order.toAddress))) {
+      reasons.push('LOOKALIKE_ADDRESS')
+      score += 60
+    }
   }
 
   // Signal 2: High destination frequency (> 5 unique IPs → same address in 1h)
@@ -133,6 +153,15 @@ export async function flagIfRisky(
         },
       })
       logger.warn({ orderId: order.id, score, reasons }, 'Gas order flagged for review')
+      if (reasons.includes('UNUSUAL_ADDRESS') || reasons.includes('LOOKALIKE_ADDRESS')) {
+        await createAdminNotif({
+          category: 'GAS',
+          title: 'Gas order to an unusual address',
+          body: `${order.toAddress} ${reasons.includes('LOOKALIKE_ADDRESS') ? 'is almost the same as an address this buyer used before. It may be a scam copy.' : 'does not look like a normal wallet.'} Check it before the gas is sent.`,
+          href: '/admin/gas/flagged',
+          repeatKey: `unusual-address:${normalizeAddress(order.toAddress)}`,
+        })
+      }
     }
   } catch (err) {
     logger.error({ err, orderId: order.id }, 'gas.risk: flagIfRisky failed (non-fatal)')

@@ -115,7 +115,7 @@ export default function BottomNav() {
         href: '/messages',
         label: 'Messages',
         icon: <MessageSquare className="w-6 h-6" />,
-        badge: msgSummary?.activeTrades || msgSummary?.unreadThreads || 0,
+        badge: msgSummary?.activeTrades || (msgSummary?.unreadThreads ?? 0) + (msgSummary?.officialUnread ? 1 : 0),
       }
     : ordersNavItem
 

@@ -172,6 +172,13 @@ export function isEvmGasChain(chain: string): boolean {
   return evmMeta(chain) !== null
 }
 
+/** Every RPC url to try for an EVM gas chain, healthy ones first. Null for other chains. */
+export async function evmEndpoints(chain: string): Promise<{ key: string; urls: string[] } | null> {
+  await ensureCustomEvmChainsLoaded()
+  const meta = evmMeta(chain)
+  return meta ? { key: meta.id, urls: getRpcUrlsInOrder(meta.id, meta.rpc) } : null
+}
+
 /** A reachable RPC url + label for an EVM gas chain (used for sender-nonce proofs). */
 export async function evmRpcFor(chain: string): Promise<{ url: string; key: string } | null> {
   await ensureCustomEvmChainsLoaded()

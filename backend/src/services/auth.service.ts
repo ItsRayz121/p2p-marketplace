@@ -975,7 +975,13 @@ export async function loginOrRegisterWithTelegram(
   const { telegramId, firstName, username, photoUrl, userAgent, ip } = input
   const tgId = BigInt(telegramId)
 
-  const existing = await db.user.findUnique({ where: { telegramId: tgId }, select: USER_SELECT })
+  const main = await db.user.findUnique({ where: { telegramId: tgId }, select: USER_SELECT })
+  // An extra Telegram of a staff member opens that account, but only while they are still on staff.
+  const extra = main ? null : await db.staffTelegram.findFirst({
+    where: { telegramId: tgId, user: { role: { in: ['admin', 'super_admin', 'kyc_reviewer', 'dispute_agent', 'support_agent'] } } },
+    select: { user: { select: USER_SELECT } },
+  })
+  const existing = main ?? extra?.user ?? null
 
   if (existing) {
     // Banned / suspended Telegram users get the restricted appeal payload, same
@@ -997,7 +1003,8 @@ export async function loginOrRegisterWithTelegram(
       }
     }
     // Refresh the cached Telegram profile fields (username/photo can change).
-    await db.user.update({
+    if (extra) await db.staffTelegram.updateMany({ where: { telegramId: tgId }, data: { username: username ?? null, blockedAt: null } })
+    else await db.user.update({
       where: { id: existing.id },
       data: {
         telegramAuthAt: new Date(),
