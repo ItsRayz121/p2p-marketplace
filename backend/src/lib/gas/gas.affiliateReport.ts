@@ -31,6 +31,7 @@ export const NEW_AFFILIATE_MIN_CLICKS = 20
 export interface AffiliatePerf {
   userId: string
   username: string | null
+  avatarUrl: string | null
   email: string | null
   referralCode: string | null
   status: string
@@ -72,7 +73,7 @@ export async function affiliateOverview() {
 
   const affiliates = await db.gasAffiliate.findMany({
     orderBy: { createdAt: 'desc' },
-    include: { user: { select: { email: true, username: true, referralCode: true } } },
+    include: { user: { select: { email: true, username: true, avatarUrl: true, referralCode: true } } },
   })
   const ids = affiliates.map((a) => a.userId)
 
@@ -91,6 +92,7 @@ export async function affiliateOverview() {
     perf.set(a.userId, {
       userId: a.userId,
       username: a.user?.username ?? null,
+      avatarUrl: a.user?.avatarUrl ?? null,
       email: a.user?.email ?? null,
       referralCode: a.user?.referralCode ?? null,
       status: a.status,

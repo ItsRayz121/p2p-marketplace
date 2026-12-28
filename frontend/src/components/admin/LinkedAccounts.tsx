@@ -1,8 +1,10 @@
 'use client'
+import { AddressText } from '@/components/ui/AddressText'
+import { Hint } from '@/components/ui/Hint'
+import { UserChip } from '@/components/admin/UserChip'
 import { useCallback, useEffect, useState } from 'react'
-import Link from 'next/link'
 import { adminApi, type LinkedAccountGroup } from '@/lib/api'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDate } from '@/lib/fmt'
 import { toast } from '@/lib/toast'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -36,7 +38,7 @@ function Group({ group, onHold, onBlock }: {
   })
 
   return (
-    <li className="bg-surface border border-border rounded-xl p-4">
+    <li className="rounded-xl border border-border bg-surface p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-semibold text-text-primary">{group.members.length} account{group.members.length === 1 ? '' : 's'}</p>
         {group.members.some(canHold) && (
@@ -47,11 +49,11 @@ function Group({ group, onHold, onBlock }: {
       {group.addresses.length > 0 && (
         <ul className="mt-3 space-y-2">
           {group.addresses.map((a) => (
-            <li key={a.address} className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs text-text-secondary break-all">{a.address}</span>
+            <li key={a.address} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <AddressText value={a.address} label="wallet address" />
               <span className="flex items-center gap-2">
                 {a.blocked && <Badge variant="danger" size="sm">Blocked</Badge>}
-                <Button size="sm" variant="secondary" onClick={() => onBlock(a.address, !a.blocked)}>{a.blocked ? 'Unblock' : 'Block address'}</Button>
+                <Button size="sm" variant="secondary" aria-label={a.blocked ? 'Unblock address' : 'Block address'} onClick={() => onBlock(a.address, !a.blocked)}>{a.blocked ? 'Unblock' : 'Block'}</Button>
               </span>
             </li>
           ))}
@@ -60,21 +62,22 @@ function Group({ group, onHold, onBlock }: {
 
       <ul className="mt-3 divide-y divide-border border-t border-border">
         {group.members.map((m) => (
-          <li key={m.id} className="flex items-start gap-3 py-2.5">
+          <li key={m.id} className="flex items-center gap-2.5 py-2">
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4"
+              className="h-4 w-4 shrink-0"
               aria-label={`Select ${m.username ?? m.email}`}
               checked={canHold(m) && picked.has(m.id)}
               disabled={!canHold(m)}
               onChange={() => toggle(m.id)}
             />
-            <div className="min-w-0 flex-1">
-              <Link href={`/admin/users/${m.id}`} className="text-sm font-medium text-text-primary hover:text-primary hover:underline break-words">
-                {m.fullName} · {m.username ?? m.email}
-              </Link>
-              <p className="text-xs text-text-muted">{LINK_LABEL[m.link]} · joined {fmtDateTime(m.createdAt)}</p>
-            </div>
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <UserChip id={m.id} name={m.username} avatarUrl={m.avatarUrl} />
+              <Hint kind="info" title={m.fullName || 'Linked account'}>
+                <p>{LINK_LABEL[m.link]}</p>
+                <p>Joined {fmtDate(m.createdAt)}</p>
+              </Hint>
+            </span>
             <div className="flex gap-1.5 flex-wrap justify-end">
               {m.isStaff && <Badge variant="default" size="sm">Staff</Badge>}
               {m.tradingHold && <Badge variant="danger" size="sm">On hold</Badge>}

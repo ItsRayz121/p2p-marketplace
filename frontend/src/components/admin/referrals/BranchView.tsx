@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { pathTo, type Forest } from '@/lib/referralNetwork'
@@ -128,8 +129,14 @@ export function BranchView({ forest, selectedId, onSelect, active }: {
             const parentName = col.parent ? forest.byId.get(col.parent)?.username : null
             return (
               <div key={`${i}:${col.parent}`} data-col={i} className="w-full md:w-64 md:flex-shrink-0">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  {parentName ? `Invited by ${parentName}` : 'Top-level inviters'} · {col.ids.length.toLocaleString()}
+                <p className="mb-2 flex items-center gap-1 text-xs font-semibold text-text-secondary">
+                  {parentName ? `Invited by ${parentName}` : 'Top-level inviters'} ({col.ids.length.toLocaleString()})
+                  {i === 0 && (
+                    <Hint title="Reading this view">
+                      <p>Tap a person to follow their branch. A green dot means they have completed a trade.</p>
+                      <p>Direct is the people they invited. In network counts everyone beneath them in the loaded data.</p>
+                    </Hint>
+                  )}
                 </p>
                 <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1" onScroll={measure}>
                   {visible.map((id) => {
@@ -176,9 +183,6 @@ export function BranchView({ forest, selectedId, onSelect, active }: {
           })}
         </div>
       </div>
-      <p className="border-t border-border bg-surface px-3 py-2 text-[11px] text-text-muted">
-        Click a person to follow their branch. Green dot = active (has completed a trade). “in network” counts everyone beneath them in the loaded data.
-      </p>
     </div>
   )
 }

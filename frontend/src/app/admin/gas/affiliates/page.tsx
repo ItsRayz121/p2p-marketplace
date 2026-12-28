@@ -1,4 +1,9 @@
 'use client'
+import { UserAvatar } from '@/components/ui/UserAvatar'
+import { describeDetails } from '@/lib/describeDetails'
+import { Fact, Facts } from '@/components/ui/Facts'
+import { AddressText } from '@/components/ui/AddressText'
+import { UserChip } from '@/components/admin/UserChip'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -331,20 +336,20 @@ function Inner() {
 
         const body = (a: AffiliatePerf) => (
           <div className="space-y-3 border-t border-border bg-surface-alt/30 px-4 py-3">
-            <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-text-muted">
-              {a.email && <span>{a.email}</span>}
-              {a.referralCode && <span>Ref code <span className="font-mono text-text-secondary">{a.referralCode}</span></span>}
-              <button type="button" onClick={() => setDetailFor(a)} className="font-medium text-primary hover:underline">Full profile →</button>
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <Link href={`/admin/users/${a.userId}`} className="font-medium text-primary hover:underline">Open user</Link>
+              {a.referralCode && <span className="font-mono text-[11px] text-text-muted">{a.referralCode}</span>}
+              <button type="button" onClick={() => setDetailFor(a)} className="font-medium text-primary hover:underline">Results</button>
             </div>
             <SocialVerifyList socials={a.socials} verified={a.socialsVerified} canVerify onVerify={(k, next) => verifySocial(a, k, next)} />
             {a.applicantNote && <p className="text-xs italic text-text-muted">“{a.applicantNote}”</p>}
             {a.status === 'rejected' && a.rejectionReason && <p className="text-xs text-danger">Rejected: {a.rejectionReason}</p>}
             {a.status === 'approved' && edit?.userId !== a.userId && (
-              <div className="grid grid-cols-3 gap-3 text-xs">
-                <div><p className="text-text-muted">Margin allowance</p><p className="font-semibold text-text-primary">{a.maxMarginPct}%</p></div>
-                <div><p className="text-text-muted">Min buyer discount</p><p className="font-semibold text-text-primary">{a.minUserDiscountPct}%</p></div>
-                <div><p className="text-text-muted">Links</p><p className="font-semibold text-text-primary">{a.linkCount} / {a.maxLinks}</p></div>
-              </div>
+              <Facts className="rounded-lg border border-border bg-surface px-3 py-2 text-xs">
+                <Fact label="Max margin">{a.maxMarginPct}%</Fact>
+                <Fact label="Min discount">{a.minUserDiscountPct}%</Fact>
+                <Fact label="Links">{a.linkCount} of {a.maxLinks}</Fact>
+              </Facts>
             )}
             {edit?.userId === a.userId && edit.mode === 'caps' && (
               <div className="space-y-3 rounded-lg border border-border bg-surface p-3">
@@ -387,7 +392,7 @@ function Inner() {
                 <Donut
                   size={80}
                   centerLabel={String(c.applications)}
-                  centerSub="applications"
+                  centerSub="total"
                   slices={[
                     { label: 'Approved', value: c.approved, color: '#10b981' },
                     { label: 'Pending', value: c.pending, color: '#d97706' },
@@ -402,23 +407,23 @@ function Inner() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {([
-                  ['Avg margin allowance', avgMargin, undefined],
+                  ['Average margin', avgMargin, undefined],
                   ['Links in use', linksCap ? (linksUsed / linksCap) * 100 : 0, `${linksUsed}/${linksCap}`],
                   ['Socials verified', socialsTotal ? (socialsDone / socialsTotal) * 100 : 0, `${socialsDone}/${socialsTotal}`],
                 ] as const).map(([k, p, label]) => (
                   <div key={k} className="flex flex-col items-center justify-center gap-1 rounded-xl border border-border bg-surface p-2 text-center shadow-card sm:flex-row sm:gap-3 sm:text-left">
                     <Ring pct={p} size={56} stroke={5} label={label} small />
-                    <p className="text-[11px] font-medium uppercase tracking-wide text-text-muted">{k}</p>
+                    <p className="text-[11px] font-medium text-text-muted">{k}</p>
                   </div>
                 ))}
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
+              <div role="group" aria-label="Status" className="grid w-full grid-cols-4 gap-1.5 sm:flex sm:w-auto sm:gap-2">
                 {(['all', 'pending', 'approved', 'rejected'] as const).map((s) => (
                   <button key={s} type="button" aria-pressed={statusFilter === s} onClick={() => setParam('status', s)}
-                    className={cn('rounded-lg border px-3 py-1.5 text-sm font-medium capitalize', statusFilter === s ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt')}>
+                    className={cn('whitespace-nowrap rounded-lg border px-1 py-1.5 text-xs font-medium capitalize sm:px-3 sm:text-sm', statusFilter === s ? 'border-primary bg-primary text-white' : 'border-border bg-surface text-text-secondary hover:bg-surface-alt')}>
                     {s}{s !== 'all' && <span className="ml-1 text-xs opacity-80">{c[s]}</span>}
                   </button>
                 ))}
@@ -445,13 +450,13 @@ function Inner() {
                 return (
                   <div key={a.userId} className={cn('overflow-hidden rounded-xl border border-border bg-surface shadow-card', appView === 'grid' && open && 'sm:col-span-2 xl:col-span-3')}>
                     <button type="button" aria-expanded={open} onClick={() => toggle(a.userId)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-alt/50">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-muted text-sm font-bold uppercase text-primary">{nameOf(a).charAt(0)}</span>
+                      <UserAvatar name={nameOf(a)} avatarUrl={a.avatarUrl} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <span className="truncate font-semibold text-text-primary">{nameOf(a)}</span>
                           <Badge variant={statusVariant(a.status)}>{humanize(a.status)}</Badge>
                         </div>
-                        <p className="truncate text-xs text-text-muted">Applied {fmtDate(a.appliedAt)} · {n} social{n === 1 ? '' : 's'} · {verifiedOf(a)}/{n} verified</p>
+                        <p className="truncate text-xs text-text-muted">Applied {fmtDate(a.appliedAt)}, {verifiedOf(a)} of {n} social{n === 1 ? '' : 's'} verified</p>
                       </div>
                       {a.status === 'approved' && <Ring pct={a.maxMarginPct} size={38} stroke={4} small />}
                       {open ? <ChevronDown className="h-4 w-4 shrink-0 text-text-muted" /> : <ChevronRight className="h-4 w-4 shrink-0 text-text-muted" />}
@@ -470,23 +475,23 @@ function Inner() {
         <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
           {approved.length === 0 ? <p className="p-8 text-center text-sm text-text-muted">No approved affiliates{q ? ' match your search' : ' yet'}.</p> : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <thead className="border-b border-border text-left text-xs font-medium text-text-muted">
                   <tr><th className="px-4 py-2.5">Affiliate</th><th className="px-4 py-2.5">Code</th><th className="px-4 py-2.5">Tier</th><th className="px-4 py-2.5">Caps</th><th className="px-4 py-2.5">Links</th><th className="px-4 py-2.5">Last activity</th><th className="px-4 py-2.5" /></tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {approved.map((a) => (
                     <tr key={a.userId} className="hover:bg-surface-alt/40">
-                      <td className="px-4 py-2.5">
-                        <p className="font-medium text-text-primary">{nameOf(a)}</p>
-                        <div className="mt-1"><SocialIconRow socials={a.socials} verified={a.socialsVerified} /></div>
+                      <td className="r-9 r-bare r-first px-4 py-2.5">
+                        <UserChip id={a.userId} name={a.username} avatarUrl={a.avatarUrl} />
+                        <div className="mt-1 max-lg:hidden"><SocialIconRow socials={a.socials} verified={a.socialsVerified} /></div>
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-xs">{a.referralCode ?? '—'}</td>
-                      <td className="px-4 py-2.5">{a.tier} <span className="text-xs text-text-muted">{a.tierPct}%</span></td>
-                      <td className="px-4 py-2.5 text-xs text-text-secondary">≤{a.maxMarginPct}% margin · min {a.minUserDiscountPct}% buyer discount</td>
-                      <td className="px-4 py-2.5 tabular-nums">{a.linkCount} / {a.maxLinks}</td>
-                      <td className="px-4 py-2.5 text-xs text-text-secondary">{a.lastActivityAt ? fmtDate(a.lastActivityAt) : '—'}</td>
-                      <td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => setDetailFor(a)}>Details</Button></td>
+                      <td className="r-12 r-bare r-last px-4 py-2.5 font-mono text-xs max-lg:text-[11px] max-lg:text-text-muted">{a.referralCode ?? '—'}</td>
+                      <td className="r-3 px-4 py-2.5">{a.tier} <span className="text-xs text-text-muted">{a.tierPct}%</span></td>
+                      <td className="r-5 px-4 py-2.5 text-xs text-text-secondary"><span className="whitespace-nowrap" title="Highest margin they can split, and the smallest discount they must give buyers">{a.maxMarginPct}% max, {a.minUserDiscountPct}% min</span></td>
+                      <td className="r-4 px-4 py-2.5 tabular-nums">{a.linkCount} / {a.maxLinks}</td>
+                      <td className="r-hide px-4 py-2.5 text-xs text-text-secondary">{a.lastActivityAt ? fmtDate(a.lastActivityAt) : '—'}</td>
+                      <td className="r-3 r-bare r-end r-third px-4 py-2.5 text-right"><Button size="sm" className="rec-btn" variant="ghost" onClick={() => setDetailFor(a)}>Details</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -500,41 +505,44 @@ function Inner() {
       {tab === 'performance' && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-text-muted">All-time. Conversion = buyers ÷ sign-ups; sign-up rate = sign-ups ÷ clicks. Affiliates with under {def.newAffiliateMinOrders} orders and {def.newAffiliateMinClicks} clicks are marked <strong>New</strong>, not under-performing.</p>
-            <div role="group" aria-label="Rank by" className="inline-flex rounded-lg border border-border p-0.5 text-xs">
-              {([['orders', 'Verified orders'], ['commission', 'Commission'], ['margin', 'Margin contribution'], ['conversion', 'Conversion']] as const).map(([k, l]) => (
-                <button key={k} type="button" aria-pressed={sort === k} onClick={() => setParam('sort', k)} className={cn('rounded-md px-2.5 py-1 font-medium', sort === k ? 'bg-primary text-white' : 'text-text-secondary hover:bg-surface-alt')}>{l}</button>
+            <p className="text-xs text-text-muted">All time <Hint title="How to read this">
+              <p>Conversion is buyers divided by sign-ups. Sign-up rate is sign-ups divided by link clicks; it is hidden when people signed up by typing the code, because the rate would mean nothing.</p>
+              <p>Affiliates under {def.newAffiliateMinOrders} orders and {def.newAffiliateMinClicks} clicks are marked New. That is too little data to judge them.</p>
+            </Hint></p>
+            <div role="group" aria-label="Rank by" className="grid w-full grid-cols-4 rounded-lg border border-border p-0.5 text-xs sm:inline-grid sm:w-auto">
+              {([['orders', 'Orders'], ['commission', 'Commission'], ['margin', 'Margin'], ['conversion', 'Conversion']] as const).map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={sort === k} onClick={() => setParam('sort', k)} className={cn('rounded-md px-1 py-1 font-medium sm:px-2.5', sort === k ? 'bg-primary text-white' : 'text-text-secondary hover:bg-surface-alt')}>{l}</button>
               ))}
             </div>
           </div>
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
             {ranked.length === 0 ? <p className="p-8 text-center text-sm text-text-muted">No approved affiliates to rank.</p> : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-left text-xs font-medium text-text-muted">
                     <tr>
                       <th className="px-3 py-2.5">#</th><th className="px-3 py-2.5">Affiliate / code</th><th className="px-3 py-2.5 text-right">Clicks</th><th className="px-3 py-2.5 text-right">Sign-ups</th>
-                      <th className="px-3 py-2.5 text-right">Verified orders</th><th className="px-3 py-2.5 text-right">Conversion</th><th className="px-3 py-2.5 text-right">Margin</th>
+                      <th className="px-3 py-2.5 text-right">Orders</th><th className="px-3 py-2.5 text-right">Conversion</th><th className="px-3 py-2.5 text-right">Margin</th>
                       <th className="px-3 py-2.5 text-right">Earned</th><th className="px-3 py-2.5 text-right">Paid</th><th className="px-3 py-2.5 text-right">Unpaid</th><th className="px-3 py-2.5">Tier</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {ranked.map((a, i) => (
                       <tr key={a.userId} tabIndex={0} onClick={() => setDetailFor(a)} onKeyDown={(e) => { if (e.key === 'Enter') setDetailFor(a) }} className="cursor-pointer hover:bg-surface-alt/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                        <td className="px-3 py-2.5 text-text-muted">{i + 1}</td>
-                        <td className="px-3 py-2.5">
-                          <p className="font-medium text-text-primary">{nameOf(a)}{a.isNew && <span className="ml-1.5 rounded bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">New</span>}</p>
-                          <p className="font-mono text-[11px] text-text-muted">{a.referralCode ?? '—'}</p>
+                        <td className="r-1 r-bare r-first px-3 py-2.5 text-text-muted">{i + 1}</td>
+                        <td className="r-8 r-bare r-first px-3 py-2.5">
+                          <p className="flex items-center gap-1.5 font-medium text-text-primary"><UserAvatar name={nameOf(a)} avatarUrl={a.avatarUrl} size="mini" /><span className="truncate">{nameOf(a)}</span>{a.isNew && <span className="rounded bg-info/10 px-1.5 text-[10px] font-semibold text-info">New</span>}</p>
+                          <p className="font-mono text-[11px] text-text-muted max-lg:hidden">{a.referralCode ?? '—'}</p>
                         </td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{a.clicks}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{a.signups}{a.signupRate != null && <span className="block text-[11px] text-text-muted">{pct(a.signupRate)}</span>}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{a.verifiedOrders}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{pct(a.conversionRate)}<span className="block text-[11px] text-text-muted">{a.buyers}/{a.signups}</span></td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{usd(a.attributableMarginUsdt)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{usd(a.commissionEarnedUsdt)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{usd(a.commissionPaidUsdt)}</td>
-                        <td className="px-3 py-2.5 text-right tabular-nums">{usd(a.unpaidUsdt)}</td>
-                        <td className="px-3 py-2.5 text-xs">{a.tier} {a.tierPct}%</td>
+                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.clicks}</td>
+                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.signups}{a.signupRate != null && a.signupRate <= 1 && <span className="block text-[11px] text-text-muted max-lg:hidden">{pct(a.signupRate)}</span>}</td>
+                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.verifiedOrders}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{pct(a.conversionRate)}<span className="block text-[11px] text-text-muted max-lg:hidden">{a.buyers}/{a.signups}</span></td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.attributableMarginUsdt)}</td>
+                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionEarnedUsdt)}</td>
+                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPaidUsdt)}</td>
+                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.unpaidUsdt)}</td>
+                        <td className="r-3 r-bare r-end r-second px-3 py-2.5 text-xs">{a.tier} {a.tierPct}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -558,22 +566,22 @@ function Inner() {
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
             <div className="border-b border-border px-4 py-3"><h2 className="text-sm font-semibold text-text-primary">By affiliate</h2></div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <thead className="border-b border-border text-left text-xs font-medium text-text-muted">
                   <tr><th className="px-4 py-2.5">Affiliate</th><th className="px-4 py-2.5 text-right">Earned</th><th className="px-4 py-2.5 text-right">Pending</th><th className="px-4 py-2.5 text-right">Withdrawable</th><th className="px-4 py-2.5 text-right">Paid</th><th className="px-4 py-2.5 text-right">Reversed</th></tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {[...rows].filter((r) => r.commissionEarnedUsdt + r.commissionReversedUsdt > 0).sort((a, b) => b.commissionEarnedUsdt - a.commissionEarnedUsdt).map((a) => (
                     <tr key={a.userId} className="cursor-pointer hover:bg-surface-alt/40" onClick={() => setDetailFor(a)}>
-                      <td className="px-4 py-2.5 font-medium text-text-primary">{nameOf(a)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionEarnedUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionPendingUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionWithdrawableUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionPaidUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionReversedUsdt)}</td>
+                      <td className="r-7 r-bare r-first px-4 py-2.5 font-medium text-text-primary"><UserChip id={a.userId} name={a.username} avatarUrl={a.avatarUrl} /></td>
+                      <td className="r-5 r-end r-second px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionEarnedUsdt)}</td>
+                      <td className="r-3 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPendingUsdt)}</td>
+                      <td className="r-3 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionWithdrawableUsdt)}</td>
+                      <td className="r-3 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPaidUsdt)}</td>
+                      <td className="r-3 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionReversedUsdt)}</td>
                     </tr>
                   ))}
-                  {rows.every((r) => r.commissionEarnedUsdt + r.commissionReversedUsdt === 0) && <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-text-muted">No commission recorded yet.</td></tr>}
+                  {rows.every((r) => r.commissionEarnedUsdt + r.commissionReversedUsdt === 0) && <tr><td colSpan={6} className="r-12 r-bare px-4 py-8 text-center text-sm text-text-muted">No commission recorded yet.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -641,25 +649,22 @@ function Inner() {
             <Stat label="In fraud hold" value={usd(t.commissionPendingUsdt)} sub={`Releases ${def.holdHours}h after each order`} />
             <Stat label="Paid out" value={usd(t.commissionPaidUsdt)} />
           </div>
-          <div className="flex gap-2 rounded-xl border border-border bg-surface p-3 text-xs text-text-secondary">
-            <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
-            <p>Payouts are self-service: an affiliate with KYC withdraws their available commission into their internal USDT balance, and the platform records it as a completed <em>referral_reward</em> transaction. There is no manual payout step or external payout reference in the current system, so this tab reports liabilities and completed withdrawals only.</p>
-          </div>
+          <p className="flex items-center gap-1.5 text-xs text-text-secondary">Affiliates withdraw their own commission. <Hint title="How payouts work">An affiliate with KYC moves their available commission into their RupChain USDT balance, and it is recorded as a referral reward. There is no manual payout step, so this page only shows what is owed and what was withdrawn.</Hint></p>
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <thead className="border-b border-border text-left text-xs font-medium text-text-muted"><tr><th className="px-4 py-2.5">Affiliate</th><th className="px-4 py-2.5 text-right">Unpaid</th><th className="px-4 py-2.5 text-right">Withdrawable</th><th className="px-4 py-2.5 text-right">Paid</th><th className="px-4 py-2.5" /></tr></thead>
                 <tbody className="divide-y divide-border">
                   {[...rows].filter((r) => r.unpaidUsdt + r.commissionPaidUsdt > 0).sort((a, b) => b.unpaidUsdt - a.unpaidUsdt).map((a) => (
                     <tr key={a.userId} className="hover:bg-surface-alt/40">
-                      <td className="px-4 py-2.5 font-medium text-text-primary">{nameOf(a)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.unpaidUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionWithdrawableUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{usd(a.commissionPaidUsdt)}</td>
-                      <td className="px-4 py-2.5 text-right"><Button size="sm" variant="ghost" onClick={() => setDetailFor(a)}>History</Button></td>
+                      <td className="r-8 r-bare r-first px-4 py-2.5 font-medium text-text-primary"><UserChip id={a.userId} name={a.username} avatarUrl={a.avatarUrl} /></td>
+                      <td className="r-4 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.unpaidUsdt)}</td>
+                      <td className="r-4 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionWithdrawableUsdt)}</td>
+                      <td className="r-4 px-4 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPaidUsdt)}</td>
+                      <td className="r-4 r-bare r-end r-second px-4 py-2.5 text-right"><Button size="sm" className="rec-btn" variant="ghost" onClick={() => setDetailFor(a)}>History</Button></td>
                     </tr>
                   ))}
-                  {rows.every((r) => r.unpaidUsdt + r.commissionPaidUsdt === 0) && <tr><td colSpan={5} className="px-4 py-8 text-center text-sm text-text-muted">No payouts or liabilities yet.</td></tr>}
+                  {rows.every((r) => r.unpaidUsdt + r.commissionPaidUsdt === 0) && <tr><td colSpan={5} className="r-12 r-bare px-4 py-8 text-center text-sm text-text-muted">No payouts or liabilities yet.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -671,18 +676,21 @@ function Inner() {
       {tab === 'settings' && isSuperAdmin && (
         <section className="space-y-4">
           <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-            <h2 className="text-sm font-semibold text-text-primary">Commission tiers</h2>
-            <p className="mb-3 text-xs text-text-muted">An affiliate&apos;s tier follows their lifetime verified referred orders and is never lost. Commission always comes out of the platform margin kept after discounts.</p>
-            <div className="grid gap-2 sm:grid-cols-4">
+            <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-text-primary">Commission tiers <Hint title="Commission tiers">A tier follows the affiliate&apos;s lifetime verified orders and is never lost. Commission always comes out of the platform margin left after discounts.</Hint></h2>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {data.tiers.map((x) => (
-                <div key={x.key} className="rounded-lg bg-surface-alt/60 p-3"><p className="text-sm font-semibold text-text-primary">{x.name}</p><p className="text-xl font-bold text-primary">{x.pct}%</p><p className="text-[11px] text-text-muted">from {x.minOrders} orders</p></div>
+                <div key={x.key} className="flex items-center justify-between gap-2 rounded-lg bg-surface-alt/60 px-3 py-2"><div className="min-w-0"><p className="text-sm font-semibold text-text-primary">{x.name}</p><p className="text-[11px] text-text-muted">from {x.minOrders} orders</p></div><p className="text-lg font-bold text-primary">{x.pct}%</p></div>
               ))}
             </div>
           </div>
-          <div className="rounded-xl border border-border bg-surface p-4 text-sm text-text-secondary shadow-card">
-            <p>Fraud-hold before commission becomes withdrawable: <strong className="text-text-primary">{def.holdHours} hours</strong>.</p>
-            <p className="mt-1 text-xs text-text-muted">The tier ladder (<code>gas_affiliate_tiers</code>), hold window, default rates and minimum withdrawal are platform config values. This dashboard displays them but does not change them — edit them in <Link href="/admin/config" className="text-primary hover:underline">Config</Link>. Per-affiliate caps are edited from Applications.</p>
-          </div>
+          <p className="flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-text-secondary shadow-card">
+            Fraud hold: <strong className="text-text-primary">{def.holdHours} hours</strong>
+            <Hint title="Fraud hold">
+              <p>How long commission waits after an order before it can be withdrawn.</p>
+              <p>Tiers, the hold, default rates and the minimum withdrawal are changed in Config. Limits for one affiliate are changed under Applications.</p>
+            </Hint>
+            <Link href="/admin/config" className="ml-auto shrink-0 text-primary hover:underline">Open Config</Link>
+          </p>
         </section>
       )}
 
@@ -693,7 +701,7 @@ function Inner() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={statusVariant(detailFor.status)}>{humanize(detailFor.status)}</Badge>
               {detailFor.tier && <span className="text-sm text-text-secondary">{detailFor.tier} · {detailFor.tierPct}%</span>}
-              {detailFor.isNew && <span className="rounded bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">New — limited data</span>}
+              {detailFor.isNew && <span className="rounded bg-info/10 px-1.5 py-0.5 text-[10px] font-semibold text-info">New</span>}
               <Link href={`/admin/users/${detailFor.userId}`} className="ml-auto text-xs font-medium text-primary hover:underline">Open user →</Link>
             </div>
             <SocialVerifyList socials={detailFor.socials} verified={detailFor.socialsVerified} canVerify onVerify={(k, next) => verifySocial(detailFor, k, next)} />
@@ -723,14 +731,17 @@ function Inner() {
                 <div>
                   <h3 className="mb-1.5 text-sm font-medium text-text-primary">Recent commissions</h3>
                   {detail.recentAccruals.length === 0 ? <p className="text-xs text-text-muted">None yet.</p> : (
-                    <table className="w-full text-xs">
-                      <thead className="text-left text-text-muted"><tr><th className="py-1">When</th><th>Order</th><th>L</th><th className="text-right">Margin</th><th className="text-right">Commission</th><th className="pl-3">Status</th></tr></thead>
-                      <tbody className="divide-y divide-border">
-                        {detail.recentAccruals.map((r) => (
-                          <tr key={r.id}><td className="py-1.5">{fmtDate(r.createdAt)}</td><td className="font-mono">{r.order?.orderRef ?? '—'}</td><td>{r.level}</td><td className="text-right tabular-nums">{usd(r.marginUsdt)}</td><td className="text-right tabular-nums">{usd(r.amountUsdt)}</td><td className="pl-3">{humanize(r.status)}</td></tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <ul className="divide-y divide-border text-xs">
+                      {detail.recentAccruals.map((r) => (
+                        <li key={r.id} className="py-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            {r.order ? <AddressText value={r.order.orderRef} href={`/admin/gas/orders/${r.order.orderRef}`} label="order number" /> : <span className="text-text-muted">No order</span>}
+                            <span className="shrink-0 font-semibold tabular-nums text-text-primary">{usd(r.amountUsdt)}</span>
+                          </div>
+                          <p className="flex justify-between gap-2 text-text-muted"><span>{fmtDate(r.createdAt)}, level {r.level}, margin {usd(r.marginUsdt)}</span><span>{humanize(r.status)}</span></p>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                 </div>
                 <div>
@@ -745,9 +756,8 @@ function Inner() {
                     <ul className="space-y-1.5 text-xs">
                       {detail.auditHistory.map((a) => (
                         <li key={a.id} className="rounded-lg bg-surface-alt/50 px-2.5 py-1.5">
-                          <span className="font-medium text-text-primary">{a.action.replace(/_/g, ' ').toLowerCase()}</span>
-                          <span className="text-text-muted"> · {a.actor ?? 'admin'} · {fmtDateTime(a.createdAt)}</span>
-                          {a.metadata != null && typeof a.metadata === 'object' && Object.keys(a.metadata as object).length > 0 && <p className="mt-0.5 break-words font-mono text-[11px] text-text-muted">{JSON.stringify(a.metadata)}</p>}
+                          <p className="font-medium text-text-primary">{historyText(a.action, a.metadata)}</p>
+                          <p className="text-text-muted">{a.actor ?? 'Admin'}, {fmtDateTime(a.createdAt)}</p>
                         </li>
                       ))}
                     </ul>
@@ -765,6 +775,17 @@ function Inner() {
       </Modal>
     </div>
   )
+}
+
+/** What an admin did to an affiliate, as a sentence. */
+function historyText(action: string, metadata: unknown): string {
+  const changes = ((metadata as { changes?: Record<string, unknown> } | null)?.changes ?? {}) as Record<string, unknown>
+  if (action === 'GAS_AFFILIATE_VERIFY_SOCIAL' && typeof changes.platform === 'string') {
+    return `${humanize(changes.platform)} ${changes.verified === false ? 'verification removed' : 'verified'}`
+  }
+  const verb = changes.decision === 'reject' ? 'Rejected' : changes.decision === 'approve' ? 'Approved' : humanize(action.toLowerCase())
+  const rest = describeDetails(metadata).filter((d) => d.label !== 'Decision' && d.value !== 'none').map((d) => `${d.label.toLowerCase()} ${d.value}`)
+  return rest.length ? `${verb}: ${rest.join(', ')}` : verb
 }
 
 function Definitions({ def }: { def: AffiliateOverview['definitions'] }) {

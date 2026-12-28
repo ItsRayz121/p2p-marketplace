@@ -58,7 +58,7 @@ export function TradingHoldPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         {tradingHold ? <Badge variant="danger" size="sm">On trading hold</Badge> : <Badge variant="success" size="sm">No hold</Badge>}
         {isTrusted && <Badge variant="default" size="sm">Trusted</Badge>}
@@ -82,27 +82,23 @@ export function TradingHoldPanel({
         />
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex">
         {tradingHold ? (
           <Button size="sm" loading={busy} onClick={() => void run(() => adminApi.releaseTradingHold(userId, text.trim() ? { reason: text.trim() } : {}))}>
             <ShieldCheck className="w-4 h-4 mr-1" /> Release hold
           </Button>
         ) : (
           <Button size="sm" variant="danger" loading={busy} onClick={applyHold}>
-            <OctagonAlert className="w-4 h-4 mr-1" /> Apply trading hold
+            <OctagonAlert className="w-4 h-4 mr-1" /> Apply hold
           </Button>
         )}
         {isSuper && (
           <Button size="sm" variant="secondary" loading={busy} onClick={() => void run(() => adminApi.setUserTrusted(userId, { trusted: !isTrusted }))}>
-            {isTrusted ? 'Remove trusted status' : 'Mark as trusted'}
+            {isTrusted ? 'Remove trusted' : 'Mark trusted'}
           </Button>
         )}
       </div>
 
-      <p className="text-xs text-text-muted">
-        A hold pauses their live ads and blocks posting and new trades. They can still log in, chat and answer the dispute.
-        Trusted accounts skip maker deposit/approval rules but are never exempt from a hold.
-      </p>
       {info && <p className="text-xs text-success">{info}</p>}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>

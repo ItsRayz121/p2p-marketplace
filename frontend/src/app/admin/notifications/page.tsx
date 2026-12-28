@@ -18,11 +18,19 @@ export default function AdminNotificationsPage() {
 }
 
 /** One line on phones (tap to read the rest), the full text from tablet up. */
+/** Time for today, day and month for anything older. */
+function shortTime(iso: string) {
+  const d = new Date(iso)
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('en-US', { timeStyle: 'short' })
+    : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
 function NotifBody({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-      className={cn('mt-0.5 block w-full whitespace-pre-line break-words text-left text-xs text-text-muted sm:line-clamp-none', !open && 'line-clamp-1')}>
+      className={cn('mt-0.5 block w-full whitespace-pre-line break-words text-left text-xs text-text-muted ', !open && 'line-clamp-1')}>
       {text}
     </button>
   )
@@ -118,17 +126,17 @@ function Inner() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <PageHeader
           title="Notifications"
-          subtitle={<>{view === 'inbox' ? `${total.toLocaleString()} shown — ${unreadCount} unread` : 'Choose what reaches you, and how.'}</>}
+          subtitle={<>{view === 'inbox' ? `${unreadCount} unread of ${total.toLocaleString()}` : 'Choose what reaches you, and how.'}</>}
         />
-        <div className="inline-flex rounded-xl border border-border bg-surface p-1" role="tablist" aria-label="Notifications view">
-          {([['inbox', 'Inbox'], ['preferences', 'My preferences']] as const).map(([k, label]) => (
+        <div className="grid w-full grid-cols-2 rounded-xl border border-border bg-surface p-1 sm:inline-grid sm:w-auto" role="tablist" aria-label="Notifications view">
+          {([['inbox', 'Inbox'], ['preferences', 'Preferences']] as const).map(([k, label]) => (
             <button
               key={k}
               type="button"
               role="tab"
               aria-selected={view === k}
               onClick={() => setParam('view', k === 'inbox' ? null : k)}
-              className={cn('inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors', view === k ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-surface-alt')}
+              className={cn('inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors', view === k ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:bg-surface-alt')}
             >
               {k === 'preferences' && <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />}
               {label}
@@ -208,23 +216,20 @@ function Inner() {
                   const unreadIds = items.filter((x) => !x.isRead).map((x) => x.id)
                   const href = resolveNotifHref(n)
                   return (
-                    <div key={key} className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 px-3 py-2.5 transition-colors sm:gap-x-4 sm:px-5 sm:py-4', unreadIds.length ? 'bg-blue-500/10' : 'hover:bg-surface')}>
-                      <div className="mt-1.5" aria-hidden>
+                    <div key={key} className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-2 transition-colors sm:gap-x-4 sm:px-5 sm:py-2.5', unreadIds.length ? 'bg-blue-500/10' : 'hover:bg-surface')}>
+                      <div aria-hidden>
                         <div className={cn('w-2 h-2 rounded-full', unreadIds.length ? 'bg-primary' : 'bg-surface-alt')} />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold leading-snug text-text-primary sm:text-sm">
-                          {n.title}
-                          {items.length > 1 && <span className="ml-2 rounded-full bg-surface-alt px-2 py-0.5 text-[11px] font-semibold text-text-secondary" title="Repeated within 15 minutes">×{items.length}</span>}
+                        <p className="flex min-w-0 items-center gap-1.5">
+                          <span className="min-w-0 truncate text-[13px] font-semibold text-text-primary sm:text-sm" title={n.title}>{n.title}</span>
+                          {items.length > 1 && <span className="shrink-0 rounded-full bg-surface-alt px-1.5 text-[10px] font-semibold text-text-secondary" title={`Repeated within 15 minutes, first at ${new Date(items[items.length - 1]!.createdAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}`}>×{items.length}</span>}
+                          <span title={GROUP_LABEL[g]} className={cn('ml-auto max-w-[5.5rem] shrink-0 truncate rounded px-1 text-[10px] font-semibold leading-4', GROUP_COLOR[g])}>{GROUP_LABEL[g]}</span>
+                          <time dateTime={n.createdAt} title={new Date(n.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })} className="shrink-0 whitespace-nowrap text-[10px] text-text-muted">{shortTime(n.createdAt)}</time>
                         </p>
                         <NotifBody text={n.body} />
-                        <p className="mt-1 text-[11px] text-text-muted">
-                          <span className={cn('mr-1.5 rounded px-1.5 py-px text-[10px] font-semibold', GROUP_COLOR[g])}>{GROUP_LABEL[g]}</span>
-                          {new Date(n.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}
-                          {items.length > 1 && ` · first at ${new Date(items[items.length - 1]!.createdAt).toLocaleTimeString('en-US', { timeStyle: 'short' })}`}
-                        </p>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0 mt-0.5">
+                      <div className="flex shrink-0 items-center">
                         {href && (
                           <Link
                             href={href}

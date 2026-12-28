@@ -161,13 +161,13 @@ export function ModerationPanel({
   return (
     <div className="space-y-4">
       {/* Current status */}
-      <div className="bg-surface border border-border rounded-xl p-4">
+      <div className="rounded-xl border border-border bg-surface p-3 sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-text-primary">Current status</span>
           <Badge variant={meta.variant} size="sm">{meta.label}</Badge>
           {state.underReview && state.status !== 'under_review' && <Badge variant="default" size="sm">Under Review</Badge>}
         </div>
-        <div className="mt-2 grid sm:grid-cols-2 gap-1.5 text-xs text-text-muted">
+        <div className="mt-2 grid gap-1.5 text-xs text-text-muted empty:hidden sm:grid-cols-2">
           {state.suspendedUntil && <p className="flex items-center gap-1"><Clock size={12} /> Suspension lifts: {fmtDateTime(state.suspendedUntil)}</p>}
           {state.bannedUntil && <p className="flex items-center gap-1"><Clock size={12} /> Ban lifts: {fmtDateTime(state.bannedUntil)}</p>}
           {state.moderationReason && <p className="sm:col-span-2">Reason: <span className="text-text-secondary">{state.moderationReason}</span></p>}
@@ -178,7 +178,7 @@ export function ModerationPanel({
       {success && <div className="px-3 py-2 bg-success/10 border border-success/20 rounded-lg text-success text-sm">{success}</div>}
 
       {/* Action launcher */}
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap sm:gap-2 max-sm:[&>button]:h-auto max-sm:[&>button]:flex-col max-sm:[&>button]:gap-0.5 max-sm:[&>button]:px-1 max-sm:[&>button]:py-1.5 max-sm:[&>button]:text-xs">
         {!state.isSuspended && !state.isBanned && (
           <Button size="sm" variant="secondary" onClick={() => { resetForms(); setMode(mode === 'suspend' ? 'none' : 'suspend') }}>
             <Clock size={14} /> Suspend
@@ -201,14 +201,14 @@ export function ModerationPanel({
         )}
         {state.status !== 'active' && (
           <Button size="sm" variant="ghost" loading={busy === 'restore'} onClick={() => setConfirm({ title: 'Restore full access', description: 'Clear ALL restrictions (ban, suspension, review)?', action: () => run('restore', () => adminApi.restoreAccess(userId), 'Access restored.') })}>
-            <ShieldCheck size={14} /> Restore Access
+            <ShieldCheck size={14} /> Restore
           </Button>
         )}
-        <Button size="sm" variant="ghost" loading={busy === 'review'} onClick={() => run('review', () => adminApi.setUserReview(userId, { active: !state.underReview, reason: state.underReview ? 'Review closed' : 'Flagged for review' }), state.underReview ? 'Review flag cleared.' : 'User flagged for review.')}>
-          <Eye size={14} /> {state.underReview ? 'End Review' : 'Mark Under Review'}
+        <Button size="sm" variant="secondary" loading={busy === 'review'} onClick={() => run('review', () => adminApi.setUserReview(userId, { active: !state.underReview, reason: state.underReview ? 'Review closed' : 'Flagged for review' }), state.underReview ? 'Review flag cleared.' : 'User flagged for review.')}>
+          <Eye size={14} /> {state.underReview ? 'End review' : 'Review'}
         </Button>
-        <Button size="sm" variant="ghost" loading={busy === 'reset-trust'} onClick={() => setConfirm({ title: 'Reset trust score', description: 'Clear any manual badge override and recalculate this user’s trust score from real trade data?', action: () => run('reset-trust', () => adminApi.resetTrustScore(userId, { reason: 'Manual trust reset' }), 'Trust score recalculation queued.') })}>
-          <RotateCcw size={14} /> Reset Trust
+        <Button size="sm" variant="secondary" loading={busy === 'reset-trust'} onClick={() => setConfirm({ title: 'Reset trust score', description: 'Clear any manual badge override and recalculate this user’s trust score from real trade data?', action: () => run('reset-trust', () => adminApi.resetTrustScore(userId, { reason: 'Manual trust reset' }), 'Trust score recalculation queued.') })}>
+          <RotateCcw size={14} /> Reset trust
         </Button>
       </div>
 

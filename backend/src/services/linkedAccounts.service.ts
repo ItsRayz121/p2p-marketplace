@@ -62,7 +62,7 @@ export async function getLinkedAccounts() {
   ])
 
   const select = {
-    id: true, username: true, email: true, fullName: true, createdAt: true, role: true,
+    id: true, username: true, email: true, avatarUrl: true, fullName: true, createdAt: true, role: true,
     isBanned: true, isSuspended: true, tradingHold: true, restrictedFeatures: true,
   } as const
   const raw = mergeLinks([...byAddress, ...byIpAndName])

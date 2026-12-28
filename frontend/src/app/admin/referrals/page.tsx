@@ -1,9 +1,10 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -18,12 +19,13 @@ interface ReferredUser {
   id: string
   username: string
   email: string
+  avatarUrl?: string | null
   createdAt: string
   kycStatus: string
   kycLevel: string
   referralCode: string
   liveTradeCount: number
-  referredBy?: { id: string; username: string; email: string }
+  referredBy?: { id: string; username: string; email: string; avatarUrl?: string | null }
   tradeStats?: { completedTrades: number; totalVolumePKR: string }
   _count: { referrals: number }
 }
@@ -32,6 +34,7 @@ interface TopInviter {
   id: string
   username: string
   email: string
+  avatarUrl?: string | null
   kycStatus: string
   referralCode: string
   _count: { referrals: number }
@@ -212,7 +215,7 @@ export default function ReferralsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="rec w-full text-sm">
                 <thead className="bg-surface border-b border-border">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium text-text-muted">Referred User</th>
@@ -226,29 +229,17 @@ export default function ReferralsPage() {
                 <tbody className="divide-y divide-border">
                   {referrals.map((u) => (
                     <tr key={u.id} className="hover:bg-surface/50 transition-colors">
-                      <td className="px-4 py-3" data-label="Referred User">
-                        <div className="min-w-0">
-                          <Link href={`/admin/users/${u.id}`} className="font-medium text-text-primary hover:text-primary hover:underline">{u.username}</Link>
-                          <p className="text-xs text-text-muted">{u.email}</p>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3" data-label="Referred By">
-                        {u.referredBy ? (
-                          <div className="min-w-0">
-                            <Link href={`/admin/users/${u.referredBy.id}`} className="text-primary hover:underline">{u.referredBy.username}</Link>
-                            <p className="text-xs text-text-muted max-lg:hidden">{u.referredBy.email}</p>
-                          </div>
-                        ) : <span className="text-text-muted">—</span>}
-                      </td>
-                      <td className="px-4 py-3 text-text-secondary" data-label="Joined">{fmtDate(u.createdAt)}</td>
-                      <td className="px-4 py-3" data-label="KYC">
+                      <td className="r-6 r-bare r-first px-4 py-3" data-label="Referred User"><UserChip id={u.id} name={u.username} avatarUrl={u.avatarUrl} /></td>
+                      <td className="r-4 px-4 py-3" data-label="Referred By">{u.referredBy ? <UserChip id={u.referredBy.id} name={u.referredBy.username} avatarUrl={u.referredBy.avatarUrl} /> : <span className="text-text-muted">—</span>}</td>
+                      <td className="r-4 px-4 py-3 text-text-secondary" data-label="Joined">{fmtDate(u.createdAt)}</td>
+                      <td className="r-4 px-4 py-3" data-label="KYC">
                         <span className={`text-xs font-medium ${u.kycStatus === 'approved' ? 'text-success' : u.kycStatus === 'rejected' ? 'text-danger' : 'text-warning'}`}>
-                          {u.kycStatus} (L{u.kycLevel === 'enhanced' ? 2 : u.kycLevel === 'basic' ? 1 : 0})
+                          {u.kycStatus === 'approved' ? `Level ${u.kycLevel === 'enhanced' ? 2 : 1}` : humanize(u.kycStatus)}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-text-secondary" data-label="Trades">{u.liveTradeCount}</td>
-                      <td className="px-4 py-3 text-right">
-                        <Button size="sm" variant="ghost" onClick={() => void viewChain(u.id)}>
+                      <td className="r-3 r-bare r-end r-second px-4 py-3 text-text-secondary" data-label="Trades">{u.liveTradeCount}<span className="lg:hidden"> trade{u.liveTradeCount === 1 ? '' : 's'}</span></td>
+                      <td className="r-3 r-bare r-end r-third px-4 py-3 text-right">
+                        <Button size="sm" className="rec-btn" variant="ghost" onClick={() => void viewChain(u.id)}>
                           Chain
                         </Button>
                       </td>
@@ -274,7 +265,7 @@ export default function ReferralsPage() {
         ) : (
           <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
             <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">#</th>
@@ -288,24 +279,19 @@ export default function ReferralsPage() {
               <tbody className="divide-y divide-border">
                 {inviters.map((u, i) => (
                   <tr key={u.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 text-text-muted font-medium" data-label="#">{i + 1}</td>
-                    <td className="px-4 py-3" data-label="Inviter">
-                      <div className="min-w-0">
-                        <Link href={`/admin/users/${u.id}`} className="font-medium text-text-primary hover:text-primary hover:underline">{u.username}</Link>
-                        <p className="text-xs text-text-muted">{u.email}</p>
-                      </div>
+                    <td className="r-1 r-bare r-first px-4 py-3 text-text-muted font-medium" data-label="#">{i + 1}</td>
+                    <td className="r-5 r-bare r-second px-4 py-3" data-label="Inviter"><UserChip id={u.id} name={u.username} avatarUrl={u.avatarUrl} /></td>
+                    <td className="r-3 r-bare r-second px-4 py-3" data-label="KYC">
+                      <span className={`text-xs font-medium ${u.kycStatus === 'approved' ? 'text-success' : 'text-warning'}`}>{humanize(u.kycStatus)}</span>
                     </td>
-                    <td className="px-4 py-3" data-label="KYC">
-                      <span className={`text-xs font-medium ${u.kycStatus === 'approved' ? 'text-success' : 'text-warning'}`}>{u.kycStatus}</span>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs text-text-secondary" data-label="Referral Code">{u.referralCode}</td>
-                    <td className="px-4 py-3" data-label="Invited">
+                    <td className="r-9 r-bare px-4 py-3 font-mono text-xs text-text-secondary" data-label="Referral Code">{u.referralCode}</td>
+                    <td className="r-3 r-bare r-end r-third px-4 py-3" data-label="Invited">
                       <button onClick={() => void viewChain(u.id)} className="font-bold text-primary hover:underline" title="View invited users">
-                        {u._count.referrals}
+                        {u._count.referrals}<span className="font-normal lg:hidden"> invited</span>
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void viewChain(u.id)}>Chain</Button>
+                    <td className="r-3 r-bare r-end px-4 py-3 text-right">
+                      <Button size="sm" className="rec-btn" variant="ghost" onClick={() => void viewChain(u.id)}>Chain</Button>
                     </td>
                   </tr>
                 ))}
@@ -345,7 +331,6 @@ export default function ReferralsPage() {
                         <div key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-sm sm:flex-nowrap sm:px-4 sm:py-3">
                           <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                             <Link href={`/admin/users/${id}`} className="font-medium text-text-primary hover:text-primary hover:underline">{group.usernames[idx]}</Link>
-                            <p className="truncate text-xs text-text-muted">{group.emails[idx]}</p>
                           </div>
                           <div className="text-xs text-text-muted">{fmtDate(group.createdAts[idx])}</div>
                           {referrerInGroup && (
@@ -411,7 +396,7 @@ export default function ReferralsPage() {
                         <div className="flex items-center justify-between">
                           <div>
                             <Link href={`/admin/users/${r.id}`} className="font-medium text-text-primary hover:text-primary hover:underline">{r.username}</Link>
-                            <p className="text-xs text-text-muted">{r.email} · Joined {fmtDate(r.createdAt)} · KYC: {r.kycStatus}</p>
+                            <p className="text-xs text-text-muted">Joined {fmtDate(r.createdAt)}, KYC {humanize(r.kycStatus).toLowerCase()}</p>
                           </div>
                           <div className="text-right text-xs">
                             <p className="text-text-primary font-medium">{rtrades} trades</p>

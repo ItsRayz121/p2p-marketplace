@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, ExternalLink, RefreshCw } from 'lucide-react'
 import { adminApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import { buildForest, newIds, pathTo, type NetNode } from '@/lib/referralNetwork'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -150,10 +150,9 @@ export function ReferralNetwork() {
                 <dl className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-lg bg-surface-alt p-2"><dt className="text-text-muted">Direct referrals</dt><dd className="text-base font-bold text-text-primary">{sel.referrals.toLocaleString()}</dd></div>
                   <div className="rounded-lg bg-surface-alt p-2"><dt className="text-text-muted">Whole network</dt><dd className="text-base font-bold text-text-primary">{(forest.descendants.get(sel.id) ?? 0).toLocaleString()}</dd></div>
-                  <div className="rounded-lg bg-surface-alt p-2"><dt className="text-text-muted">KYC</dt><dd className="font-semibold text-text-primary">{sel.kycStatus}</dd></div>
+                  <div className="rounded-lg bg-surface-alt p-2"><dt className="text-text-muted">KYC</dt><dd className="font-semibold text-text-primary">{humanize(sel.kycStatus)}</dd></div>
                   <div className="rounded-lg bg-surface-alt p-2"><dt className="text-text-muted">Active</dt><dd className="font-semibold text-text-primary">{sel.active == null ? 'Unknown' : sel.active ? 'Yes' : 'No'}</dd></div>
                 </dl>
-                <p className="text-[11px] text-text-muted">Direct = people they invited. Network = everyone beneath them in the loaded data. Active = has completed at least one trade.</p>
                 <div className="text-xs">
                   <span className="text-text-muted">Invited by </span>
                   {inviter ? <button type="button" onClick={() => setSelectedId(inviter.id)} className="font-semibold text-primary hover:underline">{inviter.username}</button> : <span className="text-text-secondary">{sel.referredById ? 'an inviter outside the loaded data' : 'no one (top level)'}</span>}

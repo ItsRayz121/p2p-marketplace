@@ -1,9 +1,10 @@
 'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi, type ScammerListRow } from '@/lib/api'
 import { usePolling } from '@/hooks/usePolling'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDate, fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -65,19 +66,19 @@ export default function ScammerListPage() {
         </div>
       )}
 
-      <div className="admin-toolbar mb-4 gap-2">
+      <div className="mb-3 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {([
           ['all', `All (${rows.length})`],
           ['suspected', `Suspected (${rows.filter(isSuspected).length})`],
           ['hold', `On hold (${heldCount})`],
-          ['disputes', `Open disputes (${rows.filter((r) => r.openDisputes.length > 0).length})`],
-          ['linked', 'Linked accounts'],
+          ['disputes', `Disputes (${rows.filter((r) => r.openDisputes.length > 0).length})`],
+          ['linked', 'Linked'],
         ] as Array<[Filter, string]>).map(([key, label]) => (
           <button
             key={key}
             onClick={() => setFilter(key)}
             aria-pressed={filter === key}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${filter === key ? 'bg-primary text-white border-primary' : 'bg-surface text-text-secondary border-border hover:border-primary/40'}`}
+            className={`whitespace-nowrap rounded-full border px-1 py-1.5 text-xs font-medium sm:px-3 transition-colors ${filter === key ? 'bg-primary text-white border-primary' : 'bg-surface text-text-secondary border-border hover:border-primary/40'}`}
           >
             {label}
           </button>
@@ -91,15 +92,18 @@ export default function ScammerListPage() {
       ) : (
         <ul className="space-y-2 sm:space-y-3">
           {shown.map((r) => (
-            <li key={r.id} className="bg-surface border border-border rounded-xl p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <Link href={`/admin/users/${r.id}`} className="font-semibold text-text-primary hover:text-primary hover:underline">
-                    {r.username ?? r.email}
-                  </Link>
-                  <p className="text-xs text-text-muted truncate">{r.email} · KYC {r.kycStatus === 'approved' ? r.kycLevel : r.kycStatus}</p>
-                </div>
-                <div className="flex gap-1.5 flex-wrap">
+            <li key={r.id} className="rounded-xl border border-border bg-surface p-3 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="flex min-w-0 items-center gap-1">
+                  <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} />
+                  <Hint kind="info" title="Why this account is listed">
+                    {r.blockedAddressLink && <p>{LINK_TEXT[r.blockedAddressLink]}</p>}
+                    {r.tradingHold && <p>On hold{r.tradingHoldSince ? ` since ${fmtDateTime(r.tradingHoldSince)}` : ''}: {r.tradingHoldReason || 'no reason given'}</p>}
+                    {r.openDisputes.length > 0 && <p>{r.openDisputes.length} open dispute{r.openDisputes.length === 1 ? '' : 's'} against them</p>}
+                    <p>KYC: {humanize(r.kycStatus === 'approved' ? r.kycLevel : r.kycStatus)}</p>
+                  </Hint>
+                </span>
+                <div className="flex flex-wrap justify-end gap-1.5">
                   {r.tradingHold && <Badge variant="danger" size="sm">On hold</Badge>}
                   {r.openDisputes.length > 0 && <Badge variant="warning" size="sm">{r.openDisputes.length} open dispute{r.openDisputes.length === 1 ? '' : 's'}</Badge>}
                   {isSuspected(r) && <Badge variant="danger" size="sm">Suspected</Badge>}
@@ -109,26 +113,17 @@ export default function ScammerListPage() {
                 </div>
               </div>
 
-              {r.blockedAddressLink && <p className="mt-1 text-xs text-text-secondary">{LINK_TEXT[r.blockedAddressLink]}</p>}
-
-              {r.tradingHold && (
-                <p className="mt-1 text-xs text-text-secondary">
-                  <span className="text-text-muted">Held for:</span> {r.tradingHoldReason || '—'}
-                  {r.tradingHoldSince && <span className="text-xs text-text-muted"> · since {fmtDateTime(r.tradingHoldSince)}</span>}
-                </p>
-              )}
-
               {r.openDisputes.length > 0 && (
                 <ul className="mt-2 text-xs text-text-secondary space-y-1">
                   {r.openDisputes.map((d) => (
-                    <li key={`${d.market}-${d.tradeId}`} className="flex flex-wrap gap-x-2">
+                    <li key={`${d.market}-${d.tradeId}`} className="flex items-baseline justify-between gap-2">
                       <Link
                         href={d.market === 'ctm' ? `/admin/ctm/trades/${d.tradeRef ?? d.tradeId}` : `/admin/trades/${d.tradeId}`}
-                        className="text-primary hover:underline"
+                        className="min-w-0 truncate text-primary hover:underline"
                       >
-                        {d.market === 'ctm' ? 'CTM trade' : 'USDT trade'} {d.tradeRef ?? d.tradeId.slice(0, 8)}
+                        {d.market === 'ctm' ? 'CTM' : 'USDT'} {d.tradeRef ?? d.tradeId}
                       </Link>
-                      <span className="text-text-muted">opened {fmtDateTime(d.openedAt)}</span>
+                      <span className="shrink-0 text-text-muted">{fmtDate(d.openedAt)}</span>
                     </li>
                   ))}
                 </ul>

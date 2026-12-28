@@ -601,7 +601,7 @@ export async function adminRoutes(app: FastifyInstance) {
       db.dispute.findMany({
         where: { trade: { OR: [{ buyerId: id }, { sellerId: id }] } },
         orderBy: { createdAt: 'desc' }, take: 20,
-        select: { id: true, reason: true, status: true, winner: true, openedById: true, resolvedAt: true, createdAt: true, trade: { select: { orderRef: true } } },
+        select: { id: true, reason: true, status: true, winner: true, openedById: true, resolvedAt: true, createdAt: true, trade: { select: { id: true, orderRef: true } } },
       }),
       db.ctmDispute.findMany({
         where: { trade: userOr },
@@ -1028,7 +1028,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...disputes.keys()]))
     const users = ids.length === 0 ? [] : await db.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, username: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true },
+      select: { id: true, username: true, avatarUrl: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true },
     })
     const rows = users.map((u) => ({
       ...u,
@@ -1408,11 +1408,12 @@ export async function adminRoutes(app: FastifyInstance) {
           id: true,
           username: true,
           email: true,
+          avatarUrl: true,
           createdAt: true,
           kycStatus: true,
           kycLevel: true,
           referralCode: true,
-          referredBy: { select: { id: true, username: true, email: true } },
+          referredBy: { select: { id: true, username: true, email: true, avatarUrl: true } },
           tradeStats: { select: { completedTrades: true, totalVolumePKR: true } },
           _count: { select: { trades: true, sellTrades: true, ctmBuyTrades: true, ctmSellTrades: true, referrals: true } },
         },
@@ -1436,6 +1437,7 @@ export async function adminRoutes(app: FastifyInstance) {
         id: true,
         username: true,
         email: true,
+        avatarUrl: true,
         kycStatus: true,
         referralCode: true,
         _count: { select: { referrals: true } },
@@ -1517,7 +1519,7 @@ export async function adminRoutes(app: FastifyInstance) {
         referredBy: { select: { id: true, username: true, email: true, referredBy: { select: { id: true, username: true, email: true } } } },
         referrals: {
           select: {
-            id: true, username: true, email: true, createdAt: true, kycStatus: true,
+            id: true, username: true, email: true, avatarUrl: true, createdAt: true, kycStatus: true,
             _count: { select: { trades: true, sellTrades: true, ctmBuyTrades: true, ctmSellTrades: true } },
             referrals: { select: { id: true, username: true, email: true, createdAt: true } },
           },
@@ -1658,7 +1660,7 @@ export async function adminRoutes(app: FastifyInstance) {
         skip,
         take: limit,
         include: {
-          user: { select: { id: true, email: true, username: true, fullName: true, kycStatus: true, kycLevel: true } },
+          user: { select: { id: true, email: true, username: true, fullName: true, avatarUrl: true, kycStatus: true, kycLevel: true } },
         },
       }),
       db.kycSubmission.count({ where }),
@@ -4317,7 +4319,7 @@ export async function adminRoutes(app: FastifyInstance) {
         skip,
         take: limit,
         include: {
-          actor: { select: { username: true, email: true } },
+          actor: { select: { username: true, email: true, avatarUrl: true } },
         },
       }),
       db.auditLog.count({ where }),

@@ -3,7 +3,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { adminApi } from '@/lib/api'
-import { fmtDate } from '@/lib/fmt'
+import { fmtDate, humanize } from '@/lib/fmt'
 import type { AuthUser } from '@/store/auth.store'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
@@ -180,7 +180,7 @@ export default function UsersPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm lg:text-xs xl:text-sm">
+            <table className="rec w-full text-sm lg:text-xs xl:text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-2 py-2 font-medium text-text-muted">User</th>
@@ -200,7 +200,7 @@ export default function UsersPage() {
                     onClick={() => router.push(`/admin/users/${u.id}`)}
                     className="hover:bg-surface/50 transition-colors cursor-pointer"
                   >
-                    <td className="px-2 py-2 [overflow-wrap:anywhere]" data-label="User">
+                    <td className="r-8 r-bare r-first px-2 py-2 [overflow-wrap:anywhere]" data-label="User">
                       <div className="flex items-center gap-2.5">
                         <UserAvatar name={u.username || u.fullName || 'User'} avatarUrl={u.avatarUrl} size="md" />
                         <div className="min-w-0 lg:min-w-32">
@@ -212,16 +212,17 @@ export default function UsersPage() {
                           >
                             {u.username || '—'}
                           </Link>
+                          {u.role !== 'user' && <span className="rounded bg-surface-alt px-1.5 py-0.5 text-[10px] font-medium text-text-secondary lg:hidden">{humanize(u.role)}</span>}
                           {u.telegramLinked && (
                             <span
                               title={u.telegramUsername ? `Telegram: @${u.telegramUsername}` : 'Joined via Telegram'}
                               className="inline-flex items-center gap-0.5 rounded-full bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-500"
                             >
-                              <Send size={10} /> Telegram
+                              <Send size={10} /><span className="max-lg:hidden"> Telegram</span>
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-text-muted">
+                        <p className="truncate text-xs text-text-muted">
                           {u.hasRealEmail
                             ? u.email
                             : u.telegramUsername
@@ -231,14 +232,14 @@ export default function UsersPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-2 py-2" data-label="Role">
-                      <Badge variant="outline" size="sm">{u.role}</Badge>
+                    <td className="r-hide px-2 py-2" data-label="Role">
+                      <Badge variant="outline" size="sm">{humanize(u.role)}</Badge>
                     </td>
-                    <td className="px-2 py-2" data-label="KYC">
+                    <td className="r-3 px-2 py-2" data-label="KYC">
                       <Badge variant={kycVariant(u.kycStatus)} size="sm">{kycStatusLabel(u.kycStatus)}</Badge>
                     </td>
-                    <td className="px-2 py-2" data-label="Status">
-                      <div className="flex flex-col items-end sm:items-start gap-1">
+                    <td className="r-4 r-bare r-end r-second px-2 py-2" data-label="Status">
+                      <div className="flex flex-col items-end gap-1 lg:items-start">
                         {u.moderationStatus === 'permanently_banned' || u.moderationStatus === 'temporarily_banned' ? (
                           <Badge variant="danger" size="sm">{u.moderationStatus === 'temporarily_banned' ? 'Temp Banned' : 'Banned'}</Badge>
                         ) : u.moderationStatus === 'suspended' ? (
@@ -251,7 +252,7 @@ export default function UsersPage() {
                         {u.hasPendingAppeal && <Badge variant="info" size="sm">Appeal</Badge>}
                       </div>
                     </td>
-                    <td className="px-2 py-2" data-label="Badge">
+                    <td className="r-4 px-2 py-2" data-label="Badge">
                       {u.tradeStats ? (
                         <div className="flex items-center gap-1">
                           <BadgeChip badge={u.tradeStats.badge as TraderBadge} />
@@ -261,9 +262,9 @@ export default function UsersPage() {
                         <span className="text-xs text-text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-2 py-2 text-text-secondary" data-label="Trades">{u.tradeCount ?? 0}</td>
-                    <td className="px-2 py-2 text-text-secondary" data-label="Joined">{fmtDate(u.createdAt)}</td>
-                    <td className="px-2 py-2 text-right stack-hide">
+                    <td className="r-2 px-2 py-2 text-text-secondary" data-label="Trades">{u.tradeCount ?? 0}</td>
+                    <td className="r-3 px-2 py-2 text-text-secondary" data-label="Joined">{fmtDate(u.createdAt)}</td>
+                    <td className="px-2 py-2 r-hide text-right">
                       <ChevronRight size={16} className="text-text-muted inline-block max-w-none" />
                     </td>
                   </tr>

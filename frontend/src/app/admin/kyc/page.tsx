@@ -1,4 +1,5 @@
 ﻿'use client'
+import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import Link from 'next/link'
 import { adminApi, type KycPartState, type KycReviewItem } from '@/lib/api'
@@ -22,7 +23,7 @@ type KycStatus = 'pending' | 'approved' | 'rejected'
 interface KycSubmission {
   id: string
   userId: string
-  user?: { email: string; username: string; kycLevel?: string; kycStatus?: string }
+  user?: { email: string; username: string; avatarUrl?: string | null; kycLevel?: string; kycStatus?: string }
   tier: 'basic' | 'enhanced'
   status: KycStatus
   basicState?: KycPartState
@@ -285,7 +286,7 @@ export default function KycQueuePage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">User</th>
@@ -300,23 +301,16 @@ export default function KycQueuePage() {
               <tbody className="divide-y divide-border">
                 {submissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3" data-label="User">
-                      <div className="min-w-0">
-                        <Link href={`/admin/users/${sub.userId}`} className="font-medium text-primary hover:underline">
-                          {sub.user?.username || 'Unknown'}
-                        </Link>
-                        <p className="text-text-muted text-xs">{sub.user?.email}</p>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3" data-label="Applied for">
+                    <td className="r-7 r-bare r-first px-4 py-3" data-label="User"><UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} /></td>
+                    <td className="r-3 px-4 py-3" data-label="Applied for">
                       <span className="text-sm text-text-secondary capitalize">{sub.tier}</span>
                     </td>
-                    <td className="px-4 py-3" data-label="Current level">
+                    <td className="r-3 px-4 py-3" data-label="Current level">
                       <LevelBadge level={sub.user?.kycLevel} size="sm" />
                     </td>
-                    <td className="px-4 py-3" data-label="Status">
+                    <td className="r-12 r-bare r-last px-4 py-3" data-label="Status">
                       {sub.basicState ? (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex gap-1 lg:flex-wrap">
                           <Badge variant={PART_BADGE[sub.basicState]} size="sm">Basic: {PART_TEXT[sub.basicState]}</Badge>
                           {sub.enhancedState && sub.enhancedState !== 'not_requested' && (
                             <Badge variant={PART_BADGE[sub.enhancedState]} size="sm">Enhanced: {PART_TEXT[sub.enhancedState]}</Badge>
@@ -328,10 +322,10 @@ export default function KycQueuePage() {
                         </Badge>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-text-secondary" data-label="Submitted">
+                    <td className="r-3 px-4 py-3 text-text-secondary" data-label="Submitted">
                       {fmtDate(sub.createdAt)}
                     </td>
-                    <td className="px-4 py-3" data-label="Waiting">
+                    <td className="r-3 px-4 py-3" data-label="Waiting">
                       {sub.status === 'pending' ? (
                         <span className={`text-sm font-medium ${daysAgo(sub.createdAt) > 3 ? 'text-danger' : 'text-text-secondary'}`}>
                           {daysAgo(sub.createdAt)}d
@@ -340,8 +334,8 @@ export default function KycQueuePage() {
                         <span className="text-sm text-text-muted">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => openReview(sub)}>
+                    <td className="r-5 r-bare r-end r-second px-4 py-3 text-right">
+                      <Button size="sm" className="rec-btn" variant="ghost" onClick={() => openReview(sub)}>
                         {sub.status === 'pending' ? 'Review' : 'View'}
                       </Button>
                     </td>

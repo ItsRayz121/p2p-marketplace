@@ -69,26 +69,26 @@ until the `?` is tapped. Phones come first. Desktop changes only where they clea
 - [x] 3.10 Ad review: compact; "Pay with" shows a raw ID, show the method name (S30 S82)
 
 ## Phase 4: people
-- [ ] 4.1 Users list: photo everywhere, values exactly under their labels, 2 lines (S55)
-- [ ] 4.2 User header: name + flag + last seen; email; role/KYC/merchant/level, 3 lines. Joined/IP/country/ref in 2 lines (S70)
-- [ ] 4.3 Moderation: Suspend, Ban, Review, Reset trust in one row; hold and feature-limit text in `?` (S80 S81)
-- [ ] 4.4 User disputes tab: one line each, full trade ID linked (S76)
-- [ ] 4.5 User notifications tab: 2 lines, tap for the full text (S78)
-- [ ] 4.6 KYC queue: 2 lines, status on one line (S47)
-- [ ] 4.7 Scammer list + linked accounts: no email line, reason/since in `?` (S37 S46 S63)
-- [ ] 4.8 Audit log: 2 lines, readable action names, no email (S73)
-- [ ] 4.9 Admin notifications: one title line + one short line, category and date beside the title, same height as Go; tap for
+- [x] 4.1 Users list: photo everywhere, values exactly under their labels, 2 lines (S55)
+- [x] 4.2 User header: name + flag + last seen; email; role/KYC/merchant/level, 3 lines. Joined/IP/country/ref in 2 lines (S70)
+- [x] 4.3 Moderation: Suspend, Ban, Review, Reset trust in one row; hold and feature-limit text in `?` (S80 S81)
+- [x] 4.4 User disputes tab: one line each, full trade ID linked (S76)
+- [x] 4.5 User notifications tab: 2 lines, tap for the full text (S78)
+- [x] 4.6 KYC queue: 2 lines, status on one line (S47)
+- [x] 4.7 Scammer list + linked accounts: no email line, reason/since in `?` (S37 S46 S63)
+- [x] 4.8 Audit log: 2 lines, readable action names, no email (S73)
+- [x] 4.9 Admin notifications: one title line + one short line, category and date beside the title, same height as Go; tap for
       full text (S60 S61 S71 S72)
-- [ ] 4.10 Referred users: no email, trades moved up, 2 lines (S68)
-- [ ] 4.11 Top inviters: 2 lines: name, KYC, invited, Chain / code (S1)
-- [ ] 4.12 Referral branch: both help texts in one `?` beside "Top-level inviters" (S3)
-- [ ] 4.13 Affiliate applications: name opens the profile, no email or "Full profile"; code small; margin/min discount/links as a
+- [x] 4.10 Referred users: no email, trades moved up, 2 lines (S68)
+- [x] 4.11 Top inviters: 2 lines: name, KYC, invited, Chain / code (S1)
+- [x] 4.12 Referral branch: both help texts in one `?` beside "Top-level inviters" (S3)
+- [x] 4.13 Affiliate applications: name opens the profile, no email or "Full profile"; code small; margin/min discount/links as a
       small table (S4 S5)
-- [ ] 4.14 Affiliates roster: code and caps each on one line (S25)
-- [ ] 4.15 Affiliate performance: definitions in `?`; 2 lines, 3 at most; hide the meaningless "24400%" sign-up rate (S19)
-- [ ] 4.16 Affiliate detail: order ref on one line + copy; history as readable text ("Telegram verified"), not JSON (S2)
-- [ ] 4.17 Payouts: one short line + `?` (S8)
-- [ ] 4.18 Program settings: 4 tiers as a 2x2 grid; tier text and fraud hold in one line + `?` (S12)
+- [x] 4.14 Affiliates roster: code and caps each on one line (S25)
+- [x] 4.15 Affiliate performance: definitions in `?`; 2 lines, 3 at most; hide the meaningless "24400%" sign-up rate (S19)
+- [x] 4.16 Affiliate detail: order ref on one line + copy; history as readable text ("Telegram verified"), not JSON (S2)
+- [x] 4.17 Payouts: one short line + `?` (S8)
+- [x] 4.18 Program settings: 4 tiers as a 2x2 grid; tier text and fraud hold in one line + `?` (S12)
 
 ## Phase 5: promotions, content, settings, dashboards
 - [ ] 5.1 Programs: small equal boxes, funding text in `?` (S53 S67)
@@ -149,3 +149,4 @@ Every phase: typecheck, lint, tests, build, browser check, then update this file
 - 2026-12-28 Plan written.
 - 2026-12-28 Phases 1 and 2 done. Shared parts: `table.rec` (globals.css), `DateField`/`DateRange`, `AddressText`, `Facts`, `UserChip`.
 - 2026-12-28 Phase 3 done: trades, marketplaces, disputes, tokens, makers, ad review. Payment methods and chat senders now show names from the API. Also closed a gap: links users send in could be `javascript:` links; `backend/src/lib/httpUrl.ts` now allows http(s) only.
+- 2026-12-28 Phase 4 done: users, profile, moderation, KYC, scammer list, audit log, notifications, referrals, affiliates. `lib/describeDetails.ts` turns saved admin-action details into readable text; use it instead of printing JSON.

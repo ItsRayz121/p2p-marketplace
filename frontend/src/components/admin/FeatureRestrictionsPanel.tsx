@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useEffect, useState } from 'react'
 import { adminApi } from '@/lib/api'
 import { fmtDateTime } from '@/lib/fmt'
@@ -68,7 +69,7 @@ export function FeatureRestrictionsPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         {restricted.length > 0
           ? FEATURES.filter((f) => current.has(f.key)).map((f) => <Badge key={f.key} variant="danger" size="sm">No {f.label.toLowerCase()}</Badge>)
@@ -82,21 +83,16 @@ export function FeatureRestrictionsPanel({
         </div>
       )}
 
-      <fieldset className="space-y-2">
+      <fieldset className="space-y-1.5">
         <legend className="text-xs text-text-muted mb-1">Block this user from:</legend>
         {FEATURES.map((f) => (
-          <label key={f.key} className="flex items-start gap-3 rounded-lg border border-border p-3 cursor-pointer hover:bg-surface-hover">
-            <input
-              type="checkbox"
-              checked={picked.has(f.key)}
-              onChange={() => toggle(f.key)}
-              className="mt-0.5 h-4 w-4 accent-danger"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm font-medium text-text-primary">{f.label}</span>
-              <span className="block text-xs text-text-muted">{f.hint}</span>
-            </span>
-          </label>
+          <div key={f.key} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 hover:bg-surface-hover">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-sm font-medium text-text-primary">
+              <input type="checkbox" checked={picked.has(f.key)} onChange={() => toggle(f.key)} className="h-4 w-4 shrink-0 accent-danger" />
+              {f.label}
+            </label>
+            <Hint title={f.label}>{f.hint}</Hint>
+          </div>
         ))}
       </fieldset>
 
@@ -125,10 +121,6 @@ export function FeatureRestrictionsPanel({
         )}
       </div>
 
-      <p className="text-xs text-text-muted">
-        The user is notified of each change and can still log in and use everything else.
-        Use a trading hold instead when they must stop posting and trading during a dispute.
-      </p>
       {info && <p className="text-xs text-success">{info}</p>}
       {error && <p className="text-xs text-danger">{error}</p>}
     </div>

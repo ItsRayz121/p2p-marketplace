@@ -1,4 +1,5 @@
 'use client'
+import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -54,22 +55,22 @@ function statusTone(status: string): string {
 
 function StatCard({ icon: Icon, label, value, sub }: { icon: any; label: string; value: React.ReactNode; sub?: string }) {
   return (
-    <div className="bg-surface shadow-card rounded-xl border border-border p-4">
-      <div className="flex items-center gap-2 text-text-muted">
+    <div className="min-w-0 rounded-xl border border-border bg-surface p-2.5 shadow-card sm:p-4">
+      <div className="flex items-center gap-1.5 text-text-muted">
         <Icon size={14} />
-        <p className="text-xs">{label}</p>
+        <p className="truncate text-xs">{label}</p>
       </div>
-      <p className="text-xl font-bold text-text-primary mt-1">{value}</p>
+      <p className="mt-0.5 text-lg font-bold text-text-primary sm:text-xl">{value}</p>
       {sub && <p className="text-xs text-text-muted mt-0.5">{sub}</p>}
     </div>
   )
 }
 
-function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+function Section({ title, count, hint, children }: { title: string; count?: number; hint?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
-      <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-        <h2 className="font-semibold text-text-primary">{title}</h2>
+      <div className="flex items-center justify-between border-b border-border px-3 py-2.5 sm:px-5 sm:py-3">
+        <h2 className="flex items-center gap-1.5 font-semibold text-text-primary">{title}{hint}</h2>
         {count !== undefined && <span className="text-xs text-text-muted">{count.toLocaleString()}</span>}
       </div>
       {children}
@@ -168,7 +169,7 @@ function DepositAddressRow({ addr }: { addr: any }) {
   const nonzero = (v: string | null | undefined) => !!v && Number(v) > 0
 
   return (
-    <li className="px-5 py-3 text-sm">
+    <li className="px-3 py-2 text-sm sm:px-5 sm:py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Badge variant="default" size="sm">{addr.chainFamily}</Badge>
         <span className="font-mono text-xs text-text-primary break-all">{addr.address}</span>
@@ -385,70 +386,46 @@ export default function AdminUserProfilePage() {
       </Link>
 
       {/* ── Identity header ── */}
-      <div className="bg-surface shadow-card rounded-xl border border-border p-5">
-        <div className="flex flex-wrap items-start gap-4">
+      <div className="rounded-xl border border-border bg-surface p-3 shadow-card sm:p-5">
+        <div className="flex items-start gap-3">
           <UserAvatar name={p.username} avatarUrl={p.avatarUrl} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-text-primary">{p.username}</h1>
-              {p.isOnline ? (
-                <span className="inline-flex items-center gap-1 text-xs text-success">
-                  <span className="w-2 h-2 rounded-full bg-success" /> Online
-                </span>
-              ) : (
-                <span className="text-xs text-text-muted">Last seen {p.lastSeenAt ? fmtDateTime(p.lastSeenAt) : 'never'}</span>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <h1 className="min-w-0 truncate text-lg font-bold text-text-primary sm:text-xl">{p.username}</h1>
+              {p.countryCode?.length === 2 && (
+                <span title={p.country ?? undefined} className="shrink-0 text-sm leading-none">{String.fromCodePoint(0x1f1e6 + (p.countryCode.toUpperCase().charCodeAt(0) - 65), 0x1f1e6 + (p.countryCode.toUpperCase().charCodeAt(1) - 65))}</span>
               )}
-              {p.country && (
-                <span className="inline-flex items-center gap-1 text-xs text-text-secondary bg-surface-alt border border-border rounded-full px-2 py-0.5" title="Signup country (from IP)">
-                  {p.countryCode && p.countryCode.length === 2 && (
-                    <span className="text-sm leading-none">{String.fromCodePoint(0x1f1e6 + (p.countryCode.toUpperCase().charCodeAt(0) - 65), 0x1f1e6 + (p.countryCode.toUpperCase().charCodeAt(1) - 65))}</span>
-                  )}
-                  {p.country}
-                </span>
-              )}
+              {p.isOnline
+                ? <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs text-success"><span className="h-2 w-2 rounded-full bg-success" /> Online</span>
+                : <span className="ml-auto shrink-0 text-xs text-text-muted" title={p.lastSeenAt ? fmtDateTime(p.lastSeenAt) : undefined}>{p.lastSeenAt ? `Seen ${fmtDate(p.lastSeenAt)}` : 'Never seen'}</span>}
             </div>
-            <p className="text-sm text-text-secondary">{p.email}</p>
-            <div className="flex flex-wrap items-center gap-1.5 mt-2">
-              <Badge variant="default" size="sm">Role: {p.role}</Badge>
-              <Badge variant={p.kycStatus === 'verified' ? 'success' : 'warning'} size="sm">KYC: {p.kycStatus} ({p.kycLevel})</Badge>
-              {p.isMerchant && (
-                <Badge variant="info" size="sm">
-                  <span className="inline-flex items-baseline gap-1 max-w-[180px]">
-                    Merchant{p.merchantName ? <span className="truncate" title={p.merchantName}>: {p.merchantName}</span> : ''}
-                  </span>
-                </Badge>
-              )}
-              {p.isCtmMerchant && <Badge variant="info" size="sm">CTM Merchant</Badge>}
+            <p className="truncate text-sm text-text-secondary">{p.email}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              {p.role !== 'user' && <Badge variant="default" size="sm">{humanize(p.role)}</Badge>}
+              <Badge variant={['verified', 'approved'].includes(p.kycStatus) ? 'success' : 'warning'} size="sm">KYC {(['verified', 'approved'].includes(p.kycStatus) ? humanize(p.kycLevel) : humanize(p.kycStatus)).toLowerCase()}</Badge>
+              {p.isMerchant && <Badge variant="info" size="sm"><span className="inline-block max-w-[120px] truncate align-bottom" title={p.merchantName ?? undefined}>{p.merchantName || 'Merchant'}</span></Badge>}
+              {p.isCtmMerchant && <Badge variant="info" size="sm">CTM merchant</Badge>}
               {p.badge && <BadgeChip badge={p.badge} badgeLabel={p.badgeLabel} />}
-              {(p.moderationStatus === 'permanently_banned' || p.moderationStatus === 'temporarily_banned') && <Badge variant="danger" size="sm">{p.moderationStatus === 'temporarily_banned' ? 'Temp Banned' : 'Banned'}</Badge>}
+              {(p.moderationStatus === 'permanently_banned' || p.moderationStatus === 'temporarily_banned') && <Badge variant="danger" size="sm">{p.moderationStatus === 'temporarily_banned' ? 'Temp banned' : 'Banned'}</Badge>}
               {p.moderationStatus === 'suspended' && <Badge variant="warning" size="sm">Suspended</Badge>}
-              {p.moderationStatus === 'under_review' && <Badge variant="default" size="sm">Under Review</Badge>}
+              {p.moderationStatus === 'under_review' && <Badge variant="default" size="sm">Under review</Badge>}
             </div>
-          </div>
-          {/* Meta — left-aligned full-width list on mobile (cleaner than an
-              awkward right-aligned wrap), compact right-aligned block on desktop. */}
-          <div className="w-full sm:w-auto text-left sm:text-right text-xs text-text-muted space-y-0.5 border-t border-border pt-2 mt-1 sm:border-0 sm:pt-0 sm:mt-0">
-            <p>Joined {fmtDate(p.createdAt)}</p>
-            <p>Reg IP: <span className="font-mono">{p.registrationIp ?? 'Not captured'}</span></p>
-            <p>Country: {p.country ?? 'Unknown'}</p>
-            <p className="font-mono break-all">Ref: {p.referralCode}</p>
           </div>
         </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-border pt-2 text-xs sm:grid-cols-4">
+          {([['Joined', fmtDate(p.createdAt)], ['Country', p.country ?? 'Unknown'], ['IP', p.registrationIp ?? 'Not captured'], ['Code', p.referralCode]] as const).map(([k, v]) => (
+            <div key={k} className="flex min-w-0 gap-1.5"><dt className="shrink-0 text-text-muted">{k}</dt><dd className="min-w-0 truncate text-text-primary" title={v ?? undefined}>{v ?? '—'}</dd></div>
+          ))}
+        </dl>
         {(p.isBanned || p.isSuspended) && p.suspendReason && (
-          <div className="mt-3 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
-            Reason: {p.suspendReason}
-          </div>
+          <p className="mt-2 text-xs text-danger"><span className="font-medium">Why:</span> {p.suspendReason}</p>
         )}
-        <p className="mt-3 text-xs text-text-muted">
-          Full trader intelligence. Use the{' '}
-          <button onClick={() => setTab('moderation')} className="text-primary hover:underline">Moderation</button> tab to ban, suspend, or restore access.
-        </p>
       </div>
 
       {/* ── Stat cards ── */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div className="grid grid-cols-3 gap-2 md:grid-cols-5 md:gap-3">
         <StatCard icon={Shield} label="Trust Score" value={p.trustScore ?? '—'} />
-        <StatCard icon={TrendingUp} label="Completion Rate" value={p.completionRate != null ? `${Math.round(p.completionRate * 100)}%` : '—'} sub={`${p.completedTrades}/${p.totalTrades} trades`} />
+        <StatCard icon={TrendingUp} label="Completed" value={p.completionRate != null ? `${Math.round(p.completionRate * 100)}%` : '—'} sub={`${p.completedTrades}/${p.totalTrades} trades`} />
         <StatCard icon={Star} label="Avg Rating" value={p.avgRating ?? '—'} sub={`${p.ratingCount} ratings`} />
         <StatCard icon={Users} label="Referrals" value={data.summary.referralCount} />
         <StatCard icon={AlertTriangle} label="Fraud Flags" value={data.fraudFlags?.length ?? 0} />
@@ -488,7 +465,7 @@ export default function AdminUserProfilePage() {
           <div className="grid lg:grid-cols-2 gap-4">
             {/* Identity & verification */}
             <Section title="Identity & Verification">
-              <div className="p-5 grid grid-cols-2 gap-y-4 gap-x-3 text-sm">
+              <div className="p-3 sm:p-5 grid grid-cols-2 gap-y-4 gap-x-3 text-sm">
                 <div><p className="text-text-muted text-xs">Full name</p><p className="text-text-primary">{p.fullName || '—'}</p></div>
                 <div><p className="text-text-muted text-xs">Role</p><Badge variant="default" size="sm">{p.role}</Badge></div>
                 <div>
@@ -513,7 +490,7 @@ export default function AdminUserProfilePage() {
 
             {/* Trust & activity snapshot */}
             <Section title="Trust & Activity">
-              <div className="p-5 space-y-4">
+              <div className="p-3 sm:p-5 space-y-4">
                 <div className="flex items-center gap-3 flex-wrap">
                   {p.badge && <BadgeChip badge={p.badge} badgeLabel={p.badgeLabel} />}
                   {p.badgeOverride && <span className="text-xs bg-warning/10 text-warning px-2 py-0.5 rounded-full font-medium">Override active</span>}
@@ -538,7 +515,7 @@ export default function AdminUserProfilePage() {
               {data.kycSubmissions?.length ? (
                 <ul className="divide-y divide-border">
                   {data.kycSubmissions.map((k: any) => (
-                    <li key={k.id} className="px-5 py-3 text-sm flex items-center justify-between">
+                    <li key={k.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between">
                       <div>
                         <p className="text-text-primary capitalize">{k.tier} tier</p>
                         <p className="text-xs text-text-muted">{fmtDate(k.createdAt)}{k.reviewedAt ? ` · reviewed ${fmtDate(k.reviewedAt)}` : ''}</p>
@@ -555,7 +532,7 @@ export default function AdminUserProfilePage() {
               {data.wallets?.length ? (
                 <ul className="divide-y divide-border">
                   {data.wallets.filter((w: any) => Number(w.balance) > 0 || Number(w.lockedBalance) > 0).map((w: any, i: number) => (
-                    <li key={i} className="px-5 py-3 text-sm flex items-center justify-between">
+                    <li key={i} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between">
                       <span className="text-text-secondary">{w.coin} <span className="text-text-muted text-xs">({w.network})</span></span>
                       <span className="text-text-primary font-medium">{fmtNumber(w.balance)}{Number(w.lockedBalance) > 0 ? <span className="text-text-muted text-xs ml-1">+{fmtNumber(w.lockedBalance)} locked</span> : null}</span>
                     </li>
@@ -571,15 +548,15 @@ export default function AdminUserProfilePage() {
       {/* ── Overview ── */}
       {tab === 'overview' && (
         <div className="grid md:grid-cols-3 gap-4">
-          <Section title="P2P Trades"><div className="p-5"><StatusChips rows={data.summary.p2pStatus} /></div></Section>
-          <Section title="CTM Trades (Buy)"><div className="p-5"><StatusChips rows={data.summary.ctmBuyStatus} /></div></Section>
-          <Section title="CTM Trades (Sell)"><div className="p-5"><StatusChips rows={data.summary.ctmSellStatus} /></div></Section>
-          <Section title="Gas Orders"><div className="p-5"><StatusChips rows={data.summary.gasStatus} /></div></Section>
+          <Section title="P2P Trades"><div className="p-3 sm:p-5"><StatusChips rows={data.summary.p2pStatus} /></div></Section>
+          <Section title="CTM Trades (Buy)"><div className="p-3 sm:p-5"><StatusChips rows={data.summary.ctmBuyStatus} /></div></Section>
+          <Section title="CTM Trades (Sell)"><div className="p-3 sm:p-5"><StatusChips rows={data.summary.ctmSellStatus} /></div></Section>
+          <Section title="Gas Orders"><div className="p-3 sm:p-5"><StatusChips rows={data.summary.gasStatus} /></div></Section>
           <Section title="Admin Notes" count={data.adminNotes?.length}>
             {data.adminNotes?.length ? (
               <ul className="divide-y divide-border">
                 {data.adminNotes.map((n: any) => (
-                  <li key={n.id} className="px-5 py-3 text-sm">
+                  <li key={n.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3">
                     <p className="text-text-secondary">{n.note}</p>
                     <p className="text-xs text-text-muted mt-1">{fmtDateTime(n.createdAt)}</p>
                   </li>
@@ -591,7 +568,7 @@ export default function AdminUserProfilePage() {
             {data.fraudFlags?.length ? (
               <ul className="divide-y divide-border">
                 {data.fraudFlags.map((f: any) => (
-                  <li key={f.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
+                  <li key={f.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
                     <span className="text-text-secondary">{f.type ?? f.reason ?? 'Flag'}</span>
                     <Badge variant={statusTone(f.status ?? '') as any} size="sm">{humanize(f.status)}</Badge>
                   </li>
@@ -608,19 +585,19 @@ export default function AdminUserProfilePage() {
           <Section title="P2P Trades" count={data.p2pTrades?.length}>
             {data.p2pTrades?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-text-muted">
                     <tr><th className="text-left px-4 py-2 font-medium">Ref</th><th className="text-left px-4 py-2 font-medium">Coin</th><th className="text-left px-4 py-2 font-medium">Amount</th><th className="text-left px-4 py-2 font-medium">PKR</th><th className="text-left px-4 py-2 font-medium">Status</th><th className="text-left px-4 py-2 font-medium">Date</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.p2pTrades.map((t: any) => (
                       <tr key={t.id} className="hover:bg-surface-alt/50">
-                        <td className="px-4 py-2"><Link href={`/admin/trades/${t.id}`} className="text-primary hover:underline font-mono text-xs">{t.orderRef ?? t.id.slice(0, 8)}</Link></td>
-                        <td className="px-4 py-2 text-text-secondary">{t.coin}</td>
-                        <td className="px-4 py-2 text-text-primary">{fmtNumber(t.amount)}</td>
-                        <td className="px-4 py-2 text-text-secondary">{t.fiatAmount ? fmtNumber(t.fiatAmount) : '—'}</td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(t.status) as any} size="sm">{t.status.replace(/_/g, ' ')}</Badge></td>
-                        <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(t.createdAt)}</td>
+                        <td className="r-8 r-bare r-first px-4 py-2"><Link href={`/admin/trades/${t.id}`} className="text-primary hover:underline font-mono text-xs">{t.orderRef ?? t.id}</Link></td>
+                        <td className="r-2 r-bare px-4 py-2 text-text-secondary">{t.coin}</td>
+                        <td className="r-3 r-bare px-4 py-2 text-text-primary">{fmtNumber(t.amount)}</td>
+                        <td className="r-4 r-bare px-4 py-2 text-text-secondary">{t.fiatAmount ? fmtNumber(t.fiatAmount) : '—'}</td>
+                        <td className="r-4 r-bare r-end r-second px-4 py-2"><Badge variant={statusTone(t.status) as any} size="sm">{humanize(t.status)}</Badge></td>
+                        <td className="r-3 r-bare r-end px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(t.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -632,19 +609,19 @@ export default function AdminUserProfilePage() {
           <Section title="CTM Trades" count={data.ctmTrades?.length}>
             {data.ctmTrades?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-text-muted">
                     <tr><th className="text-left px-4 py-2 font-medium">Ref</th><th className="text-left px-4 py-2 font-medium">Token</th><th className="text-left px-4 py-2 font-medium">Amount</th><th className="text-left px-4 py-2 font-medium">PKR</th><th className="text-left px-4 py-2 font-medium">Status</th><th className="text-left px-4 py-2 font-medium">Date</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.ctmTrades.map((t: any) => (
                       <tr key={t.id} className="hover:bg-surface-alt/50">
-                        <td className="px-4 py-2"><Link href={`/admin/ctm/trades/${t.tradeRef}`} className="font-mono text-xs text-primary hover:underline">{t.tradeRef.slice(0, 10)}</Link></td>
-                        <td className="px-4 py-2 text-text-secondary">{t.token?.symbol ?? '—'}</td>
-                        <td className="px-4 py-2 text-text-primary">{fmtNumber(t.tokenAmount)}</td>
-                        <td className="px-4 py-2 text-text-secondary">{fmtNumber(t.fiatAmount)}</td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(t.status) as any} size="sm">{t.status.replace(/_/g, ' ')}</Badge></td>
-                        <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(t.createdAt)}</td>
+                        <td className="r-8 r-bare r-first px-4 py-2"><Link href={`/admin/ctm/trades/${t.tradeRef}`} className="font-mono text-xs text-primary hover:underline">{t.tradeRef}</Link></td>
+                        <td className="r-2 r-bare px-4 py-2 text-text-secondary">{t.token?.symbol ?? '—'}</td>
+                        <td className="r-3 r-bare px-4 py-2 text-text-primary">{fmtNumber(t.tokenAmount)}</td>
+                        <td className="r-4 r-bare px-4 py-2 text-text-secondary">{fmtNumber(t.fiatAmount)}</td>
+                        <td className="r-4 r-bare r-end r-second px-4 py-2"><Badge variant={statusTone(t.status) as any} size="sm">{humanize(t.status)}</Badge></td>
+                        <td className="r-3 r-bare r-end px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(t.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -656,18 +633,18 @@ export default function AdminUserProfilePage() {
           <Section title="Gas Orders" count={data.gasOrders?.length}>
             {data.gasOrders?.length ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="rec w-full text-sm">
                   <thead className="border-b border-border text-text-muted">
                     <tr><th className="text-left px-4 py-2 font-medium">Ref</th><th className="text-left px-4 py-2 font-medium">Chain</th><th className="text-left px-4 py-2 font-medium">USD</th><th className="text-left px-4 py-2 font-medium">Status</th><th className="text-left px-4 py-2 font-medium">Date</th></tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {data.gasOrders.map((o: any) => (
                       <tr key={o.id} className="hover:bg-surface-alt/50">
-                        <td className="px-4 py-2 font-mono text-xs text-text-secondary">{o.orderRef}</td>
-                        <td className="px-4 py-2 text-text-secondary">{o.chain}</td>
-                        <td className="px-4 py-2 text-text-primary">${fmtNumber(o.gasAmountUSD)}</td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(o.status) as any} size="sm">{o.status.replace(/_/g, ' ')}</Badge></td>
-                        <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(o.createdAt)}</td>
+                        <td className="r-8 r-bare r-first px-4 py-2"><Link href={`/admin/gas/orders/${o.orderRef}`} className="font-mono text-xs text-primary hover:underline">{o.orderRef}</Link></td>
+                        <td className="r-5 r-bare px-4 py-2 text-text-secondary">{o.chain}</td>
+                        <td className="r-4 r-bare px-4 py-2 text-text-primary">${fmtNumber(o.gasAmountUSD)}</td>
+                        <td className="r-4 r-bare r-end r-second px-4 py-2"><Badge variant={statusTone(o.status) as any} size="sm">{humanize(o.status)}</Badge></td>
+                        <td className="r-3 r-bare r-end px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(o.createdAt)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -705,7 +682,7 @@ export default function AdminUserProfilePage() {
                         <td className="px-4 py-2 text-text-secondary">{w.coin} ({w.network})</td>
                         <td className="px-4 py-2 text-text-primary">{fmtNumber(w.amount)}</td>
                         <td className="px-4 py-2 font-mono text-xs text-text-muted"><span className="block break-all max-w-[12rem]">{w.toAddress}</span></td>
-                        <td className="px-4 py-2"><Badge variant={statusTone(w.status) as any} size="sm">{w.status.replace(/_/g, ' ')}</Badge></td>
+                        <td className="px-4 py-2"><Badge variant={statusTone(w.status) as any} size="sm">{humanize(w.status)}</Badge></td>
                         <td className="px-4 py-2 text-text-muted text-xs whitespace-nowrap">{fmtDate(w.createdAt)}</td>
                       </tr>
                     ))}
@@ -747,28 +724,20 @@ export default function AdminUserProfilePage() {
           <Section title="Disputes (P2P + CTM)" count={(data.disputes?.p2p?.length ?? 0) + (data.disputes?.ctm?.length ?? 0)}>
             {(data.disputes?.p2p?.length || data.disputes?.ctm?.length) ? (
               <ul className="divide-y divide-border">
-                {data.disputes.p2p.map((d: any) => (
-                  <li key={d.id} className="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-xs text-text-muted mr-2">P2P {d.trade?.orderRef}</span>
-                      <span className="text-text-secondary">{d.reason}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {d.winner && <span className="text-xs text-text-muted">winner: {d.winner}</span>}
-                      <Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge>
-                    </div>
-                  </li>
-                ))}
-                {data.disputes.ctm.map((d: any) => (
-                  <li key={d.id} className="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-mono text-xs text-text-muted mr-2">CTM {d.trade?.tradeRef?.slice(0, 10)}</span>
-                      <span className="text-text-secondary">{d.reason}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {d.winner && <span className="text-xs text-text-muted">winner: {d.winner}</span>}
-                      <Badge variant={statusTone(d.status) as any} size="sm">{humanize(d.status)}</Badge>
-                    </div>
+                {[
+                  ...data.disputes.p2p.map((d: any) => ({ ...d, refText: d.trade?.orderRef, href: d.trade?.id ? `/admin/trades/${d.trade.id}` : null })),
+                  ...data.disputes.ctm.map((d: any) => ({ ...d, refText: d.trade?.tradeRef, href: d.trade?.tradeRef ? `/admin/ctm/trades/${d.trade.tradeRef}` : null })),
+                ].map((d: any) => (
+                  <li key={d.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm sm:px-5">
+                    <span className="flex min-w-0 items-center gap-1">
+                      {d.href ? <Link href={d.href} className="min-w-0 truncate font-mono text-[11px] text-primary hover:underline sm:text-xs">{d.refText}</Link> : <span className="font-mono text-xs text-text-muted">Deleted trade</span>}
+                      <Hint kind="info" title="This dispute">
+                        <p>{humanize(d.reason)}</p>
+                        {d.winner && <p>Ruled for the {d.winner}</p>}
+                        <p>Opened {fmtDateTime(d.createdAt)}</p>
+                      </Hint>
+                    </span>
+                    <Badge variant={statusTone(d.status) as any} size="sm" className="shrink-0 whitespace-nowrap">{humanize(d.status)}</Badge>
                   </li>
                 ))}
               </ul>
@@ -779,7 +748,7 @@ export default function AdminUserProfilePage() {
             {(data.ratings?.p2p?.length || data.ratings?.ctm?.length) ? (
               <ul className="divide-y divide-border">
                 {[...data.ratings.p2p, ...data.ratings.ctm].map((r: any) => (
-                  <li key={r.id} className="px-5 py-3 text-sm">
+                  <li key={r.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3">
                     <div className="flex items-center gap-2">
                       <span className="text-gold">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
                       <span className="text-xs text-text-muted">{fmtDate(r.createdAt)}</span>
@@ -848,7 +817,7 @@ export default function AdminUserProfilePage() {
           })()}
           <Section title="Referred By">
             {data.referredBy ? (
-              <div className="px-5 py-3 text-sm">
+              <div className="px-3 py-2 text-sm sm:px-5 sm:py-3">
                 <Link href={`/admin/users/${data.referredBy.id}`} className="text-primary hover:underline font-medium">{data.referredBy.username}</Link>
                 <span className="text-text-muted ml-2">{data.referredBy.email}</span>
               </div>
@@ -858,7 +827,7 @@ export default function AdminUserProfilePage() {
             {data.referrals?.length ? (
               <ul className="divide-y divide-border">
                 {data.referrals.map((r: any) => (
-                  <li key={r.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
+                  <li key={r.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
                     <Link href={`/admin/users/${r.id}`} className="text-primary hover:underline font-medium">{r.username}</Link>
                     <div className="flex items-center gap-2">
                       <Badge variant={r.kycStatus === 'verified' ? 'success' : 'default'} size="sm">{r.kycStatus}</Badge>
@@ -879,7 +848,7 @@ export default function AdminUserProfilePage() {
             {data.paymentMethods?.length ? (
               <ul className="divide-y divide-border">
                 {data.paymentMethods.map((m: any) => (
-                  <li key={m.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
+                  <li key={m.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
                     <div>
                       <p className="text-text-primary font-medium">{m.displayName} <span className="text-xs text-text-muted">({m.type})</span></p>
                       <p className="text-xs text-text-muted">{m.accountName} · {m.mobileNumber ?? m.accountNumber ?? m.ibanNumber ?? '—'}</p>
@@ -894,7 +863,7 @@ export default function AdminUserProfilePage() {
             {data.savedAddresses?.length ? (
               <ul className="divide-y divide-border">
                 {data.savedAddresses.map((a: any) => (
-                  <li key={a.id} className="px-5 py-3 text-sm">
+                  <li key={a.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3">
                     <p className="text-text-primary font-medium">{a.label} <span className="text-xs text-text-muted">({a.coin} · {a.network})</span></p>
                     <p className="text-xs font-mono text-text-muted break-all">{a.address}</p>
                   </li>
@@ -916,7 +885,7 @@ export default function AdminUserProfilePage() {
                   {p.socialLinks.map((s: any, i: number) => {
                     const Icon = socialIconFor(s.platform)
                     return (
-                      <li key={i} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
+                      <li key={i} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Icon size={15} className="text-text-muted shrink-0" />
                           <span className="text-text-primary font-medium capitalize">{s.platform}</span>
@@ -978,9 +947,9 @@ export default function AdminUserProfilePage() {
             {data.auditTargetingUser?.length ? (
               <ul className="divide-y divide-border">
                 {data.auditTargetingUser.map((a: any) => (
-                  <li key={a.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-text-secondary">{a.action}</span>
-                    <span className="text-xs text-text-muted">{a.ipAddress ?? 'Not captured'} · {fmtDateTime(a.createdAt)}</span>
+                  <li key={a.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
+                    <span className="min-w-0 text-sm text-text-secondary">{humanize(a.action.toLowerCase())}</span>
+                    <span className="shrink-0 text-right text-xs text-text-muted" title={a.ipAddress ? `IP ${a.ipAddress}` : undefined}>{fmtDateTime(a.createdAt)}</span>
                   </li>
                 ))}
               </ul>
@@ -990,9 +959,9 @@ export default function AdminUserProfilePage() {
             {data.auditByUser?.length ? (
               <ul className="divide-y divide-border">
                 {data.auditByUser.map((a: any) => (
-                  <li key={a.id} className="px-5 py-3 text-sm flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-text-secondary">{a.action}{a.targetType ? ` → ${a.targetType}` : ''}</span>
-                    <span className="text-xs text-text-muted">{a.ipAddress ?? 'Not captured'} · {fmtDateTime(a.createdAt)}</span>
+                  <li key={a.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex items-center justify-between gap-2">
+                    <span className="min-w-0 text-sm text-text-secondary">{humanize(a.action.toLowerCase())}{a.targetType ? ` (${humanize(a.targetType).toLowerCase()})` : ''}</span>
+                    <span className="shrink-0 text-right text-xs text-text-muted" title={a.ipAddress ? `IP ${a.ipAddress}` : undefined}>{fmtDateTime(a.createdAt)}</span>
                   </li>
                 ))}
               </ul>
@@ -1005,7 +974,7 @@ export default function AdminUserProfilePage() {
       {tab === 'moderation' && (
         <div className="space-y-4">
           <Section title="Enforcement">
-            <div className="p-5">
+            <div className="p-3 sm:p-5">
               <ModerationPanel
                 userId={id}
                 state={{
@@ -1022,8 +991,8 @@ export default function AdminUserProfilePage() {
               />
             </div>
           </Section>
-          <Section title="Trading Hold">
-            <div className="p-5">
+          <Section title="Trading hold" hint={<Hint title="Trading hold"><p>A hold pauses their live ads and blocks posting and new trades. They can still log in, chat and answer a dispute.</p><p>Trusted accounts skip the maker deposit and approval rules, but a hold still applies to them.</p></Hint>}>
+            <div className="p-3 sm:p-5">
               <TradingHoldPanel
                 userId={id}
                 tradingHold={!!p.tradingHold}
@@ -1034,8 +1003,8 @@ export default function AdminUserProfilePage() {
               />
             </div>
           </Section>
-          <Section title="Feature Limits">
-            <div className="p-5">
+          <Section title="Feature limits" hint={<Hint title="Feature limits"><p>Switches off single features. The user is told about each change and can still log in and use everything else.</p><p>Use a trading hold instead when they must stop posting and trading during a dispute.</p></Hint>}>
+            <div className="p-3 sm:p-5">
               <FeatureRestrictionsPanel
                 userId={id}
                 restricted={p.restrictedFeatures ?? []}
@@ -1049,12 +1018,12 @@ export default function AdminUserProfilePage() {
             {data.moderationActions?.length ? (
               <ul className="divide-y divide-border">
                 {data.moderationActions.map((m: any) => (
-                  <li key={m.id} className="px-5 py-3 text-sm">
+                  <li key={m.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-text-primary">{m.action.replace(/_/g, ' ')}</span>
+                      <span className="font-medium text-text-primary">{humanize(m.action)}</span>
                       <span className="text-xs text-text-muted">{m.moderator?.username ?? 'system'} · {fmtDateTime(m.createdAt)}</span>
                     </div>
-                    <p className="text-text-secondary text-xs mt-0.5">{m.previousStatus.replace(/_/g, ' ')} → {m.newStatus.replace(/_/g, ' ')}{m.durationLabel ? ` · ${m.durationLabel}` : ''}{m.expiresAt ? ` · until ${fmtDateTime(m.expiresAt)}` : ''}</p>
+                    <p className="text-text-secondary text-xs mt-0.5">{humanize(m.previousStatus)} → {humanize(m.newStatus).toLowerCase()}{m.durationLabel ? `, ${m.durationLabel}` : ''}{m.expiresAt ? `, until ${fmtDateTime(m.expiresAt)}` : ''}</p>
                     {m.reason && <p className="text-text-muted text-xs mt-0.5">{m.reason}</p>}
                   </li>
                 ))}
@@ -1064,10 +1033,10 @@ export default function AdminUserProfilePage() {
 
           {/* Badge override (migrated from the old quick-view modal) */}
           <Section title="Trader Badge Override">
-            <div className="p-5 space-y-3">
+            <div className="p-3 sm:p-5 space-y-3">
               <div className="flex items-center gap-3 flex-wrap">
                 {p.badge && <BadgeChip badge={p.badge} badgeLabel={p.badgeLabel} />}
-                {p.badgeOverride && <span className="text-xs bg-warning/10 text-warning px-2 py-0.5 rounded-full font-medium">Override active — auto-recalc paused</span>}
+                {p.badgeOverride && <span className="text-xs bg-warning/10 text-warning px-2 py-0.5 rounded-full font-medium">Set by an admin</span>}
                 <span className="text-sm text-text-muted">Trust score: <strong className="text-text-primary">{p.trustScore ?? '—'}/100</strong></span>
               </div>
               <div className="flex flex-wrap gap-2 items-end">
@@ -1089,9 +1058,8 @@ export default function AdminUserProfilePage() {
 
           {/* Collateral enforcement */}
           <Section title="Collateral">
-            <div className="p-5">
-              <p className="text-xs text-text-muted mb-2">Seizing collateral clears the user’s locked balance and cannot be undone.</p>
-              <Button variant="danger" size="sm" onClick={() => setConfirmSeize(true)}>Seize Collateral</Button>
+            <div className="p-3 sm:p-5">
+                            <Button variant="danger" size="sm" onClick={() => setConfirmSeize(true)}>Seize collateral</Button> <Hint kind="issue" title="Seize collateral">This clears the user’s locked balance and cannot be undone.</Hint>
             </div>
           </Section>
         </div>
@@ -1118,7 +1086,7 @@ export default function AdminUserProfilePage() {
           {data.fraudFlags?.length ? (
             <ul className="divide-y divide-border">
               {data.fraudFlags.map((f: any) => (
-                <li key={f.id} className="px-5 py-3 text-sm flex flex-wrap items-center justify-between gap-2">
+                <li key={f.id} className="px-3 py-2 text-sm sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-text-secondary">{f.reason ?? f.type ?? 'Flag'}</p>
                     {f.actionTaken && <p className="text-xs text-text-muted">Action: {f.actionTaken}</p>}
@@ -1141,12 +1109,17 @@ export default function AdminUserProfilePage() {
           {data.notifications?.length ? (
             <ul className="divide-y divide-border">
               {data.notifications.map((n: any) => (
-                <li key={n.id} className="px-5 py-3 text-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-medium text-text-primary">{n.title}</span>
-                    <span className="text-xs text-text-muted">{n.isRead ? 'Read' : 'Unread'} · {fmtDateTime(n.createdAt)}</span>
-                  </div>
-                  <p className="text-text-secondary text-xs mt-0.5">{n.body}</p>
+                <li key={n.id}>
+                  <details className="group px-3 py-2 text-sm sm:px-5">
+                    <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                      <span className="flex items-center gap-2">
+                        {!n.isRead && <span title="Unread" className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />}
+                        <span className="min-w-0 flex-1 truncate font-medium text-text-primary">{n.title}</span>
+                        <span className="shrink-0 text-xs text-text-muted" title={fmtDateTime(n.createdAt)}>{fmtDate(n.createdAt)}</span>
+                      </span>
+                      <span className="line-clamp-1 text-xs text-text-secondary group-open:line-clamp-none">{n.body}</span>
+                    </summary>
+                  </details>
                 </li>
               ))}
             </ul>

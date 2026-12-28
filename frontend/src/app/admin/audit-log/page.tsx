@@ -1,9 +1,11 @@
 ﻿'use client'
+import { describeDetails } from '@/lib/describeDetails'
+import { UserChip } from '@/components/admin/UserChip'
 import { Hint } from '@/components/ui/Hint'
 import { useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { adminApi } from '@/lib/api'
-import { fmtDateTime } from '@/lib/fmt'
+import { fmtDateTime, humanize } from '@/lib/fmt'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -15,7 +17,7 @@ import { PageHeader } from '@/components/ui/PageHeader'
 interface AuditEntry {
   id: string
   userId: string
-  user?: { email: string; username: string }
+  user?: { email: string; username: string; avatarUrl?: string | null }
   action: string
   targetType?: string | null
   targetId?: string | null
@@ -40,7 +42,10 @@ interface AuditLogResponse {
   total: number
 }
 
-const actionColor = (action: string) => {
+const actionText = (action: string) => humanize(action.toLowerCase())
+
+const actionColor = (raw: string) => {
+  const action = raw.toLowerCase()
   if (action.includes('ban') || action.includes('seize') || action.includes('reject')) return 'text-danger'
   if (action.includes('approve') || action.includes('resolve') || action.includes('confirm')) return 'text-success'
   if (action.includes('suspend') || action.includes('cancel')) return 'text-warning'
@@ -92,7 +97,7 @@ export default function AuditLogPage() {
       ) : (
         <div className="bg-surface shadow-card rounded-xl border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rec w-full text-sm">
               <thead className="bg-surface border-b border-border">
                 <tr>
                   <th className="text-left px-4 py-3 font-medium text-text-muted">Timestamp</th>
@@ -105,23 +110,18 @@ export default function AuditLogPage() {
               <tbody className="divide-y divide-border">
                 {entries.map((entry) => (
                   <tr key={entry.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="px-4 py-3 text-text-muted text-xs whitespace-nowrap">
+                    <td className="r-6 r-bare r-end r-last px-4 py-3 text-text-muted text-xs whitespace-nowrap">
                       {fmtDateTime(entry.createdAt)}
                     </td>
-                    <td className="px-4 py-3">
-                      <Link href={`/admin/users/${entry.userId}`} className="text-text-primary font-medium hover:text-primary hover:underline">
-                        {entry.user?.username || 'Unknown'}
-                      </Link>
-                      <p className="text-xs text-text-muted">{entry.user?.email}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`font-mono text-xs font-medium ${actionColor(entry.action)}`}>
-                        {entry.action}
+                    <td className="r-6 r-bare px-4 py-3"><UserChip id={entry.userId} name={entry.user?.username} avatarUrl={entry.user?.avatarUrl} /></td>
+                    <td className="r-9 r-bare r-first px-4 py-3">
+                      <span title={entry.action} className={`text-sm font-medium ${actionColor(entry.action)}`}>
+                        {actionText(entry.action)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-text-muted">{entry.ip ?? 'Not captured'}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => setSelected(entry)}>
+                    <td className="r-hide px-4 py-3 font-mono text-xs text-text-muted">{entry.ip ?? 'Not captured'}</td>
+                    <td className="r-3 r-bare r-end r-second px-4 py-3 text-right">
+                      <Button size="sm" className="rec-btn" variant="ghost" onClick={() => setSelected(entry)}>
                         Details
                       </Button>
                     </td>
@@ -147,7 +147,7 @@ export default function AuditLogPage() {
       <Modal isOpen={!!selected} onClose={() => setSelected(null)} title="Audit Entry Details" size="lg">
         {selected && (() => {
           const tHref = targetHref(selected.targetType, selected.targetId)
-          const hasDetails = selected.details && typeof selected.details === 'object' && Object.keys(selected.details as object).length > 0
+          const facts = describeDetails(selected.details)
           return (
             <div className="space-y-4 text-sm">
               <div className="grid grid-cols-2 gap-4">
@@ -156,7 +156,6 @@ export default function AuditLogPage() {
                   <Link href={`/admin/users/${selected.userId}`} className="font-medium text-text-primary hover:text-primary hover:underline">
                     {selected.user?.username || selected.userId}
                   </Link>
-                  <p className="text-xs text-text-muted">{selected.user?.email}</p>
                 </div>
                 <div>
                   <p className="text-text-muted">Timestamp</p>
@@ -164,7 +163,7 @@ export default function AuditLogPage() {
                 </div>
                 <div>
                   <p className="text-text-muted">Action</p>
-                  <p className={`font-mono font-medium ${actionColor(selected.action)}`}>{selected.action}</p>
+                  <p className={`font-medium ${actionColor(selected.action)}`}>{actionText(selected.action)}</p>
                 </div>
                 <div>
                   <p className="text-text-muted">Target</p>
@@ -195,17 +194,17 @@ export default function AuditLogPage() {
               </div>
 
               <div>
-                {hasDetails ? (
-                  <details className="group" open>
-                    <summary className="cursor-pointer text-text-muted mb-2 select-none hover:text-text-secondary">
-                      Raw metadata
-                    </summary>
-                    <pre className="bg-surface-alt rounded-xl p-4 text-xs font-mono text-text-secondary overflow-auto max-h-60 whitespace-pre-wrap break-all">
-                      {JSON.stringify(selected.details, null, 2)}
-                    </pre>
-                  </details>
+                {facts.length > 0 ? (
+                  <dl className="space-y-1.5 rounded-xl bg-surface-alt p-3 text-xs">
+                    {facts.map((d) => (
+                      <div key={d.label} className="flex gap-2">
+                        <dt className="w-28 shrink-0 text-text-muted">{d.label}</dt>
+                        <dd className="min-w-0 flex-1 text-text-primary [overflow-wrap:anywhere]">{d.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                 ) : (
-                  <p className="text-text-muted text-xs">No additional metadata was recorded for this action.</p>
+                  <p className="text-text-muted text-xs">No more details were saved for this action.</p>
                 )}
               </div>
             </div>

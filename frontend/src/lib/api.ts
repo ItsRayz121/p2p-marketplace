@@ -2726,7 +2726,7 @@ export interface PromotionsOverview {
 }
 
 export interface AffiliatePerf {
-  userId: string; username: string | null; email: string | null; referralCode: string | null; status: string
+  userId: string; username: string | null; avatarUrl?: string | null; email: string | null; referralCode: string | null; status: string
   socials: Record<string, string> | null; socialsVerified?: Record<string, { at: string; by: string }>; applicantNote: string | null; rejectionReason: string | null
   tier: string | null; tierPct: number | null; maxMarginPct: number; minUserDiscountPct: number; maxLinks: number; linkCount: number
   clicks: number; signups: number; buyers: number; verifiedOrders: number; signupRate: number | null; conversionRate: number | null
@@ -4356,6 +4356,7 @@ export interface LinkedAccountGroup {
   members: Array<{
     id: string
     username: string | null
+    avatarUrl?: string | null
     email: string
     fullName: string
     createdAt: string
@@ -4373,6 +4374,7 @@ export interface LinkedAccountGroup {
 export interface ScammerListRow {
   id: string
   username: string | null
+  avatarUrl?: string | null
   email: string
   kycLevel: string
   kycStatus: string
