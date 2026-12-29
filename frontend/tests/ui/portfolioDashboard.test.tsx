@@ -13,7 +13,7 @@ vi.mock('@/lib/api', () => ({ portfolioApi: api }))
 import { PortfolioPanel } from '@/components/portfolio/PortfolioPanel'
 import { PortfolioTab } from '@/components/portfolio/PortfolioTab'
 import { HISTORY_PAGE_SIZE, totalValue, unitPrice } from '@/components/portfolio/TransactionHistory'
-import { averageCost } from '@/components/portfolio/TokenCard'
+import { averageCost, TokenCard } from '@/components/portfolio/TokenCard'
 
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86_400_000).toISOString()
 const asset = (id: string, name: string, o: Record<string, unknown> = {}) => ({
@@ -415,5 +415,17 @@ describe('transaction maths (exact decimal, no floats)', () => {
     expect(totalValue({ type: 'OPENING', consideration: null, fee: null, basis: '500', zeroCost: false })).toBe('500')
     expect(totalValue({ type: 'OPENING', consideration: null, fee: null, basis: null, zeroCost: false })).toBeNull()
     expect(totalValue({ type: 'OPENING', consideration: null, fee: null, basis: '0', zeroCost: true })).toBe('0')
+  })
+})
+
+describe('token card profit', () => {
+  const card = (o: Record<string, unknown>) => render(<ul><TokenCard asset={asset('a', 'Alpha') as never} position={pos('a', { quantity: '5', soldCount: 1, realizedKnown: '5000', ...o }) as never} price={undefined} shown="PKR" onOpen={() => {}} /></ul>)
+  it('includes sales, but shows no number while the cost of what is held is unknown', () => {
+    const { unmount } = card({ value: '100', unrealized: '-1000' })
+    expect(screen.getByText(/4,000/)).toBeInTheDocument()
+    unmount()
+    card({ value: '100', unrealized: null })
+    expect(screen.queryByText(/5,000/)).toBeNull()
+    expect(screen.getByText('P/L —')).toBeInTheDocument()
   })
 })

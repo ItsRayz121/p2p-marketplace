@@ -25,14 +25,14 @@ const isOpen = (m: Member) => !m.isStaff && !m.isBanned && !m.cleared && !isHeld
 
 const iconBtn = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
 
-function reasonText(m: Member): string {
+function reasonText(m: Member, blocked: boolean): string {
   const people = (m.sharedWith ?? []).map((n) => `@${n}`).join(', ') + ((m.sharedMore ?? 0) > 0 ? ` and ${m.sharedMore} more` : '')
   if (m.link === 'name') return 'Only the full name matches an account in this group. That can be a stranger, so check first.'
   if (m.link === 'ip') return `Signed up from the same IP with the same full name${people ? ` as ${people}` : ''}.`
-  return people ? `Used the same wallet address as ${people}.` : 'Used a blocked wallet address.'
+  return people ? `Used the same ${blocked ? 'blocked ' : ''}wallet address as ${people}.` : 'Used a blocked wallet address.'
 }
 
-function MemberRow({ m, onHold, onClear }: { m: Member; onHold: (ids: string[]) => void; onClear: (id: string, cleared: boolean) => void }) {
+function MemberRow({ m, blocked, onHold, onClear }: { m: Member; blocked: boolean; onHold: (ids: string[]) => void; onClear: (id: string, cleared: boolean) => void }) {
   const name = m.username ?? m.email
   return (
     <li className="flex items-center gap-2 py-1.5 text-sm">
@@ -40,11 +40,13 @@ function MemberRow({ m, onHold, onClear }: { m: Member; onHold: (ids: string[]) 
       <span className="ml-auto flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-text-muted">
         {REASON[m.link]}
         <Hint kind="info" title={m.fullName || 'Why this account is listed'}>
-          <p>{reasonText(m)}</p>
+          <p>{reasonText(m, blocked)}</p>
           {m.sharedAddress && <p className="break-all font-mono text-xs">{m.sharedAddress}</p>}
           <p>Joined {fmtDate(m.createdAt)}</p>
         </Hint>
       </span>
+      {/* Trading is stopped but withdrawals still work, so Hold stays available. */}
+      {m.tradingHold && !isHeld(m) && !m.isBanned && <Badge variant="danger" size="sm">Trade hold</Badge>}
       {m.isSuspended && <Badge variant="warning" size="sm">Suspended</Badge>}
       {m.isStaff ? <Badge variant="default" size="sm">Staff</Badge>
         : m.isBanned ? <Badge variant="danger" size="sm">Banned</Badge>
@@ -101,7 +103,7 @@ function Group({ group, onHold, onClear, onBlock }: {
       ))}
 
       <ul className="mt-2 divide-y divide-border border-t border-border">
-        {group.members.map((m) => <MemberRow key={m.id} m={m} onHold={onHold} onClear={onClear} />)}
+        {group.members.map((m) => <MemberRow key={m.id} m={m} blocked={group.addresses.some((a) => a.blocked && a.address === m.sharedAddress)} onHold={onHold} onClear={onClear} />)}
       </ul>
     </li>
   )
@@ -144,6 +146,8 @@ export function LinkedAccounts({ onHeld }: { onHeld: () => void }) {
       await adminApi.setLinkCleared(id, cleared)
       toast.success(cleared ? 'Marked as fine' : 'Back in review')
       onHeld()
+      // The list holds a limited number of groups: once these are all decided, bring in the next ones.
+      if (cleared && !groups?.some((g) => g.members.some((m) => m.id !== id && isOpen(m)))) await load()
     } catch (err) {
       mark(!cleared)
       toast.error('Not saved', err instanceof Error ? err.message : 'Please try again')

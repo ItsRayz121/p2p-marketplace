@@ -51,6 +51,7 @@ export async function holdAccounts(userIds: string[], reason: string, adminId: s
     await db.user.update({
       where: { id: u.id },
       data: {
+        linkClearedAt: null, // an earlier "not suspicious" no longer stands
         ...(u.tradingHold ? {} : { tradingHold: true, tradingHoldReason: reason, tradingHoldSince: new Date(), tradingHoldBy: adminId }),
         ...(canWithdraw
           ? { restrictedFeatures: [...u.restrictedFeatures, 'withdraw'], restrictionReason: reason, restrictedAt: new Date(), restrictedBy: adminId }

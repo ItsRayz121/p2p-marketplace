@@ -42,6 +42,20 @@ describe('LinkedAccounts', () => {
     expect(screen.queryByRole('button', { name: 'Hold user_c' })).toBeNull()
   })
 
+  it('shows a trading hold that still allows withdrawals, and keeps Hold available', async () => {
+    api.getLinkedAccounts.mockResolvedValue([{ addresses: [{ address: '0xscam', blocked: true }], members: [member('a', { tradingHold: true })] }])
+    render(<LinkedAccounts onHeld={() => {}} />)
+    expect(await screen.findByText('Trade hold')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Hold user_a' })).toBeTruthy()
+  })
+
+  it('loads the next groups once every shown account is decided', async () => {
+    api.getLinkedAccounts.mockResolvedValue([{ addresses: [{ address: '0xscam', blocked: false }], members: [member('a')] }])
+    render(<LinkedAccounts onHeld={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark user_a as not suspicious' }))
+    await waitFor(() => expect(api.getLinkedAccounts).toHaveBeenCalledTimes(2))
+  })
+
   it('remembers an account marked as not suspicious', async () => {
     render(<LinkedAccounts onHeld={() => {}} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Mark user_b as not suspicious' }))

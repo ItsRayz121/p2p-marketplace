@@ -338,7 +338,7 @@ export async function joinChannel(userId: string, idOrSlug: string): Promise<voi
     throw new AppError('NOT_FOUND', 'Channel not found', 404)
   }
   const existing = await db.channelMember.findUnique({ where: { channelId_userId: { channelId: channel.id, userId } }, select: { id: true } })
-  if (existing) return // idempotent
+  if (existing) return unhideJoined(userId, channel.id) // idempotent
 
   const maxMembers = await getNumberConfig(CHANNELS_MAX_MEMBERS_KEY, CHANNELS_MAX_MEMBERS_DEFAULT)
   // Guarded atomic increment — updateMany only touches the row (and only
@@ -363,6 +363,13 @@ export async function joinChannel(userId: string, idOrSlug: string): Promise<voi
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return
     throw err
   }
+  await unhideJoined(userId, channel.id)
+}
+
+/** Someone who joins a channel they once hid wants to see it again. Never fails the join itself. */
+async function unhideJoined(userId: string, channelId: string): Promise<void> {
+  await setChannelHidden(userId, channelId, false)
+    .catch((err) => logger.warn({ err, channelId }, 'joinChannel: could not unhide the channel (non-fatal)'))
 }
 
 export async function leaveChannel(userId: string, channelId: string): Promise<void> {

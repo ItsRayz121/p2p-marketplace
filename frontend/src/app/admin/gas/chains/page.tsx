@@ -1367,7 +1367,8 @@ const WITHDRAWAL_FEE_NETWORKS = [
 ]
 
 function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
-  const [fees, setFees] = useState<Record<string, string>>({})
+  /** Null until the settings are loaded: an unknown fee must not read as 0. */
+  const [fees, setFees] = useState<Record<string, string> | null>(null)
   const [editing, setEditing] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -1378,21 +1379,21 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         const configs = await adminApi.getConfig()
         const map: Record<string, string> = {}
         configs.forEach((c) => {
-          if (c.key.startsWith('withdrawal_gas_fee_') || c.key.startsWith('withdrawal_platform_fee_')) {
+          if (c.key.startsWith('withdrawal_gas_fee_') || c.key.startsWith('withdrawal_platform_fee_') || c.key.startsWith('network_fee_USDT_')) {
             map[c.key] = c.value
           }
         })
         setFees(map)
-      } catch { /* non-critical */ }
+      } catch { /* the total then reads "—" */ }
     }
     load()
   }, [])
 
   function val(key: string) {
-    return editing[key] ?? fees[key] ?? ''
+    return editing[key] ?? fees?.[key] ?? ''
   }
 
-  const changed = Object.keys(editing).filter((k) => editing[k] !== (fees[k] ?? ''))
+  const changed = Object.keys(editing).filter((k) => editing[k] !== (fees?.[k] ?? ''))
   const valid = changed.every((k) => editing[k]!.trim() !== '' && Number(editing[k]) >= 0)
 
   async function saveAll() {
@@ -1429,10 +1430,12 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
         {WITHDRAWAL_FEE_NETWORKS.map(({ label, network }) => {
           const gasKey = `withdrawal_gas_fee_${network}`
           const platformKey = `withdrawal_platform_fee_${network}`
-          const total = (parseFloat(val(gasKey) || '0') || 0) + (parseFloat(val(platformKey) || '0') || 0)
+          // Until a gas fee is saved here, withdrawals are charged the older setting (requestWithdrawal does the same).
+          const olderGas = Object.entries(fees ?? {}).find(([k]) => k.toUpperCase() === `NETWORK_FEE_USDT_${network}`)?.[1] ?? ''
+          const total = (parseFloat(val(gasKey) || olderGas || '0') || 0) + (parseFloat(val(platformKey) || '0') || 0)
           return (
             <div key={network} className="px-3 py-2.5 sm:px-5">
-              <p className="mb-1.5 flex justify-between gap-2 text-xs"><span className="font-semibold text-text-primary">{label}</span><span className="text-text-muted">Total {total.toFixed(4)} USDT</span></p>
+              <p className="mb-1.5 flex justify-between gap-2 text-xs"><span className="font-semibold text-text-primary">{label}</span><span className="text-text-muted">Total {fees ? `${total.toFixed(4)} USDT` : '—'}</span></p>
               <div className="grid grid-cols-2 gap-3">
                 {([['Gas Fee (USDT)', gasKey], ['Platform Fee (USDT)', platformKey]] as const).map(([text, key]) => (
                   <label key={key} className="block min-w-0 text-xs font-medium text-text-muted">
@@ -1441,10 +1444,10 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
                       type="number"
                       min="0"
                       step="0.0001"
-                      disabled={!isSuperAdmin}
+                      disabled={!isSuperAdmin || !fees}
                       value={val(key)}
                       onChange={(e) => setEditing((ed) => ({ ...ed, [key]: e.target.value }))}
-                      placeholder="0"
+                      placeholder={!fees ? '—' : (key === gasKey && olderGas) || '0'}
                       className="mt-1 w-full min-w-0 rounded-lg border border-border px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
                     />
                   </label>
@@ -2272,6 +2275,10 @@ export default function GasChainsAdminPage() {
                           <div className="flex items-center gap-2">
                             <EntityLogo type="token" slug={t.symbol} logoUrl={t.logoUrl} size="sm" />
                             <span className="font-medium text-text-primary max-lg:min-w-0 max-lg:truncate">{t.name}</span>
+                            {/* The name normally says the chain; when two tokens share a name, only this tells them apart. */}
+                            {activeTokens.some((o) => o.id !== t.id && o.name === t.name) && (
+                              <span className="shrink-0 rounded bg-surface-alt px-1 text-[11px] text-text-secondary lg:hidden">{t.chain?.slug}</span>
+                            )}
                             <span className="text-xs text-text-muted max-lg:hidden">({t.symbol})</span>
                             <span className="shrink-0 text-[11px] text-text-muted lg:hidden">{t.tokenType === 'native' ? 'Native' : t.tokenType.toUpperCase()}</span>
                             <span className="shrink-0 text-[11px] text-text-muted lg:hidden">{getEffectiveMin(t).split(' (')[0]} to {getEffectiveMax(t).split(' (')[0]}</span>

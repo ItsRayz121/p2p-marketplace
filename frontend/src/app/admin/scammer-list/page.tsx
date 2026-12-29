@@ -9,7 +9,8 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { Check, Lock, ShieldAlert } from 'lucide-react'
+import { Section } from '@/components/ui/Section'
+import { Check, Lock, RotateCcw, ShieldAlert } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { toast } from '@/lib/toast'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
@@ -18,7 +19,10 @@ import { LinkedAccounts } from '@/components/admin/LinkedAccounts'
 
 type Filter = 'all' | 'suspected' | 'hold' | 'disputes' | 'linked'
 
-const isSuspected = (r: ScammerListRow) => r.blockedAddressLink !== null || !!r.unusualAddress
+const hasLink = (r: ScammerListRow) => r.blockedAddressLink !== null || !!r.unusualAddress
+const isSuspected = (r: ScammerListRow) => hasLink(r) && !r.cleared
+/** Marked fine, and listed for nothing else. */
+const isFine = (r: ScammerListRow) => !!r.cleared && !r.tradingHold && !r.isBanned && r.openDisputes.length === 0
 const LINK_TEXT = {
   address: 'Used a blocked wallet address',
   ip: 'Same IP and name as an account that used a blocked address',
@@ -52,11 +56,14 @@ export default function ScammerListPage() {
     }
   }
   const clear = (r: ScammerListRow) => act(() => adminApi.setLinkCleared(r.id, true), 'Marked as fine')
+  const review = (r: ScammerListRow) => act(() => adminApi.setLinkCleared(r.id, false), 'Back in review')
 
   if (error && !rows) return <ErrorState title={error} onRetry={load} />
   if (!rows) return <LoadingState message="Loading scammer list..." />
 
-  const shown = rows.filter((r) => filter === 'all' || (filter === 'suspected' ? isSuspected(r) : filter === 'hold' ? r.tradingHold : r.openDisputes.length > 0))
+  const fine = rows.filter(isFine)
+  const listed = rows.length - fine.length
+  const shown = rows.filter((r) => !isFine(r)).filter((r) => filter === 'all' || (filter === 'suspected' ? isSuspected(r) : filter === 'hold' ? r.tradingHold : r.openDisputes.length > 0))
   const loose = rows.filter((r) => isSuspected(r) && !r.tradingHold && !r.isBanned).length
   const heldCount = rows.filter((r) => r.tradingHold).length
 
@@ -82,7 +89,7 @@ export default function ScammerListPage() {
 
       <div className="mb-3 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
         {([
-          ['all', `All (${rows.length})`],
+          ['all', `All (${listed})`],
           ['suspected', `Suspected (${rows.filter(isSuspected).length})`],
           ['hold', `On hold (${heldCount})`],
           ['disputes', `Disputes (${rows.filter((r) => r.openDisputes.length > 0).length})`],
@@ -125,6 +132,9 @@ export default function ScammerListPage() {
                   {r.isTrusted && <Badge variant="default" size="sm">Trusted</Badge>}
                   {r.isBanned && <Badge variant="danger" size="sm">Banned</Badge>}
                   {r.isSuspended && <Badge variant="warning" size="sm">Suspended</Badge>}
+                  {r.cleared && hasLink(r) && !r.tradingHold && !r.isBanned && (
+                    <button type="button" onClick={() => void review(r)} aria-label={`Review ${r.username ?? r.email} again`} title="Marked fine. Tap to review again" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-text-muted"><RotateCcw className="h-4 w-4" aria-hidden /></button>
+                  )}
                   {isSuspected(r) && !r.tradingHold && !r.isBanned && (
                     <span className="flex gap-1.5">
                       <button type="button" onClick={() => setHolding(r)} aria-label={`Hold ${r.username ?? r.email}`} title="Hold" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger"><Lock className="h-4 w-4" aria-hidden /></button>
@@ -152,6 +162,18 @@ export default function ScammerListPage() {
             </li>
           ))}
         </ul>
+      )}
+      {fine.length > 0 && (filter === 'all' || filter === 'suspected') && (
+        <Section title={`Marked fine (${fine.length})`} className="mt-3">
+          <ul className="divide-y divide-border px-3">
+            {fine.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
+                <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} />
+                <button type="button" onClick={() => void review(r)} aria-label={`Review ${r.username ?? r.email} again`} className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-text-secondary hover:text-text-primary"><RotateCcw className="h-3.5 w-3.5" aria-hidden />Review again</button>
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
       <ConfirmModal
         isOpen={holding !== null}

@@ -4,17 +4,17 @@ Follows ADMIN_MOBILE_PLAN.md; its rules R1-R10 still apply. New rule: **R11** no
 Tick an item only after it is built and checked.
 
 ## Phase 1: gas admin
-- [~] 1.1 Order detail: numbered steps (payment received, gas sent, delivery confirmed), full address per line
-- [~] 1.2 Order detail: customer, created, expires, delivered in one 4-column row (label + value)
-- [~] 1.3 Order detail: audit as a small table; correct coin name (ETH on Optimism, not "OP")
-- [~] 1.4 Gas operations: Emergency Pause beside the title, no Custom Requests button, two buttons left
-- [~] 1.5 Payment detection: name + status only, scan details in `?`
-- [~] 1.6 Hot wallets paused: one short line, list in `?`
-- [~] 1.7 Tokens: line 1 name, symbol, type, min/max, status; line 2 buttons
-- [~] 1.8 Chains: min/max beside the symbol; non-EVM badges on one line
-- [~] 1.9 Wallet withdrawal fees: collapsed, with a Save button
-- [~] 1.10 Wallet activity: deposits with no sender explain why
-- [~] 1.11 Custom requests: saved internal note, saved reply sent to the user through RupChain Support
+- [x] 1.1 Order detail: numbered steps (payment received, gas sent, delivery confirmed), full address per line
+- [x] 1.2 Order detail: customer, created, expires, delivered in one 4-column row (label + value)
+- [x] 1.3 Order detail: audit as a small table; correct coin name (ETH on Optimism, not "OP")
+- [x] 1.4 Gas operations: Emergency Pause beside the title, no Custom Requests button, two buttons left
+- [x] 1.5 Payment detection: name + status only, scan details in `?`
+- [x] 1.6 Hot wallets paused: one short line, list in `?`
+- [x] 1.7 Tokens: line 1 name, symbol, type, min/max, status; line 2 buttons
+- [x] 1.8 Chains: min/max beside the symbol; non-EVM badges on one line
+- [x] 1.9 Wallet withdrawal fees: collapsed, with a Save button
+- [x] 1.10 Wallet activity: deposits with no sender explain why
+- [x] 1.11 Custom requests: saved internal note, saved reply sent to the user through RupChain Support
 ## Phase 2: money and people admin
 - [x] 2.1 Deposits: full transaction on one line, Aptos link opens the real transaction, health details in `?`
 - [x] 2.2 Linked accounts: address + block icon on one line, reason shown, one-tap Hold / Not suspicious (remembered)

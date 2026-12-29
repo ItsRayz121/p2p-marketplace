@@ -701,7 +701,7 @@ export function GasFlowClient({ initialChainSlug, initialTokenSymbol }: {
     <GasFlowProvider value={ctx}>
       <div className="bg-canvas">
 
-        <div className={`mx-auto px-4 py-6 pb-16 ${phase === PHASE.CHAINS ? 'max-w-5xl' : 'max-w-xl'}`}>
+        <div className={`mx-auto px-4 pt-6 lg:pb-16 ${phase === PHASE.CHAINS ? 'max-w-5xl' : 'max-w-xl'}`}>
 
           {phase === PHASE.CHAINS && inProgressOrder && (
             <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm">

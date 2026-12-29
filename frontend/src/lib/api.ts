@@ -2330,7 +2330,8 @@ export interface GasCustomRequest {
   adminNotes: string | null
   userReply?: string | null
   repliedAt?: string | null
-  user?: { id: string; username: string | null; avatarUrl: string | null } | null
+  /** byEmailOnly: a guest typed this account's email; nothing proves it is theirs. */
+  user?: { id: string; username: string | null; avatarUrl: string | null; byEmailOnly?: boolean } | null
   createdAt: string
   updatedAt: string
 }
@@ -4418,5 +4419,7 @@ export interface ScammerListRow {
   blockedAddressLink: 'address' | 'ip' | 'name' | null
   /** A gas, withdrawal or saved address no real wallet has, such as 0xcdcd… */
   unusualAddress?: string | null
+  /** An admin marked them "not suspicious". */
+  cleared?: boolean
   openDisputes: Array<{ market: 'usdt' | 'ctm'; tradeId: string; tradeRef: string | null; openedAt: string }>
 }

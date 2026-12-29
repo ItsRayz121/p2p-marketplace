@@ -192,6 +192,11 @@ describe('linkDetails', () => {
     expect(d.get('a')).toEqual({ address: 'x', with: ['c'] })
     expect(d.get('b')).toEqual({ with: ['a'] })
   })
+  it('keeps the people of each wallet apart, and puts a blocked wallet first', () => {
+    const edges = [{ users: ['a', 'b'], address: 'x' }, { users: ['a', 'c'], address: 'y' }]
+    expect(linkDetails(edges).get('a')).toEqual({ address: 'x', with: ['b'] })
+    expect(linkDetails(edges, (addr) => addr === 'y').get('a')).toEqual({ address: 'y', with: ['c'] })
+  })
 })
 
 describe('mergeLinks', () => {

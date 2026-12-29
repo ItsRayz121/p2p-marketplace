@@ -129,6 +129,11 @@ function RequestCard({
               <div className="flex items-center gap-3 border-b border-border py-1.5 sm:py-2">
                 <span className="w-20 shrink-0 text-xs font-medium text-text-muted sm:w-32">User</span>
                 <UserChip id={req.user.id} name={req.user.username} avatarUrl={req.user.avatarUrl} className="text-xs" />
+                {req.user.byEmailOnly && (
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-xs text-warning">Same email only
+                    <Hint kind="info" title="Not confirmed">The sender was not signed in. They typed this account&apos;s email, which anyone can do, so this may not be the same person.</Hint>
+                  </span>
+                )}
               </div>
             )}
             <DetailRow label="Purpose"     value={humanize(req.purpose)} />
@@ -147,13 +152,13 @@ function RequestCard({
               <button type="button" aria-expanded={box === 'note'} onClick={() => setBox(b => b === 'note' ? null : 'note')} className={ADD_BTN}>
                 <Plus className={cn('h-3.5 w-3.5 transition-transform', box === 'note' && 'rotate-45')} aria-hidden />{req.adminNotes ? 'Edit note' : 'Internal note'}
               </button>
-              {req.user ? (
+              {req.user && !req.user.byEmailOnly ? (
                 <button type="button" aria-expanded={box === 'reply'} onClick={() => setBox(b => b === 'reply' ? null : 'reply')} className={ADD_BTN}>
                   <Plus className={cn('h-3.5 w-3.5 transition-transform', box === 'reply' && 'rotate-45')} aria-hidden />Reply to user
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1 text-xs text-text-muted">No account
-                  <Hint kind="info" title="No RupChain account">This request has no account behind it, so there is no Support chat to reply in. Use email instead.</Hint>
+                <span className="inline-flex items-center gap-1 text-xs text-text-muted">Not signed in
+                  <Hint kind="info" title="Sent without signing in">There is no confirmed account behind this request, so there is no Support chat to reply in. Use email instead.</Hint>
                 </span>
               )}
             </div>

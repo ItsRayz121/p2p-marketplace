@@ -52,6 +52,8 @@ export function TokenCard({
   const hasPrice = price !== undefined && price.price !== null
   const isHeld = position ? held(position.quantity) : false
   const pnl = position ? computeFigures([position]).total : null
+  // Part of it has no recorded cost or price, so a plain number would look like the whole story.
+  const known = pnl?.state === 'known'
 
   return (
     <li className="group min-w-0">
@@ -84,9 +86,9 @@ export function TokenCard({
             </span>
             <span className="mt-0.5 flex items-baseline justify-between gap-2 text-[11px]">
               <span className="truncate text-text-muted">{formatQuantity(position.quantity)} held</span>
-              {pnl?.amount != null ? (
+              {known && pnl?.amount != null ? (
                 <span title="Profit / loss, sales included" className={`flex-shrink-0 font-medium ${isNegative(pnl.amount) ? 'text-danger' : 'text-success'}`}>{formatSigned(pnl.amount)}</span>
-              ) : isHeld && hasPrice ? (
+              ) : isHeld && (hasPrice || pnl?.state === 'partial') ? (
                 <span title="Profit/loss is not known yet" className="flex-shrink-0 text-text-muted">P/L —</span>
               ) : null}
             </span>

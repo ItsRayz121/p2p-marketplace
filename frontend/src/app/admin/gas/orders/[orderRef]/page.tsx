@@ -232,9 +232,10 @@ function OrderSteps({ order, chainName, gasAssetSymbol, isExchangeOrder }: { ord
   const paid = sent || refunded || isPaidFailed(order) || (!waitingProof && (!!order.paymentVerifiedAt || ['payment_verified', 'payment_detected', 'sending', 'delivered', 'refund_pending', 'awaiting_refund'].includes(order.status)))
   const closed = ['expired', 'cancelled', 'failed'].includes(order.status)
   const sending = order.status === 'sending'
+  const refunding = order.status === 'refund_pending' && !refunded
 
   const payState: StepState = paid ? 'done' : closed ? 'failed' : 'active'
-  const sendState: StepState = sent ? 'done' : !paid ? 'todo' : order.status === 'failed' || refunded ? 'failed' : 'active'
+  const sendState: StepState = sent ? 'done' : !paid ? 'todo' : closed || refunding || refunded ? 'failed' : 'active'
   const confirmState: StepState = !sent ? 'todo' : order.deliveryConfirmed ? 'done' : 'active'
   const amount = Number(parseFloat(order.gasAmountNative).toFixed(6))
 
@@ -246,7 +247,7 @@ function OrderSteps({ order, chainName, gasAssetSymbol, isExchangeOrder }: { ord
         {order.exchangeOrderId && <FullLine label="ID" value={order.exchangeOrderId} name="transfer ID" />}
         {order.paymentProofUrl && <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View screenshot</a>}
       </Step>
-      <Step n={2} state={sendState} title={`Gas sent · ${amount} ${gasAssetSymbol}`} status={sent ? 'Sent' : sending ? 'Sending' : refunded ? 'Not sent' : sendState === 'failed' ? 'Failed' : sendState === 'active' ? 'Pending' : 'Not started'}>
+      <Step n={2} state={sendState} title={`Gas sent · ${amount} ${gasAssetSymbol}`} status={sent ? 'Sent' : sending ? 'Sending' : refunded || refunding || order.status === 'expired' || order.status === 'cancelled' ? 'Not sent' : sendState === 'failed' ? 'Failed' : sendState === 'active' ? 'Pending' : 'Not started'}>
         {order.deliveryMode === 'manual'
           ? <p className="text-xs text-text-muted">Sent by hand from an outside wallet</p>
           : order.fromHotWallet && <FullLine label="From" value={order.fromHotWallet} name="hot wallet address" />}
@@ -257,7 +258,8 @@ function OrderSteps({ order, chainName, gasAssetSymbol, isExchangeOrder }: { ord
         {order.deliveryTxHash && <FullLine label="Gas transaction" value={order.deliveryTxHash} href={explorerTxUrl(order.chain, order.deliveryTxHash)} />}
         {order.deliveryNote && <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">{order.deliveryNote}</p>}
       </Step>
-      <Step n={3} last={!refunded} state={confirmState} title={`Confirmed on ${chainName}`} status={confirmState === 'done' ? 'Confirmed' : confirmState === 'active' ? 'Waiting for final check' : 'Not started'} />
+      <Step n={3} last={!refunded && !refunding} state={confirmState} title={`Confirmed on ${chainName}`} status={confirmState === 'done' ? 'Confirmed' : confirmState === 'active' ? 'Waiting for final check' : 'Not started'} />
+      {refunding && <Step n={4} last state="active" title="Refund" status="In progress" />}
       {refunded && (
         <Step n={4} last state="done" title={`Refunded${Number(order.refundAmount) > 0 ? ` · ${Number(order.refundAmount).toFixed(2)} USDT` : ''}`} status={fmtShort(order.refundedAt)}>
           {order.refundTxHash && <FullLine label="Refund transaction" value={order.refundTxHash} href={explorerTxUrl(payChain, order.refundTxHash)} />}
@@ -294,7 +296,7 @@ function AuditRow({ event: a, order, gasAssetSymbol }: { event: GasAuditEvent; o
       <Facts cols={3} className="mt-1 !gap-y-1 !text-xs sm:grid-cols-6">
         {facts.map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}
       </Facts>
-      {a.txHash && <div className="mt-1"><FullAddress value={a.txHash} href={explorerTxUrl(isDelivery ? order.chain : paymentNetworkChain(a.paymentNetwork ?? order.paymentNetwork, order.chain), a.txHash)} label="transaction" className="text-text-secondary" /></div>}
+      {a.txHash && <div className="mt-1"><FullAddress value={a.txHash} href={explorerTxUrl(isDelivery && !a.paymentNetwork ? order.chain : paymentNetworkChain(a.paymentNetwork ?? order.paymentNetwork, order.chain), a.txHash)} label="transaction" className="text-text-secondary" /></div>}
       {a.reason && <p className="mt-0.5 text-danger [overflow-wrap:anywhere]">{a.reason}</p>}
       {a.detail && (!isDelivery || bad) && <p className="mt-0.5 text-text-muted [overflow-wrap:anywhere]">{a.detail}</p>}
     </li>

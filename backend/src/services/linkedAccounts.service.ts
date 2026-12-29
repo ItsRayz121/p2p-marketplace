@@ -38,20 +38,24 @@ export function mergeLinks(edges: Edge[]): RawGroup[] {
   return [...groups.values()]
 }
 
-/** Pure: who each user shares a wallet or sign-up IP with, so the admin can see why they are listed. */
-export function linkDetails(edges: Edge[]): Map<string, { address?: string; with: string[] }> {
-  const out = new Map<string, { address?: string; with: string[] }>()
+/**
+ * Pure: the strongest reason each user is listed, and only the people behind that same reason.
+ * A blocked wallet beats a shared wallet, which beats the sign-up IP.
+ */
+export function linkDetails(edges: Edge[], isBlocked: (address: string) => boolean = () => false): Map<string, { address?: string; with: string[] }> {
+  const rank = (e: Edge) => (!e.address ? 0 : isBlocked(e.address) ? 2 : 1)
+  const best = new Map<string, Edge>()
   for (const e of edges) for (const u of e.users) {
-    const d = out.get(u) ?? { with: [] }
-    // A shared wallet is the stronger reason, so it replaces an IP match.
-    if (e.address && !d.address) { d.address = e.address; d.with = [] }
-    if (!d.address || e.address) for (const o of e.users) if (o !== u && !d.with.includes(o)) d.with.push(o)
-    out.set(u, d)
+    const b = best.get(u)
+    if (!b || rank(e) > rank(b)) best.set(u, e)
   }
-  return out
+  return new Map([...best].map(([u, e]) => [u, { ...(e.address ? { address: e.address } : {}), with: e.users.filter((o) => o !== u) }]))
 }
 
 const MAX_GROUPS = 50
+/** Same rule as the admin screen: not staff, not banned, not marked fine, and not fully on hold. */
+const needsReview = (m: { isStaff: boolean; isBanned: boolean; cleared: boolean; tradingHold: boolean; canWithdraw: boolean }) =>
+  !m.isStaff && !m.isBanned && !m.cleared && !(m.tradingHold && !m.canWithdraw)
 const nameKey = (n: string) => n.trim().toLowerCase()
 
 /**
@@ -70,7 +74,21 @@ export async function getUnusualAddresses(): Promise<Map<string, string>> {
   return new Map(rows.filter((r) => addressPattern(r.address)).map((r) => [r.uid, r.address]))
 }
 
+/** Groups for the admin screen: the ones that still need a decision first, so reviewed ones never push them out. */
 export async function getLinkedAccounts() {
+  return (await getAllLinkedAccounts()).slice(0, MAX_GROUPS)
+}
+
+/** An address was just blocked: accounts marked "not suspicious" before that need a fresh look. */
+export async function reopenLinkedTo(address: string): Promise<void> {
+  const a = normalizeAddress(address)
+  const ids = (await getAllLinkedAccounts())
+    .filter((g) => g.addresses.some((x) => normalizeAddress(x.address) === a))
+    .flatMap((g) => g.members.filter((m) => m.cleared).map((m) => m.id))
+  if (ids.length > 0) await db.user.updateMany({ where: { id: { in: ids } }, data: { linkClearedAt: null } })
+}
+
+export async function getAllLinkedAccounts() {
   const blocked = await getBlockedAddresses()
   const [byAddress, byIpAndName] = await Promise.all([
     // TON is left out: exchanges there share one address between customers and tell them apart by memo.
@@ -97,7 +115,7 @@ export async function getLinkedAccounts() {
   } as const
   const edges: Edge[] = [...byAddress, ...byIpAndName]
   const raw = mergeLinks(edges)
-  const details = linkDetails(edges)
+  const details = linkDetails(edges, (a) => blocked.has(normalizeAddress(a)))
   const known = await db.user.findMany({ where: { id: { in: raw.flatMap((g) => [...g.users.keys()]) } }, select })
   const users = new Map(known.map((u) => [u.id, u]))
 
@@ -131,6 +149,7 @@ export async function getLinkedAccounts() {
         return [{ ...rest, link, cleared: linkClearedAt !== null, sharedAddress: d?.address ?? null, sharedWith: names.slice(0, 5), sharedMore: Math.max(0, names.length - 5), isStaff: role === 'admin' || role === 'super_admin', canWithdraw: !restrictedFeatures.includes('withdraw') }]
       }).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     }))
-    .sort((a, b) => Number(b.addresses.some((x) => x.blocked)) - Number(a.addresses.some((x) => x.blocked)) || b.members.length - a.members.length)
-    .slice(0, MAX_GROUPS)
+    .map((g) => ({ g, open: g.members.some(needsReview), blocked: g.addresses.some((x) => x.blocked) }))
+    .sort((a, b) => Number(b.open) - Number(a.open) || Number(b.blocked) - Number(a.blocked) || b.g.members.length - a.g.members.length)
+    .map(({ g }) => g)
 }

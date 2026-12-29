@@ -56,7 +56,7 @@ import { listReconciliationRuns, getReconciliationRun, resolveDiscrepancy } from
 import { getChainBurnRates, getChainRunways, getProfitabilityByChain, getVolumeTimeSeries } from '../lib/gas/gas.analytics'
 import { countHeldOrders, resumePayouts } from '../lib/payoutGuard'
 import { holdAccounts, setAddressBlocked } from '../lib/blockedAddresses'
-import { getLinkedAccounts, getUnusualAddresses } from '../services/linkedAccounts.service'
+import { getAllLinkedAccounts, getLinkedAccounts, getUnusualAddresses, reopenLinkedTo } from '../services/linkedAccounts.service'
 import { listFlaggedOrders, reviewFlaggedOrder } from '../lib/gas/gas.risk'
 import { listMerchantAccounts, createMerchantAccount, updateMerchantAccount, getMerchantAccount, listMerchantSettlements, approveSettlement } from '../lib/gas/gas.merchant-settlement'
 import { adminListAffiliates, adminReviewAffiliate, adminVerifyAffiliateSocial, splitSocials } from '../lib/gas/gas.affiliate'
@@ -1025,7 +1025,7 @@ export async function adminRoutes(app: FastifyInstance) {
   // with an open dispute against them, so admins see risky accounts before a hold is even applied.
   app.get('/admin/scammer-list', { preHandler: [authenticate, adminOrSuper] }, async (_req, reply) => {
     const [linked, unusual, held, usdt, ctm] = await Promise.all([
-      getLinkedAccounts(),
+      getAllLinkedAccounts(),
       getUnusualAddresses(),
       db.user.findMany({ where: { OR: [{ tradingHold: true }, { isBanned: true }] }, select: { id: true } }),
       db.dispute.findMany({ where: { status: { not: 'resolved' } }, select: { openedById: true, createdAt: true, trade: { select: { id: true, buyerId: true, sellerId: true } } } }),
@@ -1042,17 +1042,16 @@ export async function adminRoutes(app: FastifyInstance) {
 
     const suspects = new Map(linked
       .filter((g) => g.addresses.some((a) => a.blocked))
-      .flatMap((g) => g.members.filter((m) => !m.isStaff && !m.cleared).map((m) => [m.id, m.link] as const)))
-    // Checked by an admin and found fine: a made-up address no longer lists them. Holds, bans and disputes still do.
-    const clearedIds = await db.user.findMany({ where: { id: { in: [...unusual.keys()] }, linkClearedAt: { not: null } }, select: { id: true } })
-    for (const c of clearedIds) unusual.delete(c.id)
+      .flatMap((g) => g.members.filter((m) => !m.isStaff).map((m) => [m.id, m.link] as const)))
     const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...unusual.keys(), ...disputes.keys()]))
     const users = ids.length === 0 ? [] : await db.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, username: true, avatarUrl: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true },
+      select: { id: true, username: true, avatarUrl: true, email: true, kycLevel: true, kycStatus: true, isTrusted: true, isBanned: true, isSuspended: true, tradingHold: true, tradingHoldReason: true, tradingHoldSince: true, linkClearedAt: true },
     })
-    const rows = users.map((u) => ({
+    const rows = users.map(({ linkClearedAt, ...u }) => ({
       ...u,
+      // Checked by an admin and found fine: listed apart, so it can be undone. Holds, bans and disputes still count.
+      cleared: linkClearedAt !== null,
       openDisputes: disputes.get(u.id) ?? [],
       blockedAddressLink: suspects.get(u.id) ?? null,
       unusualAddress: unusual.get(u.id) ?? null,
@@ -1071,7 +1070,6 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Choose at least one account', 400)
     const reason = 'Security review of linked accounts. Contact support.' // shown to the user
     const held = await holdAccounts(parsed.data.userIds, reason, req.user!.id)
-    await db.user.updateMany({ where: { id: { in: held }, linkClearedAt: { not: null } }, data: { linkClearedAt: null } })
     for (const id of held) await createAuditLog(req.user!.id, 'USER_TRADING_HOLD', 'User', id, { reason, via: 'linked_accounts' }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.send({ success: true, data: { held: held.length } })
   })
@@ -1092,6 +1090,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
     const { address, blocked } = parsed.data
     await setAddressBlocked(address, blocked)
+    if (blocked) await reopenLinkedTo(address)
     await createAuditLog(req.user!.id, blocked ? 'PAYOUT_ADDRESS_BLOCKED' : 'PAYOUT_ADDRESS_UNBLOCKED', 'PlatformConfig', 'blocked_payout_addresses', { address }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.send({ success: true })
   })
@@ -7440,7 +7439,8 @@ export async function adminRoutes(app: FastifyInstance) {
       const u = r.userId
         ? people.find((p) => p.id === r.userId)
         : r.contactEmail ? people.find((p) => p.email.toLowerCase() === r.contactEmail!.toLowerCase()) : undefined
-      return { ...r, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl } : null }
+      // A guest can type anyone's email, so an email match is only a hint and never a place to send a message.
+      return { ...r, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl, byEmailOnly: !r.userId } : null }
     })
     return reply.send({ success: true, data: { requests: rows, counts, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } })
   })
@@ -7477,12 +7477,9 @@ export async function adminRoutes(app: FastifyInstance) {
     const { body } = z.object({ body: z.string().trim().min(1).max(1000) }).parse(req.body)
     const request = await db.gasCustomRequest.findUnique({ where: { id } })
     if (!request) throw Errors.NOT_FOUND('Gas custom request')
-    const user = request.userId
-      ? await db.user.findUnique({ where: { id: request.userId }, select: { id: true } })
-      : request.contactEmail
-        ? await db.user.findFirst({ where: { email: { equals: request.contactEmail, mode: 'insensitive' } }, select: { id: true } })
-        : null
-    if (!user) throw new AppError('NO_ACCOUNT', 'This person has no RupChain account. Reply by email instead.', 409)
+    // Only the signed-in sender. The contact email of a guest is not checked, so it could be a stranger's.
+    const user = request.userId ? await db.user.findUnique({ where: { id: request.userId }, select: { id: true } }) : null
+    if (!user) throw new AppError('NO_ACCOUNT', 'This request was not sent from a signed-in account. Reply by email instead.', 409)
 
     const { sendSupportMessage } = await import('../services/supportReply.service')
     const { conversationId } = await sendSupportMessage(user.id, req.user!.id, `Your gas request (${request.blockchainName}, ${request.token}): ${body}`)
