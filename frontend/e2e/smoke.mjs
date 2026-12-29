@@ -167,8 +167,12 @@ for (const path of PAGES) {
   const text = await page.evaluate(() => document.body.innerText)
   check('marketplace: shows the mocked offers', /Trader 1\b/.test(text) && /Trader 2\b/.test(text))
   check('marketplace: no listing count in the header', !/listings available/.test(text))
-  check('marketplace: amount filters are labelled in USDT', (await page.locator('input[aria-label="Minimum order amount in USDT"]').count()) === 1 && (await page.locator('input[aria-label="Maximum order amount in USDT"]').count()) === 1)
-  check('marketplace: no PKR-labelled amount filter', (await page.locator('input[placeholder*="PKR"]').count()) === 0)
+  // The limits sit in a panel behind the Amount button.
+  await page.getByRole('button', { name: 'Amount', exact: true }).click()
+  const amount = page.getByRole('dialog')
+  await amount.waitFor()
+  check('marketplace: amount filters are labelled in USDT', (await amount.getByLabel('Minimum (USDT)').count()) === 1 && (await amount.getByLabel('Maximum (USDT)').count()) === 1)
+  check('marketplace: no PKR-labelled amount filter', !/PKR/.test(await amount.innerText()))
   await ctx.close()
 }
 
