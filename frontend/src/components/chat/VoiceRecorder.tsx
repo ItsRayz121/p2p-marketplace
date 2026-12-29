@@ -2,6 +2,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Mic, Trash2, Send } from 'lucide-react'
 import { useFileUpload } from '@/hooks/useFileUpload'
+import { openMic, parkMic, stopMic } from '@/lib/micStream'
 import { toast } from '@/lib/toast'
 
 export interface VoiceRecorderHandle {
@@ -54,7 +55,7 @@ export const VoiceRecorder = forwardRef<VoiceRecorderHandle, Props>(function Voi
   const [willCancel, setWillCancel] = useState(false)
 
   const recRef = useRef<MediaRecorder | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
+  const mountedRef = useRef(true)
   const chunksRef = useRef<Blob[]>([])
   const startedAtRef = useRef(0)
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null)
@@ -72,17 +73,21 @@ export const VoiceRecorder = forwardRef<VoiceRecorderHandle, Props>(function Voi
 
   const cleanup = useCallback(() => {
     if (tickRef.current) { clearInterval(tickRef.current); tickRef.current = null }
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    streamRef.current = null
+    parkMic()
     recRef.current = null
   }, [])
 
-  // Unmount (navigating away mid-recording) discards the clip and releases the mic.
-  useEffect(() => () => {
-    discardRef.current = true
-    if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop()
-    if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
-    cleanup()
+  // Unmount (leaving the chat, even mid-recording) discards the clip and releases the mic.
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      discardRef.current = true
+      if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop()
+      if (holdTimerRef.current) clearTimeout(holdTimerRef.current)
+      cleanup()
+      stopMic()
+    }
   }, [cleanup])
 
   const finish = useCallback((send: boolean) => {
@@ -101,13 +106,14 @@ export const VoiceRecorder = forwardRef<VoiceRecorderHandle, Props>(function Voi
     }
     startingRef.current = true
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
-      // A hold released while the permission prompt was open must not start a ghost recording.
+      const stream = await openMic()
+      if (!mountedRef.current) { stopMic(); return } // left the chat while the permission prompt was open
+      // A hold released while the permission prompt was open must not start a ghost recording. The mic stays
+      // ready, so the next press records instead of asking a second time.
       if (m === 'hold' && !holdFiredRef.current) {
-        stream.getTracks().forEach((t) => t.stop())
+        parkMic()
         return
       }
-      streamRef.current = stream
       const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 24000 })
       recRef.current = rec
       chunksRef.current = []

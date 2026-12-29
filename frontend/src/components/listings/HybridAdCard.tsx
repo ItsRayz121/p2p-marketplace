@@ -58,8 +58,6 @@ export interface HybridAdCardProps {
   prices: { label: string; value: string; title?: string; spoken?: string }[]
   payments: CardPayment[]
   windowMins?: number | null
-  /** With nothing behind "+N", use the free space for a "45 min" badge. */
-  roomyWindow?: boolean
   action: CardAction
   featured?: boolean
   flash?: boolean
@@ -67,13 +65,11 @@ export interface HybridAdCardProps {
 
 const TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-[""]'
 const ACTION = 'flex min-h-10 w-full items-center justify-center rounded-[10px] px-2 py-1 text-center text-sm font-semibold leading-tight lg:min-h-11'
-const MAX_CHIPS = 2
+const CHIP = 'inline-flex min-h-7 min-w-0 flex-auto items-center justify-center gap-0.5 rounded-md px-1 text-xs font-semibold leading-none max-[389px]:text-[11px] lg:gap-1 lg:px-1.5'
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
-export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount, limit, prices, payments, windowMins, roomyWindow, action, featured, flash }: HybridAdCardProps) {
+export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount, limit, prices, payments, windowMins, action, featured, flash }: HybridAdCardProps) {
   const cardRef = useRef<HTMLElement>(null)
-  // The chips show two methods at most; anything beyond is behind "+N".
-  const roomy = !!roomyWindow && payments.length > 0 && payments.length <= MAX_CHIPS
   // From tablets up the price column is fixed, so a very long price is set smaller instead of running into the chips.
   const longPrice = prices.some((p) => p.value.length > 8)
   const buildFilename = useCallback(() => buildOfferFilename(asset.ticker, m.name), [asset.ticker, m.name])
@@ -175,12 +171,14 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
           </dl>
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
-          <PaymentChips payments={payments} roomy={roomy} />
+        {/* Everything here stretches, so the row is always full: no gap between the methods and the window. */}
+        <div className="flex min-w-0 items-center gap-1 max-[374px]:gap-0.5">
+          <PaymentChips payments={payments} />
           {windowMins != null && (
-            <span title={`${windowMins}-minute payment window`} className={cn('flex items-center gap-0.5 whitespace-nowrap text-xs font-semibold text-text-muted max-[389px]:text-[11px]', roomy && 'min-h-7 flex-auto justify-center rounded-md bg-surface-alt px-1.5 text-text-secondary md:flex-none')}>
-              <Clock size={14} className="flex-shrink-0 max-[374px]:hidden" aria-hidden />
-              <span aria-hidden>{roomy ? `${windowMins} min` : `${windowMins}M`}</span>
+            <span title={`${windowMins}-minute payment window`} className={cn(CHIP, 'shrink-0 whitespace-nowrap bg-surface-alt text-text-secondary')}>
+              {/* Three chips leave no room for the clock on most phones and small tablets. */}
+              <Clock size={14} className={cn('flex-shrink-0 max-[374px]:hidden', payments.length > 2 && 'max-[419px]:hidden md:max-lg:hidden')} aria-hidden />
+              <span aria-hidden>{windowMins} min</span>
               <span className="sr-only">{windowMins}-minute payment window</span>
             </span>
           )}
@@ -205,7 +203,7 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
   )
 }
 
-function PaymentChips({ payments, roomy }: { payments: CardPayment[]; roomy: boolean }) {
+function PaymentChips({ payments }: { payments: CardPayment[] }) {
   const [open, setOpen] = useState(false)
   const moreRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -218,10 +216,10 @@ function PaymentChips({ payments, roomy }: { payments: CardPayment[]; roomy: boo
   const more = payments.length - shown.length
 
   return (
-    <span className={cn('flex min-w-0 flex-wrap items-center gap-1 max-[374px]:gap-0.5', roomy && 'flex-auto md:flex-none')}>
+    <span className="flex min-w-0 flex-auto items-center gap-1 max-[374px]:gap-0.5">
       {shown.map((p) => (
-        <span key={p.key} title={p.full} className={cn('inline-flex min-w-0 items-center gap-0.5 rounded-md px-1 py-1 text-xs font-semibold leading-none max-[389px]:text-[11px] max-[374px]:min-h-6 lg:gap-1 lg:px-1.5', roomy && 'min-h-7 flex-auto justify-center md:flex-none', p.usdt ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : getPaymentMethodColor(p.full))}>
-          <EntityLogo {...p.logo} size="xs" className="max-[374px]:hidden" />
+        <span key={p.key} title={p.full} className={cn(CHIP, p.usdt ? 'shrink-0 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : getPaymentMethodColor(p.full))}>
+          <EntityLogo {...p.logo} size="xs" className="max-[339px]:hidden" />
           <span aria-hidden className="min-w-0 truncate">{p.short}</span>
           <span className="sr-only">{p.full}</span>
         </span>
@@ -234,7 +232,7 @@ function PaymentChips({ payments, roomy }: { payments: CardPayment[]; roomy: boo
             aria-label={`Show all ${payments.length} payment methods`}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className={cn('relative rounded-md bg-surface-alt px-1.5 py-1.5 text-xs font-semibold leading-none text-text-secondary max-[374px]:px-1 max-[389px]:text-[11px] after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[""] hover:text-text-primary', FOCUS)}
+            className={cn(CHIP, 'relative shrink-0 bg-surface-alt text-text-secondary after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[""] hover:text-text-primary', FOCUS)}
           >
             +{more}
           </button>

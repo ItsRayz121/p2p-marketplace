@@ -479,7 +479,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
               <Link href={`/profile/${ad.user.username}`} className="font-semibold text-text-primary hover:text-primary hover:underline">{traderDisplayName({ fullName: ad.user.fullName, username: ad.user.username })}</Link>
               {ad.user.tradeStats && (
                 <p className="text-xs text-text-muted">
-                  {ad.user.tradeStats.completedTrades} completed ·{' '}
+                  {ad.user.tradeStats.completedTrades} {ad.user.tradeStats.completedTrades === 1 ? 'trade' : 'trades'} completed ·{' '}
                   {(() => {
                     const pct = Number(ad.user.tradeStats.completionRate) * 100
                     const color = pct >= 80 ? 'text-success' : pct >= 60 ? 'text-warning' : 'text-danger'

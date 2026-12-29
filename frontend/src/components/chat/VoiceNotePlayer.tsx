@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { Play, Pause } from 'lucide-react'
+import { stopParkedMic } from '@/lib/micStream'
 import { voiceNoteDuration } from '@/lib/utils'
 
 // Only one voice note plays at a time across the whole page.
@@ -53,6 +54,7 @@ export function VoiceNotePlayer({ url, mine }: { url: string; mine?: boolean }) 
     if (a.paused) {
       if (activeAudio && activeAudio !== a) activeAudio.pause()
       activeAudio = a
+      stopParkedMic() // an iPhone plays sound quietly while the microphone is held
       void a.play().catch(() => setFailed(true))
     } else {
       a.pause()

@@ -6,6 +6,7 @@
  *   - amount_mismatch         : on-chain tx value ≠ order's gasAmountNative
  *   - payment_not_on_chain    : payment_detected in DB but payment tx not found
  *   - stuck_sending           : order in `sending` state for > 30 min
+ *   - payment_reused          : one payment tx on more than one order
  */
 
 import { createHash } from 'node:crypto'
@@ -83,6 +84,49 @@ async function detectReusedPaymentHash(): Promise<Array<{ orderId?: string; type
   return rows.map((r) => ({ orderId: r.first_id, type: 'payment_reused', description: `One payment (${r.hash}) is on ${r.refs.length} orders: ${r.refs.join(', ')}`.slice(0, 1000) }))
 }
 
+interface Found { orderId?: string; type: string; description: string }
+
+/**
+ * Drops what an admin already looked at and resolved, so it neither shows up nor alerts again. The description
+ * names the orders and how many there are, so one more order on the same payment is a new problem.
+ */
+export async function withoutResolved<T extends Found>(found: T[]): Promise<T[]> {
+  if (found.length === 0) return found
+  const key = (d: { type: string; description: string }) => `${d.type}\n${d.description}`
+  const resolved = await db.gasReconciliationDiscrepancy.findMany({
+    where: { resolvedAt: { not: null }, description: { in: found.map((d) => d.description) } },
+    select: { type: true, description: true },
+  })
+  const done = new Set(resolved.map(key))
+  return found.filter((d) => !done.has(key(d)))
+}
+
+const PROBLEM_TEXT: Record<string, string> = {
+  payment_reused: 'One payment used for several orders',
+  delivery_tx_not_found: 'Marked delivered, but the transfer was not found',
+  amount_mismatch: 'Wrong amount delivered',
+  payment_not_on_chain: 'Payment not found on the blockchain',
+  stuck_sending: 'Stuck while sending',
+}
+const REFS_SHOWN = 3
+
+/** The Telegram text: what is wrong and how recent, without the raw hashes. Order refs carry their date (GF-20261213-…). */
+export function reconciliationAlertText(found: Found[]): { title: string; body: string } {
+  const blocks = [...new Set(found.map((d) => d.type))].map((type) => {
+    const items = found.filter((d) => d.type === type)
+    const refs = [...new Set(items.flatMap((d) => d.description.match(/GF-\d{8}-\w+/g) ?? []))].sort().reverse()
+    const day = refs[0]?.slice(3, 11)
+    const lines = [`${PROBLEM_TEXT[type] ?? type}: ${items.length}`]
+    if (refs.length > 0) lines.push(`Newest orders: ${refs.slice(0, REFS_SHOWN).join(', ')}${refs.length > REFS_SHOWN ? ` and ${refs.length - REFS_SHOWN} more` : ''}`)
+    if (day) lines.push(`Last one opened: ${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`)
+    return lines.join('\n')
+  })
+  return {
+    title: `Gas check: ${found.length} ${found.length === 1 ? 'problem' : 'problems'} to review`,
+    body: `${blocks.join('\n\n')}\n\nOpen it, check the orders and press Resolve. Resolved problems do not alert again.`,
+  }
+}
+
 export async function runReconciliation(chain?: GasChain) {
   const run = await db.gasReconciliationRun.create({
     data: { chain: chain ?? null, status: 'running' },
@@ -91,7 +135,7 @@ export async function runReconciliation(chain?: GasChain) {
   try {
     let totalOrders = 0
     let ordersChecked = 0
-    const discrepancies: Array<{ orderId?: string; type: string; description: string }> = []
+    const found: Found[] = []
 
     const chains: GasChain[] = chain
       ? [chain]
@@ -102,21 +146,22 @@ export async function runReconciliation(chain?: GasChain) {
       const result = await reconcileChain(chainId, c)
       totalOrders   += result.totalOrders
       ordersChecked += result.ordersChecked
-      discrepancies.push(...result.discrepancies)
+      found.push(...result.discrepancies)
     }
 
     // Detect stuck `sending` orders (cross-chain)
     const stuckResult = await detectStuckSending(chain)
-    discrepancies.push(...stuckResult)
+    found.push(...stuckResult)
 
     // Self-heal: orders parked as failed/awaiting_refund whose broadcast actually landed
     await adoptLandedDeliveries(chain)
 
     // A9: detect payments recorded in DB that aren't actually on-chain (EVM payment networks)
     const paymentResult = await detectPaymentNotOnChain()
-    discrepancies.push(...paymentResult)
+    found.push(...paymentResult)
 
-    discrepancies.push(...await detectReusedPaymentHash())
+    found.push(...await detectReusedPaymentHash())
+    const discrepancies = await withoutResolved(found)
 
     // Write discrepancy rows
     if (discrepancies.length > 0) {
@@ -148,9 +193,7 @@ export async function runReconciliation(chain?: GasChain) {
     if (discrepancies.length > 0) {
       void createAdminNotif({
         category: 'GAS',
-        title: `Gas Reconciliation: ${discrepancies.length} discrepancies found`,
-        body: `Reconciliation run ${run.id} found ${discrepancies.length} discrepancies.\n\n` +
-          discrepancies.map((d) => `[${d.type}] Order ${d.orderId ?? 'N/A'}: ${d.description}`).join('\n'),
+        ...reconciliationAlertText(discrepancies),
         href: `/admin/gas/reconciliation/${run.id}`,
         telegram: true,
         // The same unresolved orders come up every day. A new one makes a new key and alerts again.

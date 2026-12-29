@@ -13,12 +13,13 @@ import { MethodSelect } from '@/components/ui/MethodSelect'
 import { ShareListingButton } from '@/components/ui/ShareListingButton'
 import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
 import { fmtFullRate, listingAge } from '@/lib/adFormat'
+import { plural } from '@/lib/fmt'
 import { avatarLook, type AvatarStats } from '@/lib/shopBadges'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { useAuth } from '@/hooks/useAuth'
 import { PK_MOBILE_METHODS } from '@/lib/pkPaymentMethods'
 import { CTM_USDT_METHOD_KINDS, ctmUsdtMethod, ctmUsdtMethodKind, ctmUsdtMethodLabel, ctmUsdtMethodLogo, pickableUsdtMethods, type UsdtMethodKind } from '@/lib/ctmUsdtMethods'
-import { Star, Plus, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
+import { BadgeCheck, Star, Plus, ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 import { WizardStepHeader } from '@/components/ui/WizardStep'
 
 const TIER_COLORS: Record<string, string> = { new: 'bg-surface-alt text-text-secondary', basic: 'bg-blue-500/15 text-blue-700 dark:text-blue-300', verified: 'bg-green-500/15 text-green-700 dark:text-green-300', elite: 'bg-primary/10 text-primary' }
@@ -559,10 +560,11 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-text-primary group-hover:text-primary group-hover:underline transition-colors">{listing.merchantProfile.user.fullName || listing.merchantProfile.user.username}</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_COLORS[listing.merchantProfile.tier] ?? 'bg-surface-alt text-text-secondary'}`}>{listing.merchantProfile.tier}</span>
+                {listing.merchantProfile.tier === 'verified'
+                  ? <BadgeCheck size={18} className="-ml-1 shrink-0 text-sky-500" role="img" aria-label="Verified" />
+                  : <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${TIER_COLORS[listing.merchantProfile.tier] ?? 'bg-surface-alt text-text-secondary'}`}>{listing.merchantProfile.tier}</span>}
               </div>
-              <p className="text-xs text-text-muted">@{listing.merchantProfile.user.username}</p>
-              <p className="text-xs text-text-muted flex items-center gap-1">{listing.merchantProfile.completedCtmTrades} completed · <Star size={10} className="text-warning fill-warning" />{Number(listing.merchantProfile.ctmAvgRating).toFixed(1)}</p>
+              <p className="text-xs text-text-muted flex items-center gap-1">{listing.merchantProfile.completedCtmTrades} {plural(listing.merchantProfile.completedCtmTrades, 'trade')} completed · <Star size={10} className="text-warning fill-warning" />{Number(listing.merchantProfile.ctmAvgRating).toFixed(1)}</p>
             </div>
           </Link>
         )}

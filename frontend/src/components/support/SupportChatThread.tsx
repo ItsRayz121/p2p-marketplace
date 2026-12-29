@@ -6,6 +6,7 @@ import { useSSE } from '@/hooks/useSSE'
 import { supportChatApi, SUPPORT_RATINGS, buildChatTimeline, receiptStatus, type SupportMessage } from '@/lib/supportChat'
 import { ChatDivider, SupportRatingChip, SupportSystemNote } from '@/components/support/ChatDivider'
 import { RefundAddressForm } from '@/components/support/RefundAddressForm'
+import { UrgentHelpBar } from '@/components/support/UrgentHelpBar'
 import { ReviewNudgeCard } from '@/components/support/ReviewNudgeCard'
 import { MessageTicks } from '@/components/chat/MessageTicks'
 import { useFileUpload } from '@/hooks/useFileUpload'
@@ -364,6 +365,7 @@ export function SupportChatThread() {
 
       {/* Composer */}
       <div className="border-t border-border bg-surface flex-shrink-0">
+        {isAuthenticated && <UrgentHelpBar onSent={refresh} />}
         {/* Pending image: live upload progress, then a preview thumbnail. */}
         {(pendingImage || uploading) && (
           <div className="px-3 pt-3">

@@ -38,6 +38,7 @@ import { runModerationExpiry } from '../jobs/moderationExpiry.job'
 import { runDisputeAutoHold } from '../jobs/disputeAutoHold.job'
 import { runPhotoReminders } from '../jobs/photoReminder.job'
 import { runSupportIdleClose } from '../jobs/supportIdleClose.job'
+import { runUrgentReminders } from '../services/supportUrgent.service'
 import { runMediaRetention } from '../jobs/mediaRetention.job'
 import { runChannelRetention } from '../jobs/channelRetention.job'
 import { runUserMediaRetention } from '../jobs/userMediaRetention.job'
@@ -124,6 +125,9 @@ export function startWorkers() {
   // the next user message starts a fresh session divider (every 60s).
   // Plain-interval sweep — ran with BullMQ attempts:1.
   scheduleSweep('support-idle-close', runSupportIdleClose, 60_000)
+
+  // Repeats an unanswered "Need urgent help" to the staff, 5 alerts at most. One Redis read when idle.
+  scheduleSweep('support-urgent-reminders', () => runUrgentReminders(), 60_000)
 
   // Media-retention sweep — daily. Purges payment proofs + trade-chat images for
   // long-settled trades to reclaim Cloudinary storage. Gated OFF by default

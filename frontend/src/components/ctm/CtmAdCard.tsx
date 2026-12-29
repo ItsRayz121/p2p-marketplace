@@ -74,7 +74,6 @@ function CtmHybridCard({ listing, usdtPkr, onViewMerchant }: Props) {
       ]}
       payments={[...pkr, ...usdt]}
       windowMins={listing.tradeWindowMins}
-      roomyWindow
       action={
         listing.makerBondInsufficient
           ? { kind: 'blocked', tone: 'warning', label: 'Maker unavailable', reason: "This trader's collateral bond is fully committed right now, so new trades can't start. Check back shortly." }

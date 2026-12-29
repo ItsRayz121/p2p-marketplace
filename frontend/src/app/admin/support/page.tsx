@@ -180,6 +180,13 @@ export default function AdminSupportPage() {
     setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, unreadByAdmin: false } : c)))
   }
 
+  // An alert links straight to the chat it is about.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('c')
+    if (id) openConversation(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // `voiceUrl` is set only by the voice recorder: a voice note posts on its own
   // (empty body) and leaves any half-typed draft / staged image untouched.
   async function handleSend(voiceUrl?: string) {

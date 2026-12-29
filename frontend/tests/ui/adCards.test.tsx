@@ -46,7 +46,7 @@ describe('community token card', () => {
     // One rupee and one USDT method; "Other" can no longer be picked, so it is not counted.
     expect(screen.getByText('UBL')).toBeInTheDocument()
     expect(screen.getByText('BEP20')).toBeInTheDocument()
-    expect(screen.getByText('45M')).toBeInTheDocument()
+    expect(screen.getByText('45 min')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show all 5 payment methods' }))
     expect(within(screen.getByRole('list', { name: 'Payment methods' })).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['UBL — United Bank Limited', 'NayaPay', 'Easypaisa', 'USDT BEP20', 'USDT by Binance UID'])
   })
@@ -97,7 +97,7 @@ describe('USDT card', () => {
     expect([...container.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Available', 'Limit', 'PKR', 'USDT'])
     // The network is stated once, and USDT is not offered as a way to pay for USDT.
     expect(container.textContent!.match(/BEP20/g)).toHaveLength(1)
-    expect(screen.getByText('30M')).toBeInTheDocument()
+    expect(screen.getByText('30 min')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Buy USDT' })).toHaveAttribute('href', '/marketplace/listings/u1')
     expect(screen.getByRole('link', { name: /Ali Khan/ })).toHaveAttribute('href', '/profile/ali')
   })

@@ -139,7 +139,12 @@ export function buildChatTimeline<M extends { id: string; createdAt: string; sen
   return items
 }
 
+/** `reason` names what the person can ask urgent help for; null hides the button. */
+export interface UrgentHelpState { reason: string | null; status: 'alerted' | 'seen' | null }
+
 export const supportChatApi = {
+  urgentState: () => apiRequest<UrgentHelpState>('/support/chat/urgent'),
+  requestUrgent: () => apiRequest<UrgentHelpState>('/support/chat/urgent', { method: 'POST' }),
   get: () => apiRequest<SupportChatState>('/support/chat'),
   send: (body: string, attachmentUrl?: string, replyToId?: string) =>
     apiRequest<SupportMessage>('/support/chat/messages', {

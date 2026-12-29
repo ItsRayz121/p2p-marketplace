@@ -1,6 +1,6 @@
 'use client'
 import { addressPattern } from '@/lib/addressRisk'
-import { FullAddress } from '@/components/ui/AddressText'
+import { CheckCircle2 } from 'lucide-react'
 import { Hint } from '@/components/ui/Hint'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -38,8 +38,8 @@ export function GasAddressStep() {
         <div id="gas-address-feedback" className="mt-2 text-xs" aria-live="polite">
           {addressError ? <p className="text-red-500">{addressError}</p> :
             address && validateAddress(address, selectedChain.addressType) ? (
-              <div className="space-y-1.5 rounded-lg border border-border px-3 py-1.5 text-text-primary">
-                <bdi dir="ltr" className="block"><FullAddress value={address.trim()} max={14} copy={false} /></bdi>
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1 font-medium text-success"><CheckCircle2 size={14} className="shrink-0" aria-hidden />Valid {selectedChain.networkLabel} address</p>
                 {addressPattern(address)?.level === 'doubtful' && <p className="rounded-md bg-warning/10 px-2 py-1.5 font-semibold text-warning">{addressPattern(address)?.reason}</p>}
               </div>
             ) : <p className="text-text-muted">Only fund a wallet you control. Never use a stranger’s recovery phrase.</p>}

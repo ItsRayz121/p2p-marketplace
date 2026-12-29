@@ -11,6 +11,7 @@ import { recordAuditLog } from '../lib/audit'
 import { sendSupportMessage } from '../services/supportReply.service'
 import { mergeDuplicateSupportConversations } from '../services/supportMaintenance.service'
 import { REACTION_EMOJIS, summarizeReactions } from '../services/chatThread.service'
+import { claimUrgent, getUrgentState, markUrgentSeen, releaseUrgent, startUrgent } from '../services/supportUrgent.service'
 import { FLAGS, isFlagEnabled } from '../services/platformFlags.service'
 import { Prisma } from '@prisma/client'
 
@@ -545,6 +546,33 @@ export async function supportRoutes(app: FastifyInstance) {
     return reply.send({ success: true, data: serializeMessage(message) })
   })
 
+  // GET /support/chat/urgent — whether "Need urgent help" is offered, and how the last request is going
+  app.get('/support/chat/urgent', { preHandler: [authenticate] }, async (req, reply) =>
+    reply.send({ success: true, data: await getUrgentState(req.user!.id) }))
+
+  // POST /support/chat/urgent — wake the staff. Only with a live trade, dispute or paid gas order, once per half hour.
+  app.post('/support/chat/urgent', { preHandler: [authenticate], config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const userId = req.user!.id
+    const { reason, status } = await getUrgentState(userId)
+    if (status) return reply.send({ success: true, data: { reason: null, status } })
+    if (!reason) throw Errors.VALIDATION_ERROR('Urgent help is for an active trade, a dispute or a paid gas order. Send a message and our team will reply here.')
+    if (!(await claimUrgent(userId))) return reply.send({ success: true, data: { reason: null, status: 'alerted' } })
+
+    try {
+      const conversation = (await db.supportConversation.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } }))
+        ?? (await db.supportConversation.create({ data: { userId } }))
+      await db.supportMessage.create({ data: { conversationId: conversation.id, sender: 'user', senderId: userId, body: `I need urgent help with ${reason}.` } })
+      await db.supportConversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date(), unreadByAdmin: true, status: 'open' } })
+      const sender = await db.user.findUnique({ where: { id: userId }, select: { fullName: true, username: true, email: true } })
+      await startUrgent({ conversationId: conversation.id, userId, name: sender ? displayName(sender) : 'A user', reason })
+      void emitToAdmins({ type: 'support_message', payload: { scope: 'admin', conversationId: conversation.id, sender: 'user' } })
+    } catch (err) {
+      await releaseUrgent(userId).catch(() => {}) // nobody was alerted, so let them try again
+      throw err
+    }
+    return reply.send({ success: true, data: { reason: null, status: 'alerted' } })
+  })
+
   // ─── ADMIN ENDPOINTS ─────────────────────────────────────────────────────
 
   // GET /admin/support/users/search — find a user to reach out to (by name/username/email/id)
@@ -728,6 +756,7 @@ export async function supportRoutes(app: FastifyInstance) {
         },
       })
       if (!conversation) throw Errors.NOT_FOUND('Conversation')
+      void markUrgentSeen(id)
 
       if (conversation.unreadByAdmin) {
         await db.supportConversation.update({ where: { id }, data: { unreadByAdmin: false } })
@@ -767,6 +796,7 @@ export async function supportRoutes(app: FastifyInstance) {
 
       const conversation = await db.supportConversation.findUnique({ where: { id } })
       if (!conversation) throw Errors.NOT_FOUND('Conversation')
+      void markUrgentSeen(id)
 
       const replyMeta = await buildReplyMetadata(id, replyToId)
       const message = await db.supportMessage.create({

@@ -43,6 +43,11 @@ export interface AdminNotifPayload {
    * withdrawal), not the wording. The same key alerts at most 5 times, spread over 3 days.
    */
   repeatKey?: string
+  /**
+   * Someone is waiting for an admin right now: goes to push and Telegram whatever this admin's channel
+   * settings say. A `reminder` buzzes again without adding another row to the bell.
+   */
+  urgent?: { reminder: boolean }
 }
 
 /**
@@ -83,6 +88,10 @@ function targetRoles(payload: AdminNotifPayload): UserRole[] {
  * Never throws; logs errors so callers don't need try/catch.
  */
 export async function createAdminNotif(input: AdminNotifPayload): Promise<void> {
+  if (input.urgent?.reminder) {
+    void dispatchExternal(input)
+    return
+  }
   const slot = await claimRepeatSlot(input)
   if (!slot.send) {
     logger.info({ title: input.title, repeatKey: input.repeatKey }, 'Admin notification held back: already alerted for this problem')
@@ -141,14 +150,14 @@ async function dispatchExternal(payload: AdminNotifPayload): Promise<void> {
 
       // 1) OS-level web push.
       for (const s of staff) {
-        if (prefs.get(s.id)![group].push) void sendPushToUser(s.id, { title: payload.title, body: payload.body, url: href })
+        if (payload.urgent || prefs.get(s.id)![group].push) void sendPushToUser(s.id, { title: payload.title, body: payload.body, url: href })
       }
 
       // 2) Telegram DM (important categories by default; an admin can still turn it off for themselves).
-      const wantsTelegram = payload.telegram ?? TELEGRAM_CATEGORIES.has(payload.category)
+      const wantsTelegram = !!payload.urgent || (payload.telegram ?? TELEGRAM_CATEGORIES.has(payload.category))
       if (wantsTelegram) {
         for (const s of staff) {
-          if (!prefs.get(s.id)![group].telegram) continue
+          if (!payload.urgent && !prefs.get(s.id)![group].telegram) continue
           const main = s.telegramId && !s.telegramBlockedAt ? [s.telegramId] : []
           for (const tgId of [...main, ...s.staffTelegrams.filter((t) => !t.blockedAt).map((t) => t.telegramId)]) {
           const rows = payload.gasOrderId ? await buildGasKeyboard(payload.gasOrderId, tgId).catch(() => []) : []

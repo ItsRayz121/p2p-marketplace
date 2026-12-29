@@ -76,6 +76,7 @@ export default function GasReconciliationPage() {
 
   const [resolvingId, setResolvingId] = useState<string | null>(null)
   const [resolveNote, setResolveNote] = useState('')
+  const [resolvingAll, setResolvingAll] = useState(false)
 
   const LIMIT = 20
 
@@ -115,6 +116,12 @@ export default function GasReconciliationPage() {
     }
   }
 
+  // An alert links straight to the run it is about.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('run')
+    if (id) void openRun(id)
+  }, [])
+
   async function triggerRun() {
     setTriggering(true)
     try {
@@ -144,6 +151,25 @@ export default function GasReconciliationPage() {
       flash('Discrepancy resolved.')
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to resolve discrepancy')
+    }
+  }
+
+  const openItems = selectedRun?.discrepancies.filter((d) => !d.resolvedAt) ?? []
+
+  /** One note for everything still open in this run. */
+  async function resolveAll() {
+    if (!selectedRun) return
+    const note = window.prompt(`Resolve all ${openItems.length} problems? They will not alert again. Add a note:`)?.trim()
+    if (!note) return
+    setResolvingAll(true)
+    try {
+      for (const d of openItems) await adminApi.resolveDiscrepancy(d.id, note)
+      flash('All problems resolved.')
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to resolve every problem')
+    } finally {
+      setResolvingAll(false)
+      await openRun(selectedRun.id)
     }
   }
 
@@ -282,7 +308,7 @@ export default function GasReconciliationPage() {
                     <p className="text-xs text-text-muted">Notes: {selectedRun.notes}</p>
                   )}
 
-                  {selectedRun.totalOrders === 0 ? (
+                  {selectedRun.totalOrders === 0 && selectedRun.discrepancies.length === 0 ? (
                     <EmptyState
                       icon={CheckCircle2}
                       title="No eligible orders were found for this run"
@@ -292,7 +318,10 @@ export default function GasReconciliationPage() {
                     <EmptyState icon={CheckCircle2} title="No discrepancies" description={`All ${selectedRun.ordersChecked} checked order(s) matched their on-chain delivery records.`} />
                   ) : (
                     <div className="space-y-3">
-                      <h3 className="font-semibold text-text-primary text-sm">Discrepancies</h3>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold text-text-primary text-sm">Discrepancies</h3>
+                        {isSuperAdmin && openItems.length > 1 && <Button size="sm" variant="secondary" loading={resolvingAll} onClick={() => void resolveAll()}>Resolve all</Button>}
+                      </div>
                       {selectedRun.discrepancies.map((d) => (
                         <div key={d.id} className="border border-border rounded-xl p-4 space-y-2">
                           <div className="flex items-start justify-between gap-2">
@@ -306,7 +335,7 @@ export default function GasReconciliationPage() {
                               <Button size="sm" variant="ghost" onClick={() => setResolvingId(d.id)}>Resolve</Button>
                             )}
                           </div>
-                          <p className="text-sm text-text-primary">{d.description}</p>
+                          <p className="break-words text-sm text-text-primary">{d.description}</p>
                           {d.orderId && (
                             <p className="text-xs text-text-muted">Order: <code className="bg-surface-alt px-1 py-0.5 rounded text-text-secondary">{d.orderId}</code></p>
                           )}
