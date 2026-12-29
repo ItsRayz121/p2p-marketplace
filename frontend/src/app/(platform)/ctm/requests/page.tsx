@@ -91,7 +91,7 @@ export default function RequestBoardPage() {
     }
   }
 
-  usePolling(fetchRequests, 15000)
+  usePolling(fetchRequests, 15000, true, [side, page])
 
   // Opening the accept flow needs the requester's account; collect it in a modal.
   const openAcceptModal = (r: Request, bidId: string) => {

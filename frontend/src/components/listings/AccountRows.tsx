@@ -2,23 +2,21 @@
 import { useState } from 'react'
 import { Pencil, Plus } from 'lucide-react'
 import { EntityLogo } from '@/components/ui/EntityLogo'
+import { FullAddress } from '@/components/ui/AddressText'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { SaveAddressInline } from '@/components/ctm/SaveAddressInline'
 import type { SavedDeliveryAddress } from '@/lib/api'
 import type { EntityType } from '@/lib/logoRegistry'
 
-// The rows used on the CTM and USDT listing forms to choose accounts and addresses: logo, name, shortened value, tick.
+// The rows used on the CTM and USDT listing forms to choose accounts and addresses: logo, name, full value, tick.
 
 export interface RowLogo { type: EntityType; slug: string; logoUrl?: string | null }
 
 /** Wallet rows carry their blockchain's mark, so BEP20 and Aptos can be told apart. */
 export const usdtRowLogo = (value: string, kind: 'wallet' | 'exchange'): RowLogo => ({ type: kind === 'wallet' ? 'chain' : 'exchange', slug: value })
 
-/** An email stays readable only in full, so it is never shortened. */
-const isLong = (value: string) => value.length > 16 && !value.includes('@')
-
-/** "PK50UNIL0109…4521" is unreadable in full, so long values show their first and last characters. */
-export const shortValue = (value: string) => (isLong(value) ? `${value.slice(0, 6)}…${value.slice(-4)}` : value)
+/** Worth a copy button: too long to type by hand. */
+const isLong = (value: string) => value.length > 16
 
 function Tick({ on }: { on: boolean }) {
   return (
@@ -28,12 +26,18 @@ function Tick({ on }: { on: boolean }) {
   )
 }
 
-export function AccountRow({ logo, title, detail, copyValue, selected, onToggle, onEdit, editIcon = 'edit', editLabel }: {
+/**
+ * One account: logo, name and whose it is on the first line, the whole number or address on the second.
+ * The number is never cut; a long one gets smaller instead.
+ */
+export function AccountRow({ logo, title, note, detail, value, selected, onToggle, onEdit, editIcon = 'edit', editLabel }: {
   logo: RowLogo
   title: string
+  /** Account holder, or the label of a saved address. */
+  note?: string
+  /** Short text shown when there is no value yet. */
   detail?: string
-  /** Full value behind a shortened `detail`; a copy button is shown for long ones only. */
-  copyValue?: string
+  value?: string
   selected: boolean
   /** Left out for a row that only shows a value. */
   onToggle?: () => void
@@ -42,30 +46,40 @@ export function AccountRow({ logo, title, detail, copyValue, selected, onToggle,
   editLabel?: string
 }) {
   const EditIcon = editIcon === 'add' ? Plus : Pencil
-  const body = (
-    <>
-      <EntityLogo {...logo} size="sm" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-text-primary">{title}</span>
-        {detail && <span className="block truncate text-xs text-text-muted">{detail}</span>}
-      </span>
-    </>
-  )
   return (
-    <div className={`flex items-center rounded-xl border transition-colors ${selected ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:bg-surface-alt'}`}>
-      {onToggle
-        ? <button type="button" aria-pressed={selected} onClick={onToggle} className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 rounded-xl py-2 pl-3 text-left">{body}</button>
-        : <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-3 py-2 pl-3">{body}</div>}
-      {copyValue && isLong(copyValue) && <CopyButton text={copyValue} label={`Copy ${title}`} className="h-9 w-9 flex-shrink-0" />}
-      {onEdit && (
-        <button type="button" onClick={onEdit} aria-label={editLabel} title={editLabel} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:text-primary">
-          <EditIcon size={16} aria-hidden />
-        </button>
-      )}
-      {onToggle
-        ? <button type="button" tabIndex={-1} aria-hidden onClick={onToggle} className="flex h-11 flex-shrink-0 items-center pl-1.5 pr-3"><Tick on={selected} /></button>
-        : <span className="pr-3" />}
+    <div className={`relative rounded-xl border px-3 py-2 transition-colors ${selected ? 'border-primary bg-primary/5' : 'border-border bg-surface hover:bg-surface-alt'}`}>
+      {/* The whole row is the button; the icons sit above it. */}
+      {onToggle && <button type="button" aria-pressed={selected} aria-label={[title, note, value ?? detail].filter(Boolean).join(' ')} onClick={onToggle} className="absolute inset-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40" />}
+      <div className="pointer-events-none relative flex min-h-[36px] items-center gap-2.5">
+        <EntityLogo {...logo} size="sm" />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="break-words text-sm font-medium text-text-primary">{title}</span>
+          {note && <span className="break-words text-xs text-text-muted"> · {note}</span>}
+          {!value && detail && <span className="block text-xs text-text-muted">{detail}</span>}
+        </span>
+        {value && isLong(value) && <CopyButton text={value} label={`Copy ${title}`} className="pointer-events-auto h-9 w-8 flex-shrink-0" />}
+        {onEdit && (
+          <button type="button" onClick={onEdit} aria-label={editLabel} title={editLabel} className="pointer-events-auto flex h-9 w-8 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:text-primary">
+            <EditIcon size={16} aria-hidden />
+          </button>
+        )}
+        {onToggle && <Tick on={selected} />}
+      </div>
+      {value && <div className="pointer-events-none relative text-text-secondary"><FullAddress value={value} copy={false} max={13} /></div>}
     </div>
+  )
+}
+
+/** An accepted method on a listing page: the name, and under it the number when the viewer may see it. */
+export function MethodChip({ logo, label, value }: { logo: RowLogo; label: string; value?: string | null }) {
+  return (
+    <span className="block min-w-0 rounded-xl border border-border bg-surface px-3 py-2">
+      <span className="flex items-center gap-1.5 text-sm font-medium leading-tight text-text-primary">
+        <EntityLogo {...logo} size="xs" className="flex-shrink-0" />
+        <span className="min-w-0 break-words">{label}</span>
+      </span>
+      {value && <FullAddress value={value} label={label} copy={false} className="mt-0.5 text-text-muted" />}
+    </span>
   )
 }
 
@@ -98,8 +112,8 @@ export function AddressRows({ logo, title, network, coin, noun, placeholder, val
     .filter((a) => a.network === network && (network !== 'CTM' || a.coin === coin))
     .filter((a, i, all) => all.findIndex((b) => b.address === a.address) === i)
   const rows = [
-    ...mine.map((a) => ({ address: a.address, detail: `${a.label} · ${shortValue(a.address)}` })),
-    ...(selected && !typing && current && !mine.some((a) => a.address === current) ? [{ address: current, detail: shortValue(current) }] : []),
+    ...mine.map((a) => ({ address: a.address, label: a.label })),
+    ...(selected && !typing && current && !mine.some((a) => a.address === current) ? [{ address: current, label: undefined }] : []),
   ]
   const open = selected && (typing || !current)
   return (
@@ -111,8 +125,8 @@ export function AddressRows({ logo, title, network, coin, noun, placeholder, val
             key={r.address}
             logo={logo}
             title={title}
-            detail={r.detail}
-            copyValue={r.address}
+            note={r.label}
+            value={r.address}
             selected={on}
             onToggle={() => { setTyping(false); if (on) onClear(); else onUse(r.address) }}
             onEdit={() => { onUse(r.address); setTyping(!(on && typing)) }}
@@ -185,8 +199,8 @@ export function PkrAccountRows({ methods, selected, onToggle }: { methods: Saved
             key={m.id}
             logo={{ type: bank ? 'bank' : 'payment_method', slug: bank ? (m.bankName ?? 'bank') : title }}
             title={title}
-            detail={[m.accountName, shortValue(number)].filter(Boolean).join(' · ')}
-            copyValue={number}
+            note={m.accountName}
+            value={number}
             selected={selected.includes(m.id)}
             onToggle={() => onToggle(m.id)}
           />

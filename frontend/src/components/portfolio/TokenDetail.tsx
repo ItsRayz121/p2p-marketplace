@@ -5,6 +5,7 @@ import type {
   Currency, EventRevision, PortfolioAsset, PortfolioEvent, PortfolioEventInput, PortfolioEventType, PortfolioPosition, PortfolioPriceView,
 } from '@/lib/portfolio/types'
 import { newlyOversold } from '@/lib/portfolio/oversold'
+import { computeFigures } from '@/lib/portfolio/engine/figures'
 import { AMOUNT_RE, formatDecimal, formatQuantity, formatSigned, isZeroAmount, toPlainAmount } from '@/lib/portfolio/format'
 import { parseSourceUrl, sourceHostname } from '@/lib/portfolio/customAsset'
 import { VOID_TEXT } from '@/lib/portfolio/importText'
@@ -89,12 +90,11 @@ function Tile({ label, value, tone, trailing }: { label: string; value: ReactNod
   )
 }
 
-function Detail({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
+function Detail({ label, value, tip }: { label: string; value: ReactNode; tip?: string }) {
   return (
     <div>
-      <dt className="text-xs text-text-muted">{label}</dt>
+      <dt className="text-xs text-text-muted">{label}{tip && <InfoTip about={label} text={tip} />}</dt>
       <dd className="text-sm font-semibold break-words tabular-nums text-text-primary">{value}</dd>
-      {note && <p className="text-xs text-text-muted">{note}</p>}
     </div>
   )
 }
@@ -203,6 +203,8 @@ export function TokenDetail(p: TokenDetailProps) {
   const infoBtnRef = useRef<HTMLButtonElement>(null)
   const [openRow, setOpenRow] = useState<string | null>(null)
   const archived = Boolean(asset.archivedAt)
+  // Sales and holdings together, the same rule as the portfolio total.
+  const pnl = computeFigures(position ? [position] : []).total
   const rootRef = useRef<HTMLDivElement>(null)
 
   const reload = useCallback(async () => {
@@ -434,8 +436,9 @@ export function TokenDetail(p: TokenDetailProps) {
             <Tile label="Quantity" value={formatQuantity(position.quantity)} />
             <Tile
               label={`Profit / loss (${currency})`}
-              value={position.unrealized === null ? <span className="font-medium text-text-muted">—</span> : formatSigned(position.unrealized)}
-              tone={position.unrealized === null ? undefined : /^-/.test(position.unrealized) && /[1-9]/.test(position.unrealized) ? 'bad' : 'good'}
+              value={pnl.amount === null ? <span className="font-medium text-text-muted">—</span> : formatSigned(pnl.amount)}
+              tone={pnl.amount === null ? undefined : /^-/.test(pnl.amount) && /[1-9]/.test(pnl.amount) ? 'bad' : 'good'}
+              trailing={<InfoTip about="Profit / loss" text={`Profit from sales plus the profit or loss on what you still hold.${pnl.state === 'partial' ? ' Parts without a recorded cost or price are left out.' : ''}`} />}
             />
           </dl>
           <details className="group rounded-2xl border border-border bg-surface px-4 py-2.5">
@@ -449,7 +452,7 @@ export function TokenDetail(p: TokenDetailProps) {
               <Detail
                 label={`Current price (${currency})`}
                 value={price && price.price !== null ? formatDecimal(price.price, 8).replace(/\.?0+$/, '') : 'No price'}
-                note={
+                tip={
                   price
                     ? price.price === null
                       ? `Entered in ${price.quote}; no USDT/PKR rate is available to convert it`

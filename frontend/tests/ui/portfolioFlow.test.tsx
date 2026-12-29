@@ -134,7 +134,7 @@ describe('token detail', () => {
     expect(screen.getByText('60')).toBeInTheDocument()
     expect(screen.getByText('60,600.00')).toBeInTheDocument()
     expect(screen.getByText('72,000.00')).toBeInTheDocument()
-    expect(screen.getByText('+11,400.00')).toBeInTheDocument()
+    expect(screen.getByText('+22,600.00')).toBeInTheDocument() // 11,400 still held + 11,200 from sales
     expect(screen.getAllByText('PKR +11,200.00').length).toBeGreaterThan(0)
   })
   it('unknown cost and missing price read as a dash / No price, never zero', async () => {
@@ -290,6 +290,7 @@ describe('price source and age', () => {
   it('says where a price came from: a platform trade price versus one you typed', async () => {
     api.summary.mockResolvedValue(priced(ageIso(0), 'platform'))
     await openMec()
+    fireEvent.click(await screen.findByRole('button', { name: /About Current price/, hidden: true }))
     expect(await screen.findByText(/Latest RupChain trade/)).toBeInTheDocument()
   })
   it('a price older than a week carries only the small clock', async () => {
@@ -386,6 +387,7 @@ describe('PKR / USDT switch', () => {
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: /^Meta Earth/ }))
     expect(await screen.findByText('7.5')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /About Current price/, hidden: true }))
     expect(screen.getByText(/as 2,100 PKR/)).toBeInTheDocument()
   })
   it('a price whose conversion is impossible says so instead of showing zero', async () => {
@@ -397,6 +399,7 @@ describe('PKR / USDT switch', () => {
     render(<PortfolioPanel />)
     await user.click(await screen.findByRole('button', { name: /^Meta Earth/ }))
     expect((await screen.findAllByText('No price')).length).toBeGreaterThan(0)
+    fireEvent.click(await screen.findByRole('button', { name: /About Current price/, hidden: true }))
     expect(screen.getByText(/no USDT\/PKR rate is available to convert it/)).toBeInTheDocument()
   })
 

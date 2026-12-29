@@ -24,6 +24,8 @@ const STATUS_COLORS: Record<string, string> = {
   expired:             'bg-surface-alt text-text-secondary',
 }
 
+/** Finished trades: no timer to show. */
+const CLOSED = ['completed', 'cancelled', 'expired', 'dispute_resolved']
 const STATUS_BADGE: Record<string, 'success' | 'warning' | 'danger' | 'default'> = {
   completed:        'success',
   dispute_resolved: 'success',
@@ -437,10 +439,22 @@ export default function AdminCtmTradesPage() {
             <tbody className="divide-y divide-border">
               {trades.map((t) => (
                 <tr key={t.id} className="hover:bg-surface/50 transition-colors">
-                  <td className="r-4 r-bare r-first px-4 py-3 font-mono text-xs">
+                  {/* Phones: reference, status, amount and View on one line. */}
+                  <td className="r-12 r-bare r-first lg:hidden">
+                    <div className="flex items-center gap-2">
+                      <Link href={`/admin/ctm/trades/${t.tradeRef}`} title={t.tradeRef} className="shrink-0 font-mono text-[11px] text-primary hover:underline">#{t.tradeRef.slice(-6)}</Link>
+                      <Badge variant={STATUS_BADGE[t.status] ?? 'default'} size="sm">{humanize(t.status)}</Badge>
+                      <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-end gap-x-1.5 whitespace-nowrap text-xs font-medium text-text-primary">
+                        PKR {Number(t.fiatAmount).toLocaleString()}
+                        <span className="text-[11px] font-normal text-text-muted">{Number(t.tokenAmount).toLocaleString()} {t.token?.symbol}</span>
+                      </span>
+                      <button onClick={() => setViewRef(t.tradeRef)} className="rec-btn shrink-0 rounded-lg border border-border px-3 text-xs font-medium">View</button>
+                    </div>
+                  </td>
+                  <td className="r-hide px-4 py-3 font-mono text-xs">
                     <Link href={`/admin/ctm/trades/${t.tradeRef}`} title={t.tradeRef} className="text-primary hover:underline">#{t.tradeRef.slice(-10)}</Link>
                   </td>
-                  <td className="r-12 r-bare px-4 py-3">
+                  <td className={`r-bare px-4 py-3 ${CLOSED.includes(t.status) ? 'r-12' : 'r-9'}`}>
                     <p className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs lg:flex">
                       <UserChip id={t.buyer.id} name={t.buyer.username} avatarUrl={t.buyer.avatarUrl} />
                       <span className="text-text-muted">→</span>
@@ -448,21 +462,21 @@ export default function AdminCtmTradesPage() {
                     </p>
                     {t.token && <p className="text-text-muted text-xs max-lg:hidden">{t.token.symbol}</p>}
                   </td>
-                  <td className="r-9 r-bare px-4 py-3 text-text-primary font-medium">
+                  <td className="r-hide px-4 py-3 text-text-primary font-medium">
                     PKR {Number(t.fiatAmount).toLocaleString()}
-                    <p className="text-xs text-text-muted max-lg:ml-1.5 max-lg:inline">{Number(t.tokenAmount).toLocaleString()} {t.token?.symbol}</p>
+                    <p className="text-xs text-text-muted">{Number(t.tokenAmount).toLocaleString()} {t.token?.symbol}</p>
                   </td>
-                  <td className="r-5 r-bare r-second px-4 py-3">
+                  <td className="r-hide px-4 py-3">
                     <Badge variant={STATUS_BADGE[t.status] ?? 'default'} size="sm">
                       {humanize(t.status)}
                     </Badge>
                   </td>
-                  <td className={`r-3 r-bare r-end px-4 py-3 text-xs text-text-muted ${['completed','cancelled','expired','dispute_resolved'].includes(t.status) ? 'r-hide' : ''}`}>
-                    {['completed','cancelled','expired','dispute_resolved'].includes(t.status)
+                  <td className={`r-3 r-bare r-end px-4 py-3 text-xs text-text-muted ${CLOSED.includes(t.status) ? 'r-hide' : ''}`}>
+                    {CLOSED.includes(t.status)
                       ? '—'
                       : timeLeftLabel(t.expiresAt)}
                   </td>
-                  <td className="r-3 r-bare r-end r-third px-4 py-3">
+                  <td className="r-hide px-4 py-3">
                     <div className="flex justify-end">
                       <button
                         onClick={() => setViewRef(t.tradeRef)}

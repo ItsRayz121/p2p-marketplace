@@ -1,10 +1,11 @@
 'use client'
 import { Hint } from '@/components/ui/Hint'
-import { AddressText } from '@/components/ui/AddressText'
+import { FullAddress } from '@/components/ui/AddressText'
 import { UserChip } from '@/components/admin/UserChip'
 import { useState, useCallback } from 'react'
 import { adminApi } from '@/lib/api'
 import { fmtDate, fmtDateTime } from '@/lib/fmt'
+import { chainTxId } from '@/lib/explorers'
 import { usePolling } from '@/hooks/usePolling'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
@@ -82,9 +83,9 @@ const EXPLORER_TX_BASE: Record<string, string> = {
   tron:     'https://tronscan.org/#/transaction',
 }
 
-const explorerTxUrl = (chain: string, txHash: string): string => {
+const explorerTxUrl = (chain: string, txHash: string): string | null => {
   const base = EXPLORER_TX_BASE[chain.toLowerCase()]
-  return base ? `${base}/${txHash}` : '#'
+  return base ? `${base}/${chainTxId(txHash)}${chain.toLowerCase() === 'aptos' ? '?network=mainnet' : ''}` : null
 }
 
 // ─── Component ─────────────────────────────────────────────────────────────────
@@ -124,6 +125,7 @@ export default function DepositsPanel() {
       toast.success('Aptos sweep run', `scanned ${s.scanned}, swept ${s.swept} (${s.totalUsdt} USDT), failed ${s.failed}`)
       void fetchHealth()
     } catch (err) {
+      if ((err as { code?: string })?.code === 'TOTP_REQUIRED') return
       toast.error('Aptos sweep failed', (err as Error)?.message ?? 'Unknown error')
     } finally {
       setAptosSweepBusy(false)
@@ -145,7 +147,7 @@ export default function DepositsPanel() {
     }
   }, [page, statusFilter])
 
-  usePolling(fetchDeposits, 30_000)
+  usePolling(fetchDeposits, 30_000, true, [page, statusFilter])
 
   function openModal(d: Deposit) {
     setSelected(d)
@@ -208,10 +210,6 @@ export default function DepositsPanel() {
 
   return (
     <div className="space-y-5">
-      <p className="text-text-muted text-sm">
-        Crypto deposits to user balances
-      </p>
-
       {/* Detection-path liveness: stale Moralis + healthy poller = stream broken,
           backstop carrying detection. */}
       {health && (() => {
@@ -227,46 +225,50 @@ export default function DepositsPanel() {
         const sweepDisabled = !!sweep?.disabled
         const sweepAt = sweep?.at ? new Date(sweep.at) : null
         const sweepStale = !sweepDisabled && (!sweepAt || (Date.now() - sweepAt.getTime()) / 60_000 > 20)
+        const checks = [
+          {
+            name: 'Moralis webhook', stale: moralisStale, serious: false,
+            value: moralisAt ? fmtDateTime(moralisAt) : 'No delivery yet',
+            help: moralisStale ? 'Nothing arrived in the last 24 hours. The network scanner is finding deposits instead.' : 'Moralis tells us about new deposits as they happen.',
+          },
+          {
+            name: 'EVM scanner', stale: pollerStale, serious: true,
+            value: pollerStale ? 'Not running' : fmtDateTime(pollerAt),
+            help: pollerStale ? `Deposits may be missed. Check the workers. Last run: ${pollerAt ? fmtDateTime(pollerAt) : 'never'}.` : 'Backup check that reads the networks directly.',
+          },
+          {
+            name: 'Aptos scanner', stale: aptosStale, serious: true,
+            value: aptosStale ? 'Not running' : fmtDateTime(aptosAt),
+            help: aptosStale ? `Aptos deposits may be missed. Check the workers. Last run: ${aptosAt ? fmtDateTime(aptosAt) : 'never'}.` : 'Reads Aptos for new deposits.',
+          },
+          {
+            name: 'Aptos sweep', stale: sweepStale, serious: true,
+            value: sweepDisabled ? 'Off' : sweepStale ? 'Not running' : fmtDateTime(sweepAt),
+            help: sweepDisabled
+              ? 'Automatic sweeping is off. Deposited USDT stays on user addresses; use Collect Aptos to top up the hot wallet when needed.'
+              : `${sweepStale ? 'Aptos withdrawals may fail with "insufficient balance". Check the workers. ' : 'Moves Aptos deposits to the hot wallet. '}Last run: ${sweepAt ? fmtDateTime(sweepAt) : 'never'}${typeof sweep?.swept === 'number' ? `, swept ${sweep.swept}, failed ${sweep.failed ?? 0}` : ''}.`,
+          },
+        ]
+        const problems = checks.filter((c) => c.stale)
+        const serious = problems.some((c) => c.serious)
         return (
-          <div className={`rounded-xl border px-4 py-3 text-sm ${pollerStale ? 'border-danger/40 bg-danger/5' : moralisStale ? 'border-warning/40 bg-warning/5' : 'border-border bg-surface'}`}>
-            <p className="mb-1 font-medium text-text-primary">Deposit detection health</p>
-            <div className="grid gap-x-6 lg:grid-cols-2">
-              {([
-                {
-                  name: 'Moralis webhook', stale: moralisStale, serious: false,
-                  value: moralisAt ? fmtDateTime(moralisAt) : 'No delivery yet',
-                  help: moralisStale ? 'Nothing arrived in the last 24 hours. The network scanner below is finding deposits instead.' : 'Moralis tells us about new deposits as they happen.',
-                },
-                {
-                  name: 'EVM scanner', stale: pollerStale, serious: true,
-                  value: pollerStale ? 'Not running' : fmtDateTime(pollerAt),
-                  help: pollerStale ? `Deposits may be missed. Check the workers. Last run: ${pollerAt ? fmtDateTime(pollerAt) : 'never'}.` : 'Backup check that reads the networks directly.',
-                },
-                {
-                  name: 'Aptos scanner', stale: aptosStale, serious: true,
-                  value: aptosStale ? 'Not running' : fmtDateTime(aptosAt),
-                  help: aptosStale ? `Aptos deposits may be missed. Check the workers. Last run: ${aptosAt ? fmtDateTime(aptosAt) : 'never'}.` : 'Reads Aptos for new deposits.',
-                },
-                {
-                  name: 'Aptos sweep', stale: sweepStale, serious: true,
-                  value: sweepDisabled ? 'Off' : sweepStale ? 'Not running' : fmtDateTime(sweepAt),
-                  help: sweepDisabled
-                    ? 'Automatic sweeping is off. Deposited USDT stays on user addresses; use the button below to top up the hot wallet when needed.'
-                    : `${sweepStale ? 'Aptos withdrawals may fail with "insufficient balance". Check the workers. ' : 'Moves Aptos deposits to the hot wallet. '}Last run: ${sweepAt ? fmtDateTime(sweepAt) : 'never'}${typeof sweep?.swept === 'number' ? `, swept ${sweep.swept}, failed ${sweep.failed ?? 0}` : ''}.`,
-                },
-              ]).map((r) => (
-                <div key={r.name} className="flex items-center gap-2 py-1 text-xs">
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${r.stale ? (r.serious ? 'bg-danger' : 'bg-warning') : 'bg-success'}`} aria-hidden />
-                  <span className="text-text-secondary">{r.name}</span>
-                  <span className={`ml-auto whitespace-nowrap ${r.stale && r.serious ? 'font-semibold text-danger' : 'text-text-muted'}`}>{r.value}</span>
-                  <Hint kind={r.stale ? 'issue' : 'info'} title={r.name}>{r.help}</Hint>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2">
-              <Button size="sm" variant="secondary" onClick={runAptosSweep} disabled={aptosSweepBusy}>
-                {aptosSweepBusy ? 'Sweeping…' : 'Move Aptos deposits to hot wallet'}
-              </Button>
+          <div className={`rounded-xl border px-3 py-2 text-sm ${serious ? 'border-danger/40 bg-danger/5' : problems.length > 0 ? 'border-warning/40 bg-warning/5' : 'border-border bg-surface'}`}>
+            <div className="flex items-center gap-2">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${serious ? 'bg-danger' : problems.length > 0 ? 'bg-warning' : 'bg-success'}`} aria-hidden />
+              <span className="whitespace-nowrap font-medium text-text-primary"><span className="max-sm:hidden">Deposit detection</span><span className="sm:hidden">Detection</span></span>
+              <span className={`whitespace-nowrap text-xs ${serious ? 'font-semibold text-danger' : 'text-text-muted'}`}>{problems.length === 0 ? 'Healthy' : `${problems.length} issue${problems.length === 1 ? '' : 's'}`}</span>
+              <Hint kind={problems.length > 0 ? 'issue' : 'info'} title="Deposit detection">
+                {checks.map((c) => <p key={c.name}><b>{c.name}:</b> {c.value}. {c.help}</p>)}
+              </Hint>
+              <span className="ml-auto flex items-center gap-0.5">
+                <Button size="sm" variant="secondary" className="whitespace-nowrap" onClick={runAptosSweep} disabled={aptosSweepBusy}>
+                  {aptosSweepBusy ? 'Moving…' : 'Collect Aptos'}
+                </Button>
+                <Hint title="Collect Aptos deposits">
+                  <p>Moves USDT that users sent to their own Aptos deposit addresses into our Aptos hot wallet, so there is enough there to pay Aptos withdrawals.</p>
+                  <p>User balances do not change. It asks for your 2FA code.</p>
+                </Hint>
+              </span>
             </div>
           </div>
         )
@@ -313,22 +315,32 @@ export default function DepositsPanel() {
               <tbody className="divide-y divide-border">
                 {deposits.map((d) => (
                   <tr key={d.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="r-7 r-bare r-first px-4 py-3" data-label="User">
+                    {/* Phones: who, how much, status and View on one line; the whole transaction under it. */}
+                    <td className="r-12 r-bare r-first lg:hidden">
+                      <div className="flex items-center gap-2 text-xs">
+                        <UserChip id={d.userId} name={d.user?.username ?? (d.userId ? undefined : 'Unknown')} className="flex-1" />
+                        <span className="shrink-0 whitespace-nowrap font-semibold text-text-primary">{d.amount} {d.symbol}</span>
+                        <span className="max-w-[4rem] shrink-0 truncate text-[10px] uppercase text-text-muted" title={d.chain}>{d.chain}</span>
+                        <Badge variant={statusVariant(d.status)} size="sm">{statusLabel(d.status)}</Badge>
+                        <button type="button" onClick={() => openModal(d)} className="rec-btn shrink-0 rounded-lg border border-border px-2.5 text-xs font-medium text-text-primary">{d.status === 'credited' ? 'View' : 'Review'}</button>
+                      </div>
+                    </td>
+                    <td className="r-hide px-4 py-3" data-label="User">
                       <UserChip id={d.userId} name={d.user?.username ?? (d.userId ? undefined : 'Unknown address')} />
                     </td>
-                    <td className="r-4 px-4 py-3" data-label="Amount">
+                    <td className="r-hide px-4 py-3" data-label="Amount">
                       <p className="font-semibold text-text-primary">{d.amount} {d.symbol}</p>
                     </td>
-                    <td className="r-5 px-4 py-3 text-sm text-text-secondary" data-label="Chain">
-                      <div className="min-w-0">
-                        <p className="uppercase">{d.chain}</p>
-                        {d.txHash && <AddressText short value={d.txHash} href={explorerTxUrl(d.chain, d.txHash)} label="tx hash" />}
+                    <td className="r-12 r-bare r-last px-4 py-3 text-sm text-text-secondary lg:w-[34%]" data-label="Chain">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="w-14 shrink-0 truncate text-[11px] uppercase max-lg:hidden" title={d.chain}>{d.chain}</span>
+                        {d.txHash && <FullAddress value={chainTxId(d.txHash)} href={explorerTxUrl(d.chain, d.txHash)} label="transaction" max={11} copy={false} />}
                       </div>
                     </td>
                     <td className="r-hide px-4 py-3 text-text-secondary text-xs" data-label="Confirms">
                       {d.confirmations}
                     </td>
-                    <td className="r-5 r-bare r-end r-second px-4 py-3" data-label="Status">
+                    <td className="r-hide px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(d.status)} size="sm">
                         {statusLabel(d.status)}
                       </Badge>
@@ -341,7 +353,7 @@ export default function DepositsPanel() {
                         )}
                       </div>
                     </td>
-                    <td className="r-3 r-bare r-end px-4 py-3 text-right">
+                    <td className="r-hide px-4 py-3 text-right">
                       <Button size="sm" variant="secondary" className="rec-btn" onClick={() => openModal(d)}>
                         {d.status === 'credited' ? 'View' : 'Review'}
                       </Button>
@@ -388,18 +400,11 @@ export default function DepositsPanel() {
               </div>
               <div className="col-span-2">
                 <p className="text-text-muted">To Address</p>
-                <p className="font-mono text-xs text-text-primary break-all mt-0.5">{selected.toAddress}</p>
+                <FullAddress value={selected.toAddress} label="address" />
               </div>
               <div className="col-span-2">
-                <p className="text-text-muted">Transaction Hash</p>
-                <a
-                  href={explorerTxUrl(selected.chain, selected.txHash)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono text-xs text-primary break-all mt-0.5 hover:underline"
-                >
-                  {selected.txHash}
-                </a>
+                <p className="text-text-muted">Transaction</p>
+                <FullAddress value={chainTxId(selected.txHash)} href={explorerTxUrl(selected.chain, selected.txHash)} label="transaction" />
               </div>
               <div>
                 <p className="text-text-muted">Detected</p>

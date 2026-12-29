@@ -1,4 +1,5 @@
 'use client'
+import { ScanSearch } from 'lucide-react'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { adminApi, type AdminDepositChain, type ChainSearchResult, type RpcHealthSuggestion, type TokenIdentifyResult } from '@/lib/api'
@@ -493,6 +494,7 @@ export default function DepositChainsPage() {
   const [toggling, setToggling] = useState<string | null>(null)
   const [adding,   setAdding]   = useState(false)
   const [warning,  setWarning]  = useState<string | null>(null)
+  const [identifying, setIdentifying] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -530,7 +532,10 @@ export default function DepositChainsPage() {
           hint={<Hint title="Deposit Chain Registry">The blockchains and tokens people can deposit. Changes apply straight away.</Hint>}
         />
         {!adding && (
-          <Button onClick={() => setAdding(true)}>+ Add</Button>
+          <span className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" className="px-3" aria-label="Token Identifier" title="Token Identifier: is it a chain or a token?" aria-expanded={identifying} onClick={() => setIdentifying((v) => !v)}><ScanSearch className="h-4 w-4" aria-hidden /></Button>
+            <Button onClick={() => setAdding(true)}>+ Add</Button>
+          </span>
         )}
       </div>
 
@@ -541,7 +546,7 @@ export default function DepositChainsPage() {
         </div>
       )}
 
-      {!adding && <TokenIdentifierPanel />}
+      {!adding && identifying && <TokenIdentifierPanel />}
 
       {adding && (
         <AddChainPanel

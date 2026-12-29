@@ -1,3 +1,5 @@
+'use client'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { cloudinarySquare } from '@/lib/cloudinaryUrl'
 import { FRAME_STYLES, shopBadgeStyle } from '@/lib/shopBadges'
@@ -103,8 +105,19 @@ export function UserAvatar({ name, avatarUrl, size = 'sm', className, tier, equi
   const frameStyle = size === 'xs' || !frame ? null : FRAME_STYLES[frame] ?? null
   const wrapped = isElite || !!shop || !!frameStyle
 
-  const inner = avatarUrl ? (
+  // A photo that no longer exists shows the initials instead of the browser's broken-image icon.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const imgRef = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    // It can fail before React attaches onError (server-rendered pages).
+    const img = imgRef.current
+    if (avatarUrl && img?.complete && img.naturalWidth === 0 && img.currentSrc) setFailedUrl(avatarUrl)
+  }, [avatarUrl])
+
+  const inner = avatarUrl && failedUrl !== avatarUrl ? (
     <img
+      ref={imgRef}
+      onError={() => setFailedUrl(avatarUrl)}
       loading="lazy"
       decoding="async"
       src={cloudinarySquare(avatarUrl, SIZE_PX[size])}

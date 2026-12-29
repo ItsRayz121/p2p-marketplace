@@ -2,6 +2,7 @@
 
 import type { Currency, PortfolioAsset, PortfolioPosition, PortfolioPriceView } from '@/lib/portfolio/types'
 import { D } from '@/lib/portfolio/engine/decimal'
+import { computeFigures } from '@/lib/portfolio/engine/figures'
 import { formatDecimal, formatQuantity, formatSigned, isNegative } from '@/lib/portfolio/format'
 import { priceAge } from '@/lib/portfolio/priceStatus'
 import { TokenMonogram } from './TokenMonogram'
@@ -50,6 +51,7 @@ export function TokenCard({
   const age = price && price.price !== null ? priceAge(price.observedAt, now) : null
   const hasPrice = price !== undefined && price.price !== null
   const isHeld = position ? held(position.quantity) : false
+  const pnl = position ? computeFigures([position]).total : null
 
   return (
     <li className="group min-w-0">
@@ -82,8 +84,8 @@ export function TokenCard({
             </span>
             <span className="mt-0.5 flex items-baseline justify-between gap-2 text-[11px]">
               <span className="truncate text-text-muted">{formatQuantity(position.quantity)} held</span>
-              {position.unrealized !== null ? (
-                <span className={`flex-shrink-0 font-medium ${isNegative(position.unrealized) ? 'text-danger' : 'text-success'}`}>{formatSigned(position.unrealized)}</span>
+              {pnl?.amount != null ? (
+                <span title="Profit / loss, sales included" className={`flex-shrink-0 font-medium ${isNegative(pnl.amount) ? 'text-danger' : 'text-success'}`}>{formatSigned(pnl.amount)}</span>
               ) : isHeld && hasPrice ? (
                 <span title="Profit/loss is not known yet" className="flex-shrink-0 text-text-muted">P/L —</span>
               ) : null}

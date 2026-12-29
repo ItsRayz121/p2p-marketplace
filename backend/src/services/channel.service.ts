@@ -60,12 +60,33 @@ const CHANNEL_CARD_SELECT = {
 
 /** Channels the user owns or has joined, newest activity first. */
 export async function listMyChannels(userId: string) {
-  const memberships = await db.channelMember.findMany({
-    where: { userId },
-    select: { role: true, channel: { select: CHANNEL_CARD_SELECT } },
-    orderBy: { channel: { lastMessageAt: 'desc' } },
-  })
-  return memberships.map((m) => ({ ...m.channel, myRole: m.role as 'owner' | 'subscriber' }))
+  const [memberships, hidden] = await Promise.all([
+    db.channelMember.findMany({
+      where: { userId },
+      select: { role: true, channel: { select: CHANNEL_CARD_SELECT } },
+      orderBy: { channel: { lastMessageAt: 'desc' } },
+    }),
+    hiddenChannels(userId),
+  ])
+  return memberships.map((m) => ({ ...m.channel, myRole: m.role as 'owner' | 'subscriber', hidden: hidden.has(m.channel.id) }))
+}
+
+async function hiddenChannels(userId: string): Promise<Set<string>> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { hiddenChannelIds: true } })
+  return new Set(user?.hiddenChannelIds ?? [])
+}
+
+const HIDDEN_MAX = 500
+
+/** Take a channel out of the user's own list, or put it back. Membership does not change. */
+export async function setChannelHidden(userId: string, channelId: string, hidden: boolean): Promise<void> {
+  const channel = await db.channel.findUnique({ where: { id: channelId }, select: { id: true } })
+  if (!channel) throw new AppError('NOT_FOUND', 'Channel not found', 404)
+  const now = await hiddenChannels(userId)
+  if (now.has(channelId) === hidden) return
+  if (hidden) now.add(channelId)
+  else now.delete(channelId)
+  await db.user.update({ where: { id: userId }, data: { hiddenChannelIds: [...now].slice(-HIDDEN_MAX) } })
 }
 
 /**
@@ -95,19 +116,19 @@ export async function searchChannelDirectory(userId: string, rawQuery: string) {
 }
 
 const SUGGESTED_MAX = 5
-const SUGGESTED_POSTS = 2
 
 /**
  * Public channels of people the user has completed a trade with, that they have not joined yet.
  * Open, dropped and disputed trades don't count, and there is no fallback: nobody else's
- * channel is ever offered. Any other channel is found by searching its exact name.
+ * channel is ever offered, nor one the user hid. Any other channel is found by searching its exact name.
  */
 export async function suggestedChannels(userId: string) {
   const mine = { OR: [{ buyerId: userId }, { sellerId: userId }] }
   const recent = { orderBy: { createdAt: 'desc' as const }, take: 100, select: { buyerId: true, sellerId: true } }
-  const [usdt, ctm, blocks] = await Promise.all([
+  const [usdt, ctm, unwanted, blocks] = await Promise.all([
     db.trade.findMany({ where: { ...mine, status: 'crypto_released' }, ...recent }),
     db.ctmTrade.findMany({ where: { ...mine, status: 'completed' }, ...recent }),
+    hiddenChannels(userId),
     db.blockedUser.findMany({
       where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
       select: { blockerId: true, blockedId: true },
@@ -130,24 +151,14 @@ export async function suggestedChannels(userId: string) {
       select: {
         ...CHANNEL_CARD_SELECT,
         members: { where: { userId }, select: { id: true } },
-        messages: {
-          where: { deletedAt: null, isSystem: false, body: { not: '' } },
-          orderBy: { createdAt: 'desc' },
-          take: SUGGESTED_POSTS,
-          select: { id: true, body: true, createdAt: true },
-        },
       },
     })
   }
   const found = await ownedBy(partners)
   return found
-    .filter((c) => c.members.length === 0)
+    .filter((c) => c.members.length === 0 && !unwanted.has(c.id))
     .slice(0, SUGGESTED_MAX)
-    .map(({ members: _members, messages, ...c }) => ({
-      ...c,
-      isMember: false,
-      recentPosts: messages.map((p) => ({ ...p, body: p.body.slice(0, 160) })),
-    }))
+    .map(({ members: _members, ...c }) => ({ ...c, isMember: false }))
 }
 
 /** RupChain Official sits in the same tab, so only staff may name a channel after us. */

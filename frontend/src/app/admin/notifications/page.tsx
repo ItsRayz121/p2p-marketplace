@@ -17,7 +17,6 @@ export default function AdminNotificationsPage() {
   )
 }
 
-/** One line on phones (tap to read the rest), the full text from tablet up. */
 /** Time for today, day and month for anything older. */
 function shortTime(iso: string) {
   const d = new Date(iso)
@@ -26,11 +25,12 @@ function shortTime(iso: string) {
     : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
 
+/** One short line; tap it to read the rest. */
 function NotifBody({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-      className={cn('mt-0.5 block w-full whitespace-pre-line break-words text-left text-xs text-text-muted ', !open && 'line-clamp-1')}>
+      className={cn('mt-0.5 block w-full text-left text-xs text-text-muted', open ? 'whitespace-pre-line break-words' : 'truncate')}>
       {text}
     </button>
   )
@@ -126,7 +126,7 @@ function Inner() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <PageHeader
           title="Notifications"
-          subtitle={<>{view === 'inbox' ? `${unreadCount} unread of ${total.toLocaleString()}` : 'Choose what reaches you, and how.'}</>}
+          {...(view === 'inbox' ? { subtitle: `${unreadCount} unread of ${total.toLocaleString()}` } : {})}
         />
         <div className="grid w-full grid-cols-2 rounded-xl border border-border bg-surface p-1 sm:inline-grid sm:w-auto" role="tablist" aria-label="Notifications view">
           {([['inbox', 'Inbox'], ['preferences', 'Preferences']] as const).map(([k, label]) => (

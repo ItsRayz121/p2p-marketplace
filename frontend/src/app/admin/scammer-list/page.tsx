@@ -9,8 +9,10 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { ShieldAlert } from 'lucide-react'
+import { Check, Lock, ShieldAlert } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { toast } from '@/lib/toast'
+import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Hint } from '@/components/ui/Hint'
 import { LinkedAccounts } from '@/components/admin/LinkedAccounts'
 
@@ -38,6 +40,18 @@ export default function ScammerListPage() {
   }, [])
 
   usePolling(load, 60_000)
+
+  const [holding, setHolding] = useState<ScammerListRow | null>(null)
+  const act = async (run: () => Promise<unknown>, done: string) => {
+    try {
+      await run()
+      toast.success(done)
+      await load()
+    } catch (err) {
+      toast.error('Not saved', err instanceof Error ? err.message : 'Please try again')
+    }
+  }
+  const clear = (r: ScammerListRow) => act(() => adminApi.setLinkCleared(r.id, true), 'Marked as fine')
 
   if (error && !rows) return <ErrorState title={error} onRetry={load} />
   if (!rows) return <LoadingState message="Loading scammer list..." />
@@ -111,6 +125,12 @@ export default function ScammerListPage() {
                   {r.isTrusted && <Badge variant="default" size="sm">Trusted</Badge>}
                   {r.isBanned && <Badge variant="danger" size="sm">Banned</Badge>}
                   {r.isSuspended && <Badge variant="warning" size="sm">Suspended</Badge>}
+                  {isSuspected(r) && !r.tradingHold && !r.isBanned && (
+                    <span className="flex gap-1.5">
+                      <button type="button" onClick={() => setHolding(r)} aria-label={`Hold ${r.username ?? r.email}`} title="Hold" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-danger/40 bg-danger/10 text-danger"><Lock className="h-4 w-4" aria-hidden /></button>
+                      <button type="button" onClick={() => void clear(r)} aria-label={`Mark ${r.username ?? r.email} as not suspicious`} title="Not suspicious" className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-success/40 bg-success/10 text-success"><Check className="h-4 w-4" aria-hidden /></button>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -133,6 +153,15 @@ export default function ScammerListPage() {
           ))}
         </ul>
       )}
+      <ConfirmModal
+        isOpen={holding !== null}
+        onClose={() => setHolding(null)}
+        onConfirm={async () => { if (holding) await act(() => adminApi.holdLinkedAccounts([holding.id]), 'Account on hold'); setHolding(null) }}
+        title={`Hold ${holding?.username ?? 'this account'}?`}
+        description="They will not be able to trade, post ads or withdraw. They can still log in and contact support."
+        confirmLabel="Hold account"
+        confirmVariant="danger"
+      />
     </div>
   )
 }

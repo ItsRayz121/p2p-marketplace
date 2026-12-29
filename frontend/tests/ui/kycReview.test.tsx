@@ -37,7 +37,8 @@ beforeEach(() => {
 async function openReview() {
   const user = userEvent.setup()
   render(<KycQueuePage />)
-  await user.click(await screen.findByRole('button', { name: 'Review' }))
+  // The row has a phone and a desktop layout, so there are two.
+  await user.click((await screen.findAllByRole('button', { name: 'Review' }))[0]!)
   await screen.findByText('KYC Review')
   return user
 }

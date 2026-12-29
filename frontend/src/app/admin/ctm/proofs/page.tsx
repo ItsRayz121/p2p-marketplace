@@ -36,7 +36,7 @@ export default function AdminCtmProofsPage() {
     }
   }
 
-  usePolling(fetchProofs, 60000)
+  usePolling(fetchProofs, 60000, true, [page])
 
   const handleAction = async (action: 'ok' | 'flag') => {
     if (!selected) return

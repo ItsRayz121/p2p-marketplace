@@ -8,6 +8,7 @@ import { createAdminNotif } from '../services/adminNotification.service'
 import { sseEmit } from '../lib/sse'
 import { notify } from '../lib/notify'
 import { recordAuditLog } from '../lib/audit'
+import { sendSupportMessage } from '../services/supportReply.service'
 import { mergeDuplicateSupportConversations } from '../services/supportMaintenance.service'
 import { REACTION_EMOJIS, summarizeReactions } from '../services/chatThread.service'
 import { FLAGS, isFlagEnabled } from '../services/platformFlags.service'
@@ -594,31 +595,13 @@ export async function supportRoutes(app: FastifyInstance) {
       const target = await db.user.findUnique({ where: { id: userId }, select: { id: true } })
       if (!target) throw Errors.NOT_FOUND('User')
 
-      let conversation = await db.supportConversation.findFirst({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-      })
-      if (!conversation) conversation = await db.supportConversation.create({ data: { userId } })
-
       if (body && body.length > 0) {
-        const message = await db.supportMessage.create({
-          data: { conversationId: conversation.id, sender: 'admin', senderId: req.user!.id, body },
-        })
-        await db.supportConversation.update({
-          where: { id: conversation.id },
-          data: { lastMessageAt: new Date(), unreadByUser: true, unreadByAdmin: false, status: 'open' },
-        })
-        sseEmit(userId, {
-          type: 'support_message',
-          payload: {
-            scope: 'user',
-            conversationId: conversation.id,
-            message: { id: message.id, sender: 'admin', body: message.body, createdAt: message.createdAt },
-          },
-        })
-        notify(userId, 'support', 'New message from Support', body.slice(0, 140), { conversationId: conversation.id })
+        const { conversationId } = await sendSupportMessage(userId, req.user!.id, body)
+        return reply.send({ success: true, data: { conversationId } })
       }
 
+      const conversation = (await db.supportConversation.findFirst({ where: { userId }, orderBy: { createdAt: 'desc' } }))
+        ?? (await db.supportConversation.create({ data: { userId } }))
       return reply.send({ success: true, data: { conversationId: conversation.id } })
     },
   )

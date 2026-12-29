@@ -386,6 +386,10 @@ model User {
   telegramBlockedAt DateTime?
   // Last time the user opened the RupChain Official inbox (announcements sent to the "inbox" channel).
   officialInboxSeenAt DateTime?
+  // An admin checked this account's shared wallet / IP links and found nothing wrong.
+  linkClearedAt DateTime?
+  // Channels the user hid from their list (joined or only suggested).
+  hiddenChannelIds String[] @default([])
 
   // Set once the user self-reports leaving a Trustpilot review (honor system —
   // no reward is attached, so there's no fraud incentive to verify against).
@@ -2900,6 +2904,9 @@ model GasCustomRequest {
   ipAddress      String?
   status         GasCustomRequestStatus  @default(pending)
   adminNotes     String?
+  userId         String?   // set when the person was signed in
+  userReply      String?   // last reply sent to them through Support chat
+  repliedAt      DateTime?
   createdAt      DateTime                @default(now())
   updatedAt      DateTime                @updatedAt
 

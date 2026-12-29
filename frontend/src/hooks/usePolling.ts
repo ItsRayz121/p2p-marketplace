@@ -23,12 +23,25 @@ export function usePolling(
     fnRef.current = fn
   }, [fn])
 
-  const run = useCallback(async () => {
-    if (runningRef.current) return
+  const rerunRef = useRef(false)
+  const run = useCallback(async (queue = false) => {
+    if (runningRef.current) {
+      // A filter changed while the previous list was still loading: that answer
+      // is for the old filter, so fetch once more as soon as it lands.
+      if (queue) rerunRef.current = true
+      return
+    }
     runningRef.current = true
     setIsPolling(true)
     try {
-      await fnRef.current()
+      do {
+        rerunRef.current = false
+        try {
+          await fnRef.current()
+        } catch (err) {
+          if (!rerunRef.current) throw err
+        }
+      } while (rerunRef.current)
     } finally {
       runningRef.current = false
       setIsPolling(false)
@@ -70,7 +83,7 @@ export function usePolling(
       return
     }
     if (!enabled) return
-    run()
+    void run(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetchDeps is caller-supplied and intentionally dynamic
   }, refetchDeps)
 

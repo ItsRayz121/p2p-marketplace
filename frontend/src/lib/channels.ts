@@ -31,15 +31,15 @@ export interface ChannelCard {
 
 export interface MyChannel extends ChannelCard {
   myRole: 'owner' | 'subscriber'
+  /** The user took it out of their list. */
+  hidden?: boolean
 }
 
 export interface DirectoryChannel extends ChannelCard {
   isMember: boolean
 }
 
-export interface SuggestedChannel extends DirectoryChannel {
-  recentPosts: { id: string; body: string; createdAt: string }[]
-}
+export type SuggestedChannel = DirectoryChannel
 
 export interface ChannelDetail extends ChannelCard {
   myRole: 'owner' | 'subscriber' | null
@@ -102,6 +102,8 @@ export const channelsApi = {
     apiRequest<ChannelMessage>(`/channels/${channelId}/messages/${messageId}`, { method: 'PATCH', body: JSON.stringify({ body }) }),
   join: (channelId: string) => apiRequest<{ joined: boolean }>(`/channels/${channelId}/join`, { method: 'POST' }),
   leave: (channelId: string) => apiRequest<{ left: boolean }>(`/channels/${channelId}/leave`, { method: 'POST' }),
+  /** Take it out of my list or put it back. Membership does not change. */
+  hide: (channelId: string, hidden: boolean) => apiRequest<{ hidden: boolean }>(`/channels/${channelId}/hide`, { method: 'POST', body: JSON.stringify({ hidden }) }),
   update: (channelId: string, input: { name?: string; description?: string; visibility?: 'public' | 'private'; avatarUrl?: string; autoShareListings?: boolean }) =>
     apiRequest<ChannelCard>(`/channels/${channelId}`, { method: 'PATCH', body: JSON.stringify(input) }),
   regenerateInvite: (channelId: string) => apiRequest<{ slug: string }>(`/channels/${channelId}/regenerate-invite`, { method: 'POST' }),

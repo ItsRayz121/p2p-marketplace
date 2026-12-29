@@ -76,7 +76,7 @@ export default function AdminDashboardPage() {
     }
   }, [range])
 
-  usePolling(fetchStats, 30_000)
+  usePolling(fetchStats, 30_000, true, [range])
 
   const changeRange = (r: StatsRange) => {
     if (r === range) return

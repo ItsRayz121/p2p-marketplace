@@ -5,6 +5,7 @@ import { DateRange } from '@/components/ui/DateField'
 import { AddressText } from '@/components/ui/AddressText'
 import { useState, useCallback, type FormEvent } from 'react'
 import { adminApi, ApiError, type HotWalletAsset } from '@/lib/api'
+import { chainTxId } from '@/lib/explorers'
 import { fmtDate } from '@/lib/fmt'
 import { usePolling } from '@/hooks/usePolling'
 import { useAuthStore } from '@/store/auth.store'
@@ -108,7 +109,7 @@ const FAMILY_LABEL: Record<WithdrawFamily, string> = {
 function txUrl(chain: string, hash: string | null): string | null {
   if (!hash) return null
   const base = CHAIN_EXPLORER_TX[chain.toUpperCase()]
-  return base ? base + hash : null
+  return base ? base + chainTxId(hash) : null
 }
 
 function fmtAmount(n: string | number | null): string {
@@ -499,8 +500,8 @@ export default function PlatformRevenuePage() {
 
   usePolling(fetchSummary,        30_000, true)
   usePolling(fetchWithdrawConfig, 60_000, true)
-  usePolling(fetchFees,           30_000, true)
-  usePolling(fetchSweepHistory,   30_000, true)
+  usePolling(fetchFees,           30_000, true, [feePage, feeToken, feeChain, feeFrom, feeTo, feeSearch])
+  usePolling(fetchSweepHistory,   30_000, true, [sweepPage])
 
   function onWithdrawSent(result: WithdrawResult) {
     setWithdrawResult(result)

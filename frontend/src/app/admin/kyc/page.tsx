@@ -9,7 +9,7 @@ import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { ShieldCheck, AlertTriangle } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Crown, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Input'
 import { KycDocImage } from '@/components/admin/KycDocImage'
 import { KycItemControls } from '@/components/admin/KycItemControls'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { Hint } from '@/components/ui/Hint'
 
 type KycStatus = 'pending' | 'approved' | 'rejected'
 
@@ -71,6 +72,22 @@ const STATUS_BADGE: Record<KycStatus, 'gold' | 'success' | 'danger'> = {
   rejected: 'danger',
 }
 
+const PART_COLOR: Record<KycPartState, string> = {
+  pending: 'text-warning', changes_requested: 'text-text-muted', approved: 'text-success', rejected: 'text-danger', not_requested: 'text-border-strong',
+}
+
+/** Phones: a tick for Basic and a crown for Enhanced, coloured by how that review stands. */
+function PartIcons({ sub }: { sub: KycSubmission }) {
+  const basic: KycPartState = sub.basicState ?? (sub.tier === 'basic' ? sub.status : 'approved')
+  const enhanced: KycPartState = sub.enhancedState ?? (sub.tier === 'enhanced' ? sub.status : 'not_requested')
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <BadgeCheck role="img" aria-label={`Basic: ${PART_TEXT[basic]}`} className={`h-[18px] w-[18px] ${PART_COLOR[basic]}`} />
+      {enhanced !== 'not_requested' && <Crown role="img" aria-label={`Enhanced: ${PART_TEXT[enhanced]}`} className={`h-[18px] w-[18px] ${PART_COLOR[enhanced]}`} />}
+    </span>
+  )
+}
+
 /** The level the user actually holds now. A submission's tier is only what they applied for. */
 function LevelBadge({ level, size }: { level?: string | undefined; size?: 'sm' }) {
   if (!level) return <span className="text-sm text-text-muted">—</span>
@@ -122,7 +139,7 @@ export default function KycQueuePage() {
     }
   }, [page, tierFilter, statusFilter, search])
 
-  usePolling(fetchQueue, 30_000)
+  usePolling(fetchQueue, 30_000, true, [page, tierFilter, statusFilter, search])
 
   async function loadDetail(id: string) {
     const detail = await adminApi.getKycSubmission(id) as KycSubmission
@@ -230,6 +247,13 @@ export default function KycQueuePage() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <PageHeader
           title="KYC Queue"
+          hint={
+            <Hint title="Reading the list">
+              <p className="flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 shrink-0" aria-hidden />Basic verification</p>
+              <p className="flex items-center gap-1.5"><Crown className="h-4 w-4 shrink-0" aria-hidden />Enhanced verification</p>
+              <p><span className="font-medium text-success">Green</span> verified, <span className="font-medium text-warning">amber</span> waiting for review, <span className="font-medium text-danger">red</span> rejected, grey sent back to the user.</p>
+            </Hint>
+          }
           subtitle={<>{total} {statusFilter === 'all' ? '' : `${statusFilter} `}submission{total === 1 ? '' : 's'}</>}
         />
       </div>
@@ -301,14 +325,29 @@ export default function KycQueuePage() {
               <tbody className="divide-y divide-border">
                 {submissions.map((sub) => (
                   <tr key={sub.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="r-6 r-bare r-first px-4 py-3" data-label="User"><UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} /></td>
+                    {/* Phones: everything on one line. */}
+                    <td className="r-12 r-bare lg:hidden">
+                      <div className="flex items-center gap-2">
+                        <UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} className="flex-1" />
+                        <PartIcons sub={sub} />
+                        <span className="shrink-0 whitespace-nowrap text-[11px] text-text-muted">
+                          {sub.status === 'pending'
+                            ? <span className={daysAgo(sub.createdAt) > 3 ? 'font-semibold text-danger' : ''}>{daysAgo(sub.createdAt) === 0 ? 'Today' : `${daysAgo(sub.createdAt)}d waiting`}</span>
+                            : fmtDate(sub.createdAt)}
+                        </span>
+                        <Button size="sm" className="rec-btn w-[4.5rem] shrink-0 text-xs" variant={sub.status === 'pending' ? 'primary' : 'secondary'} onClick={() => openReview(sub)}>
+                          {sub.status === 'pending' ? 'Review' : 'View'}
+                        </Button>
+                      </div>
+                    </td>
+                    <td className="r-hide px-4 py-3" data-label="User"><UserChip id={sub.userId} name={sub.user?.username} avatarUrl={sub.user?.avatarUrl} /></td>
                     <td className="r-hide px-4 py-3" data-label="Applied for">
                       <span className="text-sm text-text-secondary capitalize">{sub.tier}</span>
                     </td>
-                    <td className="r-3 px-4 py-3" data-label="Current level">
+                    <td className="r-hide px-4 py-3" data-label="Current level">
                       <LevelBadge level={sub.user?.kycLevel} size="sm" />
                     </td>
-                    <td className="r-6 px-4 py-3" data-label="Status">
+                    <td className="r-hide px-4 py-3" data-label="Status">
                       {sub.basicState ? (
                         <div className="flex flex-wrap gap-1">
                           <Badge variant={PART_BADGE[sub.basicState]} size="sm">Basic: {PART_TEXT[sub.basicState]}</Badge>
@@ -322,20 +361,20 @@ export default function KycQueuePage() {
                         </Badge>
                       )}
                     </td>
-                    <td className="r-3 px-4 py-3 text-text-secondary" data-label="Submitted">
+                    <td className="r-hide px-4 py-3 text-text-secondary" data-label="Submitted">
                       {fmtDate(sub.createdAt)}
                     </td>
-                    <td className="r-3 r-bare r-end r-second px-4 py-3" data-label="Waiting">
+                    <td className="r-hide px-4 py-3" data-label="Waiting">
                       {sub.status === 'pending' ? (
                         <span className={`text-sm font-medium ${daysAgo(sub.createdAt) > 3 ? 'text-danger' : 'text-text-secondary'}`}>
-                          {daysAgo(sub.createdAt)}d<span className="font-normal lg:hidden"> waiting</span>
+                          {daysAgo(sub.createdAt)}d
                         </span>
                       ) : (
                         <span className="text-sm text-text-muted max-lg:hidden">—</span>
                       )}
                     </td>
-                    <td className="r-3 r-bare r-end r-second px-4 py-3 text-right">
-                      <Button size="sm" className="rec-btn" variant="ghost" onClick={() => openReview(sub)}>
+                    <td className="r-hide px-4 py-3 text-right">
+                      <Button size="sm" variant={sub.status === 'pending' ? 'primary' : 'secondary'} onClick={() => openReview(sub)}>
                         {sub.status === 'pending' ? 'Review' : 'View'}
                       </Button>
                     </td>

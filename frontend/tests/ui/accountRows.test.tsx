@@ -5,7 +5,7 @@ import { useState } from 'react'
 vi.mock('@/lib/api', () => ({ walletApi: { addSavedAddress: vi.fn() } }))
 vi.mock('@/hooks/useLogoRegistry', () => ({ useLogoRegistry: () => null }))
 
-import { AddressRows, PkrAccountRows, shortValue } from '@/components/listings/AccountRows'
+import { AddressRows, PkrAccountRows } from '@/components/listings/AccountRows'
 
 afterEach(cleanup)
 
@@ -29,9 +29,9 @@ function Harness({ list }: { list: ReturnType<typeof saved>[] }) {
 const state = () => screen.getByRole('status').textContent
 
 describe('AddressRows', () => {
-  it('a tap uses the saved address, a second tap drops it, and the long value is shortened with a copy button', () => {
+  it('a tap uses the saved address, a second tap drops it, and the long value is shown whole with a copy button', () => {
     render(<Harness list={[saved(LONG)]} />)
-    expect(screen.getByText('Main · 0x1234…5678')).toBeInTheDocument()
+    expect(screen.getByText(LONG)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy USDT BEP20' })).toBeInTheDocument()
     const row = screen.getByRole('button', { name: /USDT BEP20\s*Main/ })
     fireEvent.click(row)
@@ -57,21 +57,16 @@ describe('AddressRows', () => {
 })
 
 describe('PkrAccountRows', () => {
-  it('shows a short number in full without a copy button, and an IBAN shortened with one', () => {
+  it('shows every number whole, with a copy button only for a long one', () => {
     const onToggle = vi.fn()
     render(<PkrAccountRows selected={['a']} onToggle={onToggle} methods={[
       { id: 'a', type: 'easypaisa', displayName: '', accountName: 'Ali', mobileNumber: '03001234567' },
       { id: 'b', type: 'bank_transfer', displayName: '', accountName: 'Ali', bankName: 'UBL', ibanNumber: 'PK50UNIL0109000212345678' },
     ]} />)
-    expect(screen.getByText('Ali · 03001234567')).toBeInTheDocument()
-    expect(screen.getByText('Ali · PK50UN…5678')).toBeInTheDocument()
+    expect(screen.getByText('03001234567')).toBeInTheDocument()
+    expect(screen.getByText('PK50UNIL0109000212345678')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Copy/ })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /UBL\s*Ali/ }))
     expect(onToggle).toHaveBeenCalledWith('b')
-  })
-
-  it('keeps short values whole', () => {
-    expect(shortValue('123456789')).toBe('123456789')
-    expect(shortValue('someone.long@example.com')).toBe('someone.long@example.com')
   })
 })

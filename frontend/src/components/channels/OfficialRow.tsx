@@ -4,7 +4,7 @@ import { BadgeCheck, ChevronRight, Megaphone } from 'lucide-react'
 /** RupChain's own news channel. Everyone has it, so it is not one of the joined channels. */
 export function OfficialRow({ unread }: { unread: boolean }) {
   return (
-    <Link href="/messages/official" className="mb-4 flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-left transition-colors hover:border-primary/50">
+    <Link href="/messages/official" className="mb-2 flex w-full items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 text-left transition-colors hover:border-primary/50">
       <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-primary/15">
         <Megaphone className="h-5 w-5 text-primary" aria-hidden />
       </span>

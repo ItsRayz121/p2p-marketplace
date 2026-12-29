@@ -534,14 +534,14 @@ function Inner() {
                           <p className="flex items-center gap-1.5 font-medium text-text-primary"><UserAvatar name={nameOf(a)} avatarUrl={a.avatarUrl} size="mini" /><span className="truncate">{nameOf(a)}</span>{a.isNew && <span className="rounded bg-info/10 px-1.5 text-[10px] font-semibold text-info">New</span>}</p>
                           <p className="font-mono text-[11px] text-text-muted max-lg:hidden">{a.referralCode ?? '—'}</p>
                         </td>
-                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.clicks}</td>
-                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.signups}{a.signupRate != null && a.signupRate <= 1 && <span className="block text-[11px] text-text-muted max-lg:hidden">{pct(a.signupRate)}</span>}</td>
-                        <td className="r-2 px-3 py-2.5 tabular-nums lg:text-right">{a.verifiedOrders}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{a.clicks}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{a.signups}{a.signupRate != null && a.signupRate <= 1 && <span className="block text-[11px] text-text-muted max-lg:hidden">{pct(a.signupRate)}</span>}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{a.verifiedOrders}</td>
                         <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{pct(a.conversionRate)}<span className="block text-[11px] text-text-muted max-lg:hidden">{a.buyers}/{a.signups}</span></td>
                         <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.attributableMarginUsdt)}</td>
-                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionEarnedUsdt)}</td>
-                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPaidUsdt)}</td>
-                        <td className="r-4 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.unpaidUsdt)}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionEarnedUsdt)}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.commissionPaidUsdt)}</td>
+                        <td className="r-3 px-3 py-2.5 tabular-nums lg:text-right">{usd(a.unpaidUsdt)}</td>
                         <td className="r-3 r-bare r-end r-second px-3 py-2.5 text-xs">{a.tier} {a.tierPct}%</td>
                       </tr>
                     ))}

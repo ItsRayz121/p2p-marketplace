@@ -144,7 +144,7 @@ export default function AdminCtmTokensPage() {
     }
   }
 
-  usePolling(fetchTokens, 30000)
+  usePolling(fetchTokens, 30000, true, [page, search, statusFilter])
 
   const handleSaveEdit = async () => {
     if (!editToken) return

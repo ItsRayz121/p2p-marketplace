@@ -38,6 +38,19 @@ export function mergeLinks(edges: Edge[]): RawGroup[] {
   return [...groups.values()]
 }
 
+/** Pure: who each user shares a wallet or sign-up IP with, so the admin can see why they are listed. */
+export function linkDetails(edges: Edge[]): Map<string, { address?: string; with: string[] }> {
+  const out = new Map<string, { address?: string; with: string[] }>()
+  for (const e of edges) for (const u of e.users) {
+    const d = out.get(u) ?? { with: [] }
+    // A shared wallet is the stronger reason, so it replaces an IP match.
+    if (e.address && !d.address) { d.address = e.address; d.with = [] }
+    if (!d.address || e.address) for (const o of e.users) if (o !== u && !d.with.includes(o)) d.with.push(o)
+    out.set(u, d)
+  }
+  return out
+}
+
 const MAX_GROUPS = 50
 const nameKey = (n: string) => n.trim().toLowerCase()
 
@@ -80,9 +93,11 @@ export async function getLinkedAccounts() {
 
   const select = {
     id: true, username: true, email: true, avatarUrl: true, fullName: true, createdAt: true, role: true,
-    isBanned: true, isSuspended: true, tradingHold: true, restrictedFeatures: true,
+    isBanned: true, isSuspended: true, tradingHold: true, restrictedFeatures: true, linkClearedAt: true,
   } as const
-  const raw = mergeLinks([...byAddress, ...byIpAndName])
+  const edges: Edge[] = [...byAddress, ...byIpAndName]
+  const raw = mergeLinks(edges)
+  const details = linkDetails(edges)
   const known = await db.user.findMany({ where: { id: { in: raw.flatMap((g) => [...g.users.keys()]) } }, select })
   const users = new Map(known.map((u) => [u.id, u]))
 
@@ -110,8 +125,10 @@ export async function getLinkedAccounts() {
       members: [...g.users].flatMap(([id, link]) => {
         const u = users.get(id)
         if (!u) return []
-        const { role, restrictedFeatures, ...rest } = u
-        return [{ ...rest, link, isStaff: role === 'admin' || role === 'super_admin', canWithdraw: !restrictedFeatures.includes('withdraw') }]
+        const { role, restrictedFeatures, linkClearedAt, ...rest } = u
+        const d = link === 'name' ? undefined : details.get(id)
+        const names = (d?.with ?? []).map((o) => users.get(o)?.username).filter((n): n is string => !!n)
+        return [{ ...rest, link, cleared: linkClearedAt !== null, sharedAddress: d?.address ?? null, sharedWith: names.slice(0, 5), sharedMore: Math.max(0, names.length - 5), isStaff: role === 'admin' || role === 'super_admin', canWithdraw: !restrictedFeatures.includes('withdraw') }]
       }).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     }))
     .sort((a, b) => Number(b.addresses.some((x) => x.blocked)) - Number(a.addresses.some((x) => x.blocked)) || b.members.length - a.members.length)

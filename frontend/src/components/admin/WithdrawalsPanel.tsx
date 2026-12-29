@@ -1,5 +1,5 @@
 ﻿'use client'
-import { AddressText } from '@/components/ui/AddressText'
+import { AddressText, FullAddress } from '@/components/ui/AddressText'
 import { UserChip } from '@/components/admin/UserChip'
 import { AddressFlag } from '@/components/admin/AddressFlag'
 import { Hint } from '@/components/ui/Hint'
@@ -215,7 +215,7 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
     }
   }, [page, statusFilter])
 
-  usePolling(fetchWithdrawals, 30_000)
+  usePolling(fetchWithdrawals, 30_000, true, [page, statusFilter])
 
   function openModal(w: Withdrawal) {
     setSelected(w)
@@ -425,9 +425,14 @@ export default function WithdrawalsPanel({ initialTab }: { initialTab?: string |
                     <td className="r-4 px-4 py-3 text-sm text-text-secondary" data-label="Network">
                       <div className="min-w-0">
                         <p>{w.network}</p>
-                        {w.txHash && <AddressText short value={w.txHash} href={explorerTxUrl(w.network, w.txHash)} label="tx hash" />}
+                        {w.txHash && <span className="max-lg:hidden"><AddressText short value={w.txHash} href={explorerTxUrl(w.network, w.txHash)} label="tx hash" /></span>}
                       </div>
                     </td>
+                    {w.txHash && (
+                      <td className="r-12 r-bare r-last lg:hidden">
+                        <FullAddress value={w.txHash} href={explorerTxUrl(w.network, w.txHash)} label="transaction" max={11} copy={false} />
+                      </td>
+                    )}
                     <td className="r-4 px-4 py-3" data-label="Tier / Risk">
                       <div className="min-w-0">
                         <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full ${tierColor(w.tier ?? 3)}`}>

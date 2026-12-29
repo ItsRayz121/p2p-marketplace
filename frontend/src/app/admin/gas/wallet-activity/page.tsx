@@ -6,6 +6,7 @@ import { Suspense, useState, useCallback, useEffect } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { adminApi } from '@/lib/api'
+import { chainTxId } from '@/lib/explorers'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -147,7 +148,7 @@ function explorerAddressUrl(chain: string, address: string): string | null {
 }
 function explorerTxUrl(chain: string, hash: string): string | null {
   const e = EXPLORER[chain]
-  return e ? `${e.tx}${hash}` : null
+  return e ? `${e.tx}${chainTxId(hash)}` : null
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -699,7 +700,9 @@ function WalletActivity() {
                             {([['From', entry.fromAddress], ['To', entry.toAddress]] as const).map(([label, address]) => (
                               <div key={label} className="min-w-0 lg:flex lg:items-center lg:gap-1.5 lg:whitespace-nowrap">
                                 <p className="text-[11px] leading-[0.9375rem] text-text-muted lg:w-7">{label}</p>
-                                <AddressText short value={address} />
+                                {label === 'From' && !address
+                                  ? <span className="inline-flex items-center gap-1 text-xs text-text-muted">Not recorded<Hint kind="info" title="Why is there no sender?">This deposit was noticed because the wallet balance went up, and a balance does not say who paid. Open the wallet in the explorer to see the sender.</Hint></span>
+                                  : <AddressText short value={address} />}
                               </div>
                             ))}
                           </div>

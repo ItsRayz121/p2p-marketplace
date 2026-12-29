@@ -3,8 +3,9 @@ import { AddressFlag } from '@/components/admin/AddressFlag'
 import { cn } from '@/lib/utils'
 import { UserChip } from '@/components/admin/UserChip'
 import { Hint } from '@/components/ui/Hint'
-import { Fact, FactLine, Facts } from '@/components/ui/Facts'
-import { AddressText } from '@/components/ui/AddressText'
+import { Check, X } from 'lucide-react'
+import { Fact, Facts } from '@/components/ui/Facts'
+import { FullAddress, FullLine } from '@/components/ui/AddressText'
 import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -187,6 +188,118 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
+
+/** "28 Dec, 18:47": short enough for four in a row on a phone. */
+function fmtShort(iso: string | null): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+type StepState = 'done' | 'active' | 'failed' | 'todo'
+
+const STEP_DOT: Record<StepState, string> = {
+  done: 'bg-success text-white',
+  active: 'bg-warning text-white',
+  failed: 'bg-danger text-white',
+  todo: 'border border-border bg-surface-alt text-text-muted',
+}
+const STEP_TEXT: Record<StepState, string> = { done: 'text-success', active: 'text-warning', failed: 'text-danger', todo: 'text-text-muted' }
+
+function Step({ n, state, title, status, last = false, children }: { n: number; state: StepState; title: string; status: string; last?: boolean; children?: ReactNode }) {
+  return (
+    <li className="relative flex gap-2.5 pb-3 last:pb-0">
+      {!last && <span aria-hidden className={cn('absolute bottom-0 left-[9px] top-5 w-0.5', state === 'done' ? 'bg-success/40' : 'bg-border')} />}
+      <span aria-hidden className={cn('relative grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold', STEP_DOT[state])}>
+        {state === 'done' ? <Check className="h-3 w-3" strokeWidth={3} /> : state === 'failed' ? <X className="h-3 w-3" strokeWidth={3} /> : n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center justify-between gap-2 text-sm leading-5">
+          <span className="truncate font-semibold text-text-primary">{title}</span>
+          <span className={cn('shrink-0 whitespace-nowrap text-xs font-medium', STEP_TEXT[state])}>{status}</span>
+        </p>
+        {children && <div className="mt-1 space-y-1">{children}</div>}
+      </div>
+    </li>
+  )
+}
+
+/** The life of an order in order: money in, gas out, gas confirmed (and the refund, when there is one). */
+function OrderSteps({ order, chainName, gasAssetSymbol, isExchangeOrder }: { order: GasOrderDetail; chainName: string; gasAssetSymbol: string; isExchangeOrder: boolean }) {
+  const payChain = paymentNetworkChain(order.paymentNetwork, order.chain)
+  const refunded = !!order.refundTxHash || order.status === 'refunded'
+  const sent = !!order.deliveryTxHash
+  const waitingProof = order.status === 'payment_uploaded'
+  const paid = sent || refunded || isPaidFailed(order) || (!waitingProof && (!!order.paymentVerifiedAt || ['payment_verified', 'payment_detected', 'sending', 'delivered', 'refund_pending', 'awaiting_refund'].includes(order.status)))
+  const closed = ['expired', 'cancelled', 'failed'].includes(order.status)
+  const sending = order.status === 'sending'
+
+  const payState: StepState = paid ? 'done' : closed ? 'failed' : 'active'
+  const sendState: StepState = sent ? 'done' : !paid ? 'todo' : order.status === 'failed' || refunded ? 'failed' : 'active'
+  const confirmState: StepState = !sent ? 'todo' : order.deliveryConfirmed ? 'done' : 'active'
+  const amount = Number(parseFloat(order.gasAmountNative).toFixed(6))
+
+  return (
+    <ol>
+      <Step n={1} state={payState} title="Payment received" status={paid ? `Confirmed${order.paymentVerifiedAt ? ` · ${fmtShort(order.paymentVerifiedAt)}` : ''}` : waitingProof ? 'Waiting for your check' : closed ? 'Not received' : 'Waiting'}>
+        {(order.paymentSenderAddress || (paid && !isExchangeOrder && order.paymentCoin !== 'PKR')) && <FullLine label="From" value={order.paymentSenderAddress} name="payer address" />}
+        {order.paymentTxHash && <FullLine label="Payment transaction" value={order.paymentTxHash} href={explorerTxUrl(payChain, order.paymentTxHash)} />}
+        {order.exchangeOrderId && <FullLine label="ID" value={order.exchangeOrderId} name="transfer ID" />}
+        {order.paymentProofUrl && <a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View screenshot</a>}
+      </Step>
+      <Step n={2} state={sendState} title={`Gas sent · ${amount} ${gasAssetSymbol}`} status={sent ? 'Sent' : sending ? 'Sending' : refunded ? 'Not sent' : sendState === 'failed' ? 'Failed' : sendState === 'active' ? 'Pending' : 'Not started'}>
+        {order.deliveryMode === 'manual'
+          ? <p className="text-xs text-text-muted">Sent by hand from an outside wallet</p>
+          : order.fromHotWallet && <FullLine label="From" value={order.fromHotWallet} name="hot wallet address" />}
+        <div className="flex min-w-0 items-center gap-1">
+          <div className="min-w-0 flex-1"><FullLine label="To" value={order.toAddress} name="customer address" /></div>
+          <AddressFlag address={order.toAddress} />
+        </div>
+        {order.deliveryTxHash && <FullLine label="Gas transaction" value={order.deliveryTxHash} href={explorerTxUrl(order.chain, order.deliveryTxHash)} />}
+        {order.deliveryNote && <p className="text-xs text-text-secondary [overflow-wrap:anywhere]">{order.deliveryNote}</p>}
+      </Step>
+      <Step n={3} last={!refunded} state={confirmState} title={`Confirmed on ${chainName}`} status={confirmState === 'done' ? 'Confirmed' : confirmState === 'active' ? 'Waiting for final check' : 'Not started'} />
+      {refunded && (
+        <Step n={4} last state="done" title={`Refunded${Number(order.refundAmount) > 0 ? ` · ${Number(order.refundAmount).toFixed(2)} USDT` : ''}`} status={fmtShort(order.refundedAt)}>
+          {order.refundTxHash && <FullLine label="Refund transaction" value={order.refundTxHash} href={explorerTxUrl(payChain, order.refundTxHash)} />}
+        </Step>
+      )}
+    </ol>
+  )
+}
+
+/** One log entry: what happened and when, the facts as label and value, the full hash on its own line. */
+function AuditRow({ event: a, order, gasAssetSymbol }: { event: GasAuditEvent; order: GasOrderDetail; gasAssetSymbol: string }) {
+  const good = /matched|delivered|delivery_queued/.test(a.event)
+  const bad = /failed|parked|unattributed|rejected/.test(a.event)
+  const isDelivery = /deliver/.test(a.event)
+  const released = a.event === 'delivered'
+  const facts: [string, ReactNode][] = []
+  if (a.expectedChain) facts.push(['Chain', chainMeta(a.expectedChain).name])
+  if (released) facts.push(['Gas released', `${Number(parseFloat(order.gasAmountNative).toFixed(6))} ${gasAssetSymbol}`])
+  if (a.paymentNetwork) facts.push(['Network', a.paymentNetwork])
+  if (a.detectedAmount != null) facts.push(['Received', `${a.detectedAmount} ${a.detectedAsset ?? ''}`])
+  if (a.expectedAmount != null) facts.push(['Expected', a.expectedAmount])
+  if (a.confirmations != null) facts.push(['Confirmations', a.confirmations])
+  if (a.matchPass) facts.push(['Matched by', humanize(a.matchPass)])
+  facts.push(['By', humanize(a.source)])
+  return (
+    <li className="px-2.5 py-2 text-xs">
+      <p className="flex items-center gap-2">
+        <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', good ? 'bg-success' : bad ? 'bg-danger' : 'bg-border-strong')} />
+        <span className="min-w-0 truncate font-semibold text-text-primary">{humanize(a.event)}</span>
+        {/* The step list above already says where the gas went; the wording for it is in the hint. */}
+        {a.detail && isDelivery && !bad && !released && <Hint kind="info" title={humanize(a.event)}>{a.detail}</Hint>}
+        <span className="ml-auto shrink-0 whitespace-nowrap text-text-muted">{fmtDateTime(a.ts)}</span>
+      </p>
+      <Facts cols={3} className="mt-1 !gap-y-1 !text-xs sm:grid-cols-6">
+        {facts.map(([label, value]) => <Fact key={label} label={label}>{value}</Fact>)}
+      </Facts>
+      {a.txHash && <div className="mt-1"><FullAddress value={a.txHash} href={explorerTxUrl(isDelivery ? order.chain : paymentNetworkChain(a.paymentNetwork ?? order.paymentNetwork, order.chain), a.txHash)} label="transaction" className="text-text-secondary" /></div>}
+      {a.reason && <p className="mt-0.5 text-danger [overflow-wrap:anywhere]">{a.reason}</p>}
+      {a.detail && (!isDelivery || bad) && <p className="mt-0.5 text-text-muted [overflow-wrap:anywhere]">{a.detail}</p>}
+    </li>
+  )
+}
 
 export default function GasOrderDetailPage() {
   const params = useParams()
@@ -634,36 +747,19 @@ export default function GasOrderDetailPage() {
 
           <section className="min-w-0">
             <SectionHeading>Payment and delivery</SectionHeading>
-            <div className="space-y-0.5">
-              <FactLine label="Destination"><AddressText value={order.toAddress} label="destination address" /><AddressFlag address={order.toAddress} /></FactLine>
-              <FactLine label="Paid from"><AddressText value={order.paymentSenderAddress} label="sender address" /></FactLine>
-              <FactLine label="Payment tx">{order.paymentTxHash ? <AddressText value={order.paymentTxHash} href={explorerTxUrl(paymentNetworkChain(order.paymentNetwork, order.chain), order.paymentTxHash)} label="payment tx" /> : '—'}</FactLine>
-              {order.exchangeOrderId && <FactLine label="Transfer ID"><AddressText value={order.exchangeOrderId} label="transfer ID" /></FactLine>}
-              {order.paymentProofUrl && <FactLine label="Proof"><a href={order.paymentProofUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">View screenshot</a></FactLine>}
-              <FactLine label="Sent from">{order.deliveryMode === 'manual' ? <span className="text-xs text-text-muted">Outside wallet</span> : <AddressText value={order.fromHotWallet} label="hot wallet address" />}</FactLine>
-              <FactLine label="Delivery tx">{order.deliveryTxHash ? <AddressText value={order.deliveryTxHash} href={explorerTxUrl(order.chain, order.deliveryTxHash)} label="delivery tx" /> : '—'}</FactLine>
-              {order.deliveryTxHash && (
-                <FactLine label="Delivery">
-                  <span className="text-xs">
-                    <span className={order.deliveryConfirmed ? 'text-success' : 'text-warning'}>{order.deliveryConfirmed ? 'Confirmed on-chain' : 'Not confirmed yet'}</span>
-                    {order.deliveryMode === 'manual' && ' · sent by hand by an admin'}
-                  </span>
-                </FactLine>
-              )}
-              {order.deliveryNote && <FactLine label="Note"><span className="text-xs [overflow-wrap:anywhere]">{order.deliveryNote}</span></FactLine>}
-              {order.refundTxHash && <FactLine label="Refund tx"><AddressText value={order.refundTxHash} href={explorerTxUrl(paymentNetworkChain(order.paymentNetwork, order.chain), order.refundTxHash)} label="refund tx" /></FactLine>}
-            </div>
+            <OrderSteps order={order} chainName={chainName} gasAssetSymbol={gasAssetSymbol} isExchangeOrder={isExchangeOrder} />
           </section>
 
           <section className="min-w-0 space-y-2 lg:col-span-2">
             <SectionHeading>Customer and times</SectionHeading>
-            <Facts className="sm:grid-cols-6 [&_dd]:text-xs">
-              <Fact label="Customer">{order.user ? <UserChip id={order.userId} name={order.user.username} /> : 'Guest'}</Fact>
-              <Fact label="Created">{fmtDateTime(order.createdAt)}</Fact>
-              <Fact label="Expires">{fmtDateTime(order.expiresAt)}</Fact>
-              {order.paymentVerifiedAt && <Fact label="Payment verified">{fmtDateTime(order.paymentVerifiedAt)}</Fact>}
-              {order.deliveredAt && <Fact label="Delivered">{fmtDateTime(order.deliveredAt)}</Fact>}
-              {order.refundedAt && <Fact label="Refunded">{fmtDateTime(order.refundedAt)}</Fact>}
+            {/* One line of labels, one line of values. */}
+            <Facts cols={4} className="gap-x-2 [&_dd]:whitespace-nowrap [&_dd]:text-[10px] sm:[&_dd]:text-xs">
+              <Fact label="Customer">{order.user ? <UserChip id={order.userId} name={order.user.username} className="gap-1 text-xs" plain /> : 'Guest'}</Fact>
+              <Fact label="Created">{fmtShort(order.createdAt)}</Fact>
+              <Fact label="Expires">{fmtShort(order.expiresAt)}</Fact>
+              {order.refundedAt
+                ? <Fact label="Refunded">{fmtShort(order.refundedAt)}</Fact>
+                : <Fact label="Delivered">{fmtShort(order.deliveredAt)}</Fact>}
             </Facts>
           </section>
         </div>
@@ -674,34 +770,10 @@ export default function GasOrderDetailPage() {
 
         {order.audit && order.audit.length > 0 && (
           <>
-            <SectionHeading>Payment &amp; Delivery Audit</SectionHeading>
-            <div className="space-y-2">
-              {order.audit.map((a, i) => {
-                const tone =
-                  /matched|delivered|delivery_queued/.test(a.event) ? 'border-success/30 bg-success/5'
-                  : /failed|parked|unattributed|rejected/.test(a.event) ? 'border-danger/30 bg-danger/5'
-                  : 'border-border bg-surface'
-                return (
-                  <div key={i} className={`rounded-lg border p-2.5 text-xs [overflow-wrap:anywhere] ${tone}`}>
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="font-bold uppercase tracking-wide">{a.event.replace(/_/g, ' ')}</span>
-                      <span className="text-text-muted">{a.source} · {fmtDateTime(a.ts)}</span>
-                    </div>
-                    <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-text-secondary">
-                      {a.matchPass        && <span>pass: <b>{a.matchPass}</b></span>}
-                      {a.paymentNetwork   && <span>network: {a.paymentNetwork}</span>}
-                      {a.detectedAmount != null && <span>detected: {a.detectedAmount} {a.detectedAsset ?? ''}</span>}
-                      {a.expectedAmount != null && <span>expected: {a.expectedAmount}</span>}
-                      {a.confirmations != null   && <span>confirmations: {a.confirmations}</span>}
-                      {a.expectedChain    && <span>chain: {a.expectedChain}</span>}
-                    </div>
-                    {a.txHash && <p className="mt-1 font-mono text-[10px] text-text-muted truncate" title={a.txHash}>tx {a.txHash}</p>}
-                    {a.reason && <p className="mt-0.5 text-danger">reason: {a.reason}</p>}
-                    {a.detail && <p className="mt-0.5 text-text-muted">{a.detail}</p>}
-                  </div>
-                )
-              })}
-            </div>
+            <SectionHeading>Payment and delivery log</SectionHeading>
+            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+              {order.audit.map((a, i) => <AuditRow key={i} event={a} order={order} gasAssetSymbol={gasAssetSymbol} />)}
+            </ul>
           </>
         )}
       </div>

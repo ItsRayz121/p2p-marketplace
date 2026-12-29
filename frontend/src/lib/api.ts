@@ -2328,6 +2328,9 @@ export interface GasCustomRequest {
   ipAddress: string | null
   status: 'pending' | 'reviewing' | 'completed' | 'rejected'
   adminNotes: string | null
+  userReply?: string | null
+  repliedAt?: string | null
+  user?: { id: string; username: string | null; avatarUrl: string | null } | null
   createdAt: string
   updatedAt: string
 }
@@ -2849,6 +2852,8 @@ export const adminApi = {
     apiRequest<LinkedAccountGroup[]>('/admin/scammer-list/linked'),
   holdLinkedAccounts: (userIds: string[]) =>
     apiRequest<{ held: number }>('/admin/scammer-list/hold', { method: 'POST', body: JSON.stringify({ userIds }) }),
+  setLinkCleared: (userId: string, cleared: boolean) =>
+    apiRequest<void>('/admin/scammer-list/clear', { method: 'POST', body: JSON.stringify({ userId, cleared }) }),
   setPayoutAddressBlocked: (address: string, blocked: boolean) =>
     apiRequest<void>('/admin/scammer-list/block-address', { method: 'POST', body: JSON.stringify({ address, blocked }) }),
   resetTrustScore: (id: string, data: { reason: string }) =>
@@ -3369,6 +3374,8 @@ export const adminApi = {
   // Gas Custom Requests
   getGasCustomRequests: (params?: Record<string, string | number | undefined>) =>
     apiRequest<{ requests: GasCustomRequest[]; counts: Record<'all' | GasCustomRequest['status'], number>; pagination: { page: number; limit: number; total: number; totalPages: number } }>('/admin/gas/custom-requests' + buildQs(params)),
+  replyGasCustomRequest: (id: string, body: string) =>
+    apiRequest<{ userReply: string; repliedAt: string }>(`/admin/gas/custom-requests/${id}/reply`, { method: 'POST', body: JSON.stringify({ body }) }),
   updateGasCustomRequest: (id: string, data: { status?: GasCustomRequest['status']; adminNotes?: string }) =>
     apiRequest<GasCustomRequest>(`/admin/gas/custom-requests/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
@@ -3563,7 +3570,7 @@ export const adminApi = {
   updateDepositChain: (slug: string, data: Partial<Pick<AdminDepositChain, 'name' | 'minConfirmations' | 'explorerBase' | 'rpcEnvVar' | 'isActive'>>) =>
     apiRequest<AdminDepositChain>(`/admin/deposit-chains/${slug}`, { method: 'PATCH', body: JSON.stringify(data) }),
   getDepositTokens: (slug: string) =>
-    apiRequest<{ tokens: AdminDepositToken[] }>(`/admin/deposit-chains/${slug}/tokens`),
+    apiRequest<{ tokens: AdminDepositToken[]; chainName?: string }>(`/admin/deposit-chains/${slug}/tokens`),
   createDepositToken: (slug: string, data: { symbol: string; address?: string | null; decimals: number; coingeckoId?: string; onChainVerified?: boolean; trustWalletVerified?: boolean }) =>
     apiRequest<AdminDepositToken>(`/admin/deposit-chains/${slug}/tokens`, { method: 'POST', body: JSON.stringify(data) }),
   updateDepositToken: (slug: string, tokenId: string, data: Partial<Pick<AdminDepositToken, 'address' | 'decimals' | 'isActive' | 'coingeckoId' | 'onChainVerified' | 'trustWalletVerified'>>) =>
@@ -4384,6 +4391,12 @@ export interface LinkedAccountGroup {
     isStaff: boolean
     /** Why it is in the group. 'name' is only a hint. */
     link: 'address' | 'ip' | 'name'
+    /** An admin marked it "not suspicious". */
+    cleared: boolean
+    sharedAddress: string | null
+    /** Usernames it shares the wallet or IP with (first 5), and how many more. */
+    sharedWith: string[]
+    sharedMore: number
   }>
 }
 

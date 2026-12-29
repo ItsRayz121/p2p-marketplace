@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { ReferralNetwork } from '@/components/admin/referrals/ReferralNetwork'
-import { Users, AlertTriangle, Download, Share2 } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Download, Share2, Users } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 
 interface ReferredUser {
@@ -279,19 +279,30 @@ export default function ReferralsPage() {
               <tbody className="divide-y divide-border">
                 {inviters.map((u, i) => (
                   <tr key={u.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="r-1 r-bare r-first px-4 py-3 text-text-muted font-medium" data-label="#">{i + 1}</td>
-                    <td className="r-5 r-bare r-second px-4 py-3" data-label="Inviter"><UserChip id={u.id} name={u.username} avatarUrl={u.avatarUrl} /></td>
-                    <td className="r-3 r-bare r-second px-4 py-3" data-label="KYC">
+                    {/* Phones: one line per inviter. */}
+                    <td className="r-12 r-bare lg:hidden">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="w-4 shrink-0 text-right text-text-muted">{i + 1}</span>
+                        <UserChip id={u.id} name={u.username} avatarUrl={u.avatarUrl} className="min-w-0 flex-1" />
+                        <span className="max-w-[4.5rem] shrink-0 truncate font-mono text-[11px] text-text-muted" title={u.referralCode}>{u.referralCode}</span>
+                        <BadgeCheck role="img" aria-label={`KYC ${humanize(u.kycStatus).toLowerCase()}`} className={`h-4 w-4 shrink-0 ${u.kycStatus === 'approved' ? 'text-success' : u.kycStatus === 'pending' ? 'text-warning' : 'text-border-strong'}`} />
+                        <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold tabular-nums text-text-primary" title={`${u._count.referrals} invited`}><Users className="h-3.5 w-3.5 text-text-muted" aria-label="Invited" />{u._count.referrals}</span>
+                        <Button size="sm" className="rec-btn shrink-0" variant="secondary" onClick={() => void viewChain(u.id)}>Chain</Button>
+                      </div>
+                    </td>
+                    <td className="r-hide px-4 py-3 text-text-muted font-medium" data-label="#">{i + 1}</td>
+                    <td className="r-hide px-4 py-3" data-label="Inviter"><UserChip id={u.id} name={u.username} avatarUrl={u.avatarUrl} /></td>
+                    <td className="r-hide px-4 py-3" data-label="KYC">
                       <span className={`text-xs font-medium ${u.kycStatus === 'approved' ? 'text-success' : 'text-warning'}`}>{humanize(u.kycStatus)}</span>
                     </td>
-                    <td className="r-9 r-bare px-4 py-3 font-mono text-xs text-text-secondary" data-label="Referral Code">{u.referralCode}</td>
-                    <td className="r-3 r-bare r-end r-third px-4 py-3" data-label="Invited">
+                    <td className="r-hide px-4 py-3 font-mono text-xs text-text-secondary" data-label="Referral Code">{u.referralCode}</td>
+                    <td className="r-hide px-4 py-3" data-label="Invited">
                       <button onClick={() => void viewChain(u.id)} className="font-bold text-primary hover:underline" title="View invited users">
-                        {u._count.referrals}<span className="font-normal lg:hidden"> invited</span>
+                        {u._count.referrals}
                       </button>
                     </td>
-                    <td className="r-3 r-bare r-end px-4 py-3 text-right">
-                      <Button size="sm" className="rec-btn" variant="ghost" onClick={() => void viewChain(u.id)}>Chain</Button>
+                    <td className="r-hide px-4 py-3 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => void viewChain(u.id)}>Chain</Button>
                     </td>
                   </tr>
                 ))}

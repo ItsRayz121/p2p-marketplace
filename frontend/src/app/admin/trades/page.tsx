@@ -101,7 +101,7 @@ export default function TradesPage() {
     }
   }, [page, statusFilter, coinFilter, dateFrom, dateTo, search])
 
-  usePolling(fetchTrades, 30_000)
+  usePolling(fetchTrades, 30_000, true, [page, statusFilter, coinFilter, dateFrom, dateTo, search])
 
   async function handleConfirmPayment() {
     if (!selectedTrade) return
@@ -217,28 +217,46 @@ export default function TradesPage() {
               <tbody className="divide-y divide-border">
                 {trades.map((t) => (
                   <tr key={t.id} className="hover:bg-surface/50 transition-colors">
-                    <td className="r-7 r-bare r-first px-4 py-3 font-mono text-xs" data-label="Trade ID">
+                    {/* Phones: ID, status, amount and View on one line; people and date under it. */}
+                    <td className="r-12 r-bare r-first lg:hidden">
+                      <div className="flex items-center gap-2">
+                        <Link href={`/admin/trades/${t.id}`} title={t.id} className="shrink-0 font-mono text-[11px] text-primary hover:underline">#{t.id.slice(-6)}</Link>
+                        <Badge variant={statusVariant(t.status)} size="sm">{tradeStatusLabel(t.status)}</Badge>
+                        <span className="min-w-0 flex-1 text-right text-xs font-medium text-text-primary">
+                          {Number(t.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })} {t.coin}
+                        </span>
+                        <Link href={`/admin/trades/${t.id}`} className="rec-btn shrink-0 rounded-lg border border-border px-3 text-xs font-medium text-text-primary">View</Link>
+                      </div>
+                    </td>
+                    <td className="r-hide px-4 py-3 font-mono text-xs" data-label="Trade ID">
                       <Link
                         href={`/admin/trades/${t.id}`}
                         className="text-primary hover:underline inline-flex items-center gap-1"
                         title={t.id}
                       >
-                        <span className="max-lg:text-[11px]">{t.id}</span>
+                        {t.id}
                       </Link>
                     </td>
-                    <td className="r-6 r-bare r-third px-4 py-3" data-label="Buyer"><UserChip id={t.buyerId} name={t.buyer?.username} avatarUrl={t.buyer?.avatarUrl} /></td>
-                    <td className="r-6 r-bare r-third px-4 py-3" data-label="Seller"><span className="flex min-w-0 items-center gap-1.5"><span className="text-text-muted lg:hidden" aria-label="sells to them">→</span><UserChip id={t.sellerId} name={t.seller?.username} avatarUrl={t.seller?.avatarUrl} /></span></td>
+                    <td className="r-hide px-4 py-3" data-label="Buyer"><UserChip id={t.buyerId} name={t.buyer?.username} avatarUrl={t.buyer?.avatarUrl} /></td>
+                    <td className="r-hide px-4 py-3" data-label="Seller"><UserChip id={t.sellerId} name={t.seller?.username} avatarUrl={t.seller?.avatarUrl} /></td>
+                    <td className="r-9 r-bare lg:hidden">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 text-xs">
+                        <UserChip id={t.buyerId} name={t.buyer?.username} avatarUrl={t.buyer?.avatarUrl} />
+                        <span className="text-text-muted">→</span>
+                        <UserChip id={t.sellerId} name={t.seller?.username} avatarUrl={t.seller?.avatarUrl} />
+                      </div>
+                    </td>
                     <td className="r-hide px-4 py-3" data-label="Coin">
                       <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
                         <EntityLogo type="token" slug={t.coin} size="sm" />
                         {t.coin}
                       </span>
                     </td>
-                    <td className="r-6 r-bare px-4 py-3 font-medium text-text-primary" data-label="Amount"><span className="inline-flex items-center gap-1.5"><span className="lg:hidden"><EntityLogo type="token" slug={t.coin} size="xs" /></span>{Number(t.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })}<span className="lg:hidden">{t.coin}</span></span></td>
-                    <td className="r-5 r-bare r-end r-second px-4 py-3" data-label="Status">
+                    <td className="r-hide px-4 py-3 font-medium text-text-primary" data-label="Amount">{Number(t.amount).toLocaleString(undefined, { maximumFractionDigits: 6 })}</td>
+                    <td className="r-hide px-4 py-3" data-label="Status">
                       <Badge variant={statusVariant(t.status)} size="sm">{tradeStatusLabel(t.status)}</Badge>
                     </td>
-                    <td className="r-6 r-bare r-end px-4 py-3 text-text-secondary" data-label="Date">{fmtDate(t.createdAt)}</td>
+                    <td className="r-3 r-bare r-end px-4 py-3 text-text-secondary max-lg:text-[11px]" data-label="Date">{fmtDate(t.createdAt)}</td>
                     <td className={`r-12 r-bare r-last px-4 py-3 text-right ${['payment_uploaded', 'paid', 'active', 'pending'].includes(t.status) ? '' : 'r-hide'}`}>
                       <div className="flex items-center justify-end gap-2">
                         {(t.status === 'payment_uploaded' || t.status === 'paid') && (

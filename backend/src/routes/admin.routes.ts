@@ -1042,7 +1042,10 @@ export async function adminRoutes(app: FastifyInstance) {
 
     const suspects = new Map(linked
       .filter((g) => g.addresses.some((a) => a.blocked))
-      .flatMap((g) => g.members.filter((m) => !m.isStaff).map((m) => [m.id, m.link] as const)))
+      .flatMap((g) => g.members.filter((m) => !m.isStaff && !m.cleared).map((m) => [m.id, m.link] as const)))
+    // Checked by an admin and found fine: a made-up address no longer lists them. Holds, bans and disputes still do.
+    const clearedIds = await db.user.findMany({ where: { id: { in: [...unusual.keys()] }, linkClearedAt: { not: null } }, select: { id: true } })
+    for (const c of clearedIds) unusual.delete(c.id)
     const ids = Array.from(new Set([...held.map((h) => h.id), ...suspects.keys(), ...unusual.keys(), ...disputes.keys()]))
     const users = ids.length === 0 ? [] : await db.user.findMany({
       where: { id: { in: ids } },
@@ -1068,8 +1071,20 @@ export async function adminRoutes(app: FastifyInstance) {
     if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Choose at least one account', 400)
     const reason = 'Security review of linked accounts. Contact support.' // shown to the user
     const held = await holdAccounts(parsed.data.userIds, reason, req.user!.id)
+    await db.user.updateMany({ where: { id: { in: held }, linkClearedAt: { not: null } }, data: { linkClearedAt: null } })
     for (const id of held) await createAuditLog(req.user!.id, 'USER_TRADING_HOLD', 'User', id, { reason, via: 'linked_accounts' }, clientIp(req), req.headers['user-agent'] as string | undefined)
     return reply.send({ success: true, data: { held: held.length } })
+  })
+
+  // "Not suspicious": remembered, so the same account is not suggested again and again. Never releases a hold.
+  app.post('/admin/scammer-list/clear', { preHandler: [authenticate, adminOrSuper], config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    const parsed = z.object({ userId: z.string().min(1), cleared: z.boolean() }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'Choose an account', 400)
+    const { userId, cleared } = parsed.data
+    const { count } = await db.user.updateMany({ where: { id: userId }, data: { linkClearedAt: cleared ? new Date() : null } })
+    if (count === 0) throw Errors.NOT_FOUND('User')
+    await createAuditLog(req.user!.id, cleared ? 'USER_LINK_CLEARED' : 'USER_LINK_UNCLEARED', 'User', userId, {}, clientIp(req), req.headers['user-agent'] as string | undefined)
+    return reply.send({ success: true })
   })
 
   app.post('/admin/scammer-list/block-address', { preHandler: adminStepUp, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
@@ -7412,7 +7427,22 @@ export async function adminRoutes(app: FastifyInstance) {
     ])
     const counts = { all: 0, pending: 0, reviewing: 0, completed: 0, rejected: 0 }
     for (const g of grouped) { counts[g.status] = g._count._all; counts.all += g._count._all }
-    return reply.send({ success: true, data: { requests, counts, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } })
+    // Who asked: the signed-in account, or the account that uses the contact email (guests, older requests).
+    const ids = requests.flatMap((r) => (r.userId ? [r.userId] : []))
+    const emails = [...new Set(requests.flatMap((r) => (!r.userId && r.contactEmail ? [r.contactEmail.toLowerCase()] : [])))]
+    const people = ids.length || emails.length
+      ? await db.user.findMany({
+          where: { OR: [{ id: { in: ids } }, { email: { in: emails, mode: 'insensitive' } }] },
+          select: { id: true, username: true, email: true, avatarUrl: true },
+        })
+      : []
+    const rows = requests.map((r) => {
+      const u = r.userId
+        ? people.find((p) => p.id === r.userId)
+        : r.contactEmail ? people.find((p) => p.email.toLowerCase() === r.contactEmail!.toLowerCase()) : undefined
+      return { ...r, user: u ? { id: u.id, username: u.username, avatarUrl: u.avatarUrl } : null }
+    })
+    return reply.send({ success: true, data: { requests: rows, counts, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } })
   })
 
   // ── PATCH /admin/gas/custom-requests/:id — update status/notes ───────────────────
@@ -7437,6 +7467,28 @@ export async function adminRoutes(app: FastifyInstance) {
     })
     await createAuditLog(req.user!.id, 'GAS_CUSTOM_REQUEST_UPDATED', 'GasCustomRequest', id, body)
     return reply.send({ success: true, data: updated })
+  })
+
+  // ── POST /admin/gas/custom-requests/:id/reply — message the person as RupChain Support ──
+
+  app.post('/admin/gas/custom-requests/:id/reply', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+    const { z } = await import('zod')
+    const { id } = req.params as { id: string }
+    const { body } = z.object({ body: z.string().trim().min(1).max(1000) }).parse(req.body)
+    const request = await db.gasCustomRequest.findUnique({ where: { id } })
+    if (!request) throw Errors.NOT_FOUND('Gas custom request')
+    const user = request.userId
+      ? await db.user.findUnique({ where: { id: request.userId }, select: { id: true } })
+      : request.contactEmail
+        ? await db.user.findFirst({ where: { email: { equals: request.contactEmail, mode: 'insensitive' } }, select: { id: true } })
+        : null
+    if (!user) throw new AppError('NO_ACCOUNT', 'This person has no RupChain account. Reply by email instead.', 409)
+
+    const { sendSupportMessage } = await import('../services/supportReply.service')
+    const { conversationId } = await sendSupportMessage(user.id, req.user!.id, `Your gas request (${request.blockchainName}, ${request.token}): ${body}`)
+    const updated = await db.gasCustomRequest.update({ where: { id }, data: { userReply: body, repliedAt: new Date() } })
+    await createAuditLog(req.user!.id, 'GAS_CUSTOM_REQUEST_REPLIED', 'GasCustomRequest', id, { userId: user.id, conversationId, body })
+    return reply.send({ success: true, data: { userReply: updated.userReply, repliedAt: updated.repliedAt } })
   })
 
   // ── POST /admin/gas/wallets/:chain/test-rpc — validate RPC + signer + address ──
@@ -8668,7 +8720,7 @@ export async function adminRoutes(app: FastifyInstance) {
       where: { chainId: chain.id },
       orderBy: { symbol: 'asc' },
     })
-    return reply.send({ success: true, data: { tokens } })
+    return reply.send({ success: true, data: { tokens, chainName: chain.name } })
   })
 
   // PATCH /admin/deposit-chains/:slug/tokens/:id — update token (fix decimals, toggle active)

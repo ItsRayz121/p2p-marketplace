@@ -1,5 +1,7 @@
 'use client'
 import { useState, use, useEffect, useCallback, useRef } from 'react'
+import { Hint } from '@/components/ui/Hint'
+import { MethodChip } from '@/components/listings/AccountRows'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ctmApi, apiRequest, ApiError, walletApi, marketplaceApi } from '@/lib/api'
@@ -608,19 +610,21 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
           the taker picks one rail when they trade. */}
       {(hasPkr || hasUsdt) && (
         <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <button onClick={() => setPayFromOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+          <div className="flex items-center gap-1.5">
+          <button onClick={() => setPayFromOpen((o) => !o)} aria-expanded={payFromOpen} className="flex min-w-0 flex-1 items-center justify-between text-left">
             <h2 className="font-semibold text-text-primary">Payment Methods</h2>
             <svg className={`w-4 h-4 text-text-muted transition-transform ${payFromOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </button>
+          <Hint title="Payment methods">
+            {isBuyListing
+              ? (isMine ? 'How you will pay the seller. They pick one when trading.' : 'The buyer will pay you via one of these. You pick which when you trade.')
+              : (isMine ? 'How buyers can pay you. They pick one when trading.' : 'Pay the seller via one of these. You pick which when you trade.')}
+          </Hint>
+          </div>
           {payFromOpen && (
             <div className="mt-3 space-y-4">
-              <p className="text-xs text-text-muted">
-                {isBuyListing
-                  ? (isMine ? 'How you will pay the seller. They pick one when trading.' : 'The buyer will pay you via one of these — you pick which when you trade.')
-                  : (isMine ? 'How buyers can pay you. They pick one when trading.' : 'Pay the seller via one of these — you pick which when you trade.')}
-              </p>
 
               {/* PKR rail */}
               {hasPkr && (
@@ -628,13 +632,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   <p className="text-xs font-semibold text-text-secondary mb-1.5">PKR</p>
                   <div className="grid grid-cols-2 gap-2">
                     {resolvedMethods.map((m) => (
-                      <span key={m.id} className="flex flex-col items-start gap-0.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm">
-                        <span className="flex items-center gap-1.5 min-w-0 w-full">
-                          <EntityLogo type={m.type === 'bank_transfer' ? 'bank' : 'payment_method'} slug={m.label} size="xs" className="flex-shrink-0" />
-                          <span className="truncate">{m.label}</span>
-                        </span>
-                        {m.ref && <span className="text-[11px] text-text-muted truncate w-full">{m.ref}</span>}
-                      </span>
+                      <MethodChip key={m.id} logo={{ type: m.type === 'bank_transfer' ? 'bank' : 'payment_method', slug: m.label }} label={m.label} value={m.ref} />
                     ))}
                   </div>
                 </div>
@@ -644,12 +642,9 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
               {usdtWallet.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-text-secondary mb-1.5">USDT · Wallet / Blockchain</p>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-2">
                     {usdtWallet.map((m) => (
-                      <span key={m} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
-                        <EntityLogo {...ctmUsdtMethodLogo(m)} size="xs" className="flex-shrink-0" />
-                        <span className="truncate">{ctmUsdtMethodLabel(m)}</span>
-                      </span>
+                      <MethodChip key={m} logo={ctmUsdtMethodLogo(m)} label={ctmUsdtMethodLabel(m)} />
                     ))}
                   </div>
                 </div>
@@ -661,10 +656,7 @@ export default function ListingDetailPage({ params }: { params: Promise<{ id: st
                   <p className="text-xs font-semibold text-text-secondary mb-1.5">USDT · Exchange</p>
                   <div className="grid grid-cols-2 gap-2">
                     {usdtExchange.map((m) => (
-                      <span key={m} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
-                        <EntityLogo type="exchange" slug={m} size="xs" className="flex-shrink-0" />
-                        <span className="truncate">{ctmUsdtMethodLabel(m)}</span>
-                      </span>
+                      <MethodChip key={m} logo={{ type: 'exchange', slug: m }} label={ctmUsdtMethodLabel(m)} />
                     ))}
                   </div>
                 </div>

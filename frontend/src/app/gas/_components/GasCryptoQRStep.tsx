@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { CopyButton } from '@/components/ui/CopyButton'
 import { CountdownTimer } from '@/components/ui/CountdownTimer'
 import { Badge } from '@/components/ui/Badge'
+import { FullAddress } from '@/components/ui/AddressText'
 import { Hint } from '@/components/ui/Hint'
 import { useGasCtx, PHASE } from './GasContext'
 import { ProcessingTimeline, RefundNotice, RefundTimeline, STATUS_LABELS, statusVariant } from './GasPrimitives'
@@ -100,6 +101,13 @@ export function GasCryptoQRStep() {
 
   if (!order) return null
 
+  const payMethod = (order.paymentNetwork === 'TRC20' ? cryptoMethods?.trc20
+    : order.paymentNetwork === 'BEP20' ? cryptoMethods?.bep20
+    : order.paymentNetwork === 'ERC20' ? cryptoMethods?.erc20
+    : cryptoMethods?.aptos) as { feeNativeDisplay?: string; fee?: string } | undefined
+  const payFee = payMethod?.feeNativeDisplay ?? payMethod?.fee
+    ?? (order.paymentNetwork === 'TRC20' ? '~$1' : order.paymentNetwork === 'BEP20' ? '~$0.29' : order.paymentNetwork === 'ERC20' ? '~$2' : '~$0.01')
+
   return (
     <div className="p-5 space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-border">
@@ -142,9 +150,8 @@ export function GasCryptoQRStep() {
           {/* Address */}
           <div>
             <p className="text-xs text-text-muted font-semibold mb-1.5">Send to Address</p>
-            <div className="bg-surface-alt rounded-xl p-3 flex items-start gap-2 border border-border">
-              <p className="text-xs font-mono text-text-primary break-all flex-1">{order.paymentAddress}</p>
-              <CopyButton text={order.paymentAddress} />
+            <div className="bg-surface-alt rounded-xl px-3 py-2 text-text-primary border border-border">
+              <FullAddress value={order.paymentAddress} label="payment address" max={14} />
             </div>
           </div>
 
@@ -152,36 +159,26 @@ export function GasCryptoQRStep() {
           <div className="space-y-2">
             <GasAffiliateApplied />
             <GasPromoApplied />
-            <p className="text-xs text-text-muted font-semibold mb-1.5 mt-2">Exact Amount — Send to Platform</p>
+            <p className="mb-1.5 mt-2 flex items-center gap-1 text-xs font-semibold text-text-muted">
+              Exact Amount — Send to Platform
+              <Hint title="Send exactly this amount">
+                <p>Your wallet or exchange charges its own {order.paymentNetwork} network fee{payFee ? ` (${payFee})` : ''} on top. That fee is not paid to RupChain.</p>
+                <p>Make sure the full amount arrives, or it cannot be matched to your order automatically.</p>
+              </Hint>
+            </p>
             <div className="bg-surface-alt rounded-xl p-3 flex items-center justify-between border border-border">
               <span className="text-lg font-bold text-text-primary">{order.paymentAmount} USDT</span>
               <CopyButton text={order.paymentAmount} />
             </div>
-            {(() => {
-              const m = order.paymentNetwork === 'TRC20' ? cryptoMethods?.trc20
-                : order.paymentNetwork === 'BEP20' ? cryptoMethods?.bep20
-                : order.paymentNetwork === 'ERC20' ? cryptoMethods?.erc20
-                : cryptoMethods?.aptos
-              const fallback = order.paymentNetwork === 'TRC20' ? '~$1' : order.paymentNetwork === 'BEP20' ? '~$0.29' : order.paymentNetwork === 'ERC20' ? '~$2' : '~$0.01'
-              const fee = (m as { feeNativeDisplay?: string; fee?: string } | undefined)?.feeNativeDisplay ?? (m as { fee?: string } | undefined)?.fee ?? fallback
-              // The fee note stays visible: exchanges that take the fee out of the
-              // amount would otherwise deliver too little and miss auto-detection.
-              return (
-                <p className="flex items-center gap-1.5 text-xs text-text-muted mt-1.5">
-                  Send exactly this amount. Network fee ({fee}) is extra.
-                  <Hint kind="info" label="Network fee">Your wallet or exchange charges its own {order.paymentNetwork} fee on top. Make sure the full amount above arrives. That fee is not paid to RupChain.</Hint>
-                </p>
-              )
-            })()}
           </div>
 
           {/* Details row */}
           <div className="bg-surface-alt rounded-xl p-3 text-xs space-y-1.5 border border-border">
             <div className="flex justify-between"><span className="text-text-muted">Network</span><span className="font-bold text-text-primary">{order.paymentNetwork}</span></div>
             <div className="flex justify-between"><span className="text-text-muted">Order ID</span><span className="font-mono text-text-secondary">{order.orderRef}</span></div>
-            <div className="flex justify-between gap-3 pt-1.5 border-t border-border">
-              <span className="text-text-muted shrink-0">Gas delivered to</span>
-              <span className="font-mono text-text-secondary break-all text-right">{order.toAddress}</span>
+            <div className="pt-1.5 border-t border-border">
+              <span className="text-text-muted">Gas delivered to</span>
+              <FullAddress value={order.toAddress} label="gas address" copy={false} className="text-text-secondary" />
             </div>
           </div>
 

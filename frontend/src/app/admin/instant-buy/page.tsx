@@ -73,7 +73,7 @@ export default function InstantBuyPage() {
     }
   }, [page])
 
-  usePolling(fetchOrders, 30_000)
+  usePolling(fetchOrders, 30_000, true, [page])
 
   function openModal(order: InstantBuyOrder) {
     setSelected(order)

@@ -48,7 +48,7 @@ vi.mock('../gas/gas.merchant', () => ({ notifyMerchantWebhook: m.webhook }))
 vi.mock('../../queues/definitions', () => ({ queues: { gasFee: { add: m.queued } } }))
 
 import { checkWithdrawalPattern, failIfAddressBlocked, findGasPattern, findWithdrawalPattern, gasOrderGate, isPayoutsPaused, mayDeliverGas, resumePayouts, type GasPayout } from '../payoutGuard'
-import { mergeLinks } from '../../services/linkedAccounts.service'
+import { linkDetails, mergeLinks } from '../../services/linkedAccounts.service'
 
 const SCAM = '0x467dA810050d0E426875D350c6AE10e4508f4eD1'
 const limits = { sameAddress: 4, sameAmountBuyers: 5, hourlyUsd: 100 }
@@ -183,6 +183,14 @@ describe('resume', () => {
     m.orders.push(order('new', { status: 'payment_detected' }))
     expect(await mayDeliverGas('new')).toBe(true)
     expect(await isPayoutsPaused()).toBe(false)
+  })
+})
+
+describe('linkDetails', () => {
+  it('names who is shared with, and prefers a shared wallet over an IP', () => {
+    const d = linkDetails([{ users: ['a', 'b'] }, { users: ['a', 'c'], address: 'x' }, { users: ['a', 'b'] }])
+    expect(d.get('a')).toEqual({ address: 'x', with: ['c'] })
+    expect(d.get('b')).toEqual({ with: ['a'] })
   })
 })
 

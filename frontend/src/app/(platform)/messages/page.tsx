@@ -260,7 +260,7 @@ function MessagesListTab({ tabBar, official, showOfficial }: { tabBar: React.Rea
           <button
             onClick={() => void openMyNotes()}
             disabled={openingNotes}
-            className="w-full flex items-center gap-3 p-3 mb-4 rounded-lg bg-surface border border-border hover:border-primary/40 transition-colors text-left disabled:opacity-60"
+            className="w-full flex items-center gap-3 p-3 mb-2 rounded-lg bg-surface border border-border hover:border-primary/40 transition-colors text-left disabled:opacity-60"
           >
             <UserAvatar name={user?.fullName || user?.username || 'You'} avatarUrl={user?.avatarUrl ?? null} size="md" {...avatarLook(user?.tradeStats)} />
             <div className="min-w-0 flex-1">

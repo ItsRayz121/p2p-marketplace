@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { adsApi, marketplaceApi, apiRequest, savedTermsApi, walletApi } from '@/lib/api'
 import type { CreateAdPayload, UpdateAdPayload, SavedTerms, SavedDeliveryAddress } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
-import { AccountRow, AddressRows, PkrAccountRows, shortValue, usdtRowLogo, type SavedPaymentMethod } from '@/components/listings/AccountRows'
+import { AccountRow, AddressRows, PkrAccountRows, usdtRowLogo, type SavedPaymentMethod } from '@/components/listings/AccountRows'
 import { Hint, LabelWithHint } from '@/components/ui/Hint'
 import { CTM_USDT_METHODS } from '@/lib/ctmUsdtMethods'
 import { validateAddressForNetwork } from '@/lib/addressValidation'
@@ -521,7 +521,7 @@ function CreateListingPageContent() {
               {DELIVERY_ROWS.filter((r) => !editId || offers(form, r.value)).map((r) => {
                 const value = settlementByKey[r.key] ?? ''
                 const selected = offers(form, r.value)
-                if (editId) return <AccountRow key={r.key} logo={usdtRowLogo(r.value, r.kind)} title={r.title} detail={value ? shortValue(value) : undefined} copyValue={value} selected={false} />
+                if (editId) return <AccountRow key={r.key} logo={usdtRowLogo(r.value, r.kind)} title={r.title} value={value} selected={false} />
                 const check = selected && value.trim() ? validateAddressForNetwork(value.trim(), r.value) : null
                 return (
                   <AddressRows

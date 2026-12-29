@@ -315,7 +315,7 @@ export default function GasOrdersPage() {
   const pagination = data?.pagination
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div>
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">

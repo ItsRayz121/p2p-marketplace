@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { Input } from '@/components/ui/Input'
+import { Section } from '@/components/ui/Section'
 
 // ── Verification badge ────────────────────────────────────────────────────────
 
@@ -179,9 +180,7 @@ function AddTokenForm({ slug, onSuccess }: AddTokenFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-surface shadow-card border border-border rounded-xl p-6 space-y-4">
-      <h3 className="font-semibold text-text-primary">Add Token</h3>
-
+    <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
       <div className="flex gap-2">
         <div className="flex-1">
           <label className="block text-xs font-medium text-text-secondary mb-1">Symbol *</label>
@@ -285,6 +284,10 @@ export default function ChainTokensPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError]     = useState<string | null>(null)
   const [toggling, setToggling] = useState<string | null>(null)
+  const [chainName, setChainName] = useState<string | null>(null)
+  // Closed until needed; the Token Identifier's "Add under this chain" link opens it with the values filled in.
+  const [addOpen, setAddOpen] = useState(false)
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('symbol')) setAddOpen(true) }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -292,6 +295,7 @@ export default function ChainTokensPage() {
     try {
       const data = await adminApi.getDepositTokens(slug)
       setTokens(data.tokens ?? [])
+      setChainName(data.chainName ?? null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load tokens')
     } finally {
@@ -324,7 +328,7 @@ export default function ChainTokensPage() {
           ← Deposit Chains
         </button>
         <h1 className="text-xl sm:text-2xl font-bold text-text-primary">
-          Tokens — <span className="font-mono text-text-secondary">{slug}</span>
+          {chainName ?? slug} tokens
         </h1>
       </div>
 
@@ -392,7 +396,9 @@ export default function ChainTokensPage() {
       </div>
 
       {/* Add token form */}
-      <AddTokenForm slug={slug} onSuccess={load} />
+      <Section title="Add Token" open={addOpen} onToggle={() => setAddOpen((v) => !v)}>
+        <AddTokenForm slug={slug} onSuccess={load} />
+      </Section>
     </div>
   )
 }

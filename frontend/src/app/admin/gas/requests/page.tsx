@@ -10,7 +10,10 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
 import { Hint } from '@/components/ui/Hint'
-import { Fuel } from 'lucide-react'
+import { Fuel, Plus } from 'lucide-react'
+import { UserChip } from '@/components/admin/UserChip'
+import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/Button'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -31,6 +34,25 @@ function statusVariant(s: GasCustomRequest['status']): 'warning' | 'default' | '
 
 const URGENCY_LABELS: Record<string, string> = { low: 'Low', normal: 'Normal', urgent: 'Urgent' }
 
+const ADD_BTN = 'inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-alt'
+const TEXTAREA = 'w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none'
+
+const READY_REPLIES: [string, string][] = [
+  ['Accepted', 'We accepted your request. We will message you here as soon as your gas is ready.'],
+  ['Processing', 'Your request is being processed. We will update you here shortly.'],
+  ['Already available', 'This gas is already available. Open the Gas page and pick the network to buy it.'],
+  ['Not possible', 'Sorry, we cannot process this request right now.'],
+]
+
+function SavedText({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="rounded-lg bg-surface-alt px-2.5 py-1.5">
+      <p className="text-[11px] text-text-muted">{label}</p>
+      <p className="whitespace-pre-line text-xs text-text-primary [overflow-wrap:anywhere]">{text}</p>
+    </div>
+  )
+}
+
 // ─── Detail Row ───────────────────────────────────────────────────────────────
 
 function DetailRow({ label, value }: { label: string; value: string | null }) {
@@ -46,14 +68,31 @@ function DetailRow({ label, value }: { label: string; value: string | null }) {
 // ─── Request Card ─────────────────────────────────────────────────────────────
 
 function RequestCard({
-  req, onStatusChange,
+  req, onStatusChange, onReplied,
 }: {
   req: GasCustomRequest
-  onStatusChange: (id: string, status: GasCustomRequest['status'], notes?: string) => void
+  onStatusChange: (id: string, status: GasCustomRequest['status'], notes?: string) => void | Promise<void>
+  onReplied: () => void | Promise<void>
 }) {
   const [expanded, setExpanded]   = useState(false)
   const [notes, setNotes]         = useState(req.adminNotes ?? '')
   const [saving, setSaving]       = useState(false)
+  const [box, setBox]             = useState<'note' | 'reply' | null>(null)
+  const [answer, setAnswer]       = useState('')
+  const [sending, setSending]     = useState(false)
+
+  async function send() {
+    setSending(true)
+    try {
+      await adminApi.replyGasCustomRequest(req.id, answer.trim())
+      toast.success('Reply sent', 'It is in their RupChain Support chat.')
+      setAnswer('')
+      setBox(null)
+      await onReplied()
+    } catch (err) {
+      toast.error('Reply not sent', err instanceof Error ? err.message : 'Please try again')
+    } finally { setSending(false) }
+  }
 
   async function save(status: GasCustomRequest['status']) {
     setSaving(true)
@@ -84,8 +123,14 @@ function RequestCard({
 
       {/* Expanded detail */}
       {expanded && (
-        <div className="border-t border-border px-5 py-4 space-y-4">
+        <div className="border-t border-border px-3 py-3 space-y-3 sm:px-5 sm:py-4">
           <div>
+            {req.user && (
+              <div className="flex items-center gap-3 border-b border-border py-1.5 sm:py-2">
+                <span className="w-20 shrink-0 text-xs font-medium text-text-muted sm:w-32">User</span>
+                <UserChip id={req.user.id} name={req.user.username} avatarUrl={req.user.avatarUrl} className="text-xs" />
+              </div>
+            )}
             <DetailRow label="Purpose"     value={humanize(req.purpose)} />
             <DetailRow label="Urgency"     value={URGENCY_LABELS[req.urgency] ?? req.urgency} />
             <DetailRow label="Details"     value={req.details} />
@@ -94,22 +139,48 @@ function RequestCard({
             <DetailRow label="IP Address"  value={req.ipAddress} />
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-text-muted mb-1.5">Admin Notes</label>
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              placeholder="Internal notes about this request..."
-              className="w-full px-3 py-2 rounded-xl border border-border text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 resize-none"
-            />
+          {/* Two separate texts: a note only the team sees, and a reply the person gets from RupChain Support. */}
+          <div className="space-y-2">
+            {req.adminNotes && box !== 'note' && <SavedText label="Internal note" text={req.adminNotes} />}
+            {req.userReply && <SavedText label={`Sent to user${req.repliedAt ? ` · ${fmtDate(req.repliedAt)}` : ''}`} text={req.userReply} />}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-expanded={box === 'note'} onClick={() => setBox(b => b === 'note' ? null : 'note')} className={ADD_BTN}>
+                <Plus className={cn('h-3.5 w-3.5 transition-transform', box === 'note' && 'rotate-45')} aria-hidden />{req.adminNotes ? 'Edit note' : 'Internal note'}
+              </button>
+              {req.user ? (
+                <button type="button" aria-expanded={box === 'reply'} onClick={() => setBox(b => b === 'reply' ? null : 'reply')} className={ADD_BTN}>
+                  <Plus className={cn('h-3.5 w-3.5 transition-transform', box === 'reply' && 'rotate-45')} aria-hidden />Reply to user
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-xs text-text-muted">No account
+                  <Hint kind="info" title="No RupChain account">This request has no account behind it, so there is no Support chat to reply in. Use email instead.</Hint>
+                </span>
+              )}
+            </div>
+            {box === 'note' && (
+              <div className="space-y-2">
+                <textarea rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} aria-label="Internal note" placeholder="Only the team sees this" className={TEXTAREA} />
+                <Button size="sm" variant="secondary" disabled={saving || notes === (req.adminNotes ?? '')} onClick={() => void save(req.status).then(() => setBox(null))}>Save note</Button>
+              </div>
+            )}
+            {box === 'reply' && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {READY_REPLIES.map(([name, text]) => (
+                    <button key={name} type="button" onClick={() => setAnswer(text)} className="rounded-full border border-border px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-alt">{name}</button>
+                  ))}
+                </div>
+                <textarea rows={3} maxLength={1000} value={answer} onChange={e => setAnswer(e.target.value)} aria-label="Reply to user" placeholder="Sent as RupChain Support" className={TEXTAREA} />
+                <Button size="sm" variant="primary" disabled={!answer.trim()} loading={sending} onClick={() => void send()}>Send</Button>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
             {req.contactEmail && (
               <a href={`mailto:${req.contactEmail}?subject=${encodeURIComponent(`Your RupChain gas request: ${req.blockchainName}`)}`}
                 className="inline-flex min-h-[36px] items-center rounded-lg border border-border px-3 text-sm font-medium text-text-primary hover:bg-surface-alt">
-                Reply by email
+                Email
               </a>
             )}
             {req.status === 'pending' && (
@@ -130,11 +201,6 @@ function RequestCard({
             {req.status !== 'pending' && req.status !== 'reviewing' && (
               <Button size="sm" variant="secondary" disabled={saving} onClick={() => save('pending')}>
                 Reopen
-              </Button>
-            )}
-            {notes !== (req.adminNotes ?? '') && (
-              <Button size="sm" variant="secondary" disabled={saving} onClick={() => save(req.status)}>
-                Save Notes
               </Button>
             )}
           </div>
@@ -211,7 +277,7 @@ function GasRequestsInner() {
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-bold text-text-primary sm:text-2xl">Custom Gas Requests <Hint title="Custom Gas Requests">People who asked for gas on a blockchain we do not support yet. Open one to read the details, reply by email, add notes and set its status.</Hint></h1>
+          <h1 className="text-xl font-bold text-text-primary sm:text-2xl">Custom Gas Requests <Hint title="Custom Gas Requests">People who asked for gas on a blockchain we do not support yet. Open one to read the details, add an internal note, reply to the person in their RupChain Support chat (or by email) and set its status.</Hint></h1>
           <p className="text-text-muted text-sm mt-0.5" aria-live="polite">
             {!data ? 'Loading…' : statusFilter === 'all'
               ? `${total} total`
@@ -260,7 +326,7 @@ function GasRequestsInner() {
       ) : (
         <div className="space-y-3">
           {requests.map(req => (
-            <RequestCard key={req.id} req={req} onStatusChange={handleStatusChange} />
+            <RequestCard key={req.id} req={req} onStatusChange={handleStatusChange} onReplied={async () => { await q.refresh() }} />
           ))}
         </div>
       )}

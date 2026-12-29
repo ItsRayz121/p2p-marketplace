@@ -5,6 +5,14 @@
  * (Aptos, exchange-UID delivery, or a momentarily busy RPC).
  */
 
+/**
+ * Deposits on Aptos are stored as `aptos:<version>:<event>`. The version is the real transaction ID
+ * that explorers understand; every other hash is returned as it is.
+ */
+export function chainTxId(txHash: string): string {
+  return /^aptos:(\d+)/.exec(txHash)?.[1] ?? txHash
+}
+
 const TX_PATH: Record<string, (h: string) => string> = {
   BEP20: (h) => `https://bscscan.com/tx/${h}`,
   ERC20: (h) => `https://etherscan.io/tx/${h}`,
@@ -38,7 +46,7 @@ const norm = (n: string) => (n ?? '').trim().toUpperCase()
 export function explorerTxUrl(network: string, txHash: string): string | null {
   const fn = TX_PATH[norm(network)] as ((h: string) => string) | undefined
   const h = (txHash ?? '').trim()
-  return fn && h ? fn(h) : null
+  return fn && h ? fn(chainTxId(h)) : null
 }
 
 export function explorerAddressUrl(network: string, address: string): string | null {

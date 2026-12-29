@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import PointsTip from '@/components/layout/PointsTip'
 import { BrandLogo } from '@/components/ui/BrandLogo'
 
 /**
@@ -54,6 +55,7 @@ export function StartupLoader({ fullScreen = false, label = 'Loading RupChain' }
         </span>
       )}
       <p className="max-w-xs text-sm text-text-secondary">{message}</p>
+      {!stalled && online && <PointsTip />}
       {(stalled || !online) && (
         <button
           type="button"

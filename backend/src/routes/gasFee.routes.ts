@@ -2757,7 +2757,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
     contactEmail:   z.string().email().optional(),
   })
 
-  app.post('/gas-fee/custom-request', async (req, reply) => {
+  app.post('/gas-fee/custom-request', { preHandler: [optionalAuth] }, async (req, reply) => {
     const parsed = customRequestSchema.safeParse(req.body)
     if (!parsed.success) {
       throw new AppError('VALIDATION_ERROR', parsed.error.issues[0]?.message ?? 'Invalid input', 400)
@@ -2783,6 +2783,7 @@ export async function gasFeeRoutes(app: FastifyInstance) {
         details:        parsed.data.details ?? null,
         contactEmail:   parsed.data.contactEmail ?? null,
         ipAddress:      clientIp,
+        userId:         req.user?.id ?? null,
       },
     })
 

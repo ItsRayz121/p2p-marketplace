@@ -80,7 +80,7 @@ export default function CtmTokensPage() {
     setLoading(false)
   }, [search, settlementType, riskTier])
 
-  usePolling(fetchTokens, 30_000)
+  usePolling(fetchTokens, 30_000, true, [search, settlementType, riskTier])
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">

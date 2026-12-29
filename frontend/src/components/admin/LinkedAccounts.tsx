@@ -1,91 +1,107 @@
 'use client'
-import { AddressText } from '@/components/ui/AddressText'
+import { useCallback, useEffect, useState } from 'react'
+import { Ban, Check, Lock, RotateCcw } from 'lucide-react'
+import { FullAddress } from '@/components/ui/AddressText'
 import { Hint } from '@/components/ui/Hint'
 import { UserChip } from '@/components/admin/UserChip'
-import { useCallback, useEffect, useState } from 'react'
 import { adminApi, type LinkedAccountGroup } from '@/lib/api'
 import { fmtDate } from '@/lib/fmt'
 import { toast } from '@/lib/toast'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { LoadingState } from '@/components/ui/LoadingState'
+import { Section } from '@/components/ui/Section'
 
 type Member = LinkedAccountGroup['members'][number]
 
-const LINK_LABEL: Record<Member['link'], string> = {
-  address: 'Same wallet address',
-  ip: 'Same IP and name',
-  name: 'Same name only, check first',
-}
+const REASON: Record<Member['link'], string> = { address: 'Same wallet', ip: 'Same IP + name', name: 'Same name' }
 const isHeld = (m: Member) => m.tradingHold && !m.canWithdraw
-const canHold = (m: Member) => !m.isStaff && !isHeld(m)
+/** Still needs a decision: hold it, or mark it fine. */
+const isOpen = (m: Member) => !m.isStaff && !m.isBanned && !m.cleared && !isHeld(m)
 
-function Group({ group, onHold, onBlock }: {
+const iconBtn = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40'
+
+function reasonText(m: Member): string {
+  const people = (m.sharedWith ?? []).map((n) => `@${n}`).join(', ') + ((m.sharedMore ?? 0) > 0 ? ` and ${m.sharedMore} more` : '')
+  if (m.link === 'name') return 'Only the full name matches an account in this group. That can be a stranger, so check first.'
+  if (m.link === 'ip') return `Signed up from the same IP with the same full name${people ? ` as ${people}` : ''}.`
+  return people ? `Used the same wallet address as ${people}.` : 'Used a blocked wallet address.'
+}
+
+function MemberRow({ m, onHold, onClear }: { m: Member; onHold: (ids: string[]) => void; onClear: (id: string, cleared: boolean) => void }) {
+  const name = m.username ?? m.email
+  return (
+    <li className="flex items-center gap-2 py-1.5 text-sm">
+      <UserChip id={m.id} name={m.username} avatarUrl={m.avatarUrl} className="shrink" />
+      <span className="ml-auto flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-text-muted">
+        {REASON[m.link]}
+        <Hint kind="info" title={m.fullName || 'Why this account is listed'}>
+          <p>{reasonText(m)}</p>
+          {m.sharedAddress && <p className="break-all font-mono text-xs">{m.sharedAddress}</p>}
+          <p>Joined {fmtDate(m.createdAt)}</p>
+        </Hint>
+      </span>
+      {m.isSuspended && <Badge variant="warning" size="sm">Suspended</Badge>}
+      {m.isStaff ? <Badge variant="default" size="sm">Staff</Badge>
+        : m.isBanned ? <Badge variant="danger" size="sm">Banned</Badge>
+          : isHeld(m) ? <Badge variant="danger" size="sm">On hold</Badge>
+            : (
+              <span className="flex shrink-0 items-center gap-1.5">
+                {m.cleared ? (
+                  <>
+                    <Badge variant="success" size="sm">Fine</Badge>
+                    <button type="button" onClick={() => onClear(m.id, false)} aria-label={`Review ${name} again`} title="Review again" className={cn(iconBtn, 'border-border text-text-muted hover:text-text-primary')}><RotateCcw className="h-4 w-4" aria-hidden /></button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => onHold([m.id])} aria-label={`Hold ${name}`} title="Hold" className={cn(iconBtn, 'border-danger/40 bg-danger/10 text-danger hover:bg-danger/20')}><Lock className="h-4 w-4" aria-hidden /></button>
+                    <button type="button" onClick={() => onClear(m.id, true)} aria-label={`Mark ${name} as not suspicious`} title="Not suspicious" className={cn(iconBtn, 'border-success/40 bg-success/10 text-success hover:bg-success/20')}><Check className="h-4 w-4" aria-hidden /></button>
+                  </>
+                )}
+              </span>
+            )}
+    </li>
+  )
+}
+
+function Group({ group, onHold, onClear, onBlock }: {
   group: LinkedAccountGroup
   onHold: (ids: string[]) => void
+  onClear: (id: string, cleared: boolean) => void
   onBlock: (address: string, blocked: boolean) => void
 }) {
-  // A shared name alone can be a stranger, so those start unticked.
-  const [picked, setPicked] = useState(() => new Set(group.members.filter((m) => canHold(m) && m.link !== 'name').map((m) => m.id)))
-  const ids = group.members.filter((m) => canHold(m) && picked.has(m.id)).map((m) => m.id)
-  const toggle = (id: string) => setPicked((prev) => {
-    const next = new Set(prev)
-    if (!next.delete(id)) next.add(id)
-    return next
-  })
+  // A shared name alone can be a stranger, so "Hold all" leaves those out.
+  const strong = group.members.filter((m) => isOpen(m) && m.link !== 'name').map((m) => m.id)
 
   return (
     <li className="rounded-xl border border-border bg-surface p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="font-semibold text-text-primary">{group.members.length} account{group.members.length === 1 ? '' : 's'}</p>
-        {group.members.some(canHold) && (
-          <Button size="sm" variant="danger" disabled={ids.length === 0} onClick={() => onHold(ids)}>Hold selected ({ids.length})</Button>
-        )}
+      <div className="flex min-h-[36px] items-center justify-between gap-3">
+        <p className="text-sm font-semibold text-text-primary">{group.members.length} account{group.members.length === 1 ? '' : 's'}</p>
+        {strong.length > 1 && <Button size="sm" variant="danger" onClick={() => onHold(strong)}>Hold {strong.length}</Button>}
       </div>
 
-      {group.addresses.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {group.addresses.map((a) => (
-            <li key={a.address} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <AddressText value={a.address} label="wallet address" />
-              <span className="flex items-center gap-2">
-                {a.blocked && <Badge variant="danger" size="sm">Blocked</Badge>}
-                <Button size="sm" variant="secondary" aria-label={a.blocked ? 'Unblock address' : 'Block address'} onClick={() => onBlock(a.address, !a.blocked)}>{a.blocked ? 'Unblock' : 'Block'}</Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {group.addresses.map((a) => (
+        <div key={a.address} className="mt-1 flex items-center gap-1">
+          <FullAddress value={a.address} label="wallet address" className={a.blocked ? 'text-danger' : 'text-text-primary'} />
+          <button
+            type="button"
+            onClick={() => onBlock(a.address, !a.blocked)}
+            aria-pressed={a.blocked}
+            aria-label={a.blocked ? 'Address is blocked. Unblock it' : 'Block this address'}
+            title={a.blocked ? 'Blocked. Tap to unblock' : 'Block address'}
+            className={cn(iconBtn, a.blocked ? 'border-danger bg-danger text-white' : 'border-border text-text-muted hover:border-danger/40 hover:text-danger')}
+          >
+            <Ban className="h-4 w-4" aria-hidden />
+          </button>
+        </div>
+      ))}
 
-      <ul className="mt-3 divide-y divide-border border-t border-border">
-        {group.members.map((m) => (
-          <li key={m.id} className="flex items-center gap-2.5 py-2">
-            <input
-              type="checkbox"
-              className="h-4 w-4 shrink-0"
-              aria-label={`Select ${m.username ?? m.email}`}
-              checked={canHold(m) && picked.has(m.id)}
-              disabled={!canHold(m)}
-              onChange={() => toggle(m.id)}
-            />
-            <span className="flex min-w-0 flex-1 items-center gap-1">
-              <UserChip id={m.id} name={m.username} avatarUrl={m.avatarUrl} />
-              <Hint kind="info" title={m.fullName || 'Linked account'}>
-                <p>{LINK_LABEL[m.link]}</p>
-                <p>Joined {fmtDate(m.createdAt)}</p>
-              </Hint>
-            </span>
-            <div className="flex gap-1.5 flex-wrap justify-end">
-              {m.isStaff && <Badge variant="default" size="sm">Staff</Badge>}
-              {m.tradingHold && <Badge variant="danger" size="sm">On hold</Badge>}
-              {m.isBanned && <Badge variant="danger" size="sm">Banned</Badge>}
-              {m.isSuspended && <Badge variant="warning" size="sm">Suspended</Badge>}
-            </div>
-          </li>
-        ))}
+      <ul className="mt-2 divide-y divide-border border-t border-border">
+        {group.members.map((m) => <MemberRow key={m.id} m={m} onHold={onHold} onClear={onClear} />)}
       </ul>
     </li>
   )
@@ -121,6 +137,19 @@ export function LinkedAccounts({ onHeld }: { onHeld: () => void }) {
     }
   }
 
+  const clear = async (id: string, cleared: boolean) => {
+    const mark = (value: boolean) => setGroups((prev) => prev?.map((g) => ({ ...g, members: g.members.map((m) => (m.id === id ? { ...m, cleared: value } : m)) })) ?? prev)
+    mark(cleared)
+    try {
+      await adminApi.setLinkCleared(id, cleared)
+      toast.success(cleared ? 'Marked as fine' : 'Back in review')
+      onHeld()
+    } catch (err) {
+      mark(!cleared)
+      toast.error('Not saved', err instanceof Error ? err.message : 'Please try again')
+    }
+  }
+
   const block = async (address: string, blocked: boolean) => {
     try {
       await adminApi.setPayoutAddressBlocked(address, blocked)
@@ -135,19 +164,30 @@ export function LinkedAccounts({ onHeld }: { onHeld: () => void }) {
   if (!groups) return <LoadingState message="Looking for linked accounts..." />
   if (groups.length === 0) return <EmptyState title="No linked accounts" description="No accounts share a wallet address, or an IP and name." />
 
+  const open = groups.filter((g) => g.members.some(isOpen))
+  const done = groups.filter((g) => !g.members.some(isOpen))
+  const list = (rows: LinkedAccountGroup[]) => rows.map((g) => (
+    <Group key={g.members.map((m) => m.id).join()} group={g} onHold={setHoldIds} onClear={(id, c) => void clear(id, c)} onBlock={(a, b) => void block(a, b)} />
+  ))
+
   return (
     <>
-      <ul className="space-y-3">
-        {groups.map((g) => (
-          // Remount after a hold or block so the ticks match the new state.
-          <Group
-            key={g.members.map((m) => `${m.id}${isHeld(m)}`).join()}
-            group={g}
-            onHold={setHoldIds}
-            onBlock={(a, b) => void block(a, b)}
-          />
-        ))}
-      </ul>
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+        <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5 text-danger" aria-hidden />Hold</span>
+        <span className="inline-flex items-center gap-1"><Check className="h-3.5 w-3.5 text-success" aria-hidden />Not suspicious</span>
+        <span className="inline-flex items-center gap-1"><Ban className="h-3.5 w-3.5" aria-hidden />Block address</span>
+        <Hint title="What these do">
+          <p>Hold: no trading, ads or withdrawals. They can still log in and contact support.</p>
+          <p>Not suspicious: remembered, so this account is not suggested again.</p>
+          <p>Block address: no gas or withdrawal can be sent to it.</p>
+        </Hint>
+      </div>
+      {open.length > 0 ? <ul className="space-y-3">{list(open)}</ul> : <EmptyState title="Nothing left to review" description="Every linked account is on hold or marked as fine." />}
+      {done.length > 0 && (
+        <Section title={`Reviewed (${done.length})`} className="mt-3">
+          <ul className="space-y-3 p-3">{list(done)}</ul>
+        </Section>
+      )}
       <ConfirmModal
         isOpen={holdIds !== null}
         onClose={() => setHoldIds(null)}

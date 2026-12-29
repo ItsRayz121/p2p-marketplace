@@ -42,3 +42,50 @@ export function AddressText({ value, href, short = false, className, label = 'ad
     </span>
   )
 }
+
+/**
+ * The whole value on exactly one line, however long: the text shrinks to the width it is given
+ * (never above `max` px). Use it where the full address, account number or hash must be readable
+ * without a tap. Needs room to grow, so put it in a flex or block parent.
+ */
+export function FullAddress({ value, href, label = 'address', className, max = 12, copy = true }: {
+  value: string | null | undefined
+  /** Block explorer (or detail page) link. */
+  href?: string | null
+  label?: string
+  className?: string
+  max?: number
+  copy?: boolean
+}) {
+  if (!value) return <span className="text-text-muted">—</span>
+  return (
+    <span className={cn('flex w-full min-w-0 items-center gap-1', className)}>
+      <span className="min-w-0 flex-1 [container-type:inline-size]">
+        {/* 0.605em is the width of one character in the mono font. */}
+        <span
+          className="block select-all overflow-hidden whitespace-nowrap font-mono leading-5 tracking-normal"
+          style={{ fontSize: `min(${max}px, calc(100cqw / ${(value.length * 0.605).toFixed(2)}))` }}
+        >
+          {value}
+        </span>
+      </span>
+      {copy && <CopyButton text={value} size="sm" className="shrink-0" label={`Copy ${label}`} />}
+      {href && (
+        <a href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" aria-label={`Open ${label} in the explorer`} className="shrink-0 p-1 text-text-muted hover:text-primary">
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+        </a>
+      )}
+    </span>
+  )
+}
+
+/** Label with a full one-line value. Hashes and other very long values go under their label to stay readable. */
+export function FullLine({ label, value, href, name }: { label: string; value: string | null | undefined; href?: string | null; name?: string }) {
+  const long = (value?.length ?? 0) > FITS
+  return (
+    <div className={cn('min-w-0 text-text-primary', !long && 'flex items-center gap-1.5')}>
+      <span className={cn('shrink-0 text-[11px] leading-4 text-text-muted', long ? 'block' : 'w-11')}>{label}</span>
+      <FullAddress value={value} href={href} label={name ?? label.toLowerCase()} />
+    </div>
+  )
+}

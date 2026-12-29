@@ -88,7 +88,7 @@ async function finalizeDeliverySuccess(
   logger.info({ orderId, deliveryTxHash, chain: order.chain }, 'Gas fee delivered successfully')
   await recordGasAudit({ orderId, ...(order.paymentTxHash ? { txHash: order.paymentTxHash } : {}) }, {
     source: 'worker', event: 'delivered', txHash: deliveryTxHash, expectedChain: order.chain,
-    detail: `Gas released: ${Number(order.gasAmountNative)} ${order.chain} → ${order.toAddress}`,
+    detail: `Gas released to ${order.toAddress}`,
   })
   await notifyMerchantWebhook(orderId, 'delivered')
   // Gas referral: accrue the referrer's share of the realized margin (best-effort,

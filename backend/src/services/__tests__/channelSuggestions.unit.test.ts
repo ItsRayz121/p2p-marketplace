@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-const m = vi.hoisted(() => ({ trades: [] as Row[], ctm: [] as Row[], blocks: [] as Row[], channels: [] as Row[], queries: [] as Row[] }))
+const m = vi.hoisted(() => ({ trades: [] as Row[], ctm: [] as Row[], blocks: [] as Row[], channels: [] as Row[], hidden: [] as string[], queries: [] as Row[] }))
 
 vi.mock('../../lib/prisma', () => ({
   db: {
@@ -18,6 +18,7 @@ vi.mock('../../lib/prisma', () => ({
       },
     },
     channelMember: { findMany: async () => [] },
+    user: { findUnique: async () => ({ hiddenChannelIds: m.hidden }) },
   },
 }))
 vi.mock('../platformFlags.service', () => ({}))
@@ -32,7 +33,7 @@ import { searchChannelDirectory, suggestedChannels } from '../channel.service'
 const channel = (ownerId: string, over: Row = {}) => ({ id: `c-${ownerId}`, ownerId, name: `${ownerId} rates`, slug: ownerId, visibility: 'public', members: [], messages: [], ...over })
 const ids = async () => (await suggestedChannels('me')).map((c) => c.id)
 
-beforeEach(() => { Object.assign(m, { trades: [], ctm: [], blocks: [], queries: [], channels: [channel('ali'), channel('sara'), channel('boss'), channel('stranger')] }) })
+beforeEach(() => { Object.assign(m, { trades: [], ctm: [], blocks: [], hidden: [], queries: [], channels: [channel('ali'), channel('sara'), channel('boss'), channel('stranger')] }) })
 
 describe('suggestedChannels', () => {
   it('offers only trade partners, from both markets and either side', async () => {
@@ -53,11 +54,15 @@ describe('suggestedChannels', () => {
     m.channels = [channel('ali'), channel('sara', { visibility: 'private' })]
     expect(await ids()).toEqual([])
   })
-  it('returns short post previews without the membership rows', async () => {
+  it('never offers a channel the user hid', async () => {
+    m.trades = ['ali', 'sara'].map((sellerId) => ({ buyerId: 'me', sellerId, status: 'crypto_released' }))
+    m.hidden = ['c-ali']
+    expect(await ids()).toEqual(['c-sara'])
+  })
+  it('sends no posts and no membership rows for a channel the user has not joined', async () => {
     m.trades = [{ buyerId: 'me', sellerId: 'boss', status: 'crypto_released' }]
-    m.channels = [channel('boss', { messages: [{ id: 'p', body: 'x'.repeat(500), createdAt: new Date() }] })]
     const [c] = await suggestedChannels('me')
-    expect(c!.recentPosts[0]!.body).toHaveLength(160)
+    expect(m.queries[0]!.select).not.toHaveProperty('messages')
     expect(c).not.toHaveProperty('members')
   })
   it('leaves out banned and suspended owners', async () => {

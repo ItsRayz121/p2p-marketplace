@@ -1,47 +1,65 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const api = vi.hoisted(() => ({ getLinkedAccounts: vi.fn(), holdLinkedAccounts: vi.fn(), setPayoutAddressBlocked: vi.fn() }))
+const api = vi.hoisted(() => ({ getLinkedAccounts: vi.fn(), holdLinkedAccounts: vi.fn(), setPayoutAddressBlocked: vi.fn(), setLinkCleared: vi.fn() }))
 vi.mock('@/lib/api', () => ({ adminApi: api }))
 
 import { LinkedAccounts } from '@/components/admin/LinkedAccounts'
 
 const member = (id: string, over = {}) => ({
   id, username: `user_${id}`, email: `${id}@x.test`, fullName: 'Alex Hunt', createdAt: '2026-12-20T00:00:00Z',
-  isBanned: false, isSuspended: false, tradingHold: false, canWithdraw: true, isStaff: false, link: 'address', ...over,
+  isBanned: false, isSuspended: false, tradingHold: false, canWithdraw: true, isStaff: false, link: 'address',
+  cleared: false, sharedAddress: '0xscam', sharedWith: ['user_z'], sharedMore: 0, ...over,
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
   api.holdLinkedAccounts.mockResolvedValue({ held: 1 })
   api.setPayoutAddressBlocked.mockResolvedValue(undefined)
+  api.setLinkCleared.mockResolvedValue(undefined)
   api.getLinkedAccounts.mockResolvedValue([{
     addresses: [{ address: '0xscam', blocked: false }],
-    members: [member('a'), member('b', { link: 'name' }), member('c', { isStaff: true })],
+    members: [member('a'), member('d'), member('b', { link: 'name' }), member('c', { isStaff: true })],
   }])
 })
 
 describe('LinkedAccounts', () => {
-  it('preselects wallet matches only, and holds after a confirmation', async () => {
+  it('holds the wallet matches together after a confirmation, leaving out same-name and staff accounts', async () => {
     const onHeld = vi.fn()
     render(<LinkedAccounts onHeld={onHeld} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Hold selected (1)' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hold 2' }))
     expect(api.holdLinkedAccounts).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Hold accounts' }))
-    await waitFor(() => expect(api.holdLinkedAccounts).toHaveBeenCalledWith(['a']))
+    await waitFor(() => expect(api.holdLinkedAccounts).toHaveBeenCalledWith(['a', 'd']))
     await waitFor(() => expect(onHeld).toHaveBeenCalled())
   })
 
-  it('lets an admin add a same-name account but never a staff one', async () => {
+  it('holds one account from its row, but offers nothing for staff', async () => {
     render(<LinkedAccounts onHeld={() => {}} />)
-    fireEvent.click(await screen.findByLabelText('Select user_b'))
-    expect(screen.getByRole('button', { name: 'Hold selected (2)' })).toBeTruthy()
-    expect(screen.getByLabelText<HTMLInputElement>('Select user_c').disabled).toBe(true)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hold user_b' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Hold accounts' }))
+    await waitFor(() => expect(api.holdLinkedAccounts).toHaveBeenCalledWith(['b']))
+    expect(screen.queryByRole('button', { name: 'Hold user_c' })).toBeNull()
+  })
+
+  it('remembers an account marked as not suspicious', async () => {
+    render(<LinkedAccounts onHeld={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark user_b as not suspicious' }))
+    await waitFor(() => expect(api.setLinkCleared).toHaveBeenCalledWith('b', true))
+    expect(screen.queryByRole('button', { name: 'Hold user_b' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Review user_b again' })).toBeTruthy()
+  })
+
+  it('files a group with nothing left to decide under Reviewed', async () => {
+    api.getLinkedAccounts.mockResolvedValue([{ addresses: [], members: [member('a', { cleared: true }), member('d', { tradingHold: true, canWithdraw: false })] }])
+    render(<LinkedAccounts onHeld={() => {}} />)
+    expect(await screen.findByText('Reviewed (1)')).toBeTruthy()
+    expect(screen.getByText('Nothing left to review')).toBeTruthy()
   })
 
   it('blocks an address', async () => {
     render(<LinkedAccounts onHeld={() => {}} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Block address' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Block this address' }))
     await waitFor(() => expect(api.setPayoutAddressBlocked).toHaveBeenCalledWith('0xscam', true))
   })
 })

@@ -52,7 +52,7 @@ export default function AdminCtmMerchantsPage() {
     }
   }
 
-  usePolling(fetchMerchants, 30000)
+  usePolling(fetchMerchants, 30000, true, [page, tab, tierFilter, statusFilter])
 
   const handleApprove = async (id: string) => {
     try {

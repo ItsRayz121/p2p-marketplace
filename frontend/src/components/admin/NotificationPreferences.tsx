@@ -1,12 +1,14 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { Info, Lock, RotateCcw } from 'lucide-react'
+import { Lock, RotateCcw } from 'lucide-react'
 import { adminApi, type AdminNotifChannelPrefs, type AdminNotifGroup, type AdminNotifGroupMeta, type AdminNotifPrefs } from '@/lib/api'
 import { GROUP_COLOR, GROUP_ORDER, PREFS_CHANGED_EVENT, playNotifChime } from '@/lib/adminNotifications'
 import { toast } from '@/lib/toast'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { Button } from '@/components/ui/Button'
+import { Hint } from '@/components/ui/Hint'
+import { Section } from '@/components/ui/Section'
 import { cn } from '@/lib/utils'
 
 type Channel = keyof AdminNotifChannelPrefs
@@ -102,14 +104,17 @@ export function NotificationPreferences() {
   return (
     <div className="space-y-5">
       <div className="rounded-xl border border-border bg-surface p-4 shadow-card">
-        <h2 className="text-sm font-semibold text-text-primary">Your notification preferences</h2>
-        <p className="mt-1 text-xs leading-relaxed text-text-muted">
-          These settings belong to <strong className="text-text-secondary">your admin account only</strong> and sync across your devices. Every event is still recorded for the whole team — your choices only change what <em>you</em> are shown or alerted about. Identical alerts within {data.rules.externalDedupeSeconds}s are sent to devices once, and repeats are grouped in the list.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" disabled={saving === 'bulk'} onClick={() => void bulk({ inApp: false, sound: false, push: false }, routine, 'Routine alerts muted')}>Quiet routine trade &amp; campaign alerts</Button>
-          <Button size="sm" variant="secondary" disabled={saving === 'bulk'} onClick={() => void bulk({ inApp: true, push: true, sound: true }, urgent, 'Urgent alerts fully on')}>Prioritise gas, payments &amp; disputes</Button>
-          <Button size="sm" variant="ghost" disabled={saving === 'bulk'} onClick={() => void reset()}><RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden />Reset to defaults</Button>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">
+          Your notification preferences
+          <Hint title="Only for your account">
+            <p>These settings belong to your admin account and follow you across devices. Every event is still recorded for the whole team.</p>
+            <p>The same alert within {data.rules.externalDedupeSeconds} seconds is sent to devices once, and repeats are grouped in the list.</p>
+          </Hint>
+        </h2>
+        <div className="mt-2 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
+          <Button size="sm" variant="secondary" className="max-sm:px-1.5 max-sm:text-xs" title="Turn off in-app, push and sound for routine trade and campaign alerts" disabled={saving === 'bulk'} onClick={() => void bulk({ inApp: false, sound: false, push: false }, routine, 'Routine alerts muted')}>Quiet routine</Button>
+          <Button size="sm" variant="secondary" className="max-sm:px-1.5 max-sm:text-xs" title="Turn everything on for gas, payments and disputes" disabled={saving === 'bulk'} onClick={() => void bulk({ inApp: true, push: true, sound: true }, urgent, 'Urgent alerts fully on')}>Urgent all on</Button>
+          <Button size="sm" variant="ghost" className="max-sm:px-1.5 max-sm:text-xs" title="Reset to defaults" disabled={saving === 'bulk'} onClick={() => void reset()}><RotateCcw className="mr-1 h-3.5 w-3.5" aria-hidden />Reset</Button>
         </div>
       </div>
 
@@ -122,22 +127,26 @@ export function NotificationPreferences() {
         </div>
         <ul className="divide-y divide-border">
           {groups.map((g) => (
-            <li key={g.key} className="grid gap-x-2 gap-y-2 px-4 py-3 md:grid-cols-[1fr_repeat(4,5.5rem)_5.5rem] md:items-center">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+            <li key={g.key} className="grid grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5 md:grid-cols-[1fr_repeat(4,5.5rem)_5.5rem] md:items-center md:px-4 md:py-3">
+              <div className="col-span-4 flex min-w-0 items-center gap-2 md:col-span-1">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
                   <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide', GROUP_COLOR[g.key])}>{g.label}</span>
                   <span className={cn('rounded px-1.5 py-0.5 text-[10px] font-semibold', PRIORITY[g.priority].cls)}>{PRIORITY[g.priority].text}</span>
-                  {g.mandatoryInApp && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-text-muted"><Lock className="h-3 w-3" aria-hidden />Always shown in-app</span>}
+                  {g.mandatoryInApp && <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-text-muted"><Lock className="h-3 w-3" aria-hidden />Always on</span>}
+                  <Hint kind="info" title={g.label}>
+                    <p>{g.description}</p>
+                    {g.mandatoryInApp && <p>Always shown in-app, so it cannot be missed.</p>}
+                  </Hint>
                 </div>
-                <p className="mt-1 text-xs leading-snug text-text-muted">{g.description}</p>
+                <Button size="sm" variant="ghost" className="shrink-0 max-md:text-xs md:hidden" disabled={previewing === g.key} onClick={() => void preview(g.key)}>{previewing === g.key ? 'Sending…' : 'Test'}</Button>
               </div>
               {CHANNELS.map((c) => {
                 const on = prefs[g.key][c.key]
                 const locked = c.key === 'inApp' && g.mandatoryInApp
                 const id = `np-${g.key}-${c.key}`
                 return (
-                  <div key={c.key} className="flex items-center justify-between gap-2 md:justify-center">
-                    <label htmlFor={id} className="text-xs text-text-secondary md:sr-only" title={c.effect}>{c.label}</label>
+                  <div key={c.key} className="flex min-w-0 flex-col items-center gap-1 md:flex-row md:justify-center md:gap-2">
+                    <label htmlFor={id} className="text-[11px] leading-4 text-text-secondary md:sr-only" title={c.effect}>{c.label}</label>
                     <button
                       id={id}
                       type="button"
@@ -157,23 +166,22 @@ export function NotificationPreferences() {
                   </div>
                 )
               })}
-              <div className="md:text-center">
-                <Button size="sm" variant="ghost" disabled={previewing === g.key} onClick={() => void preview(g.key)}>{previewing === g.key ? 'Sending…' : 'Preview'}</Button>
+              <div className="hidden md:block md:text-center">
+                <Button size="sm" variant="ghost" disabled={previewing === g.key} onClick={() => void preview(g.key)}>{previewing === g.key ? 'Sending…' : 'Test'}</Button>
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <div className="flex gap-2 rounded-xl border border-border bg-surface p-3 text-xs leading-relaxed text-text-secondary">
-        <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
-        <ul className="list-disc space-y-1 pl-4">
+      <Section title="What each switch does">
+        <ul className="list-disc space-y-1 py-3 pl-8 pr-4 text-xs leading-relaxed text-text-secondary">
           {CHANNELS.map((c) => <li key={c.key}><strong className="text-text-primary">{c.label}:</strong> {c.effect}</li>)}
           <li><strong className="text-text-primary">Always on:</strong> System &amp; security events always show in-app, so an outage or security alert can never be silenced by accident. You can still turn off their push, Telegram and sound.</li>
           <li><strong className="text-text-primary">Email:</strong> critical alerts email one shared team inbox when the platform email flag is on. That inbox is not per-admin, so it is not configurable here.</li>
-          <li><strong className="text-text-primary">Preview</strong> sends a test only to you, over the channels you currently have on for that group. Nothing is posted to other admins.</li>
+          <li><strong className="text-text-primary">Test</strong> sends a test only to you, over the channels you currently have on for that group. Nothing is posted to other admins.</li>
         </ul>
-      </div>
+      </Section>
     </div>
   )
 }

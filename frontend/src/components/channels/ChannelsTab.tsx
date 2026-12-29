@@ -1,42 +1,80 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { EyeOff, Lock, LogOut, MoreVertical, Plus, Radio, Search, X } from 'lucide-react'
 import { channelsApi, type MyChannel, type DirectoryChannel, type SuggestedChannel } from '@/lib/channels'
 import { UserAvatar } from '@/components/ui/UserAvatar'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { fmtDateTime } from '@/lib/fmt'
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
 import { toast } from '@/lib/toast'
 import { OfficialRow } from './OfficialRow'
 import { CreateChannelModal } from './CreateChannelModal'
-import { Radio, Search, Plus, Users, Lock } from 'lucide-react'
 
-/** Post text on one line, without the **bold**, __underline__ and > quote marks. */
-const plainText = (body: string) => body.replace(/\*\*|__|^>\s?/gm, '').replace(/\s+/g, ' ').trim()
+/** Time today, day and month before that. */
+function shortWhen(iso: string) {
+  const d = new Date(iso)
+  return d.toDateString() === new Date().toDateString()
+    ? d.toLocaleTimeString('en-US', { timeStyle: 'short' })
+    : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
 
-/** `showOwner` names who runs it, so a copied channel name can be told from the real one. */
-function ChannelRow({ channel, badge, showOwner, flat }: { channel: MyChannel | DirectoryChannel; badge?: React.ReactNode; showOwner?: boolean; flat?: boolean }) {
-  const owner = channel.owner.username ? `@${channel.owner.username}` : channel.owner.fullName
+interface RowAction { label: string; Icon: typeof EyeOff; danger?: boolean; run: () => void }
+
+function RowMenu({ name, actions }: { name: string; actions: RowAction[] }) {
+  const [open, setOpen] = useState(false)
+  const btn = useRef<HTMLButtonElement>(null)
   return (
-    <Link
-      href={`/messages/channels/${channel.id}`}
-      className={`flex items-center gap-3 p-3 transition-colors ${flat ? 'hover:bg-surface-alt' : 'rounded-lg bg-surface border border-border hover:border-primary/40'}`}
-    >
-      <UserAvatar name={channel.name} avatarUrl={channel.avatarUrl} size="md" />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="truncate font-semibold text-text-primary">{channel.name}</span>
-          {channel.visibility === 'private' && <Lock className="w-3 h-3 text-text-muted flex-shrink-0" aria-label="Private" />}
+    <>
+      <button
+        ref={btn}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Options for ${name}`}
+        className="flex h-10 w-8 flex-shrink-0 items-center justify-center rounded-lg text-text-muted hover:text-text-primary"
+      >
+        <MoreVertical className="h-4 w-4" aria-hidden />
+      </button>
+      <AnchoredMenu anchorRef={btn} open={open} onClose={() => setOpen(false)} width={170} align="end">
+        <div role="menu" className="overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-card-lg">
+          {actions.map(({ label, Icon, danger, run }) => (
+            <button key={label} type="button" role="menuitem" onClick={() => { setOpen(false); run() }} className={`flex min-h-11 w-full items-center gap-2.5 px-3 text-left text-sm hover:bg-surface-alt ${danger ? 'text-danger' : 'text-text-primary'}`}>
+              <Icon className="h-4 w-4" aria-hidden />{label}
+            </button>
+          ))}
         </div>
-        <p className="text-xs text-text-muted truncate mt-0.5 flex items-center gap-1">
-          <Users className="w-3 h-3 flex-shrink-0" /> {channel.memberCount.toLocaleString()} member{channel.memberCount === 1 ? '' : 's'}
-          {showOwner ? (owner ? ` · ${owner}` : '') : channel.description ? ` · ${channel.description}` : ''}
-        </p>
-      </div>
-      {badge}
-    </Link>
+      </AnchoredMenu>
+    </>
   )
 }
+
+/** `showOwner` names who runs it, so a copied channel name can be told from the real one. */
+function ChannelRow({ channel, showOwner, when, children }: { channel: MyChannel | DirectoryChannel; showOwner?: boolean; when?: string; children?: React.ReactNode }) {
+  const owner = channel.owner.username ? `@${channel.owner.username}` : channel.owner.fullName
+  return (
+    <li className="flex items-center pr-1.5 transition-colors hover:bg-surface-alt">
+      <Link href={`/messages/channels/${channel.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-3 pr-1">
+        <UserAvatar name={channel.name} avatarUrl={channel.avatarUrl} size="md" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-semibold text-text-primary">{channel.name}</span>
+            {channel.visibility === 'private' && <Lock className="h-3 w-3 flex-shrink-0 text-text-muted" aria-label="Private" />}
+            {when && <span className="ml-auto flex-shrink-0 text-[10px] text-text-muted">{when}</span>}
+          </span>
+          <span className="block truncate text-xs text-text-muted">
+            {channel.memberCount.toLocaleString()} member{channel.memberCount === 1 ? '' : 's'}
+            {showOwner ? (owner ? ` · ${owner}` : '') : channel.description ? ` · ${channel.description}` : ''}
+          </span>
+        </span>
+      </Link>
+      {children}
+    </li>
+  )
+}
+
+const LIST = 'divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface'
 
 /**
  * `mine`/`reloadMine` are owned by the parent messages page (it already fetches
@@ -51,7 +89,7 @@ export function ChannelsTab({ newsUnread, mine, reloadMine }: { newsUnread: bool
   const [suggested, setSuggested] = useState<SuggestedChannel[]>([])
   const [joining, setJoining] = useState<string | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [showSearch, setShowSearch] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
 
   useEffect(() => {
     // Optional extra: if it fails the tab simply shows the user's own channels.
@@ -84,13 +122,36 @@ export function ChannelsTab({ newsUnread, mine, reloadMine }: { newsUnread: bool
     }
   }
 
+  async function act(run: () => Promise<unknown>, title: string, detail?: string) {
+    try {
+      await run()
+      toast.success(title, detail)
+      reloadMine()
+    } catch (e) {
+      toast.error('That did not work', e instanceof Error ? e.message : 'Please try again')
+    }
+  }
+  const hideMine = (c: MyChannel, hidden: boolean) =>
+    act(() => channelsApi.hide(c.id, hidden), hidden ? 'Channel hidden' : 'Channel is back in your list')
+  const hideOffer = (c: SuggestedChannel) =>
+    act(async () => {
+      await channelsApi.hide(c.id, true)
+      setSuggested((prev) => prev.filter((x) => x.id !== c.id))
+    }, 'Channel hidden', 'You can still find it by its name.')
+  const leave = (c: MyChannel) => {
+    if (window.confirm(`Leave ${c.name}?`)) void act(() => channelsApi.leave(c.id), 'You left the channel')
+  }
+
   const myIds = new Set(mine.map((c) => c.id))
+  const shown = mine.filter((c) => !c.hidden)
+  const hidden = mine.filter((c) => c.hidden)
   const offers = suggested.filter((c) => !myIds.has(c.id))
   const joinButton = (c: DirectoryChannel) => (
     <button
-      onClick={(e) => { e.preventDefault(); void join(c) }}
+      type="button"
+      onClick={() => void join(c)}
       disabled={joining === c.id}
-      className="min-h-9 flex-shrink-0 px-2 text-xs font-semibold text-primary hover:underline disabled:opacity-50"
+      className="min-h-9 flex-shrink-0 rounded-full bg-primary/10 px-3 text-xs font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
     >
       {joining === c.id ? 'Joining…' : 'Join'}
     </button>
@@ -98,103 +159,84 @@ export function ChannelsTab({ newsUnread, mine, reloadMine }: { newsUnread: bool
 
   return (
     <div>
-      <OfficialRow unread={newsUnread} />
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <h2 className="text-xs font-semibold text-text-muted flex-1">Channels</h2>
-          <button
-            onClick={() => {
-              setShowSearch((v) => !v)
-              if (showSearch) setQuery('')
-            }}
-            aria-label={showSearch ? 'Close search' : 'Search channels'}
-            className={`w-7 h-7 flex items-center justify-center rounded-full border transition-colors flex-shrink-0 ${
-              showSearch ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border text-text-muted hover:text-text-primary'
-            }`}
-          >
-            <Search className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={() => setCreateOpen(true)}
-            aria-label="Create a channel"
-            className="w-7 h-7 flex items-center justify-center rounded-full border border-dashed border-primary/40 text-primary hover:bg-primary/5 transition-colors flex-shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
+      <div className="mb-2 flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Exact channel name"
+            aria-label="Exact channel name"
+            className="h-10 w-full rounded-lg border border-border bg-surface pl-9 pr-9 text-sm focus:border-primary focus:outline-none"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center text-text-muted hover:text-text-primary">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
         </div>
-        {showSearch && (
-          <div className="relative mb-3">
-            <Search className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Exact channel name"
-              aria-label="Exact channel name"
-              className="w-full rounded-lg border border-border bg-surface pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-primary"
-            />
-          </div>
-        )}
-        {showSearch && q.length >= 3 && (
-          <div className="mb-5">
-            {!results ? (
-              <p className="text-xs text-text-muted px-1 py-2">Searching…</p>
-            ) : results.length === 0 ? (
-              <p className="text-xs text-text-muted px-1 py-2">No channel with this exact name</p>
-            ) : (
-              <ul className="space-y-2">
-                {results.map((c) => (
-                  <li key={c.id}><ChannelRow channel={c} showOwner badge={myIds.has(c.id) ? undefined : joinButton(c)} /></li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          aria-label="Create a channel"
+          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-primary transition-colors hover:border-primary/40"
+        >
+          <Plus className="h-5 w-5" aria-hidden />
+        </button>
       </div>
 
-      {mine.length > 0 && (
-        <div className="mb-5">
-          <h2 className="text-xs font-semibold text-text-muted mb-2">My channels</h2>
-          <ul className="space-y-2">
-            {mine.map((c) => (
-              <li key={c.id}>
-                <ChannelRow
-                  channel={c}
-                  badge={
-                    <span className="text-[10px] text-text-muted flex-shrink-0">{fmtDateTime(c.lastMessageAt)}</span>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+      {q.length >= 3 && (
+        <div className="mb-3">
+          {!results ? (
+            <p className="px-1 py-2 text-xs text-text-muted">Searching…</p>
+          ) : results.length === 0 ? (
+            <p className="px-1 py-2 text-xs text-text-muted">No channel with this exact name</p>
+          ) : (
+            <ul className={LIST}>
+              {results.map((c) => <ChannelRow key={c.id} channel={c} showOwner>{!myIds.has(c.id) && joinButton(c)}</ChannelRow>)}
+            </ul>
+          )}
         </div>
       )}
 
-      {offers.length > 0 && (
-        <div>
-          <h2 className="text-xs font-semibold text-text-muted mb-2">From people you traded with</h2>
-          <ul className="space-y-2">
-            {offers.map((c) => (
-              <li key={c.id} className="overflow-hidden rounded-lg border border-border bg-surface">
-                <ChannelRow channel={c} showOwner flat badge={joinButton(c)} />
-                {c.recentPosts.length > 0 && (
-                  <ul className="space-y-1.5 border-t border-border px-3 py-2.5">
-                    {c.recentPosts.map((p) => (
-                      <li key={p.id} className="flex items-baseline justify-between gap-3 text-xs">
-                        <span className="min-w-0 truncate text-text-secondary">{plainText(p.body)}</span>
-                        <span className="flex-shrink-0 text-[10px] text-text-muted">{new Date(p.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <OfficialRow unread={newsUnread} />
 
-      {mine.length === 0 && offers.length === 0 && !showSearch && (
+      {shown.length + offers.length > 0 ? (
+        <ul className={LIST} aria-label="Channels">
+          {shown.map((c) => (
+            <ChannelRow key={c.id} channel={c} when={shortWhen(c.lastMessageAt)}>
+              <RowMenu name={c.name} actions={[
+                { label: 'Hide', Icon: EyeOff, run: () => void hideMine(c, true) },
+                ...(c.myRole === 'owner' ? [] : [{ label: 'Leave channel', Icon: LogOut, danger: true, run: () => leave(c) }]),
+              ]} />
+            </ChannelRow>
+          ))}
+          {offers.map((c) => (
+            <ChannelRow key={c.id} channel={c} showOwner>
+              {joinButton(c)}
+              <RowMenu name={c.name} actions={[{ label: 'Hide', Icon: EyeOff, run: () => void hideOffer(c) }]} />
+            </ChannelRow>
+          ))}
+        </ul>
+      ) : hidden.length === 0 && (
         <EmptyState icon={Radio} title="No channels yet" description="Channels you join or create appear here." />
+      )}
+
+      {hidden.length > 0 && (
+        <div className="mt-2">
+          <button type="button" aria-expanded={showHidden} onClick={() => setShowHidden((v) => !v)} className="min-h-9 px-1 text-xs font-medium text-text-muted hover:text-text-primary">
+            {showHidden ? 'Close hidden channels' : `Hidden (${hidden.length})`}
+          </button>
+          {showHidden && (
+            <ul className={LIST}>
+              {hidden.map((c) => (
+                <ChannelRow key={c.id} channel={c}>
+                  <button type="button" onClick={() => void hideMine(c, false)} className="min-h-9 flex-shrink-0 px-2 text-xs font-semibold text-primary hover:underline">Show</button>
+                </ChannelRow>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       <CreateChannelModal

@@ -185,7 +185,7 @@ function GasOrderTrackingPageInner() {
   if (loading) return <LoadingState message="Loading order..." />
 
   if (accessDenied) return (
-    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
+    <div className="py-16 bg-canvas flex items-center justify-center px-4">
       <div className="bg-surface shadow-card rounded-xl border border-border p-8 max-w-sm w-full text-center space-y-4">
         <div className="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mx-auto">
           <svg className="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -211,7 +211,7 @@ function GasOrderTrackingPageInner() {
   const paymentNetwork = isPkr || isExchange ? null : (order.paymentNetwork ?? order.chain)
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="bg-canvas">
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-5">
 
         {/* Nav row */}

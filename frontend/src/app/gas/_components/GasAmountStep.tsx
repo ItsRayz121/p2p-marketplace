@@ -78,7 +78,21 @@ export function GasAmountStep() {
       {/* Preset chips — laid out in a single row (equal columns) so 3 OR 4 presets
           never wrap onto a second line on mobile. Capped at 4 columns. */}
       <div>
-        <p className="text-xs font-semibold text-text-muted mb-2">Quick Select</p>
+        <div className="mb-2 flex items-center justify-between gap-2 whitespace-nowrap text-xs">
+          <p className="font-semibold text-text-muted">Quick Select ({selectedToken.symbol})</p>
+          <p className="text-[11px] text-text-muted">
+            Max <span className="font-semibold text-text-primary">${maxUsd}</span>{' · '}
+            <button
+              type="button"
+              onClick={() => openSupportEmail('Gas Fee Large Order Request')}
+              title={`Need more than $${maxUsd}? Email us and we'll help you with a larger gas order.`}
+              aria-label="Request a higher limit"
+              className="font-semibold text-primary underline-offset-2 hover:underline"
+            >
+              Need more?
+            </button>
+          </p>
+        </div>
         <div
           className="grid gap-2"
           style={{ gridTemplateColumns: `repeat(${Math.min(selectedToken.presetAmounts.length, 4)}, minmax(0, 1fr))` }}
@@ -98,13 +112,14 @@ export function GasAmountStep() {
                   }
                 }}
                 disabled={tooHigh}
-                className={`min-w-0 px-2 py-2 rounded-xl text-sm font-bold border-2 transition flex flex-col items-center ${
+                aria-label={`${preset} ${selectedToken.symbol}`}
+                className={`min-w-0 px-1 py-2 rounded-xl text-sm font-bold border-2 transition flex flex-col items-center ${
                   active    ? 'border-primary bg-primary text-white shadow-card'
                   : tooHigh ? 'border-border text-text-disabled bg-surface-alt cursor-not-allowed'
                   :           'border-border bg-surface text-text-secondary hover:border-primary/30'
                 }`}
               >
-                <span className="truncate max-w-full">{preset} {selectedToken.symbol}</span>
+                <span className={String(preset).length > 6 ? 'text-xs leading-5' : ''}>{preset}</span>
                 {priceUsd > 0 && (
                   <span className={`text-[10px] font-medium mt-0.5 ${active ? 'text-white/70' : tooHigh ? 'text-text-disabled' : 'text-text-muted'}`}>
                     ≈ ${usdVal.toFixed(2)}
@@ -138,24 +153,6 @@ export function GasAmountStep() {
             {usdExceeded && <span className="font-semibold">— exceeds ${maxUsd} limit</span>}
           </div>
         )}
-      </div>
-
-      {/* Stacked so the limit sentence stays on ONE line and "Request higher limit"
-          sits on its own line below it (was squeezed side-by-side, wrapping the
-          sentence across 3 lines on mobile). */}
-      <div className="bg-blue-500/10 dark:bg-blue-950/40 rounded-xl px-3 py-2.5 text-xs text-blue-600 dark:text-blue-400 space-y-1">
-        <div className="flex items-center gap-2">
-          <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          <span className="min-w-0 truncate">Max order value: <span className="font-bold">${maxUsd} USDT</span> per transaction</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => openSupportEmail('Gas Fee Large Order Request')}
-          title={`Need more than $${maxUsd}? Email us and we'll help you with a larger gas order.`}
-          className="inline-block underline hover:no-underline font-semibold pl-6 text-left"
-        >
-          Request higher limit
-        </button>
       </div>
 
       <Button

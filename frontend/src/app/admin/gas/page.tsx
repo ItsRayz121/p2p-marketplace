@@ -18,7 +18,6 @@ import { useAuthStore } from '@/store/auth.store'
 import { chainDisplayName } from '@/lib/chainDisplayName'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { paymentOrdersHref, parseGasOrderFilters } from '@/lib/adminRoutes'
-import { PageHeader } from '@/components/ui/PageHeader'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -306,23 +305,21 @@ function PollerHealthCard() {
         {(data ?? []).map((n) => {
           const lag = n.currentBlock != null && n.syncedBlock != null ? n.currentBlock - n.syncedBlock : null
           return (
-            <div key={n.network} className="min-w-0 rounded-lg border border-border p-2 space-y-1 sm:p-3 sm:space-y-1.5">
-              <div className="flex items-center justify-between gap-1">
+            <div key={n.network} className="min-w-0 rounded-lg border border-border px-2 py-2.5 sm:px-3">
+              <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-sm text-text-primary">{n.network}</span>
-                <span className="inline-flex items-center gap-1.5 text-xs">
-                  <span className={`w-2 h-2 rounded-full ${STATUS_DOT[n.status]}`} />
-                  <span className="text-text-secondary">{!n.configured ? 'Not configured' : STATUS_LABEL[n.status]}</span>
-                </span>
-              </div>
-              <div className="text-[11px] text-text-muted space-y-0.5">
+                <Hint kind={n.lastError && n.status !== 'green' ? 'issue' : 'help'} title={`${n.network} payment detection`}>
                 <p>Last scan: {n.lastTickAt ? fmtRelativeTime(n.lastTickAt) : 'never'}</p>
                 <p>Last success: {n.lastSuccessAt ? fmtRelativeTime(n.lastSuccessAt) : 'never'}{typeof n.lastFound === 'number' ? ` · ${n.lastFound} found` : ''}</p>
                 {n.currentBlock != null && (
                   <p>Block: {n.syncedBlock?.toLocaleString() ?? '—'} / {n.currentBlock.toLocaleString()}{lag != null && lag > 0 ? ` (−${lag.toLocaleString()})` : ''}</p>
                 )}
-                {n.lastError && (
-                  <p className="text-danger truncate" title={n.lastError}>⚠ {n.lastError}</p>
-                )}
+                {n.lastError && <p className="text-danger [overflow-wrap:anywhere]">Last error: {n.lastError}</p>}
+                </Hint>
+                <span className="ml-auto inline-flex items-center gap-1.5 whitespace-nowrap text-xs">
+                  <span className={`w-2 h-2 rounded-full ${STATUS_DOT[n.status]}`} />
+                  <span className="text-text-secondary">{!n.configured ? 'Not set up' : STATUS_LABEL[n.status]}</span>
+                </span>
               </div>
             </div>
           )
@@ -553,22 +550,15 @@ function GasAdminPageInner() {
 
       {/* ── Header ───────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PageHeader
-          title="Gas Fee Operations"
-          subtitle="Hot wallets and chain health"
-        />
-        {/* Mobile: an even 2-column grid so every action is visible and aligned
-            (was a hidden horizontal-scroll strip that clipped the later buttons).
-            lg+: a normal inline row. */}
-        <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center lg:justify-end">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <h1 className="min-w-0 truncate text-lg font-bold text-text-primary sm:text-2xl">Gas Fee Operations</h1>
           {isSuperAdmin && !globalPaused && (
-            <Button size="sm" variant="danger" fullWidth className="lg:w-auto" onClick={() => setConfirmGlobalPause(true)}>
+            <Button size="sm" variant="danger" className="shrink-0 whitespace-nowrap max-sm:!px-2.5 max-sm:text-xs" onClick={() => setConfirmGlobalPause(true)}>
               Emergency Pause
             </Button>
           )}
-          <Link href="/admin/gas/requests" className="w-full lg:w-auto">
-            <Button size="sm" variant="ghost" fullWidth className="max-lg:border max-lg:border-border lg:w-auto">Custom Requests</Button>
-          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:flex-wrap lg:items-center lg:justify-end">
           <Link href="/admin/gas/diagnostics" className="w-full lg:w-auto">
             <Button size="sm" variant="ghost" fullWidth className="max-lg:border max-lg:border-border lg:w-auto">Token Diagnostics</Button>
           </Link>
@@ -649,8 +639,14 @@ function GasAdminPageInner() {
       {/* ── Critical Wallet Alert ────────────────────────────────────────────── */}
       {stats?.wallets?.some(w => w.status === 'paused') && (
         <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-800 dark:text-red-300">
-          <span className="min-w-0"><strong>Hot wallet paused:</strong> {stats.wallets.filter(w => w.status === 'paused').map(w => `${chainDisplayName(w.chain)} (${w.pauseReason === 'manual' ? 'by hand' : 'low balance'})`).join(', ')}</span>
-          <Hint className="text-current" title="Hot wallet paused">New orders are paused on these networks until the wallet is refilled or resumed.</Hint>
+          <strong className="min-w-0">Hot wallets paused: {stats.wallets.filter(w => w.status === 'paused').length}</strong>
+          <Hint className="text-current" title="Hot wallets paused">
+            {(['manual', 'low_balance'] as const).map((r) => {
+              const names = stats.wallets.filter(w => w.status === 'paused' && (w.pauseReason === 'manual') === (r === 'manual')).map(w => chainDisplayName(w.chain))
+              return names.length > 0 && <p key={r}><strong>{r === 'manual' ? 'Paused by hand' : 'Low balance'}:</strong> {names.join(', ')}</p>
+            })}
+            <p>New orders are paused on these networks until the wallet is refilled or resumed.</p>
+          </Hint>
         </div>
       )}
 

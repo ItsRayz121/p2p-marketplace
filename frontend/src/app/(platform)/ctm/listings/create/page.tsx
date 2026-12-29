@@ -6,7 +6,7 @@ import { ctmApi, marketplaceApi, apiRequest, savedTermsApi, walletApi } from '@/
 import type { SavedTerms, SavedDeliveryAddress } from '@/lib/api'
 import { useAuth } from '@/hooks/useAuth'
 import { EntityLogo } from '@/components/ui/EntityLogo'
-import { AccountRow, AddressRows, PkrAccountRows, shortValue, usdtRowLogo, type SavedPaymentMethod } from '@/components/listings/AccountRows'
+import { AccountRow, AddressRows, PkrAccountRows, usdtRowLogo, type SavedPaymentMethod } from '@/components/listings/AccountRows'
 import { Hint, LabelWithHint } from '@/components/ui/Hint'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
@@ -497,7 +497,7 @@ function CreateListingInner() {
               <div className="mt-3">
                 <label className="block text-sm font-medium text-text-primary mb-1.5">{label}</label>
                 {isEdit ? (
-                  <AccountRow logo={logo} title={tok?.symbol ?? 'Token'} detail={form.settlementMethod ? shortValue(form.settlementMethod) : '—'} copyValue={form.settlementMethod} selected={false} />
+                  <AccountRow logo={logo} title={tok?.symbol ?? 'Token'} detail="—" value={form.settlementMethod} selected={false} />
                 ) : form.tokenDeliveryType === 'blockchain' ? (tok && (
                   <AddressRows
                     key={tok.id}

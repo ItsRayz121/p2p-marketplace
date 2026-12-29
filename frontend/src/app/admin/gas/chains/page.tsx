@@ -18,6 +18,7 @@ import { EntityLogo } from '@/components/ui/EntityLogo'
 import { useAuthStore } from '@/store/auth.store'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Hint } from '@/components/ui/Hint'
+import { Section } from '@/components/ui/Section'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -281,6 +282,11 @@ function ArchivedSection({
       {open && <div className="px-3 pb-3 space-y-2">{children}</div>}
     </div>
   )
+}
+
+/** "Min 1 · Max $5" */
+function limitText(min: number | string | null | undefined, max: number | string | null | undefined): string {
+  return [min != null ? `Min ${min}` : null, max != null ? `Max $${max}` : null].filter(Boolean).join(' · ')
 }
 
 /** "$0.25 (chain)": where the value comes from is shown on wide screens only. */
@@ -1363,7 +1369,7 @@ const WITHDRAWAL_FEE_NETWORKS = [
 function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   const [fees, setFees] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<Record<string, string>>({})
-  const [saving, setSaving] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
@@ -1383,110 +1389,77 @@ function WithdrawalFeesPanel({ isSuperAdmin }: { isSuperAdmin: boolean }) {
   }, [])
 
   function val(key: string) {
-    return key in editing ? editing[key] : (fees[key] ?? '')
+    return editing[key] ?? fees[key] ?? ''
   }
 
-  async function save(key: string) {
-    const value = val(key)
-    setSaving(key)
+  const changed = Object.keys(editing).filter((k) => editing[k] !== (fees[k] ?? ''))
+  const valid = changed.every((k) => editing[k]!.trim() !== '' && Number(editing[k]) >= 0)
+
+  async function saveAll() {
+    setSaving(true)
     setMsg(null)
     try {
-      await adminApi.updateConfig({ key, value })
-      setFees((f) => ({ ...f, [key]: value }))
-      setEditing((e) => { const n = { ...e }; delete n[key]; return n })
-      setMsg({ type: 'success', text: 'Saved.' })
+      for (const key of changed) {
+        const value = editing[key]!
+        await adminApi.updateConfig({ key, value })
+        // Kept per field, so if a later one fails the saved ones are not shown as unsaved.
+        setFees((f) => ({ ...f, [key]: value }))
+        setEditing((e) => { const n = { ...e }; delete n[key]; return n })
+      }
+      setMsg({ type: 'success', text: 'Fees saved.' })
       setTimeout(() => setMsg(null), 2500)
     } catch (err) {
       setMsg({ type: 'error', text: err instanceof Error ? err.message : 'Save failed' })
     } finally {
-      setSaving(null)
+      setSaving(false)
     }
   }
 
   return (
-    <div className="bg-surface shadow-card border border-border rounded-xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-border">
-        <h2 className="text-sm font-semibold text-text-primary">
-          Wallet Withdrawal Fees
-          <Hint className="ml-1.5" title="Wallet withdrawal fees">Charged when users withdraw from their platform wallet. Users see it split into Gas Fee + Platform Fee in the withdrawal window.</Hint>
-        </h2>
-      </div>
-
+    <Section
+      title={<span className="text-sm">Wallet Withdrawal Fees</span>}
+      hint={<Hint title="Wallet withdrawal fees">Charged when users withdraw from their platform wallet. Users see it split into Gas Fee + Platform Fee in the withdrawal window.</Hint>}
+    >
       {msg && (
-        <div className={`mx-5 mt-3 px-3 py-2 rounded-lg text-xs ${msg.type === 'success' ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
+        <div role="status" className={`mx-3 mt-3 rounded-lg px-3 py-2 text-xs sm:mx-5 ${msg.type === 'success' ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'}`}>
           {msg.text}
         </div>
       )}
-
       <div className="divide-y divide-border">
         {WITHDRAWAL_FEE_NETWORKS.map(({ label, network }) => {
           const gasKey = `withdrawal_gas_fee_${network}`
           const platformKey = `withdrawal_platform_fee_${network}`
+          const total = (parseFloat(val(gasKey) || '0') || 0) + (parseFloat(val(platformKey) || '0') || 0)
           return (
-            <div key={network} className="px-5 py-4 max-sm:py-2.5">
-              <p className="text-xs font-semibold text-text-primary mb-1.5 sm:mb-3">{label}</p>
-              <div className="grid grid-cols-2 gap-4">
-                {/* Gas Fee */}
-                <div>
-                  <label className="block text-xs font-medium text-text-muted mb-1">Gas Fee (USDT)</label>
-                  <div className="flex gap-2">
+            <div key={network} className="px-3 py-2.5 sm:px-5">
+              <p className="mb-1.5 flex justify-between gap-2 text-xs"><span className="font-semibold text-text-primary">{label}</span><span className="text-text-muted">Total {total.toFixed(4)} USDT</span></p>
+              <div className="grid grid-cols-2 gap-3">
+                {([['Gas Fee (USDT)', gasKey], ['Platform Fee (USDT)', platformKey]] as const).map(([text, key]) => (
+                  <label key={key} className="block min-w-0 text-xs font-medium text-text-muted">
+                    {text}
                     <input
                       type="number"
                       min="0"
                       step="0.0001"
                       disabled={!isSuperAdmin}
-                      value={val(gasKey)}
-                      onChange={(e) => setEditing((ed) => ({ ...ed, [gasKey]: e.target.value }))}
+                      value={val(key)}
+                      onChange={(e) => setEditing((ed) => ({ ...ed, [key]: e.target.value }))}
                       placeholder="0"
-                      className="min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
+                      className="mt-1 w-full min-w-0 rounded-lg border border-border px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
                     />
-                    {isSuperAdmin && gasKey in editing && (
-                      <button
-                        onClick={() => save(gasKey)}
-                        disabled={saving === gasKey}
-                        className="px-3 py-1.5 text-xs font-medium bg-primary text-white rounded-lg hover:opacity-90 disabled:opacity-50"
-                      >
-                        {saving === gasKey ? '…' : 'Save'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {/* Platform Fee */}
-                <div>
-                  <label className="block text-xs font-medium text-text-muted mb-1">Platform Fee (USDT)</label>
-                  <div className="flex gap-2">
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.0001"
-                      disabled={!isSuperAdmin}
-                      value={val(platformKey)}
-                      onChange={(e) => setEditing((ed) => ({ ...ed, [platformKey]: e.target.value }))}
-                      placeholder="0"
-                      className="min-w-0 flex-1 px-3 py-1.5 text-sm border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:bg-surface disabled:text-text-muted"
-                    />
-                    {isSuperAdmin && platformKey in editing && (
-                      <button
-                        onClick={() => save(platformKey)}
-                        disabled={saving === platformKey}
-                        className="px-3 py-1.5 text-xs font-medium bg-primary text-white rounded-lg hover:opacity-90 disabled:opacity-50"
-                      >
-                        {saving === platformKey ? '…' : 'Save'}
-                      </button>
-                    )}
-                  </div>
-                </div>
+                  </label>
+                ))}
               </div>
-              {(fees[gasKey] || fees[platformKey]) && (
-                <p className="text-xs text-text-muted mt-2">
-                  Total fee charged: {((parseFloat(fees[gasKey] ?? '0') || 0) + (parseFloat(fees[platformKey] ?? '0') || 0)).toFixed(4)} USDT
-                </p>
-              )}
             </div>
           )
         })}
       </div>
-    </div>
+      {isSuperAdmin && (
+        <div className="flex justify-end border-t border-border px-3 py-2.5 sm:px-5">
+          <Button size="sm" disabled={changed.length === 0 || !valid} loading={saving} onClick={() => void saveAll()}>Save</Button>
+        </div>
+      )}
+    </Section>
   )
 }
 
@@ -1606,17 +1579,17 @@ function NonEvmSetupPanel({
           const loading = !(bid in wallets)
 
           return (
-            <div key={bid} className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-5">
+            <div key={bid} className="flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-5">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                <div className="mb-1 flex items-center gap-1.5 whitespace-nowrap max-sm:[&_.rounded-full]:!px-1.5 max-sm:[&_.rounded-full]:!text-[10px]">
                   <EntityLogo type="chain" slug={chain.slug} logoUrl={chain.logoUrl} size="sm" />
-                  <span className="font-medium text-text-primary text-sm">{chain.name}</span>
+                  <span className="min-w-0 truncate text-sm font-medium text-text-primary">{chain.name}</span>
                   {loading ? (
                     <Badge variant="default" size="sm">Checking…</Badge>
                   ) : wallet?.isActive ? (
                     <Badge variant="success" size="sm">Wallet active</Badge>
                   ) : wallet ? (
-                    <><Badge variant="warning" size="sm">Seeded, not active</Badge><Hint title="Next step">Send {bid} to the address below, then press Activate. After that you can switch the chain on.</Hint></>
+                    <><Badge variant="warning" size="sm">Not active</Badge><Hint title="Seeded, not active yet">Send {bid} to the address below, then press Activate. After that you can switch the chain on.</Hint></>
                   ) : (
                     <><Badge variant="danger" size="sm">No wallet</Badge><Hint title="Next step">Seed the wallet first, then fund it with {bid}.</Hint></>
                   )}
@@ -1642,6 +1615,7 @@ function NonEvmSetupPanel({
                     <Button
                       size="sm"
                       variant={wallet.isActive ? 'ghost' : 'secondary'}
+                      className="max-sm:!px-2 max-sm:text-xs"
                       disabled={isBusy}
                       onClick={() => void handleToggle(bid, wallet.id)}
                     >
@@ -2135,11 +2109,14 @@ export default function GasChainsAdminPage() {
                   <tbody className="divide-y divide-border">
                     {activeChains.map((c) => (
                       <tr key={c.id} className="align-middle hover:bg-surface/50 transition-colors">
-                        <td className="r-8 r-bare r-first px-3 py-2">
+                        <td className="r-9 r-bare r-first px-3 py-2">
                           <div className="flex items-center gap-2">
                             <EntityLogo type="chain" slug={c.slug} logoUrl={c.logoUrl} size="sm" />
                             <span className="font-medium text-text-primary">{c.name}</span>
                             <span className="text-text-muted text-xs">({c.symbol})</span>
+                            {(c.defaultMinAmount != null || c.defaultMaxUsdValue != null) && (
+                              <span className="truncate text-[11px] text-text-muted lg:hidden">{limitText(c.defaultMinAmount, c.defaultMaxUsdValue)}</span>
+                            )}
                           </div>
                         </td>
                         <td className="r-hide px-3 py-2">
@@ -2159,7 +2136,7 @@ export default function GasChainsAdminPage() {
                             <div className="text-xs text-text-muted max-lg:hidden">Alert ${c.alertThresholdUsd} / Pause ${c.pauseThresholdUsd ?? '—'}</div>
                           )}
                         </td>
-                        <td className="r-12 r-bare r-last px-3 py-2 text-xs text-text-muted">
+                        <td className="r-hide px-3 py-2 text-xs text-text-muted">
                           {(c.defaultMinAmount != null || c.defaultMaxUsdValue != null)
                             ? [
                                 c.defaultMinAmount != null ? `Min: ${c.defaultMinAmount}` : null,
@@ -2168,7 +2145,7 @@ export default function GasChainsAdminPage() {
                             : <span className="text-text-muted/50 max-lg:hidden">—</span>}
                         </td>
                         <td className="r-3 px-3 py-2 text-text-muted">{c._count?.tokens ?? c.tokens?.length ?? 0}</td>
-                        <td className="r-4 r-bare r-end r-second px-3 py-2">
+                        <td className="r-3 r-bare r-end r-second px-3 py-2">
                           <div className="flex items-center gap-1 lg:flex-wrap">
                             <Badge variant={c.isActive ? 'success' : 'default'} size="sm">
                               {c.isActive ? 'Active' : 'Inactive'}
@@ -2291,26 +2268,28 @@ export default function GasChainsAdminPage() {
                   <tbody className="divide-y divide-border">
                     {activeTokens.map((t) => (
                       <tr key={t.id} className="align-middle hover:bg-surface/50 transition-colors">
-                        <td className="r-7 r-bare r-first px-3 py-2">
+                        <td className="r-9 r-bare r-first px-3 py-2">
                           <div className="flex items-center gap-2">
                             <EntityLogo type="token" slug={t.symbol} logoUrl={t.logoUrl} size="sm" />
                             <span className="font-medium text-text-primary max-lg:min-w-0 max-lg:truncate">{t.name}</span>
-                            <span className="text-text-muted text-xs">({t.symbol})</span>
+                            <span className="text-xs text-text-muted max-lg:hidden">({t.symbol})</span>
+                            <span className="shrink-0 text-[11px] text-text-muted lg:hidden">{t.tokenType === 'native' ? 'Native' : t.tokenType.toUpperCase()}</span>
+                            <span className="shrink-0 text-[11px] text-text-muted lg:hidden">{getEffectiveMin(t).split(' (')[0]} to {getEffectiveMax(t).split(' (')[0]}</span>
                           </div>
                         </td>
-                        <td className="r-2 px-3 py-2">
+                        <td className="r-hide px-3 py-2">
                           <code className="text-xs bg-surface px-1.5 py-0.5 rounded">{t.chain?.slug}</code>
                         </td>
-                        <td className="r-2 px-3 py-2">
+                        <td className="r-hide px-3 py-2">
                           <Badge variant={t.tokenType === 'native' ? 'success' : 'default'} size="sm">
                             {t.tokenType}
                           </Badge>
                         </td>
-                        <td className="r-3 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveFee(t)} /></td>
-                        <td className="r-2 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMin(t)} /></td>
-                        <td className="r-3 px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMax(t)} /></td>
-                        <td className="r-12 r-bare r-last px-3 py-2 text-text-muted text-xs">{presetDisplay(t.presetAmounts)}</td>
-                        <td className="r-5 r-bare r-end r-second px-3 py-2">
+                        <td className="r-hide px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveFee(t)} /></td>
+                        <td className="r-hide px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMin(t)} /></td>
+                        <td className="r-hide px-3 py-2 text-xs text-text-muted"><WithSource text={getEffectiveMax(t)} /></td>
+                        <td className="r-hide px-3 py-2 text-text-muted text-xs">{presetDisplay(t.presetAmounts)}</td>
+                        <td className="r-3 r-bare r-end r-second px-3 py-2">
                           <div className="flex items-center gap-1 lg:flex-wrap">
                             <Badge variant={t.isActive ? 'success' : 'default'} size="sm">
                               {t.isActive ? 'Active' : 'Inactive'}
@@ -2361,14 +2340,14 @@ export default function GasChainsAdminPage() {
                                   disabled={togglingLive[t.id]}
                                   onClick={() => void toggleTokenDeliveryLive(t)}
                                 >
-                                  {togglingLive[t.id] ? '…' : t.deliveryLive ? 'Take Offline' : 'Go Live'}
+                                  {togglingLive[t.id] ? '…' : t.deliveryLive ? <><span className="lg:hidden">Offline</span><span className="max-lg:hidden">Take Offline</span></> : 'Go Live'}
                                 </Button>
                               ) : (
                                 <span
                                   className="grid place-items-center rounded-lg text-xs text-text-muted"
                                   title="Token delivery is not implemented for this chain yet — Go Live is unavailable."
                                 >
-                                  <span className="lg:hidden">No engine</span><span className="max-lg:hidden">Engine pending</span>
+                                  <span className="text-center text-[10px] leading-tight lg:hidden">No engine</span><span className="max-lg:hidden">Engine pending</span>
                                 </span>
                               )
                             )}

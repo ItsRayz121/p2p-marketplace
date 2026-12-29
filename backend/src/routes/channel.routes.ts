@@ -6,7 +6,7 @@ import { AppError } from '../lib/errors'
 import { FLAGS, isFlagEnabled } from '../services/platformFlags.service'
 import {
   listMyChannels, searchChannelDirectory, suggestedChannels, createChannel, getChannel, listChannelMessages,
-  joinChannel, leaveChannel, updateChannel, regenerateInvite, deleteChannel, kickMember,
+  joinChannel, leaveChannel, setChannelHidden, updateChannel, regenerateInvite, deleteChannel, kickMember,
   listMembers, postChannelMessage, deleteChannelMessage, editChannelMessage, reactToChannelMessage,
 } from '../services/channel.service'
 
@@ -137,6 +137,15 @@ export async function channelRoutes(app: FastifyInstance) {
     const { channelId } = req.params as { channelId: string }
     await leaveChannel(req.user!.id, channelId)
     return reply.send({ success: true, data: { left: true } })
+  })
+
+  app.post('/channels/:channelId/hide', { preHandler: [authenticate], config: { rateLimit: { max: 60, timeWindow: '1 minute' } } }, async (req, reply) => {
+    await assertEnabled()
+    const { channelId } = req.params as { channelId: string }
+    const parsed = z.object({ hidden: z.boolean() }).safeParse(req.body)
+    if (!parsed.success) throw new AppError('VALIDATION_ERROR', 'hidden (true or false) is required', 400)
+    await setChannelHidden(req.user!.id, channelId, parsed.data.hidden)
+    return reply.send({ success: true, data: { hidden: parsed.data.hidden } })
   })
 
   app.patch('/channels/:channelId', { preHandler: [authenticate] }, async (req, reply) => {

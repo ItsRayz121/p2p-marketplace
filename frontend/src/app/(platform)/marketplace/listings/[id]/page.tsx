@@ -1,5 +1,7 @@
 'use client'
 import { useState, use, useEffect, useCallback, useRef } from 'react'
+import { Hint } from '@/components/ui/Hint'
+import { MethodChip } from '@/components/listings/AccountRows'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { adsApi, apiRequest, ApiError, tradesApi, walletApi } from '@/lib/api'
@@ -385,6 +387,8 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
   // two delivery families are visually distinct at a glance.
   const walletDeliveryTypes = deliveryTypes.filter((dt) => dt === 'wallet_blockchain')
   const exchangeDeliveryTypes = deliveryTypes.filter((dt) => dt !== 'wallet_blockchain')
+  // Only the maker sees their own receiving addresses here.
+  const ownWallets = isMine ? iwDests.filter((d) => d.method === 'wallet_blockchain') : []
   const deliveryLogo = (dt: string) =>
     dt === 'wallet_blockchain'
       ? { type: 'token' as const, slug: ad.coin }
@@ -491,7 +495,8 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
       {/* Payment methods card */}
       {resolvedMethods.length > 0 && (
         <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <button onClick={() => setPaymentOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+          <div className="flex items-center gap-1.5">
+          <button onClick={() => setPaymentOpen((o) => !o)} aria-expanded={paymentOpen} className="flex min-w-0 flex-1 items-center justify-between text-left">
             <h2 className="font-semibold text-text-primary">
               {isSellAd
                 ? isMine ? 'Your Accepted Payment Methods' : 'Seller Accepted Payment Methods'
@@ -501,27 +506,17 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </button>
+          <Hint title="Payment methods">
+            {isSellAd
+              ? isMine ? 'These are the payment methods you accept from buyers.' : 'These are the methods this seller accepts from buyers.'
+              : isMine ? 'These are the payment methods you accept from sellers.' : 'These are the methods this buyer accepts from sellers.'}
+          </Hint>
+          </div>
           {paymentOpen && (
             <div className="mt-3">
-              <p className="text-xs text-text-muted mb-3">
-                {isSellAd
-                  ? isMine ? 'These are the payment methods you accept from buyers.' : 'These are the methods this seller accepts from buyers.'
-                  : isMine ? 'These are the payment methods you accept from sellers.' : 'These are the methods this buyer accepts from sellers.'}
-              </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {resolvedMethods.map((m) => (
-                  <span key={m.id} className="inline-flex flex-col items-start gap-0.5 bg-surface border border-border px-3 py-1.5 rounded-xl text-sm">
-                    <span className="inline-flex items-center gap-1.5">
-                      <EntityLogo
-                        type={MOBILE_TYPES.includes(m.type) ? 'payment_method' : 'bank'}
-                        slug={m.label}
-                        size="xs"
-                        className="flex-shrink-0"
-                      />
-                      {m.label}
-                    </span>
-                    {m.ref && <span className="text-[11px] text-text-muted">{m.ref}</span>}
-                  </span>
+                  <MethodChip key={m.id} logo={{ type: MOBILE_TYPES.includes(m.type) ? 'payment_method' : 'bank', slug: m.label }} label={m.label} value={m.ref} />
                 ))}
               </div>
             </div>
@@ -532,37 +527,33 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
       {/* Token delivery methods card */}
       {deliveryTypes.length > 0 && (
         <div className="bg-surface shadow-card border border-border rounded-xl p-5">
-          <button onClick={() => setNetworkOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
+          <div className="flex items-center gap-1.5">
+          <button onClick={() => setNetworkOpen((o) => !o)} aria-expanded={networkOpen} className="flex min-w-0 flex-1 items-center justify-between text-left">
             <h2 className="font-semibold text-text-primary">USDT Delivery</h2>
             <svg className={`w-4 h-4 text-text-muted transition-transform ${networkOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
             </svg>
           </button>
+          <Hint title="USDT delivery">
+            <p>{isSellAd ? 'Seller can send USDT via these methods. You will select one when starting a trade.' : 'Buyer accepts USDT via these methods. Select one when starting a trade.'}</p>
+            {walletDeliveryTypes.length > 0 && (
+              <p>{isSellAd ? 'You will receive' : 'Send'} on-chain as {walletNetworksLabel}{offeredNetworks.length > 1 ? '. Pick one network when starting the trade.' : ` (${offeredNetworks[0]} network).`}</p>
+            )}
+          </Hint>
+          </div>
           {networkOpen && (
             <div className="mt-3 space-y-4">
-              <p className="text-xs text-text-muted">
-                {isSellAd
-                  ? 'Seller can send USDT via these methods. You will select one when starting a trade.'
-                  : 'Buyer accepts USDT via these methods. Select one when starting a trade.'}
-              </p>
               {/* Grouped like the CTM Payment Methods card: on-chain wallet delivery
                   and exchange internal transfers are two different families, each
                   chip carrying its logo. */}
               {walletDeliveryTypes.length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-text-secondary mb-1.5">Wallet / Blockchain</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {walletDeliveryTypes.map((dt) => (
-                      <span key={dt} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
-                        <EntityLogo {...deliveryLogo(dt)} size="xs" className="flex-shrink-0" />
-                        <span className="truncate">{deliveryLabelFull(dt)}</span>
-                      </span>
-                    ))}
+                  <div className="space-y-2">
+                    {ownWallets.length > 0
+                      ? ownWallets.map((d) => <MethodChip key={destKeyOf(d)} logo={deliveryLogo('wallet_blockchain')} label={destLabelOf(d)} value={d.address} />)
+                      : walletDeliveryTypes.map((dt) => <MethodChip key={dt} logo={deliveryLogo(dt)} label={deliveryLabelFull(dt)} />)}
                   </div>
-                  <p className="text-xs text-text-muted mt-2">
-                    {isSellAd ? 'You will receive' : 'Send'} on-chain as <span className="font-semibold text-text-secondary">{walletNetworksLabel}</span>
-                    {offeredNetworks.length > 1 ? ' — pick one network when starting the trade.' : ` (${offeredNetworks[0]} network).`}
-                  </p>
                 </div>
               )}
               {exchangeDeliveryTypes.length > 0 && (
@@ -570,10 +561,7 @@ export default function AdListingDetailPage({ params }: { params: Promise<{ id: 
                   <p className="text-xs font-semibold text-text-secondary mb-1.5">Exchange · Internal Transfer</p>
                   <div className="grid grid-cols-2 gap-2">
                     {exchangeDeliveryTypes.map((dt) => (
-                      <span key={dt} className="flex items-center gap-1.5 min-w-0 bg-surface border border-border px-3 py-2 rounded-xl text-sm font-medium">
-                        <EntityLogo {...deliveryLogo(dt)} size="xs" className="flex-shrink-0" />
-                        <span className="truncate">{deliveryLabelFull(dt)}</span>
-                      </span>
+                      <MethodChip key={dt} logo={deliveryLogo(dt)} label={deliveryLabelFull(dt)} value={isMine ? iwDests.find((d) => d.method === dt)?.address : null} />
                     ))}
                   </div>
                 </div>
