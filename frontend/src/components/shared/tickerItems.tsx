@@ -11,12 +11,20 @@ function amountText(raw: string, minDigits: number, maxDigits: number): string {
 /** Renders one CTM/USDT trade entry: "1,000 USDT  Ali bought from Sara  5m ago". */
 export function tradeTickerItem(
   t: RecentTrade,
-  opts?: { amountFormat?: 'grouped' | 'fixed2' }
+  opts?: { amountFormat?: 'grouped' | 'fixed2'; /** "Ali bought 1,000 USDT from Sara" */ nameFirst?: boolean }
 ) {
   const amount = opts?.amountFormat === 'fixed2' ? amountText(t.amount, 2, 2) : amountText(t.amount, 0, 4)
   const buyer = t.buyerFullName || t.buyerUsername || 'A trader'
   const seller = t.sellerFullName || t.sellerUsername || 'a trader'
   const age = tradeTimeAgo(t.completedAt)
+  if (opts?.nameFirst) {
+    return (
+      <>
+        <span className="text-text-secondary">{buyer} bought <b className="font-semibold tabular-nums text-text-primary">{amount} {t.coin}</b> from {seller}</span>
+        {age && <span className="tabular-nums text-text-muted">{age}</span>}
+      </>
+    )
+  }
   return (
     <>
       <span className="font-semibold tabular-nums text-text-primary">{amount} {t.coin}</span>

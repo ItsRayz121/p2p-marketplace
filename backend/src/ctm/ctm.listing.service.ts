@@ -81,6 +81,9 @@ export interface ListingsFilter {
   sortBy?: string
   sortDir?: 'asc' | 'desc'
   seller?: string
+  /** PKR range, public browse only: listings whose own order limits overlap it. */
+  minAmount?: number
+  maxAmount?: number
   /** "My Listings" only — defaults to false (hide archived); true shows only archived. */
   archived?: boolean
 }
@@ -256,7 +259,7 @@ export async function createListing(userId: string, data: CreateListingInput) {
 }
 
 export async function getListings(filters: ListingsFilter = {}) {
-  const { tokenId, side, paymentMethod, page = 1, limit = 20, merchantProfileId, status, adminView = false, tier, sortBy, sortDir = 'desc', seller, archived } = filters
+  const { tokenId, side, paymentMethod, page = 1, limit = 20, merchantProfileId, status, adminView = false, tier, sortBy, sortDir = 'desc', seller, archived, minAmount, maxAmount } = filters
   const skip = (page - 1) * limit
 
   const where: Record<string, unknown> = adminView ? {} : { status: 'active' }
@@ -273,6 +276,16 @@ export async function getListings(filters: ListingsFilter = {}) {
     // PaymentMethod IDs (cuids) — match the label to its IDs before filtering.
     const pmIds = await resolvePaymentMethodIdsByLabel(paymentMethod)
     where.paymentMethods = pmIds.length > 0 ? { hasSome: pmIds } : { has: '__no-match__' }
+  }
+  if (!adminView && (minAmount !== undefined || maxAmount !== undefined)) {
+    // Limits are stored in tokens, so their PKR value needs the price. Prisma cannot multiply columns in a filter.
+    const rows = await db.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "CtmListing"
+      WHERE status = 'active'
+        ${minAmount !== undefined ? Prisma.sql`AND "maxOrderTokens" * "pricePerUnit" >= ${new Prisma.Decimal(minAmount)}` : Prisma.empty}
+        ${maxAmount !== undefined ? Prisma.sql`AND "minOrderTokens" * "pricePerUnit" <= ${new Prisma.Decimal(maxAmount)}` : Prisma.empty}
+    `
+    where.id = { in: rows.map((r) => r.id) }
   }
   // Combine tier + seller-name search on the merchant profile relation.
   const merchantProfileIs: Record<string, unknown> = {}

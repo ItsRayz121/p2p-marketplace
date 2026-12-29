@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
+import { filterChip } from '@/components/listings/MarketControls'
+import { cn } from '@/lib/utils'
 
 export interface TokenOption {
   id: string
@@ -23,6 +25,8 @@ interface TokenSelectProps {
   /** Smaller paddings/logo for compact filter bars. */
   compact?: boolean
   disabled?: boolean
+  /** Draws the trigger as a market filter: this label until a token is chosen, then its symbol. */
+  filterLabel?: string
 }
 
 /**
@@ -31,7 +35,7 @@ interface TokenSelectProps {
  * the same selection semantics (controlled value + onChange with the token id).
  */
 export function TokenSelect({
-  tokens, value, onChange, placeholder = 'Select a token', allLabel, className = '', compact = false, disabled = false,
+  tokens, value, onChange, placeholder = 'Select a token', allLabel, className = '', compact = false, disabled = false, filterLabel,
 }: TokenSelectProps) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -42,6 +46,19 @@ export function TokenSelect({
 
   return (
     <div ref={ref} className={`relative ${className}`}>
+      {filterLabel ? (
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={selected ? `${filterLabel}: ${selected.name}` : filterLabel}
+        aria-expanded={open}
+        className={cn(filterChip(!!selected), 'relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-[""] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40')}
+      >
+        <span className="min-w-0 truncate">{selected?.symbol ?? filterLabel}</span>
+        <ChevronDown size={14} className="flex-shrink-0" aria-hidden />
+      </button>
+      ) : (
       <button
         type="button"
         disabled={disabled}
@@ -58,8 +75,9 @@ export function TokenSelect({
         )}
         <ChevronDown size={14} className={`flex-shrink-0 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
+      )}
 
-      <AnchoredMenu anchorRef={ref} open={open} onClose={() => setOpen(false)}>
+      <AnchoredMenu anchorRef={ref} open={open} onClose={() => setOpen(false)} width={filterLabel ? 260 : undefined}>
         <div className="w-full h-full overflow-y-auto bg-surface border border-border rounded-xl shadow-card py-1">
           {allLabel && (
             <button

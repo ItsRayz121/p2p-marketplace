@@ -56,20 +56,26 @@ export interface HybridAdCardProps {
   amount: string
   limit: string
   prices: { label: string; value: string; title?: string; spoken?: string }[]
-  priceNote?: string
   payments: CardPayment[]
   windowMins?: number | null
+  /** With nothing behind "+N", use the free space for a "45 min" badge. */
+  roomyWindow?: boolean
   action: CardAction
   featured?: boolean
   flash?: boolean
 }
 
 const TARGET = 'relative after:absolute after:inset-x-0 after:-inset-y-1 after:content-[""]'
-const ACTION = 'flex min-h-9 w-full items-center justify-center rounded-[10px] px-2 py-1 text-center text-sm font-semibold leading-tight lg:min-h-11'
+const ACTION = 'flex min-h-10 w-full items-center justify-center rounded-[10px] px-2 py-1 text-center text-sm font-semibold leading-tight lg:min-h-11'
+const MAX_CHIPS = 2
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary'
 
-export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount, limit, prices, priceNote, payments, windowMins, action, featured, flash }: HybridAdCardProps) {
+export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount, limit, prices, payments, windowMins, roomyWindow, action, featured, flash }: HybridAdCardProps) {
   const cardRef = useRef<HTMLElement>(null)
+  // The chips show two methods at most; anything beyond is behind "+N".
+  const roomy = !!roomyWindow && payments.length > 0 && payments.length <= MAX_CHIPS
+  // From tablets up the price column is fixed, so a very long price is set smaller instead of running into the chips.
+  const longPrice = prices.some((p) => p.value.length > 8)
   const buildFilename = useCallback(() => buildOfferFilename(asset.ticker, m.name), [asset.ticker, m.name])
 
   const merchantRow = (
@@ -84,24 +90,26 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
           />
         </span>
         <span className="min-w-0 break-words text-sm font-bold leading-tight text-text-primary underline-offset-2 group-hover:underline">{m.name}</span>
-        <BadgeChip badge={m.badge} className="flex-shrink-0 rounded-md px-1 max-[389px]:gap-0.5 max-[374px]:[&>svg]:hidden" />
+        <BadgeChip badge={m.badge} className="flex-shrink-0 rounded-md px-1.5 [&>svg]:hidden" />
       </span>
       <span suppressHydrationWarning className="sr-only">{m.presence?.text ?? 'Last seen unknown'}.</span>
-      <span className="flex flex-1 items-center justify-between gap-1 whitespace-nowrap text-xs text-text-muted min-[390px]:gap-2 sm:flex-none sm:justify-start sm:gap-6">
+      <span className="flex flex-1 items-center gap-1.5 whitespace-nowrap text-xs text-text-muted sm:gap-6">
         {m.completionPct !== null && (
           <span className={cn('font-bold', m.completionPct >= 90 ? 'text-emerald-700 dark:text-emerald-400' : m.completionPct >= 70 ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400')}>
             {m.completionPct.toFixed(0)}%<span className="sr-only"> completed</span>
           </span>
         )}
+        <span className="ml-auto">
         {m.rating > 0 && (
-          <span><span className="text-gold" aria-hidden>★</span> <span className="sr-only">Rated </span>{m.rating.toFixed(1)}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}</span>
+          <span><span aria-hidden>★</span> <span className="sr-only">Rated </span>{m.rating.toFixed(1)}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}<span aria-hidden> · </span></span>
         )}
         <span>{m.trades.toLocaleString('en-US')} {plural(m.trades, 'trade')}</span>
+        </span>
       </span>
       <span className="sr-only">. View profile</span>
     </>
   )
-  const merchantCls = cn('group flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg py-1 text-left sm:gap-x-6', FOCUS)
+  const merchantCls = cn('group flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg py-1 text-left', FOCUS)
 
   const assetName = (
     <>
@@ -109,7 +117,7 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
       <span className="min-w-0 break-words">{asset.name}</span>
     </>
   )
-  const assetCls = 'flex min-w-0 items-center gap-1.5 text-sm font-bold leading-tight text-text-primary'
+  const assetCls = 'flex min-w-0 items-center gap-1.5 text-sm max-[374px]:text-[13px] font-bold leading-tight text-text-primary'
 
   return (
     <article
@@ -140,9 +148,9 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
 
       {/* Phones: details beside prices, then payments beside the button, so the button is as wide as the prices.
           From tablets up the same four parts sit in fixed columns that line up from one ad to the next. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.75rem,auto)] items-center gap-x-2 gap-y-1 pt-1 [@media(max-width:19rem)]:grid-cols-1 md:grid-cols-[minmax(0,1fr)_7.5rem_13.375rem_7.5rem] md:gap-x-5 md:pt-2.5 lg:grid-cols-[minmax(0,1fr)_7.5rem_19rem_8.25rem] lg:gap-x-8">
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(6.25rem,auto)] items-center gap-x-2 gap-y-1 pt-1 max-[374px]:grid-cols-[minmax(0,1fr)_minmax(5.25rem,auto)] max-[374px]:gap-x-1.5 [@media(max-width:19rem)]:grid-cols-1 md:grid-cols-[minmax(0,1fr)_7.5rem_15.5rem_7rem] md:gap-x-3 md:pt-2.5 lg:grid-cols-[minmax(0,1fr)_7.5rem_19rem_8.25rem] lg:gap-x-8">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
             {asset.href ? <Link href={asset.href} className={cn(assetCls, 'rounded underline-offset-2 hover:underline', FOCUS)}>{assetName}</Link> : <span className={assetCls}>{assetName}</span>}
             {asset.extra}
           </div>
@@ -155,25 +163,24 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
         </div>
 
         <div>
-          <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-2 text-text-primary">
-            {prices.map((p) => (
+          <dl className="ml-auto grid w-fit grid-cols-[auto_auto] items-baseline gap-x-2 whitespace-nowrap">
+            {prices.map((p, i) => (
               <div key={p.label} className="contents">
                 <dt className="text-[13px] font-medium text-text-muted">{p.label}</dt>
-                <dd title={p.title} className="text-right text-[19px] font-bold leading-[1.25] tracking-[-0.02em] tabular-nums">
+                <dd title={p.title} className={cn('text-right tracking-[-0.02em] tabular-nums', i === 0 ? 'text-[22px] font-bold leading-[1.15] text-text-primary max-[374px]:text-xl' : 'text-base font-semibold leading-[1.3] text-text-secondary', longPrice && 'md:text-sm lg:text-lg')}>
                   {p.value}{p.spoken && <span className="sr-only"> {p.spoken}</span>}
                 </dd>
               </div>
             ))}
           </dl>
-          {priceNote && <p className="text-right text-xs leading-[1.4] text-text-muted">{priceNote}</p>}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
-          <PaymentChips payments={payments} />
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+          <PaymentChips payments={payments} roomy={roomy} />
           {windowMins != null && (
-            <span title={`${windowMins}-minute payment window`} className="flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-text-muted">
-              <Clock size={14} aria-hidden />
-              <span aria-hidden>{windowMins}M</span>
+            <span title={`${windowMins}-minute payment window`} className={cn('flex items-center gap-0.5 whitespace-nowrap text-xs font-semibold text-text-muted max-[389px]:text-[11px]', roomy && 'min-h-7 flex-auto justify-center rounded-md bg-surface-alt px-1.5 text-text-secondary md:flex-none')}>
+              <Clock size={14} className="flex-shrink-0 max-[374px]:hidden" aria-hidden />
+              <span aria-hidden>{roomy ? `${windowMins} min` : `${windowMins}M`}</span>
               <span className="sr-only">{windowMins}-minute payment window</span>
             </span>
           )}
@@ -198,7 +205,7 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
   )
 }
 
-function PaymentChips({ payments }: { payments: CardPayment[] }) {
+function PaymentChips({ payments, roomy }: { payments: CardPayment[]; roomy: boolean }) {
   const [open, setOpen] = useState(false)
   const moreRef = useRef<HTMLButtonElement>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -211,10 +218,10 @@ function PaymentChips({ payments }: { payments: CardPayment[] }) {
   const more = payments.length - shown.length
 
   return (
-    <span className="flex min-w-0 flex-wrap items-center gap-1 min-[390px]:gap-1.5">
+    <span className={cn('flex min-w-0 flex-wrap items-center gap-1 max-[374px]:gap-0.5', roomy && 'flex-auto md:flex-none')}>
       {shown.map((p) => (
-        <span key={p.key} title={p.full} className={cn('inline-flex min-w-0 items-center gap-1 rounded-md px-1 py-1 text-xs font-semibold leading-none min-[390px]:px-1.5', p.usdt ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : getPaymentMethodColor(p.full))}>
-          <EntityLogo {...p.logo} size="xs" />
+        <span key={p.key} title={p.full} className={cn('inline-flex min-w-0 items-center gap-0.5 rounded-md px-1 py-1 text-xs font-semibold leading-none max-[389px]:text-[11px] max-[374px]:min-h-6 lg:gap-1 lg:px-1.5', roomy && 'min-h-7 flex-auto justify-center md:flex-none', p.usdt ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : getPaymentMethodColor(p.full))}>
+          <EntityLogo {...p.logo} size="xs" className="max-[374px]:hidden" />
           <span aria-hidden className="min-w-0 truncate">{p.short}</span>
           <span className="sr-only">{p.full}</span>
         </span>
@@ -227,7 +234,7 @@ function PaymentChips({ payments }: { payments: CardPayment[] }) {
             aria-label={`Show all ${payments.length} payment methods`}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className={cn('relative rounded-md bg-surface-alt px-1.5 py-1.5 text-xs font-semibold leading-none text-text-secondary after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[""] hover:text-text-primary', FOCUS)}
+            className={cn('relative rounded-md bg-surface-alt px-1.5 py-1.5 text-xs font-semibold leading-none text-text-secondary max-[374px]:px-1 max-[389px]:text-[11px] after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[""] hover:text-text-primary', FOCUS)}
           >
             +{more}
           </button>

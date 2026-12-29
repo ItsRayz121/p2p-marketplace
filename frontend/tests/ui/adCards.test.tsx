@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { Clock } from 'lucide-react'
 import { renderToString } from 'react-dom/server'
 
 // Node 22+ defines its own localStorage (undefined without a flag), which hides jsdom's.
@@ -11,6 +12,7 @@ vi.mock('@/hooks/useLogoRegistry', () => ({ useLogoRegistry: () => null }))
 import { CtmAdCard } from '@/components/ctm/CtmAdCard'
 import { UsdtAdCard } from '@/components/marketplace/UsdtAdCard'
 import { AdLayoutSwitch } from '@/components/listings/AdLayoutSwitch'
+import { AmountFilter, MarketFilterBar, MarketStat, amountRangeText } from '@/components/listings/MarketControls'
 import { AD_LAYOUT_KEY, setAdLayout } from '@/lib/adLayout'
 
 const now = () => new Date().toISOString()
@@ -44,6 +46,7 @@ describe('community token card', () => {
     // One rupee and one USDT method; "Other" can no longer be picked, so it is not counted.
     expect(screen.getByText('UBL')).toBeInTheDocument()
     expect(screen.getByText('BEP20')).toBeInTheDocument()
+    expect(screen.getByText('45M')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show all 5 payment methods' }))
     expect(within(screen.getByRole('list', { name: 'Payment methods' })).getAllByRole('listitem').map((i) => i.textContent)).toEqual(['UBL — United Bank Limited', 'NayaPay', 'Easypaisa', 'USDT BEP20', 'USDT by Binance UID'])
   })
@@ -73,6 +76,7 @@ describe('community token card', () => {
   it('drops "+N" when every method is already shown, and copes with none', () => {
     drawCtm(ctm({ usdtPaymentMethods: [], resolvedPaymentMethods: [{ id: 'c', type: 'easypaisa', label: 'Easypaisa' }] }))
     expect(screen.queryByRole('button', { name: /payment methods/ })).toBeNull()
+    expect(screen.getByText('45 min')).toBeInTheDocument()
     cleanup()
     drawCtm(ctm({ usdtPaymentMethods: [], resolvedPaymentMethods: [] }))
     expect(screen.getByText('No payment methods')).toBeInTheDocument()
@@ -88,11 +92,12 @@ describe('USDT card', () => {
   it('shows the one real quote at its own precision, with its basis and network', () => {
     const { container } = render(<UsdtAdCard ad={usdt()} />)
     expect(screen.getByText('292.505')).toBeInTheDocument()
-    expect(screen.getByText('per USDT')).toBeInTheDocument()
     expect(screen.getByText('0.1–5,000 USDT')).toBeInTheDocument()
-    expect(container.querySelectorAll('dt')).toHaveLength(3)
+    expect(container.querySelectorAll('dt')).toHaveLength(4)
+    expect([...container.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Available', 'Limit', 'PKR', 'USDT'])
     // The network is stated once, and USDT is not offered as a way to pay for USDT.
-    expect(screen.getAllByText('BEP20')).toHaveLength(1)
+    expect(container.textContent!.match(/BEP20/g)).toHaveLength(1)
+    expect(screen.getByText('30M')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Buy USDT' })).toHaveAttribute('href', '/marketplace/listings/u1')
     expect(screen.getByRole('link', { name: /Ali Khan/ })).toHaveAttribute('href', '/profile/ali')
   })
@@ -112,8 +117,52 @@ describe('USDT card', () => {
   })
   it('keeps collateral, reply time, merchant page and Featured', () => {
     render(<UsdtAdCard ad={usdt({ boostedUntil: now() }, { hasCollateral: true, isMerchant: true, merchantId: 'm1', merchantName: 'Khyber Exchange' })} />)
-    for (const t of ['Collateral', '~9 min', '★ Featured']) expect(screen.getByText(t)).toBeInTheDocument()
+    for (const t of ['Collateral', /~9 min/, '★ Featured']) expect(screen.getByText(t)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /merchant page/ })).toHaveAttribute('href', '/merchant/m1')
+  })
+})
+
+describe('market controls', () => {
+  const bar = (active: boolean, onReset = vi.fn()) => render(<MarketFilterBar first={null} payment={null} amount={null} active={active} onReset={onReset} />)
+
+  it('reset works only while a filter is on', () => {
+    const onReset = vi.fn()
+    bar(false, onReset)
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeDisabled()
+    cleanup()
+    bar(true, onReset)
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }))
+    expect(onReset).toHaveBeenCalledTimes(1)
+  })
+  it('keeps the previous layout in the more menu', () => {
+    bar(false)
+    expect(screen.queryByRole('button', { name: 'Revert to previous layout' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'More options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revert to previous layout' }))
+    expect(localStorage.getItem(AD_LAYOUT_KEY)).toBe('legacy')
+    expect(screen.queryByRole('button', { name: 'Use compact layout' })).toBeNull()
+  })
+  it('applies, refuses a reversed range, and clears', () => {
+    const onApply = vi.fn()
+    render(<AmountFilter unit="PKR" min="" max="" onApply={onApply} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Amount' }))
+    fireEvent.change(screen.getByLabelText('Minimum (PKR)'), { target: { value: '500' } })
+    fireEvent.change(screen.getByLabelText('Maximum (PKR)'), { target: { value: '100' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Minimum is higher than maximum')
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Maximum (PKR)'), { target: { value: '5000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(onApply).toHaveBeenLastCalledWith('500', '5000')
+    fireEvent.click(screen.getByRole('button', { name: 'Amount' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onApply).toHaveBeenLastCalledWith('', '')
+  })
+  it('shows the chosen range briefly', () => {
+    expect([amountRangeText('', ''), amountRangeText('100', '5000'), amountRangeText('100', ''), amountRangeText('', '5000')]).toEqual([null, '100–5K', '≥100', '≤5K'])
+  })
+  it('shows a real zero', () => {
+    const { container } = render(<MarketStat icon={Clock} value={0} label="trades" />)
+    expect(container.textContent).toBe('0trades')
   })
 })
 

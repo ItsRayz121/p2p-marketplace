@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import * as marketplaceService from '../services/marketplace.service'
 import { getRecentTrades } from '../services/marketplace.service'
 import { getNumberConfig } from '../services/platformFlags.service'
+import { parseAmountRange } from '../lib/amountRange'
 
 export async function marketplaceRoutes(app: FastifyInstance) {
   // All routes are public (no auth required)
@@ -104,8 +105,7 @@ export async function marketplaceRoutes(app: FastifyInstance) {
       ...(query.coin ? { coin: query.coin.toUpperCase() } : {}),
       ...(query.network ? { network: query.network } : {}),
       ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
-      ...(query.minAmount ? { minAmount: parseFloat(query.minAmount) } : {}),
-      ...(query.maxAmount ? { maxAmount: parseFloat(query.maxAmount) } : {}),
+      ...parseAmountRange(query.minAmount, query.maxAmount),
       ...(query.merchantId ? { merchantId: query.merchantId } : {}),
       ...(query.seller ? { seller: query.seller } : {}),
     })

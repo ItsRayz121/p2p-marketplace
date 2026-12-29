@@ -7,7 +7,7 @@ import { usePolling } from '@/hooks/usePolling'
 import { Button } from '@/components/ui/Button'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { ALL_PAYMENT_METHODS } from '@/lib/pkPaymentMethods'
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, CheckCircle2, TrendingUp, Coins, History, Search, X, Plus } from 'lucide-react'
+import { CheckCircle2, TrendingUp, Coins, Search, X } from 'lucide-react'
 import type { RecentTrade } from '@/lib/api'
 import { toast } from '@/lib/toast'
 import { swrGet, swrSet } from '@/lib/swrCache'
@@ -15,19 +15,17 @@ import { DEFAULT_MARKET_FILTERS, marketAdsCacheKey } from '@/lib/prefetch'
 import { checkAlerts, requestAndNotify } from '@/lib/priceAlerts'
 import { TickerBanner } from '@/components/shared/TickerBanner'
 import { AdList } from '@/components/listings/AdList'
-import { AdLayoutSwitch } from '@/components/listings/AdLayoutSwitch'
+import { AmountFilter, MarketFilterBar, MarketHeader, MarketStat, MarketStatsRow, SelectFilter, SideTabs } from '@/components/listings/MarketControls'
 import { UsdtAdCard } from '@/components/marketplace/UsdtAdCard'
 import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
 import { listLive, changedAdIds, mergePolledPage } from '@/lib/listLive'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
-import { plural } from '@/lib/fmt'
 
 const NETWORKS = [
-  { value: '', label: 'All Networks' },
-  { value: 'BEP20', label: 'BNB Chain (BEP20)' },
+  { value: 'BEP20', label: 'BNB Chain (BEP20)', short: 'BEP20' },
   { value: 'Aptos', label: 'Aptos' },
 ]
-const PAYMENT_METHODS = ALL_PAYMENT_METHODS
+const PAYMENT_METHODS = ALL_PAYMENT_METHODS.map((pm) => ({ value: pm, label: pm }))
 const PAGE_SIZE = 20
 
 interface Filters {
@@ -58,45 +56,23 @@ const RATE_SOURCE_LABEL: Record<NonNullable<MarketStats['rateSource']>, string> 
 }
 
 function MarketplaceStatsStrip({ stats }: { stats: MarketStats }) {
+  const source = stats.rateSource && RATE_SOURCE_LABEL[stats.rateSource]
   return (
-    // Mobile: 2-col grid so each stat has its icon aligned in a column (the
-    // rate row spans full width with its own coin icon, lined up under the
-    // active-listings icon). Desktop (sm+): single inline row with dividers.
-    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mb-4 text-xs text-text-secondary sm:flex sm:flex-wrap sm:items-center">
-      <span className="flex items-center gap-1">
-        <TrendingUp size={11} className="text-primary flex-shrink-0" />
-        <span className="font-semibold text-text-primary">{stats.totalListings}</span> active listings
-      </span>
-      <span className="w-px h-3 bg-border hidden sm:block" />
-      <span className="flex items-center gap-1">
-        <CheckCircle2 size={11} className="text-success flex-shrink-0" />
-        <span className="font-semibold text-success">{stats.totalTrades}</span> trades completed
-      </span>
-      {stats.usdtRate !== null && (
-        <>
-          <span className="w-px h-3 bg-border hidden sm:block" />
-          {/* Mobile: the rate sits in the LEFT column (row 2, under "active
-              listings" — icons line up), and its "based on recent trades"
-              caption sits in the RIGHT column (row 2, under "trades
-              completed"). Desktop (sm+): both flow inline in the single row. */}
-          <span className="col-start-1 flex items-center gap-x-1 sm:col-auto">
-            <Coins size={11} className="text-primary flex-shrink-0" />
-            1 USDT = <span className="font-semibold text-text-primary">PKR {stats.usdtRate.toLocaleString()}</span>
+    <>
+      <MarketStatsRow>
+        <MarketStat icon={TrendingUp} value={stats.totalListings} label="active" />
+        <MarketStat icon={CheckCircle2} value={stats.totalTrades} label="trades" />
+        {stats.usdtRate !== null && (
+          <span title={source ? `Reference rate, ${source}` : 'Reference rate'} className="font-bold text-primary">
+            <MarketStat icon={Coins} label={<span>Ref. 1 USDT ≈ PKR {stats.usdtRate.toLocaleString('en-US', { maximumFractionDigits: 2 })}{source && <span className="sr-only">, {source}</span>}</span>} />
           </span>
-          {stats.rateSource && RATE_SOURCE_LABEL[stats.rateSource] && (
-            // gap-1 + leading icon so it lines up vertically under the "trades
-            // completed" check icon in the right mobile column (icons in a column).
-            <span className="col-start-2 flex items-center gap-1 text-text-secondary sm:col-auto sm:ml-1">
-              <History size={11} className="text-text-secondary flex-shrink-0" />
-              {stats.rateSource === 'fx_spot'
-                // The bank rate is the last fallback; its free source requires this link where it is shown.
-                ? <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="hover:underline">Rates By Exchange Rate API</a>
-                : RATE_SOURCE_LABEL[stats.rateSource]}
-            </span>
-          )}
-        </>
+        )}
+      </MarketStatsRow>
+      {/* The bank rate is the last fallback; its free source requires this link where it is shown. */}
+      {stats.usdtRate !== null && stats.rateSource === 'fx_spot' && (
+        <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="block pt-1 text-right text-[11px] text-text-muted hover:underline">Rates By Exchange Rate API</a>
       )}
-    </div>
+    </>
   )
 }
 
@@ -178,7 +154,7 @@ export default function MarketplacePage() {
       const res = await marketplaceApi.getAds(params)
       if (key !== keyRef.current) return // filters changed while this was in flight
       setAds((prev) => (append ? [...prev, ...res.ads] : res.ads))
-      if (!append) setPage(1)
+      setPage(p) // only once it loaded, so a failed "Load more" can be tried again
       setTotal(res.total)
       setError(null)
       setRefreshFailed(false)
@@ -308,27 +284,13 @@ export default function MarketplacePage() {
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-8">
 
-      {/* Page header — title on top, full-width Create Listing below on mobile
-          (mirrors the CTM market header). Price alerts moved to Settings →
-          Notifications. */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
-        <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-bold text-text-primary">USDT Marketplace</h1>
-        {/* Search toggle — find a trusted seller/buyer by name */}
-        <button
-          type="button"
-          onClick={() => setSearchOpen((v) => !v)}
-          aria-label="Search by seller name"
-          aria-expanded={searchOpen}
-          className={`w-11 h-11 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
-            searchOpen || filters.seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-secondary hover:text-text-primary'
-          }`}
-        >
-          <Search size={16} />
-        </button>
-        <Link href="/create-ad" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
-          <Plus size={16} strokeWidth={2} aria-hidden />Create listing
-        </Link>
-      </div>
+      <MarketHeader
+        title="USDT Marketplace"
+        createHref="/create-ad"
+        searchOpen={searchOpen}
+        searching={searchOpen || !!filters.seller}
+        onToggleSearch={() => setSearchOpen((v) => !v)}
+      />
 
       {/* Seller search field (revealed by the header search icon) */}
       {(searchOpen || filters.seller) && (
@@ -358,83 +320,22 @@ export default function MarketplacePage() {
       {/* Stats strip */}
       {marketStats && <MarketplaceStatsStrip stats={{ ...marketStats, totalListings: total }} />}
 
-      {/* Spacing before the ticker. (The USDT price chart was removed — the
-          Market page already shows prices in more detail.) */}
-      <div className="mt-4" />
-
       {/* Recent trades ticker */}
       <TickerBanner
-        items={recentTrades.map((t) => ({ key: t.id, node: tradeTickerItem(t, { amountFormat: 'fixed2' }) }))}
+        plain
+        className=""
+        items={recentTrades.map((t) => ({ key: t.id, node: tradeTickerItem(t, { amountFormat: 'fixed2', nameFirst: true }) }))}
       />
 
-      {/* Filters — 2-col grid on phones (no ragged wrap), flex row on sm+ */}
-      <div className="relative grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-        {/* Side toggle */}
-        <div className="col-span-2 flex bg-surface border border-border rounded-lg overflow-hidden sm:flex-shrink-0">
-          {(['buy', 'sell'] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => { setFilters((f) => ({ ...f, side: s })); setPage(1) }}
-              aria-pressed={filters.side === s}
-              className={`flex-1 sm:flex-none px-4 py-2 min-h-11 sm:min-h-0 text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
-                filters.side === s
-                  ? (s === 'buy' ? 'bg-green-700 text-white' : 'bg-red-700 text-white')
-                  : 'text-text-secondary hover:bg-surface'
-              }`}
-            >
-              {s === 'buy' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
-              {s === 'buy' ? 'Buy USDT' : 'Sell USDT'}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative w-full sm:w-auto">
-          <select
-            aria-label="Network"
-            value={filters.network}
-            onChange={(e) => { setFilters((f) => ({ ...f, network: e.target.value })); setPage(1) }}
-            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 min-h-11 sm:min-h-0 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
-          >
-            {NETWORKS.map((n) => <option key={n.value} value={n.value}>{n.label}</option>)}
-          </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
-        </div>
-
-        <div className="relative w-full sm:w-auto">
-          <select
-            aria-label="Payment method"
-            value={filters.paymentMethod}
-            onChange={(e) => { setFilters((f) => ({ ...f, paymentMethod: e.target.value })); setPage(1) }}
-            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 min-h-11 sm:min-h-0 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
-          >
-            <option value="">All payment methods</option>
-            {PAYMENT_METHODS.map((pm) => <option key={pm} value={pm}>{pm}</option>)}
-          </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-secondary pointer-events-none" />
-        </div>
-
-        <input
-          type="number"
-          aria-label="Minimum order amount in USDT" placeholder="Min USDT"
-          value={filters.minAmount}
-          onChange={(e) => setFilters((f) => ({ ...f, minAmount: e.target.value }))}
-          className="w-full sm:w-28 px-3 py-2 min-h-11 sm:min-h-0 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
+      <div className="my-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+        <SideTabs side={filters.side} onChange={(side) => { setFilters((f) => ({ ...f, side })); setPage(1) }} />
+        <MarketFilterBar
+          active={!!(filters.network || filters.paymentMethod || filters.minAmount || filters.maxAmount || filters.seller)}
+          onReset={() => { setFilters((f) => ({ ...DEFAULT_FILTERS, side: f.side })); setSellerInput(''); setSearchOpen(false) }}
+          first={<SelectFilter label="Network" allLabel="All networks" value={filters.network} options={NETWORKS} onChange={(network) => { setFilters((f) => ({ ...f, network })); setPage(1) }} />}
+          payment={<SelectFilter label="Payment" allLabel="All payment methods" value={filters.paymentMethod} options={PAYMENT_METHODS} onChange={(paymentMethod) => { setFilters((f) => ({ ...f, paymentMethod })); setPage(1) }} />}
+          amount={<AmountFilter unit="USDT" min={filters.minAmount} max={filters.maxAmount} onApply={(minAmount, maxAmount) => { setFilters((f) => ({ ...f, minAmount, maxAmount })); setPage(1) }} />}
         />
-        <input
-          type="number"
-          aria-label="Maximum order amount in USDT" placeholder="Max USDT"
-          value={filters.maxAmount}
-          onChange={(e) => setFilters((f) => ({ ...f, maxAmount: e.target.value }))}
-          className="w-full sm:w-28 px-3 py-2 min-h-11 sm:min-h-0 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
-        />
-
-        <button
-          onClick={() => { setFilters({ side: 'buy', network: '', paymentMethod: '', minAmount: '', maxAmount: '', seller: '' }); setSellerInput(''); setSearchOpen(false) }}
-          className="sm:w-auto border border-border rounded-lg px-3 py-2 min-h-11 sm:min-h-0 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
-        >
-          Clear
-        </button>
-        <AdLayoutSwitch />
       </div>
 
       {/* Freshness / offline / failed-refresh banner (silent when everything is healthy) */}
@@ -471,13 +372,10 @@ export default function MarketplacePage() {
       {/* Load more */}
       {hasMore && !loading && (
         <div className="flex justify-center mt-8">
-          <Button variant="secondary" onClick={() => { const next = page + 1; setPage(next); fetchAds(next, true) }}>
+          <Button variant="secondary" onClick={() => fetchAds(page + 1, true)}>
             Load more listings
           </Button>
         </div>
-      )}
-      {!hasMore && ads.length > 0 && (
-        <p className="text-center text-xs text-text-secondary mt-8">All {total} {plural(total, 'listing')} loaded.</p>
       )}
 
     </div>

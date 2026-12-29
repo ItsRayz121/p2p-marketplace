@@ -1,18 +1,15 @@
 'use client'
 import { setAdLayout, useAdLayout } from '@/lib/adLayout'
-import { cn } from '@/lib/utils'
 
-/**
- * Swaps the look of the ads for this viewer only, in both markets. Goes last inside the filter row (`relative`): beside
- * Clear on a phone, and in the gap under the filters on wider screens, so it never pushes the ads down.
- */
-export function AdLayoutSwitch({ className }: { className?: string }) {
+/** Swaps the look of the ads for this viewer only, in both markets. Lives in the "More options" menu of the filter bar. */
+export function AdLayoutSwitch({ onDone }: { onDone?: () => void }) {
   const legacy = useAdLayout() === 'legacy'
   return (
     <button
+      autoFocus // the menu is drawn at the end of the page, so Tab would not reach it
       type="button"
-      onClick={() => setAdLayout(legacy ? 'hybrid' : 'legacy')}
-      className={cn('min-h-11 rounded-lg border border-border bg-surface px-2 py-2 text-xs leading-tight text-text-secondary transition-colors hover:bg-surface-alt hover:text-text-primary sm:absolute sm:right-0 sm:top-full sm:min-h-6 sm:rounded sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:underline sm:underline-offset-2 sm:hover:bg-transparent', className)}
+      onClick={() => { setAdLayout(legacy ? 'hybrid' : 'legacy'); onDone?.() }}
+      className="flex min-h-11 w-full items-center rounded-lg px-3 text-left text-sm text-text-primary hover:bg-surface-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
     >
       {legacy ? 'Use compact layout' : 'Revert to previous layout'}
     </button>

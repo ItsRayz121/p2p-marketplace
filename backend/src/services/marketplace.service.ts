@@ -622,8 +622,9 @@ export async function getAds(params: GetAdsParams): Promise<AdsResult> {
         ? { paymentMethods: { hasSome: paymentMethodIdFilter } }
         : { id: 'no-match' }
       : {}),
-    ...(params.minAmount !== undefined ? { minOrder: { lte: new Prisma.Decimal(params.minAmount) } } : {}),
-    ...(params.maxAmount !== undefined ? { maxOrder: { gte: new Prisma.Decimal(params.maxAmount) } } : {}),
+    // Ads whose own order limits overlap the chosen range.
+    ...(params.minAmount !== undefined ? { maxOrder: { gte: new Prisma.Decimal(params.minAmount) } } : {}),
+    ...(params.maxAmount !== undefined ? { minOrder: { lte: new Prisma.Decimal(params.maxAmount) } } : {}),
     ...(userAnd.length ? { user: { AND: userAnd } } : {}),
   }
 

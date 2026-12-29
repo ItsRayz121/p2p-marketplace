@@ -1,5 +1,5 @@
 'use client'
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { ctmApi, marketplaceApi } from '@/lib/api'
 import type { RecentTrade, MarketRateToken } from '@/lib/api'
@@ -8,17 +8,18 @@ import { ALL_PAYMENT_METHODS } from '@/lib/pkPaymentMethods'
 import { CtmAdCard } from '@/components/ctm/CtmAdCard'
 import type { CtmListing as Listing } from '@/components/ctm/CtmListingRow'
 import { AdList } from '@/components/listings/AdList'
-import { AdLayoutSwitch } from '@/components/listings/AdLayoutSwitch'
+import { AmountFilter, MarketFilterBar, MarketHeader, MarketStat, MarketStatsRow, SelectFilter, SideTabs } from '@/components/listings/MarketControls'
 import { MerchantProfileModal } from '@/components/ctm/MerchantProfileModal'
 import { MarketInsightWidget } from '@/components/ctm/MarketInsightWidget'
 import { TokenSelect } from '@/components/ctm/TokenSelect'
-import { ArrowDownLeft, ArrowUpRight, CheckCircle2, ChevronDown, Search, X, TrendingUp, LayoutGrid, Sparkles, Plus } from 'lucide-react'
+import { CheckCircle2, Search, X, TrendingUp, LayoutGrid, Sparkles } from 'lucide-react'
 import { checkAlerts, requestAndNotify } from '@/lib/priceAlerts'
 import { toast } from '@/lib/toast'
+import { mergePolledPage } from '@/lib/listLive'
 import { TickerBanner } from '@/components/shared/TickerBanner'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
 
-const PAYMENT_METHODS = ALL_PAYMENT_METHODS
+const PAYMENT_METHODS = ALL_PAYMENT_METHODS.map((pm) => ({ value: pm, label: pm }))
 const PAGE_SIZE = 20
 
 interface CtmToken {
@@ -40,33 +41,14 @@ interface CtmStats {
 
 function CtmStatsStrip({ stats, total }: { stats: CtmStats; total: number }) {
   return (
-    // Mobile: even 2-col grid so the four stats line up in clean rows/columns
-    // (active listings ↔ trades completed, tokens listed ↔ Featured Tokens).
-    // Desktop (sm+): single inline row with dividers.
-    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 mb-4 text-xs text-text-muted sm:flex sm:flex-wrap sm:items-center">
-      <span className="flex items-center gap-1">
-        <TrendingUp size={11} className="text-primary flex-shrink-0" />
-        <span className="font-semibold text-text-primary">{total}</span> active listings
-      </span>
-      <span className="w-px h-3 bg-border hidden sm:block" />
-      <span className="flex items-center gap-1">
-        <CheckCircle2 size={11} className="text-success flex-shrink-0" />
-        <span className="font-semibold text-success">{stats.totalTrades}</span> trades completed
-      </span>
-      <span className="w-px h-3 bg-border hidden sm:block" />
-      <span className="flex items-center gap-1">
-        <LayoutGrid size={11} className="text-primary flex-shrink-0" />
-        <span className="font-semibold text-text-primary">{stats.totalTokens}</span> tokens listed
-      </span>
-      <span className="w-px h-3 bg-border hidden sm:block" />
-      <Link
-        href="/ctm/tokens"
-        className="flex items-center gap-1 text-primary hover:underline hover:text-primary/80 transition-colors cursor-pointer"
-      >
-        <Sparkles size={11} className="flex-shrink-0" />
-        <span className="font-medium">Featured Tokens</span>
+    <MarketStatsRow>
+      <MarketStat icon={TrendingUp} value={total} label="active" />
+      <MarketStat icon={CheckCircle2} value={stats.totalTrades} label="trades" />
+      <MarketStat icon={LayoutGrid} value={stats.totalTokens} label="tokens" />
+      <Link href="/ctm/tokens" aria-label="Featured tokens" className="relative rounded font-bold text-primary after:absolute after:-inset-x-1 after:-inset-y-2.5 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+        <MarketStat icon={Sparkles} label="Featured" />
       </Link>
-    </div>
+    </MarketStatsRow>
   )
 }
 
@@ -103,7 +85,12 @@ export default function CtmHomePage() {
   const [usdtPkr, setUsdtPkr] = useState<number | null>(null)
   const [profileUserId, setProfileUserId] = useState<string | null>(null)
 
+  const filterKey = [side, tokenId, paymentMethod, seller, minAmount, maxAmount].join('|')
+  const filterKeyRef = useRef(filterKey)
+  filterKeyRef.current = filterKey
+
   const fetchListings = useCallback(async (p = 1, append = false) => {
+    const key = [side, tokenId, paymentMethod, seller, minAmount, maxAmount].join('|')
     try {
       const params: Record<string, string | number | undefined> = { page: p, limit: PAGE_SIZE }
       // The toggle is the VIEWER's intent but listings are stored by the MAKER's
@@ -113,19 +100,24 @@ export default function CtmHomePage() {
       if (tokenId) params.tokenId = tokenId
       if (paymentMethod) params.paymentMethod = paymentMethod
       if (seller) params.seller = seller
-      // PKR filters map to the listing service's minPricePkr/maxPricePkr if supported;
-      // the listings endpoint accepts minAmount/maxAmount as price filters
+      // PKR range, matched against each listing's own order limits.
       if (minAmount) params.minAmount = minAmount
       if (maxAmount) params.maxAmount = maxAmount
 
       const res = await ctmApi.getListings(params)
+      if (key !== filterKeyRef.current) return // filters changed while this was in flight
       const data = res as { listings: Listing[]; total: number }
+      setPage(p)
       setListings((prev) => append ? [...prev, ...data.listings] : data.listings)
       setTotal(data.total)
+      setError(null) // or an earlier failure would hide every later result
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load listings')
+      if (key !== filterKeyRef.current) return
+      const msg = err instanceof Error ? err.message : 'Failed to load listings'
+      if (append) toast.error(msg) // keep the rows already on screen
+      else setError(msg)
     } finally {
-      setLoading(false)
+      if (key === filterKeyRef.current) setLoading(false)
     }
   }, [side, tokenId, paymentMethod, seller, minAmount, maxAmount])
 
@@ -136,6 +128,7 @@ export default function CtmHomePage() {
   }, [fetchListings])
 
   const pollFn = useCallback(async () => {
+    const key = [side, tokenId, paymentMethod, seller, minAmount, maxAmount].join('|')
     try {
       const params: Record<string, string | number | undefined> = { page: 1, limit: PAGE_SIZE }
       // Same viewer-intent → maker-side inversion as fetchListings above.
@@ -146,9 +139,11 @@ export default function CtmHomePage() {
       if (minAmount) params.minAmount = minAmount
       if (maxAmount) params.maxAmount = maxAmount
       const res = await ctmApi.getListings(params)
+      if (key !== filterKeyRef.current) return // filters changed while this poll was in flight
       const data = res as { listings: Listing[]; total: number }
-      setListings(data.listings)
+      setListings((prev) => mergePolledPage(prev, data.listings, PAGE_SIZE))
       setTotal(data.total)
+      setError(null)
     } catch { /* silently fail */ }
   }, [side, tokenId, paymentMethod, seller, minAmount, maxAmount])
 
@@ -193,8 +188,8 @@ export default function CtmHomePage() {
 
   usePolling(fetchMeta, 60_000, true)
 
+  // Buy/Sell is a tab, not a filter, so it stays where it is.
   const clearFilters = () => {
-    setSide('buy')
     setTokenId('')
     setPaymentMethod('')
     setSellerInput('')
@@ -202,7 +197,6 @@ export default function CtmHomePage() {
     setSearchOpen(false)
     setMinAmount('')
     setMaxAmount('')
-    setPage(1)
   }
 
   const hasMore = listings.length < total
@@ -210,25 +204,13 @@ export default function CtmHomePage() {
   return (
     <div className="max-w-5xl mx-auto px-4 pt-4 pb-8">
 
-      {/* Page header */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-3">
-        <h1 className="min-w-0 flex-1 text-xl sm:text-2xl font-bold text-text-primary">Community Token Market</h1>
-        {/* Search toggle — find a trusted seller/buyer by name */}
-        <button
-          type="button"
-          onClick={() => setSearchOpen((v) => !v)}
-          aria-label="Search by seller name"
-          aria-expanded={searchOpen}
-          className={`w-11 h-11 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center rounded-lg border transition-colors ${
-            searchOpen || seller ? 'border-primary text-primary bg-primary/5' : 'border-border text-text-muted hover:text-text-primary'
-          }`}
-        >
-          <Search size={16} />
-        </button>
-        <Link href="/ctm/listings/create" className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary text-white px-4 py-2.5 rounded-xl font-semibold text-sm hover:bg-primary-hover transition-colors">
-          <Plus size={16} strokeWidth={2} aria-hidden />Create listing
-        </Link>
-      </div>
+      <MarketHeader
+        title="Community Token Market"
+        createHref="/ctm/listings/create"
+        searchOpen={searchOpen}
+        searching={searchOpen || !!seller}
+        onToggleSearch={() => setSearchOpen((v) => !v)}
+      />
 
       {/* Seller search field (revealed by the header search icon) */}
       {(searchOpen || seller) && (
@@ -260,78 +242,20 @@ export default function CtmHomePage() {
 
       {/* Recent trades ticker */}
       <TickerBanner
-        items={recentTrades.map((t) => ({ key: t.id, node: tradeTickerItem(t, { amountFormat: 'grouped' }) }))}
+        plain
+        className=""
+        items={recentTrades.map((t) => ({ key: t.id, node: tradeTickerItem(t, { amountFormat: 'grouped', nameFirst: true }) }))}
       />
 
-      {/* Filters — mobile: compact 2-col grid that uses the full width with no
-          dead gaps; desktop (sm+): single inline wrap row. */}
-      <div className="relative grid grid-cols-2 gap-2 mb-6 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
-        {/* Buy / Sell toggle (full width on mobile) */}
-        <div className="col-span-2 flex bg-surface border border-border rounded-lg overflow-hidden w-full sm:w-auto sm:flex-shrink-0">
-          {([
-            { value: 'buy' as const, label: 'Buy Tokens' },
-            { value: 'sell' as const, label: 'Sell Tokens' },
-          ]).map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => { setSide(opt.value); setPage(1) }}
-              className={`flex-1 sm:flex-none px-4 py-2 text-sm font-medium transition-colors inline-flex items-center justify-center gap-1.5 ${
-                side === opt.value
-                  ? (opt.value === 'buy' ? 'bg-green-600 text-white' : 'bg-red-600 text-white')
-                  : 'text-text-secondary hover:bg-surface-alt'
-              }`}
-            >
-              {opt.value === 'buy' ? <ArrowDownLeft size={15} /> : <ArrowUpRight size={15} />}
-              {opt.label}
-            </button>
-          ))}
-        </div>
-
-        {/* All Tokens */}
-        <TokenSelect
-          tokens={tokens}
-          value={tokenId}
-          onChange={(id) => { setTokenId(id); setPage(1) }}
-          allLabel="All Tokens"
-          compact
-          className="w-full sm:w-auto sm:min-w-44"
+      <div className="my-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-3">
+        <SideTabs side={side} onChange={(s) => setSide(s)} />
+        <MarketFilterBar
+          active={!!(tokenId || paymentMethod || minAmount || maxAmount || seller)}
+          onReset={clearFilters}
+          first={<TokenSelect tokens={tokens} value={tokenId} onChange={(id) => setTokenId(id)} allLabel="All tokens" filterLabel="Token" />}
+          payment={<SelectFilter label="Payment" allLabel="All payment methods" value={paymentMethod} options={PAYMENT_METHODS} onChange={(pm) => setPaymentMethod(pm)} />}
+          amount={<AmountFilter unit="PKR" min={minAmount} max={maxAmount} onApply={(min, max) => { setMinAmount(min); setMaxAmount(max) }} />}
         />
-
-        {/* Payment methods */}
-        <div className="relative w-full sm:w-auto">
-          <select
-            value={paymentMethod}
-            onChange={(e) => { setPaymentMethod(e.target.value); setPage(1) }}
-            className="w-full sm:w-auto appearance-none border border-border rounded-lg pl-3 pr-8 py-2 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary cursor-pointer"
-          >
-            <option value="">All payment methods</option>
-            {PAYMENT_METHODS.map((pm) => <option key={pm} value={pm}>{pm}</option>)}
-          </select>
-          <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
-        </div>
-
-        <input
-          type="number"
-          placeholder="Min PKR"
-          value={minAmount}
-          onChange={(e) => setMinAmount(e.target.value)}
-          className="w-full sm:w-28 px-3 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
-        />
-        <input
-          type="number"
-          placeholder="Max PKR"
-          value={maxAmount}
-          onChange={(e) => setMaxAmount(e.target.value)}
-          className="w-full sm:w-28 px-3 py-2 text-sm border border-border rounded-lg bg-surface focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-text-primary"
-        />
-
-        <button
-          onClick={clearFilters}
-          className="w-full sm:w-auto border border-border rounded-lg px-3 py-2 text-sm bg-surface hover:bg-surface-alt text-text-secondary hover:text-text-primary transition-colors"
-        >
-          Clear
-        </button>
-        <AdLayoutSwitch />
       </div>
 
       {/* Market insight for the selected token — mirrors the create-listing
@@ -382,7 +306,7 @@ export default function CtmHomePage() {
       {hasMore && !loading && (
         <div className="flex justify-center mt-8">
           <button
-            onClick={() => { const next = page + 1; setPage(next); fetchListings(next, true) }}
+            onClick={() => fetchListings(page + 1, true)}
             className="border border-border rounded-lg px-4 py-2 text-sm bg-surface hover:bg-surface-alt text-text-secondary transition-colors"
           >
             Load more

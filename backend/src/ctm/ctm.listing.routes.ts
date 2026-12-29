@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { authenticate, requireRole, optionalAuth } from '../middleware/auth.middleware'
 import { parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
+import { parseAmountRange } from '../lib/amountRange'
 import {
   createListing,
   getListings,
@@ -141,6 +142,7 @@ export async function ctmListingRoutes(app: FastifyInstance) {
       ...(q.sortBy ? { sortBy: q.sortBy } : {}),
       ...(q.sortDir === 'asc' || q.sortDir === 'desc' ? { sortDir: q.sortDir } : {}),
       ...(q.seller ? { seller: q.seller } : {}),
+      ...parseAmountRange(q.minAmount, q.maxAmount),
       page: q.page ? parseInt(q.page, 10) : 1,
       limit: q.limit ? parseInt(q.limit, 10) : 20,
     })

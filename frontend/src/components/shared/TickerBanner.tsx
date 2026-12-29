@@ -1,5 +1,6 @@
 'use client'
 import type { ReactNode } from 'react'
+import { History } from 'lucide-react'
 
 export interface TickerBannerItem {
   key: string
@@ -24,12 +25,15 @@ export function TickerBanner({
   secondsPerItem = 6,
   minDurationSeconds = 30,
   className = 'mb-4',
+  plain = false,
 }: {
   items: TickerBannerItem[]
   label?: string
   secondsPerItem?: number
   minDurationSeconds?: number
   className?: string
+  /** No box: a history icon and a thin rule below, for the market pages. */
+  plain?: boolean
 }) {
   if (!items.length) return null
   const repeat = Math.ceil(MIN_RUN / items.length)
@@ -46,7 +50,7 @@ export function TickerBanner({
           <li
             key={it.key}
             aria-hidden={(!second && repeat) || undefined}
-            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-r border-border px-4 py-2.5 text-[13px] leading-5 ${repeat ? 'motion-reduce:hidden' : ''}`}
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-r border-border text-[13px] leading-5 ${plain ? 'my-2 px-3' : 'px-4 py-2.5'} ${repeat ? 'motion-reduce:hidden' : ''}`}
           >
             {it.node}
           </li>
@@ -58,8 +62,13 @@ export function TickerBanner({
   return (
     <section
       aria-label={label}
-      className={`group flex items-stretch overflow-hidden rounded-xl border border-border bg-surface ${className}`}
+      className={`group flex items-stretch overflow-hidden ${plain ? 'border-b border-border' : 'rounded-xl border border-border bg-surface'} ${className}`}
     >
+      {plain ? (
+        <div className="flex shrink-0 items-center gap-1.5 pr-1 text-[13px] font-semibold text-primary">
+          <History size={15} aria-hidden />Recent
+        </div>
+      ) : (
       <div className="flex shrink-0 items-center gap-2 border-r border-border bg-surface-alt px-3 sm:px-4">
         <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-primary" />
         <span className="whitespace-nowrap text-xs font-medium text-text-secondary">
@@ -67,6 +76,7 @@ export function TickerBanner({
           <span className="hidden sm:inline">{label}</span>
         </span>
       </div>
+      )}
       <div
         className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%-32px),transparent)] motion-reduce:overflow-x-auto motion-reduce:[mask-image:none]"
       >
