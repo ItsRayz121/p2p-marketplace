@@ -4384,6 +4384,7 @@ export interface LinkedAccountGroup {
     avatarUrl?: string | null
     email: string
     fullName: string
+    kycLevel: string
     createdAt: string
     isBanned: boolean
     isSuspended: boolean

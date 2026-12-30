@@ -1,30 +1,33 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
-import { listLive, changedAdIds, mergePolledPage, LIST_STALE_AFTER_MS } from '@/lib/listLive'
+import { listLive, changedAdIds, mergePolledPage, addFailure, NO_FAILURES } from '@/lib/listLive'
 import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
 
 afterEach(cleanup)
 
 describe('listLive state', () => {
   const t0 = 1_000_000
-  it('is ok right after a good response and stale only once a poll cycle or three are missed', () => {
-    expect(listLive({ lastOkAt: t0, now: t0 + 5_000, failed: false, offline: false })).toEqual({ state: 'ok', ago: 'just now' })
-    expect(listLive({ lastOkAt: t0, now: t0 + LIST_STALE_AFTER_MS - 1, failed: false, offline: false }).state).toBe('ok')
-    expect(listLive({ lastOkAt: t0, now: t0 + LIST_STALE_AFTER_MS, failed: false, offline: false })).toEqual({ state: 'stale', ago: '1 min ago' })
+  const live = (over = {}) => listLive({ lastOkAt: t0, now: t0, failures: 0, offline: false, ...over })
+  it('says nothing because of age alone, or while the first refresh is still running', () => {
+    expect(live({ now: t0 + 60 * 60_000 })).toEqual({ state: 'ok', ago: '1 h ago' })
+    expect(live({ lastOkAt: null })).toEqual({ state: 'ok', ago: null })
   })
 
-  it('never claims ok before the first successful check', () => {
-    expect(listLive({ lastOkAt: null, now: t0, failed: false, offline: false })).toEqual({ state: 'stale', ago: null })
+  it('speaks up only after three failed refreshes in a row, or when offline', () => {
+    expect(live({ failures: 2 }).state).toBe('ok')
+    expect(live({ failures: 3, now: t0 + 10 * 60_000 })).toEqual({ state: 'failed', ago: '10 min ago' })
+    expect(live({ failures: 3, offline: true }).state).toBe('offline')
   })
 
-  it('offline beats failed beats stale, and the last good time is preserved', () => {
-    const base = { lastOkAt: t0, now: t0 + 10 * 60_000 }
-    expect(listLive({ ...base, failed: true, offline: true }).state).toBe('offline')
-    expect(listLive({ ...base, failed: true, offline: false })).toEqual({ state: 'failed', ago: '10 min ago' })
+  it('counts failures that happen together once', () => {
+    let f = addFailure(NO_FAILURES, t0)
+    f = addFailure(addFailure(f, t0 + 50), t0 + 900)
+    expect(f.count).toBe(1)
+    expect(addFailure(addFailure(f, t0 + 30_000), t0 + 60_000).count).toBe(3)
   })
 
   it('a clock earlier than the check time clamps to just now instead of going negative', () => {
-    expect(listLive({ lastOkAt: t0, now: t0 - 60_000, failed: false, offline: false }).ago).toBe('just now')
+    expect(live({ now: t0 - 60_000 }).ago).toBe('just now')
   })
 })
 
@@ -66,6 +69,7 @@ describe('ListingsLiveStatus', () => {
     const { rerender } = render(<ListingsLiveStatus live={{ state: 'failed', ago: '2 min ago' }} onRetry={() => {}} retrying={false} />)
     const region = screen.getByRole('status')
     expect(region).toHaveTextContent("Couldn't refresh listings")
+    expect(document.body.textContent).not.toMatch(/out of date/)
     expect(region.textContent).not.toMatch(/min ago/)
     expect(screen.getByText(/Last checked 2 min ago/)).toBeInTheDocument()
     // a later tick changes only the visible time, not the announced text
@@ -75,10 +79,10 @@ describe('ListingsLiveStatus', () => {
     expect(screen.getByText(/Last checked 3 min ago/)).toBeInTheDocument()
   })
 
-  it('offline has no Retry (nothing to retry yet) and stale/failed do', () => {
+  it('offline has no Retry (nothing to retry yet) and failed does', () => {
     const { rerender } = render(<ListingsLiveStatus live={{ state: 'offline', ago: null }} onRetry={() => {}} retrying={false} />)
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
-    rerender(<ListingsLiveStatus live={{ state: 'stale', ago: '2 min ago' }} onRetry={() => {}} retrying={false} />)
+    rerender(<ListingsLiveStatus live={{ state: 'failed', ago: '2 min ago' }} onRetry={() => {}} retrying={false} />)
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
   })
 

@@ -1664,7 +1664,7 @@ export default function ConfigPage() {
         <div className="p-5 space-y-4">
           <div className="space-y-2">
             {([
-              { value: 'top' as const, label: 'Show top recommended offers', hint: 'Ranked by trust score, completion rate, rating and trade volume.' },
+              { value: 'top' as const, label: 'Show top recommended offers', hint: 'Good, active traders first by trust score, with one place kept for a new trader.' },
               { value: 'latest' as const, label: 'Show latest offers', hint: 'Newest active offers first — gives more traders exposure.' },
               { value: 'pinned' as const, label: 'Manually pin offers', hint: 'Feature specific offers by their Ad IDs (top offers fill remaining slots).' },
             ]).map((opt) => (

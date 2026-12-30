@@ -18,7 +18,7 @@ import { AdList } from '@/components/listings/AdList'
 import { AmountFilter, MarketFilterBar, MarketHeader, MarketStat, MarketStatsRow, SelectFilter, SideTabs } from '@/components/listings/MarketControls'
 import { UsdtAdCard } from '@/components/marketplace/UsdtAdCard'
 import { ListingsLiveStatus } from '@/components/marketplace/ListingsLiveStatus'
-import { listLive, changedAdIds, mergePolledPage } from '@/lib/listLive'
+import { listLive, changedAdIds, mergePolledPage, addFailure, NO_FAILURES } from '@/lib/listLive'
 import { tradeTickerItem } from '@/components/shared/tickerItems'
 
 const NETWORKS = [
@@ -112,10 +112,10 @@ export default function MarketplacePage() {
   const [recentTrades, setRecentTrades] = useState<RecentTrade[]>([])
   const [marketStats, setMarketStats] = useState<MarketStats | null>(null)
 
-  // Live-update discipline: when we last got a good response, whether the latest
-  // refresh failed, whether the browser is offline, and which rows just changed.
+  // Live-update discipline: when we last got a good response, how many
+  // refreshes failed in a row, whether the browser is offline, and which rows just changed.
   const [lastOkAt, setLastOkAt] = useState<number | null>(null)
-  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [failures, setFailures] = useState(NO_FAILURES)
   const [offline, setOffline] = useState(false)
   const [now, setNow] = useState<number | null>(null)
   const [retrying, setRetrying] = useState(false)
@@ -157,14 +157,14 @@ export default function MarketplacePage() {
       setPage(p) // only once it loaded, so a failed "Load more" can be tried again
       setTotal(res.total)
       setError(null)
-      setRefreshFailed(false)
+      setFailures(NO_FAILURES)
       setLastOkAt(Date.now())
       shownKeyRef.current = key
       if (!append) swrSet<AdsCache>(key, { ads: res.ads, total: res.total })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load listings'
       if (append) toast.error(msg)
-      else if (shownKeyRef.current === adsCacheKey(filters) && adsRef.current.length > 0) setRefreshFailed(true) // keep the rows we have
+      else if (shownKeyRef.current === adsCacheKey(filters) && adsRef.current.length > 0) setFailures((f) => addFailure(f, Date.now())) // keep the rows we have
       else setError(msg)
     } finally {
       setLoading(false)
@@ -206,7 +206,7 @@ export default function MarketplacePage() {
       setAds((prev) => mergePolledPage(prev, res.ads, PAGE_SIZE))
       setTotal(res.total)
       setError(null)
-      setRefreshFailed(false)
+      setFailures(NO_FAILURES)
       setLastOkAt(Date.now())
       shownKeyRef.current = key
       if (changed.size > 0) {
@@ -217,7 +217,7 @@ export default function MarketplacePage() {
       }
     } catch {
       // No toast per failed poll: the persistent status banner covers it without spamming.
-      if (adsRef.current.length > 0) setRefreshFailed(true)
+      if (adsRef.current.length > 0) setFailures((f) => addFailure(f, Date.now()))
     }
   }, [filters])
 
@@ -239,7 +239,7 @@ export default function MarketplacePage() {
     }
   }, [pollFn])
 
-  const live = listLive({ lastOkAt, now: now ?? 0, failed: refreshFailed, offline })
+  const live = listLive({ lastOkAt, now: now ?? 0, failures: failures.count, offline })
   const retryNow = useCallback(async () => {
     setRetrying(true)
     try { await pollFn() } finally { setRetrying(false) }
@@ -338,7 +338,7 @@ export default function MarketplacePage() {
         />
       </div>
 
-      {/* Freshness / offline / failed-refresh banner (silent when everything is healthy) */}
+      {/* Shown only when offline or when refreshing keeps failing */}
       {now !== null && !loading && ads.length > 0 && !error && (
         <ListingsLiveStatus live={live} onRetry={retryNow} retrying={retrying} />
       )}

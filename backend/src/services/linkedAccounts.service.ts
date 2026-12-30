@@ -2,13 +2,16 @@ import { db } from '../lib/prisma'
 import { normalizeAddress } from '../lib/gas/gas.paymentGuards'
 import { getBlockedAddresses } from '../lib/blockedAddresses'
 import { addressPattern } from '../lib/addressRisk'
+import { isCloudflareIp } from '../lib/cloudflareIps'
+import { isSyntheticEmail } from '../lib/syntheticEmail'
 
 /**
  * Accounts that look like one person, for the admin Scammer List.
  *
  * Linked when they share a wallet address (gas delivery, withdrawal or saved address), or signed up from
  * the same IP with the same full name. IP alone is not enough: mobile networks put thousands of people
- * behind one IP. Accounts with only the same name as a known-bad group are listed as "name" matches,
+ * behind one IP. One website account plus one Telegram account of the same person is not a duplicate
+ * (see isOnePerson). Accounts with only the same name as a known-bad group are listed as "name" matches,
  * a hint and not proof.
  */
 export type LinkKind = 'address' | 'ip' | 'name'
@@ -52,6 +55,23 @@ export function linkDetails(edges: Edge[], isBlocked: (address: string) => boole
   return new Map([...best].map(([u, e]) => [u, { ...(e.address ? { address: e.address } : {}), with: e.users.filter((o) => o !== u) }]))
 }
 
+type Identity = { email: string; telegramId: bigint | null; isBanned: boolean; tradingHold: boolean }
+
+/**
+ * Pure: a group that is just one person using RupChain on the website and in Telegram. Opening the
+ * Telegram app makes a second account by itself, so the same IP and name on exactly one of each is normal.
+ * Two website accounts, two Telegrams, or a banned or held account among them still count as linked.
+ */
+export function isOnePerson(group: RawGroup, edges: Edge[], users: Map<string, Identity>): boolean {
+  const ids = [...group.users.keys()]
+  if (ids.length !== 2) return false
+  const pair = ids.map((id) => users.get(id))
+  if (pair.some((u) => !u || u.isBanned || u.tradingHold)) return false
+  const telegramOnly = pair.filter((u) => u!.telegramId !== null && isSyntheticEmail(u!.email)).length
+  const websiteOnly = pair.filter((u) => u!.telegramId === null && !isSyntheticEmail(u!.email)).length
+  return telegramOnly === 1 && websiteOnly === 1 && edges.some((e) => !e.address && ids.every((id) => e.users.includes(id)))
+}
+
 const MAX_GROUPS = 50
 /** Same rule as the admin screen: not staff, not banned, not marked fine, and not fully on hold. */
 const needsReview = (m: { isStaff: boolean; isBanned: boolean; cleared: boolean; tradingHold: boolean; canWithdraw: boolean }) =>
@@ -90,7 +110,7 @@ export async function reopenLinkedTo(address: string): Promise<void> {
 
 export async function getAllLinkedAccounts() {
   const blocked = await getBlockedAddresses()
-  const [byAddress, byIpAndName] = await Promise.all([
+  const [byAddress, sameIpAndName] = await Promise.all([
     // TON is left out: exchanges there share one address between customers and tell them apart by memo.
     db.$queryRaw<Array<{ address: string; users: string[] }>>`
       SELECT min(address) AS address, array_agg(DISTINCT uid) AS users
@@ -102,25 +122,31 @@ export async function getAllLinkedAccounts() {
       ) used
       GROUP BY lower(address)
       HAVING count(DISTINCT uid) > 1 OR lower(min(address)) = ANY(${[...blocked]}::text[])`,
-    db.$queryRaw<Array<{ users: string[] }>>`
-      SELECT array_agg(id) AS users FROM "User"
+    db.$queryRaw<Array<{ ip: string; users: string[] }>>`
+      SELECT "registrationIp" AS ip, array_agg(id) AS users FROM "User"
       WHERE "registrationIp" IS NOT NULL AND trim("fullName") <> ''
       GROUP BY "registrationIp", lower(trim("fullName"))
       HAVING count(*) > 1`,
   ])
 
+  // Cloudflare's own addresses are the site's proxy, shared by everyone.
+  const byIpAndName: Edge[] = sameIpAndName.filter((r) => !isCloudflareIp(r.ip)).map((r) => ({ users: r.users }))
+
   const select = {
     id: true, username: true, email: true, avatarUrl: true, fullName: true, createdAt: true, role: true,
-    isBanned: true, isSuspended: true, tradingHold: true, restrictedFeatures: true, linkClearedAt: true,
+    isBanned: true, isSuspended: true, tradingHold: true, restrictedFeatures: true, linkClearedAt: true, kycLevel: true, telegramId: true,
   } as const
   const edges: Edge[] = [...byAddress, ...byIpAndName]
-  const raw = mergeLinks(edges)
+  const merged = mergeLinks(edges)
   const details = linkDetails(edges, (a) => blocked.has(normalizeAddress(a)))
-  const known = await db.user.findMany({ where: { id: { in: raw.flatMap((g) => [...g.users.keys()]) } }, select })
+  const known = await db.user.findMany({ where: { id: { in: merged.flatMap((g) => [...g.users.keys()]) } }, select })
   const users = new Map(known.map((u) => [u.id, u]))
 
+  const usesBlocked = (g: RawGroup) => [...g.addresses].some((a) => blocked.has(normalizeAddress(a)))
+  const raw = merged.filter((g) => usesBlocked(g) || !isOnePerson(g, edges, users))
+
   const isBad = (g: RawGroup) =>
-    [...g.addresses].some((a) => blocked.has(normalizeAddress(a))) ||
+    usesBlocked(g) ||
     [...g.users.keys()].some((id) => users.get(id)?.isBanned || users.get(id)?.tradingHold)
 
   const badNames = [...new Set(raw.filter(isBad).flatMap((g) => [...g.users.keys()].map((id) => nameKey(users.get(id)?.fullName ?? ''))))].filter(Boolean)
@@ -143,7 +169,7 @@ export async function getAllLinkedAccounts() {
       members: [...g.users].flatMap(([id, link]) => {
         const u = users.get(id)
         if (!u) return []
-        const { role, restrictedFeatures, linkClearedAt, ...rest } = u
+        const { role, restrictedFeatures, linkClearedAt, telegramId: _telegramId, ...rest } = u
         const d = link === 'name' ? undefined : details.get(id)
         const names = (d?.with ?? []).map((o) => users.get(o)?.username).filter((n): n is string => !!n)
         return [{ ...rest, link, cleared: linkClearedAt !== null, sharedAddress: d?.address ?? null, sharedWith: names.slice(0, 5), sharedMore: Math.max(0, names.length - 5), isStaff: role === 'admin' || role === 'super_admin', canWithdraw: !restrictedFeatures.includes('withdraw') }]

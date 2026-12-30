@@ -116,7 +116,7 @@ export default function ScammerListPage() {
             <li key={r.id} className="rounded-xl border border-border bg-surface p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="flex min-w-0 items-center gap-1">
-                  <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} />
+                  <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} kycLevel={r.kycLevel} />
                   <Hint kind="info" title="Why this account is listed">
                     {r.blockedAddressLink && <p>{LINK_TEXT[r.blockedAddressLink]}</p>}
                     {r.unusualAddress && <p>Gave an address no real wallet has: <span className="break-all font-mono text-xs">{r.unusualAddress}</span></p>}
@@ -168,7 +168,7 @@ export default function ScammerListPage() {
           <ul className="divide-y divide-border px-3">
             {fine.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
-                <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} />
+                <UserChip id={r.id} name={r.username} avatarUrl={r.avatarUrl} kycLevel={r.kycLevel} />
                 <button type="button" onClick={() => void review(r)} aria-label={`Review ${r.username ?? r.email} again`} className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-text-secondary hover:text-text-primary"><RotateCcw className="h-3.5 w-3.5" aria-hidden />Review again</button>
               </li>
             ))}

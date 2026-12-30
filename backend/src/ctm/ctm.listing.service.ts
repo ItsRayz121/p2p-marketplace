@@ -2,6 +2,8 @@ import { assertNotOnTradingHold, getDisputedUserIds } from '../lib/tradingHold'
 import { assertMakerEligible, decideInitialStatus } from '../lib/makerGate'
 import { db } from '../lib/prisma'
 import { awaySince, presentMaker } from './ctm.away'
+import { RANK_STATS_SELECT, rankListings } from '../lib/traderRank'
+import { isEliteListingPriorityOn } from '../services/rankPerks.service'
 import { pageTrades, parseTradeLimit } from '../lib/activityTradeLimit'
 import { AppError } from '../lib/errors'
 import { maskMethods, publicCtmListing } from '../lib/privateListing'
@@ -336,15 +338,32 @@ export async function getListings(filters: ListingsFilter = {}) {
     },
   } satisfies Prisma.CtmListingInclude
 
-  // Public browse in default (newest) order lists Points-boosted listings first, then the
+  // Public browse with no chosen sort uses the trader ranking (see traderRank.ts).
+  const useRanking = !adminView && !merchantProfileId && !sortBy
+  // "Newest" lists Points-boosted listings first, then the
   // rest, then listings whose seller has been away for a while. Listings are never paused
   // for inactivity, so a token never looks empty; away sellers just rank last.
   // Segments, so an expired boost needs no cleanup: it just stops matching.
   // Explicit sorts (price, rating…), "My Listings" and the admin view keep their own order.
-  const useBoost = !adminView && !merchantProfileId && (!sortBy || sortBy === 'createdAt')
+  const useBoost = !adminView && !merchantProfileId && sortBy === 'createdAt'
   let listings: Awaited<ReturnType<typeof db.ctmListing.findMany<{ include: typeof include }>>> = []
   let total: number
-  if (useBoost) {
+  if (useRanking) {
+    const [candidates, elitePriority] = await Promise.all([
+      db.ctmListing.findMany({
+        where,
+        select: { id: true, createdAt: true, boostedUntil: true, merchantProfile: { select: { user: { select: { lastSeenAt: true, tradeStats: { select: RANK_STATS_SELECT } } } } } },
+      }),
+      isEliteListingPriorityOn(),
+    ])
+    total = candidates.length
+    const pageIds = rankListings(
+      candidates.map(({ merchantProfile: { user }, ...l }) => ({ ...l, lastSeenAt: user.lastSeenAt, stats: user.tradeStats })), new Date(), elitePriority,
+    ).slice(skip, skip + limit).map((r) => r.id)
+    const rows = pageIds.length === 0 ? [] : await db.ctmListing.findMany({ where: { AND: [where, { id: { in: pageIds } }] } as Prisma.CtmListingWhereInput, include })
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    listings = pageIds.flatMap((id) => byId.get(id) ?? [])
+  } else if (useBoost) {
     const now = new Date()
     const boosted = { AND: [where, { boostedUntil: { gt: now } }] } as Prisma.CtmListingWhereInput
     const notBoosted = { OR: [{ boostedUntil: null }, { boostedUntil: { lte: now } }] }

@@ -44,6 +44,7 @@ import { logger } from '../lib/logger'
 import { env } from '../lib/env'
 import { resolveReferralOwner, bindReferral, notifyReferralJoined } from '../lib/gas/gas.referral'
 import { resolveAndStoreCountry } from '../lib/geoip'
+import { SYNTHETIC_EMAIL_DOMAIN, buildSyntheticEmail, isSyntheticEmail } from '../lib/syntheticEmail'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -150,22 +151,8 @@ function dec(val: { toNumber: () => number } | number | null | undefined, fallba
   return val.toNumber()
 }
 
-// ─── Telegram synthetic-email identity ──────────────────────────────────────
-// Telegram-only accounts have no real inbox, so signup synthesises a unique,
-// clearly-non-deliverable address on the reserved .invalid TLD. The exact
-// suffix is the source of truth for "this user has not set a real email yet"
-// (drives the Settings "Add Email" prompt) and for detecting empty Telegram
-// stub accounts during account-linking — so it MUST stay a single shared
-// constant. Changing it would silently break stub detection and linking.
-export const SYNTHETIC_EMAIL_DOMAIN = 'users.rupchain.invalid'
-
-export function buildSyntheticEmail(telegramId: number | bigint): string {
-  return `telegram_${telegramId}@${SYNTHETIC_EMAIL_DOMAIN}`
-}
-
-export function isSyntheticEmail(email: string): boolean {
-  return email.toLowerCase().endsWith(`@${SYNTHETIC_EMAIL_DOMAIN}`)
-}
+// Telegram-only accounts have no real inbox: see lib/syntheticEmail.ts.
+export { SYNTHETIC_EMAIL_DOMAIN, isSyntheticEmail }
 
 function toSafeUser(
   user: {

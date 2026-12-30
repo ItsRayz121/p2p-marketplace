@@ -49,6 +49,15 @@ describe('LinkedAccounts', () => {
     expect(screen.getByRole('button', { name: 'Hold user_a' })).toBeTruthy()
   })
 
+  it('shows one KYC icon: a tick for basic, a crown for enhanced, none without KYC', async () => {
+    api.getLinkedAccounts.mockResolvedValue([{ addresses: [], members: [member('a', { kycLevel: 'basic' }), member('b', { kycLevel: 'enhanced' }), member('c', { kycLevel: 'none' })] }])
+    render(<LinkedAccounts onHeld={() => {}} />)
+    const icons = async (id: string) => [...(await screen.findByText(`user_${id}`)).closest('a')!.querySelectorAll('[aria-label*="KYC"]')].map((el) => el.getAttribute('aria-label'))
+    expect(await icons('a')).toEqual(['KYC verified'])
+    expect(await icons('b')).toEqual(['Enhanced KYC verified'])
+    expect(await icons('c')).toEqual([])
+  })
+
   it('loads the next groups once every shown account is decided', async () => {
     api.getLinkedAccounts.mockResolvedValue([{ addresses: [{ address: '0xscam', blocked: false }], members: [member('a')] }])
     render(<LinkedAccounts onHeld={() => {}} />)

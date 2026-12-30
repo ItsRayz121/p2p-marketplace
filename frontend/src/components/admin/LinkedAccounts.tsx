@@ -36,9 +36,10 @@ function MemberRow({ m, blocked, onHold, onClear }: { m: Member; blocked: boolea
   const name = m.username ?? m.email
   return (
     <li className="flex items-center gap-2 py-1.5 text-sm">
-      <UserChip id={m.id} name={m.username} avatarUrl={m.avatarUrl} className="shrink" />
+      <UserChip id={m.id} name={m.username} avatarUrl={m.avatarUrl} kycLevel={m.kycLevel} className="shrink" />
       <span className="ml-auto flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-text-muted">
-        {REASON[m.link]}
+        {/* The extra badge leaves no room for the name on a phone; the hint still gives the reason. */}
+        <span className={m.tradingHold && !isHeld(m) && !m.isBanned ? 'hidden sm:inline' : undefined}>{REASON[m.link]}</span>
         <Hint kind="info" title={m.fullName || 'Why this account is listed'}>
           <p>{reasonText(m, blocked)}</p>
           {m.sharedAddress && <p className="break-all font-mono text-xs">{m.sharedAddress}</p>}

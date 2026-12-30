@@ -1876,6 +1876,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.get('/admin/ads', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
     const query = req.query as Record<string, string | undefined>
     const data = await getAds({
+      newestFirst: true,
       page: query.page ? parseInt(query.page, 10) : 1,
       limit: query.limit ? parseInt(query.limit, 10) : 20,
       ...(query.side ? { side: query.side } : {}),

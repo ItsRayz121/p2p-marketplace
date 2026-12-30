@@ -2,9 +2,8 @@
 import type { ListLive } from '@/lib/listLive'
 
 const SENTENCE = {
-  offline: "You're offline. Showing the last listings we loaded; they may be out of date.",
-  failed: "Couldn't refresh listings. Showing the last ones we loaded; they may be out of date.",
-  stale: 'These listings may be out of date.',
+  offline: "You're offline. Showing the last listings we loaded.",
+  failed: "Couldn't refresh listings. Showing the last ones we loaded.",
 } as const
 
 /**

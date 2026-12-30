@@ -59,7 +59,7 @@ export default function BrowseListingsPage() {
   const [side, setSide] = useState('')
   const [paymentMethod, setPaymentMethod] = useState('')
   const [tierFilter, setTierFilter] = useState('')
-  const [sortBy, setSortBy] = useState('createdAt')
+  const [sortBy, setSortBy] = useState('')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(1)
   const [profileUserId, setProfileUserId] = useState<string | null>(null)
@@ -176,6 +176,7 @@ export default function BrowseListingsPage() {
 
         <div className="flex items-center gap-1.5">
           <select value={sortBy} onChange={(e) => { setSortBy(e.target.value); setPage(1) }} className="border border-border rounded-lg px-3 py-2 text-sm bg-surface focus:outline-none">
+            <option value="">Recommended</option>
             <option value="createdAt">Newest</option>
             <option value="pricePerUnit">Price</option>
             <option value="ctmAvgRating">Rating</option>
@@ -183,6 +184,7 @@ export default function BrowseListingsPage() {
           </select>
           <button
             onClick={toggleSortDir}
+            hidden={!sortBy}
             className="border border-border rounded-lg px-2.5 py-2 text-sm bg-surface hover:bg-surface transition-colors"
             title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
           >

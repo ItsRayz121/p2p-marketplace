@@ -1,6 +1,7 @@
 import { getDisputedUserIds } from '../lib/tradingHold'
 import { presentMaker } from '../ctm/ctm.away'
 import { db } from '../lib/prisma'
+import { RANK_STATS_SELECT, rankListings } from '../lib/traderRank'
 import { redis } from '../lib/redis'
 import { getListedUsdtRate, getPlatformUsdtRate, type PlatformUsdtRate } from './platformRate.service'
 import { Errors } from '../lib/errors'
@@ -117,6 +118,8 @@ export interface GetAdsParams {
   limit?: number
   merchantId?: string
   seller?: string
+  /** Admin list: plain newest first instead of the trader ranking buyers and sellers see. */
+  newestFirst?: boolean
   /** Admin-only override — public callers never pass this, so the public route stays active-only. */
   status?: string
 }
@@ -301,15 +304,6 @@ type OffersMode = 'top' | 'latest' | 'pinned'
 /** Most homepage "USDT Marketplace" slots that Points-boosted offers may take. */
 const HOME_BOOST_SLOTS = 2
 
-/** Trust-based score used to rank "top recommended" offers. */
-function offerScore(ad: AdWithSeller): number {
-  const s = ad.seller.tradeStats
-  if (!s) return 0
-  const completion = parseFloat(s.completionRate) || 0
-  const rating = parseFloat(s.avgRating) || 0
-  return (s.completedTrades * 2) + (completion * 100) + (rating * 10)
-}
-
 /** Payment-method ID → its type ("jazzcash", "bank_transfer"), for every ad given. Ads store only the IDs. */
 async function paymentMethodTypes(ads: { paymentMethods: string[] }[]): Promise<Map<string, string>> {
   const ids = [...new Set(ads.flatMap((ad) => ad.paymentMethods))]
@@ -359,6 +353,8 @@ export async function getTopAds(): Promise<{
       tradeStats: {
         select: {
           badge: true,
+          cancelledTrades: true,
+          trustScore: true,
           equippedBadge: true, equippedCosmetics: true,
           completionRate: true,
           totalTrades: true,
@@ -467,6 +463,12 @@ export async function getTopAds(): Promise<{
 
   // Build the unified USDT list per the admin-selected ranking mode.
   const pool = poolAds.map(mapAd) // already newest-first from the query
+  const poolById = new Map(pool.map((a) => [a.id, a]))
+  // Same order as the marketplace; boosts are placed separately below.
+  const ranked = rankListings(
+    poolAds.map((a) => ({ id: a.id, createdAt: a.createdAt, boostedUntil: null, lastSeenAt: a.user.lastSeenAt, stats: a.user.tradeStats })),
+    new Date(), await isEliteListingPriorityOn(),
+  ).map((r) => poolById.get(r.id)!)
   const boosted = boostedAds.map(mapAd)
   const HOME_LIMIT = 4
   // Admin-pinned offers keep first place; boosted offers take the next slots (at most
@@ -481,15 +483,14 @@ export async function getTopAds(): Promise<{
   if (mode === 'latest') {
     usdt = withBoost([], pool)
   } else if (mode === 'pinned' && pinnedIds.length > 0) {
-    const byId = new Map(pool.map((a) => [a.id, a]))
-    const pinned = pinnedIds.map((id) => byId.get(id)).filter((a): a is AdWithSeller => Boolean(a))
+    const pinned = pinnedIds.map((id) => poolById.get(id)).filter((a): a is AdWithSeller => Boolean(a))
     // Fill remaining slots with top-ranked offers not already pinned.
     const pinnedSet = new Set(pinned.map((a) => a.id))
-    const filler = [...pool].filter((a) => !pinnedSet.has(a.id)).sort((a, b) => offerScore(b) - offerScore(a))
+    const filler = ranked.filter((a) => !pinnedSet.has(a.id))
     usdt = withBoost(pinned, filler)
   } else {
-    // 'top' (default): rank by trust score.
-    usdt = withBoost([], [...pool].sort((a, b) => offerScore(b) - offerScore(a)))
+    // 'top' (default): good, active traders first, with one of the four places for a new trader.
+    usdt = withBoost([], ranked)
   }
 
   const result = {
@@ -663,36 +664,27 @@ export async function getAds(params: GetAdsParams): Promise<AdsResult> {
   }
 
   const [platformTz, activeHoursOn] = await Promise.all([getPlatformTimezone(), isActiveHoursFeatureOn()])
-  // Boosted ads (boostedUntil in the future) are listed first, newest first, then the
-  // rest by recency. Done as two queries so an expired boost needs no cleanup job:
-  // it simply stops matching the boosted set.
-  const now = new Date()
-  const boostedWhere: Prisma.AdWhereInput = { AND: [where, { boostedUntil: { gt: now } }] }
-  const restWhere: Prisma.AdWhereInput = { AND: [where, { OR: [{ boostedUntil: null }, { boostedUntil: { lte: now } }] }] }
-  // Order: Points-boosted ads, then (when rank priority is on) ads from Elite-rank sellers, then the rest.
-  const elitePriority = await isEliteListingPriorityOn()
-  const eliteUser: Prisma.AdWhereInput = { user: { tradeStats: { badge: 'elite' } } }
-  const segments: Prisma.AdWhereInput[] = elitePriority
-    ? [boostedWhere, { AND: [restWhere, eliteUser] }, { AND: [restWhere, { NOT: eliteUser }] }]
-    : [boostedWhere, restWhere]
-  const counts = await Promise.all(segments.map((w) => db.ad.count({ where: w })))
-  const total = counts.reduce((a, b) => a + b, 0)
   type AdRow = Awaited<ReturnType<typeof db.ad.findMany<{ include: { user: typeof sellerInclude } }>>>[number]
-  const rawItems: AdRow[] = []
-  let segStart = 0
-  for (let i = 0; i < segments.length && rawItems.length < limit; i++) {
-    const segCount = counts[i]!
-    const segSkip = Math.max(0, skip - segStart)
-    segStart += segCount
-    if (segSkip >= segCount) continue
-    const rows = await db.ad.findMany({
-      where: segments[i]!,
-      skip: segSkip,
-      take: limit - rawItems.length,
-      orderBy: { createdAt: 'desc' },
-      include: { user: sellerInclude },
-    })
-    rawItems.push(...rows)
+  let rawItems: AdRow[]
+  let total: number
+  if (params.newestFirst) {
+    [rawItems, total] = await Promise.all([
+      db.ad.findMany({ where, skip, take: limit, orderBy: { createdAt: 'desc' }, include: { user: sellerInclude } }),
+      db.ad.count({ where }),
+    ])
+  } else {
+    // Rank every matching ad on a few small fields, then load only this page in full.
+    const [candidates, elitePriority] = await Promise.all([
+      db.ad.findMany({ where, select: { id: true, createdAt: true, boostedUntil: true, user: { select: { lastSeenAt: true, tradeStats: { select: RANK_STATS_SELECT } } } } }),
+      isEliteListingPriorityOn(),
+    ])
+    total = candidates.length
+    const pageIds = rankListings(
+      candidates.map(({ user, ...a }) => ({ ...a, lastSeenAt: user.lastSeenAt, stats: user.tradeStats })), new Date(), elitePriority,
+    ).slice(skip, skip + limit).map((r) => r.id)
+    const rows = pageIds.length === 0 ? [] : await db.ad.findMany({ where: { AND: [where, { id: { in: pageIds } }] }, include: { user: sellerInclude } })
+    const byId = new Map(rows.map((row) => [row.id, row]))
+    rawItems = pageIds.flatMap((id) => byId.get(id) ?? [])
   }
 
   const pmTypeMap = await paymentMethodTypes(rawItems)
@@ -720,7 +712,7 @@ export async function getAds(params: GetAdsParams): Promise<AdsResult> {
       terms: ad.terms,
       status: ad.status,
       createdAt: ad.createdAt,
-      boostedUntil: ad.boostedUntil && ad.boostedUntil > now ? ad.boostedUntil.toISOString() : null,
+      boostedUntil: ad.boostedUntil && ad.boostedUntil > new Date() ? ad.boostedUntil.toISOString() : null,
       seller: {
         id: ad.user.id,
         username: ad.user.username,

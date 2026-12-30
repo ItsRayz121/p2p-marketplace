@@ -6,10 +6,19 @@
  * Nothing is ever called live just because it loaded.
  */
 
-/** Three missed 30s polls. After this the list is flagged as possibly out of date. */
-export const LIST_STALE_AFTER_MS = 90_000
+/** Failed refreshes in a row before the viewer is told. One dropped request is normal on mobile data. */
+export const FAILURES_BEFORE_NOTICE = 3
+/** Failures closer together than this count once: a phone waking up fires several refreshes at the same moment. */
+const SAME_FAILURE_MS = 20_000
 
-export type ListLiveState = 'ok' | 'stale' | 'failed' | 'offline'
+export interface RefreshFailures { count: number; at: number }
+export const NO_FAILURES: RefreshFailures = { count: 0, at: 0 }
+
+export function addFailure(prev: RefreshFailures, now: number): RefreshFailures {
+  return prev.count > 0 && now - prev.at < SAME_FAILURE_MS ? prev : { count: prev.count + 1, at: now }
+}
+
+export type ListLiveState = 'ok' | 'failed' | 'offline'
 
 export interface ListLive {
   state: ListLiveState
@@ -25,14 +34,12 @@ function agoLabel(ms: number): string {
   return h < 24 ? `${h} h ago` : `${Math.floor(h / 24)} d ago`
 }
 
-/** offline beats failed beats stale. A list that never loaded successfully is never "ok". */
-export function listLive(input: { lastOkAt: number | null; now: number; failed: boolean; offline: boolean }): ListLive {
-  const { lastOkAt, now, failed, offline } = input
+/** Only a real problem is worth a notice: the list's age alone, or a first refresh still running, is not. */
+export function listLive(input: { lastOkAt: number | null; now: number; failures: number; offline: boolean }): ListLive {
+  const { lastOkAt, now, failures, offline } = input
   const ago = lastOkAt === null ? null : agoLabel(now - lastOkAt)
   if (offline) return { state: 'offline', ago }
-  if (failed) return { state: 'failed', ago }
-  if (lastOkAt === null) return { state: 'stale', ago: null }
-  return { state: now - lastOkAt >= LIST_STALE_AFTER_MS ? 'stale' : 'ok', ago }
+  return { state: failures >= FAILURES_BEFORE_NOTICE ? 'failed' : 'ok', ago }
 }
 
 interface AdLike { id: string; price: string; availableAmount: string }
