@@ -1,12 +1,13 @@
 'use client'
 import { useCallback, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import Link from 'next/link'
-import { Clock, ShieldCheck } from 'lucide-react'
+import { Clock, Handshake, ShieldCheck } from 'lucide-react'
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu'
 import { CardDownloadButton } from '@/components/ui/CardDownloadButton'
 import { EntityLogo } from '@/components/ui/EntityLogo'
 import { BadgeChip, type TraderBadge } from '@/components/ui/TraderLevelCard'
 import { UserAvatar } from '@/components/ui/UserAvatar'
+import { useFitLine } from '@/hooks/useFitLine'
 import { buildOfferFilename } from '@/lib/cardImageExport'
 import { plural } from '@/lib/fmt'
 import type { EntityType } from '@/lib/logoRegistry'
@@ -74,38 +75,41 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
   const longPrice = prices.some((p) => p.value.length > 8)
   const buildFilename = useCallback(() => buildOfferFilename(asset.ticker, m.name), [asset.ticker, m.name])
 
+  const completion = m.completionPct === null ? null : `${m.completionPct.toFixed(0)}%`
+  const rating = m.rating > 0 ? m.rating.toFixed(1) : null
+  const trades = m.trades.toLocaleString('en-US')
+  const fitRow = useFitLine<HTMLElement>([m.name, m.badge, completion, rating, trades].join('|'))
+
+  // Always one line. When it does not fit, the badge becomes its icon, then "trades" does, then the name is cut.
   const merchantRow = (
     <>
-      <span className="flex min-w-0 max-w-full items-center gap-1.5">
-        <span className="relative flex flex-shrink-0">
-          <UserAvatar name={m.name} avatarUrl={m.avatarUrl} size="mini" {...m.look} />
-          <span
-            suppressHydrationWarning
-            aria-hidden
-            className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface', m.presence === null ? 'bg-surface ring-1 ring-inset ring-border-strong' : m.presence.online ? 'bg-emerald-500' : 'bg-slate-400')}
-          />
-        </span>
-        <span className="min-w-0 break-words text-sm font-bold leading-tight text-text-primary underline-offset-2 group-hover:underline">{m.name}</span>
-        <BadgeChip badge={m.badge} className="flex-shrink-0 rounded-md px-1.5 [&>svg]:hidden" />
+      <span className="relative flex flex-shrink-0">
+        <UserAvatar name={m.name} avatarUrl={m.avatarUrl} size="mini" {...m.look} />
+        <span
+          suppressHydrationWarning
+          aria-hidden
+          className={cn('absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-surface', m.presence === null ? 'bg-surface ring-1 ring-inset ring-border-strong' : m.presence.online ? 'bg-emerald-500' : 'bg-slate-400')}
+        />
       </span>
+      <span data-fit-text title={m.name} className="min-w-0 truncate text-sm font-bold leading-snug text-text-primary underline-offset-2 group-hover:underline">{m.name}</span>
+      <BadgeChip badge={m.badge} collapsible className="flex-shrink-0 rounded-md px-1.5 group-data-[tight]:px-1 group-data-[tight]:py-1" />
       <span suppressHydrationWarning className="sr-only">{m.presence?.text ?? 'Last seen unknown'}.</span>
-      <span className="flex flex-1 items-center gap-1.5 whitespace-nowrap text-xs text-text-muted sm:gap-6">
-        {m.completionPct !== null && (
-          <span className={cn('font-bold', m.completionPct >= 90 ? 'text-emerald-700 dark:text-emerald-400' : m.completionPct >= 70 ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400')}>
-            {m.completionPct.toFixed(0)}%<span className="sr-only"> completed</span>
-          </span>
-        )}
-        <span className="ml-auto">
-        {m.rating > 0 && (
-          <span><span aria-hidden>★</span> <span className="sr-only">Rated </span>{m.rating.toFixed(1)}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}<span aria-hidden> · </span></span>
-        )}
-        <span>{m.trades.toLocaleString('en-US')} {plural(m.trades, 'trade')}</span>
+      {completion && m.completionPct !== null && (
+        <span className={cn('flex-shrink-0 text-xs font-bold', m.completionPct >= 90 ? 'text-emerald-700 dark:text-emerald-400' : m.completionPct >= 70 ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400')}>
+          {completion}<span className="sr-only"> completed</span>
         </span>
+      )}
+      <span className="ml-auto flex-shrink-0 text-xs text-text-muted">
+        {rating && (
+          <span><span aria-hidden>★</span> <span className="sr-only">Rated </span>{rating}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}<span aria-hidden> · </span></span>
+        )}
+        <Handshake size={13} className="mr-0.5 hidden align-[-2px] group-data-[tighter]:inline" aria-hidden />
+        <span>{trades}<span className="group-data-[tighter]:sr-only"> {plural(m.trades, 'trade')}</span></span>
       </span>
       <span className="sr-only">. View profile</span>
     </>
   )
-  const merchantCls = cn('group flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg py-1 text-left', FOCUS)
+  const merchantCls = cn('group flex min-h-10 min-w-0 flex-1 items-center gap-x-1.5 whitespace-nowrap data-[tighter]:gap-x-1 rounded-lg py-1 text-left', FOCUS)
 
   const assetName = (
     <>
@@ -132,8 +136,8 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
 
       <div className="flex items-center gap-0.5 border-b border-border-subtle">
         {'href' in profile
-          ? <Link href={profile.href} className={merchantCls}>{merchantRow}</Link>
-          : <button type="button" onClick={profile.onOpen} className={merchantCls}>{merchantRow}</button>}
+          ? <Link ref={fitRow} href={profile.href} className={merchantCls}>{merchantRow}</Link>
+          : <button ref={fitRow} type="button" onClick={profile.onOpen} className={merchantCls}>{merchantRow}</button>}
         {m.storeHref && (
           <Link href={m.storeHref} aria-label={`${m.name}'s merchant page`} title="Merchant" className={cn('flex h-10 w-7 flex-shrink-0 items-center justify-center rounded-lg text-primary', FOCUS)}>
             <ShieldCheck size={16} aria-hidden />

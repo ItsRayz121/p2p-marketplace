@@ -43,7 +43,7 @@ describe('USDT offers', () => {
     expect(screen.getByText('281.5')).toBeInTheDocument()
     expect(screen.getByText('10–5,000 USDT')).toBeInTheDocument()
     expect(screen.getByText(/98%/)).toBeInTheDocument()
-    expect(screen.getByText('120 trades')).toBeInTheDocument()
+    expect(screen.getByText((_, el) => el?.textContent === '120 trades')).toBeInTheDocument()
     expect(screen.getAllByText('JazzCash').length).toBeGreaterThan(0)
   })
 

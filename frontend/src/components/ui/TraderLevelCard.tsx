@@ -110,13 +110,16 @@ interface CompactProps {
   badge:       TraderBadge
   badgeLabel?: string
   className?:  string
+  /** In a `useFitLine` row: text only, or the icon only when the row is `data-tight`. */
+  collapsible?: boolean
 }
 
-export function BadgeChip({ badge, badgeLabel, className }: CompactProps) {
+export function BadgeChip({ badge, badgeLabel, className, collapsible }: CompactProps) {
   const cfg = getBadgeConfig(badge)
   const { Icon } = cfg
   return (
     <span
+      title={collapsible ? `${badgeLabel ?? cfg.label} trader` : undefined}
       className={cn(
         'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold',
         cfg.bgColor,
@@ -124,8 +127,8 @@ export function BadgeChip({ badge, badgeLabel, className }: CompactProps) {
         className,
       )}
     >
-      <Icon size={11} className={cn('flex-shrink-0', cfg.iconColor)} aria-hidden />
-      <span>{badgeLabel ?? cfg.label}</span>
+      <Icon size={collapsible ? 13 : 11} className={cn('flex-shrink-0', cfg.iconColor, collapsible && 'hidden group-data-[tight]:block')} aria-hidden />
+      <span className={collapsible ? 'group-data-[tight]:sr-only' : undefined}>{badgeLabel ?? cfg.label}</span>
     </span>
   )
 }

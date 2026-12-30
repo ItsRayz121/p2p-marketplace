@@ -13,6 +13,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { TraderLevelCard, BadgeChip } from '@/components/ui/TraderLevelCard'
 import type { TraderBadge } from '@/components/ui/TraderLevelCard'
 import { getGasStatus, kycStatusVariant } from '@/lib/tradeStatus'
+import { useFitLine } from '@/hooks/useFitLine'
 import { cn } from '@/lib/utils'
 import { swrGet, swrSet, userKey } from '@/lib/swrCache'
 import {
@@ -152,6 +153,9 @@ export default function DashboardPage() {
 
   useEffect(() => { fetchAll() }, [fetchAll])
 
+  // Keeps the greeting, KYC level and trader badge on one line at any width.
+  const fitRow = useFitLine<HTMLDivElement>(`${user?.kycStatus}|${user?.kycLevel}|${summary?.tradeStats?.completedTrades}|${summary?.crossPlatformCompletionRate}`)
+
   if (loading) return <LoadingState message="Loading dashboard..." />
   if (error) return <ErrorState title={error} onRetry={fetchAll} />
 
@@ -194,16 +198,16 @@ export default function DashboardPage() {
           <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
             <UserAvatar name={displayName} avatarUrl={user?.avatarUrl} size="lg" className="flex-shrink-0" tier={effectiveBadge} equipped={user?.tradeStats?.equippedBadge} frame={cosmeticOf(user?.tradeStats?.equippedCosmetics, 'frame')} />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <p className="whitespace-nowrap text-xs text-text-muted sm:text-sm">{greeting}</p>
-                <Link href="/kyc" aria-label={kycStatus === 'approved' ? `KYC level ${user?.kycLevel === 'enhanced' ? 2 : 1} approved` : undefined}>
+              <div ref={fitRow} className="group flex items-center gap-1.5 whitespace-nowrap sm:gap-2">
+                <p data-fit-text className="min-w-0 truncate text-xs text-text-muted sm:text-sm">{greeting}</p>
+                <Link href="/kyc" className="flex-shrink-0" aria-label={kycStatus === 'approved' ? `KYC level ${user?.kycLevel === 'enhanced' ? 2 : 1} approved` : undefined}>
                   <Badge variant={kycStatusVariant(kycStatus)} size="sm" icon={kycStatus === 'approved' ? ShieldCheck : undefined}>
                     {kycStatus === 'approved'
-                      ? `KYC LV${user?.kycLevel === 'enhanced' ? 2 : 1}`
+                      ? <span><span className="group-data-[tight]:hidden">KYC </span>LV{user?.kycLevel === 'enhanced' ? 2 : 1}</span>
                       : `KYC: ${kycStatus.charAt(0).toUpperCase() + kycStatus.slice(1)}`}
                   </Badge>
                 </Link>
-                <BadgeChip badge={effectiveBadge} />
+                <BadgeChip badge={effectiveBadge} collapsible className="flex-shrink-0 group-data-[tight]:px-1 group-data-[tight]:py-1 sm:[&>svg]:block" />
               </div>
               <h1 className="mt-0.5 truncate text-xl font-bold text-text-primary">{displayName}</h1>
             </div>
