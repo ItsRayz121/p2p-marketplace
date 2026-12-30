@@ -154,7 +154,7 @@ export default function DashboardPage() {
   useEffect(() => { fetchAll() }, [fetchAll])
 
   // Keeps the greeting, KYC level and trader badge on one line at any width.
-  const fitRow = useFitLine<HTMLDivElement>(`${user?.kycStatus}|${user?.kycLevel}|${summary?.tradeStats?.completedTrades}|${summary?.crossPlatformCompletionRate}`)
+  const fitRow = useFitLine<HTMLDivElement>(`${user?.kycStatus}|${user?.kycLevel}|${summary?.tradeStats?.completedTrades}|${summary?.crossPlatformCompletionRate ?? user?.tradeStats?.completionRate}`)
 
   if (loading) return <LoadingState message="Loading dashboard..." />
   if (error) return <ErrorState title={error} onRetry={fetchAll} />

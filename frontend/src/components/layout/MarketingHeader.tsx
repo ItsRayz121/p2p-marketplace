@@ -102,9 +102,11 @@ export function MarketingHeader() {
           ) : user ? (
             <Link
               href="/dashboard"
+              aria-label="Go to dashboard"
               className="px-3 sm:px-4 py-2 min-h-11 inline-flex items-center whitespace-nowrap bg-brand-teal text-brand-navy text-sm font-semibold rounded-lg hover:bg-[#4fd0d1] transition-colors"
             >
-              Go to dashboard
+              {/* The full label pushes the menu button off narrow phones. */}
+              <span className="min-[420px]:hidden">Dashboard</span><span className="max-[419px]:hidden">Go to dashboard</span>
             </Link>
           ) : (
             <>

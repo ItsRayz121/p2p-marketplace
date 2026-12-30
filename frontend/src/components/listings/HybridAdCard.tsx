@@ -81,6 +81,7 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
   const fitRow = useFitLine<HTMLElement>([m.name, m.badge, completion, rating, trades].join('|'))
 
   // Always one line. When it does not fit, the badge becomes its icon, then "trades" does, then the name is cut.
+  // Only very large phone text goes further and leaves out the rating, then the trade count, to keep the name.
   const merchantRow = (
     <>
       <span className="relative flex flex-shrink-0">
@@ -99,9 +100,9 @@ export function HybridAdCard({ merchant: m, profile, asset, amountLabel, amount,
           {completion}<span className="sr-only"> completed</span>
         </span>
       )}
-      <span className="ml-auto flex-shrink-0 text-xs text-text-muted">
+      <span className="ml-auto flex-shrink-0 text-xs text-text-muted group-data-[overcrowded]:sr-only">
         {rating && (
-          <span><span aria-hidden>★</span> <span className="sr-only">Rated </span>{rating}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}<span aria-hidden> · </span></span>
+          <span className="group-data-[crowded]:sr-only"><span aria-hidden>★</span> <span className="sr-only">Rated </span>{rating}{!!m.reviews && <span className="sr-only"> from {m.reviews} {plural(m.reviews, 'review')}</span>}<span aria-hidden> · </span></span>
         )}
         <Handshake size={13} className="mr-0.5 hidden align-[-2px] group-data-[tighter]:inline" aria-hidden />
         <span>{trades}<span className="group-data-[tighter]:sr-only"> {plural(m.trades, 'trade')}</span></span>

@@ -4,7 +4,7 @@ import { useFitLine } from '@/hooks/useFitLine'
 
 function Row({ name }: { name: string }) {
   const ref = useFitLine<HTMLDivElement>(name)
-  return <div ref={ref} data-testid="row"><span data-fit-text>{name}</span></div>
+  return <div ref={ref} data-testid="row"><span data-fit-text style={{ fontSize: 14 }}>{name}</span></div>
 }
 
 // jsdom has no layout: 10px a letter, and each step frees another 50px for the name.
@@ -29,6 +29,20 @@ describe('one-line rows', () => {
     layout()
     render(<Row name={'x'.repeat(letters)} />)
     expect(steps()).toEqual(expected)
+  })
+  it('makes room for the name when nothing is left for it', () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.parentElement!.hasAttribute('data-crowded') ? 60 : 0 })
+    render(<Row name="Muhammad" />)
+    const row = screen.getByTestId('row')
+    expect([row.hasAttribute('data-crowded'), row.hasAttribute('data-overcrowded')]).toEqual([true, false])
+  })
+  it('counts a cut of part of a pixel', () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 70.2 } as DOMRect)
+    Range.prototype.getBoundingClientRect = () => ({ width: 70.6 }) as DOMRect
+    render(<Row name="Fazal Elahi" />)
+    expect(steps()[0]).toBe(true)
+    delete (Range.prototype as Partial<Range>).getBoundingClientRect
   })
   it('opens up again when the content gets shorter', () => {
     layout()
