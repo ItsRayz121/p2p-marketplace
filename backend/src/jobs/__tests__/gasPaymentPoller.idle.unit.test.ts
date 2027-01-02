@@ -161,4 +161,24 @@ describe('gas payment poller: a waiting order is never missed', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2) // TRON and Aptos both scanned
     expect(new Set(m.getLogs.mock.calls.map(([c]) => c.address)).size).toBe(2) // both EVM networks scanned
   })
+
+  it('asks the next endpoint before splitting a range, and splits only when none takes it', async () => {
+    waiting('BEP20'); m.count.mockResolvedValue(1)
+    m.blockNumber.mockResolvedValue(1000n)
+    m.store.set('gas_poller_last_block:BEP20', '900')
+    m.getLogs.mockRejectedValueOnce(new Error('you can make eth_getLogs requests with up to a 10 block range'))
+    await runGasPaymentPoller()
+    const bsc = () => m.getLogs.mock.calls.map(([a]) => a as { address: string; fromBlock: bigint; toBlock: bigint }).filter((a) => a.address.startsWith('0x55d3')).map((a) => `${a.fromBlock}-${a.toBlock}`)
+    expect(bsc()).toEqual(['901-997', '901-997'])
+
+    m.getLogs.mockReset()
+    m.store.set('gas_poller_last_block:BEP20', '900')
+    m.getLogs.mockImplementation(async (a: { fromBlock: bigint; toBlock: bigint }) => {
+      if (a.toBlock - a.fromBlock >= 50n) throw new Error('eth_getLogs is limited to 0 - 50 blocks range')
+      return []
+    })
+    await runGasPaymentPoller()
+    expect(bsc().slice(-2)).toEqual(['901-949', '950-997'])
+    expect(m.store.get('gas_poller_last_block:BEP20')).toBe('997')
+  })
 })

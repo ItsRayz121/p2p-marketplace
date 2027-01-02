@@ -45,6 +45,7 @@ vi.mock('../../lib/prisma', () => {
     (w.OR === undefined || w.OR.some((o) => hit(r, o)))
   const find = async (a: { where: Where }) => rows.find((r) => hit(r, a.where)) ?? null
   return { db: {
+    gasHotWallet: { findMany: async () => [] },
     platformConfig: { findUnique: async (a: { where: { key: string } }) => (a.where.key.startsWith('gas_usdt') ? { value: DEPOSIT } : null), findMany: async () => [] },
     gasFeeOrder: { findUnique: find, findFirst: find, updateMany: async (a: { where: Where; data: Partial<Row> }) => { const m = rows.filter((r) => hit(r, a.where)); for (const r of m) Object.assign(r, a.data); return { count: m.length } } },
   } }

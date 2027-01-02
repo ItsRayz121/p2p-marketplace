@@ -4,8 +4,9 @@ const { redis } = vi.hoisted(() => ({ redis: { incr: vi.fn(), expire: vi.fn(), g
 vi.mock('../../lib/redis', () => ({ redis }))
 vi.mock('../../lib/env', () => ({ env: { ALCHEMY_API_KEY: undefined, MAX_LOG_SCAN_BLOCKS: 50 } }))
 vi.mock('../../lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }))
-vi.mock('../../lib/evmRpc', () => ({ getBlockNumber: vi.fn(), getLogs: vi.fn() }))
+vi.mock('../../lib/evmRpc', () => ({ getBlockNumber: vi.fn(), getLogs: vi.fn(), getErc20Balance: vi.fn() }))
 vi.mock('../../lib/prisma', () => ({ db: {} }))
+vi.mock('../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 vi.mock('../../services/depositWatcher.service', () => ({ processDepositEvent: vi.fn() }))
 vi.mock('../../services/chainRegistry.service', () => ({ getAllChains: vi.fn(), getRpcUrl: vi.fn() }))
 

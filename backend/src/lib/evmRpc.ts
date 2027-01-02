@@ -84,6 +84,12 @@ export async function getBlockNumber(rpcUrl: string, chain: string): Promise<big
   return BigInt(hex)
 }
 
+/** ERC20 balance in raw units. */
+export async function getErc20Balance(rpcUrl: string, chain: string, token: string, owner: string): Promise<bigint> {
+  const data = '0x70a08231' + owner.toLowerCase().replace(/^0x/, '').padStart(64, '0')
+  return BigInt(await rpcCall<string>(rpcUrl, chain, 'eth_call', [{ to: token, data }, 'latest']))
+}
+
 export async function getEvmGasPrice(rpcUrl: string, chain: string): Promise<bigint> {
   const hex = await rpcCall<string>(rpcUrl, chain, 'eth_gasPrice', [])
   return BigInt(hex)

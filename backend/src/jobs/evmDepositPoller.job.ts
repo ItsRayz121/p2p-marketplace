@@ -29,8 +29,10 @@ import { redis } from '../lib/redis'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
 import { getAllChains, getRpcUrl } from '../services/chainRegistry.service'
-import { getBlockNumber, getLogs } from '../lib/evmRpc'
+import { formatUnits } from 'viem'
+import { getBlockNumber, getErc20Balance, getLogs } from '../lib/evmRpc'
 import { processDepositEvent } from '../services/depositWatcher.service'
+import { createAdminNotif } from '../services/adminNotification.service'
 
 // keccak256("Transfer(address,address,uint256)")
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
@@ -50,6 +52,20 @@ const CURSOR_OVERLAP_BLOCKS = 60n
 // Sized for EVM_DEPOSIT_POLL_INTERVAL_MS: the fastest chain adds ~1,200 blocks in 4 minutes, so this
 // leaves room to catch up after downtime. Raise both together.
 const MAX_BLOCKS_PER_TICK = 3000n
+
+// Free nodes only keep recent logs (publicnode: under 60,000 BSC blocks). A cursor older than that can never
+// be read again, and retrying it blinded BSC for months, so the scan then restarts near the head and
+// whatever it skipped is checked against balances and reported.
+const MAX_LAG_BLOCKS = 50_000n
+// Some nodes keep less than that, so a cursor this far behind also restarts once it was unreadable for an hour.
+const STUCK_LAG_BLOCKS = 3_000n
+/** Unreadable runs in a row (about an hour) before staff hear about it and a stuck cursor restarts. */
+const MAX_UNREADABLE_RUNS = 15
+const UNREADABLE_KEY_PREFIX = 'evm_deposit_poller_unreadable:'
+/** Alchemy's free plan refuses wider getLogs ranges. */
+const ALCHEMY_MAX_RANGE = 10n
+/** Balance reads one skipped range may cost. */
+const MAX_BALANCE_CHECKS = 400
 
 /** How often the backstop runs. Moralis webhooks stay the fast path, so this does not delay normal deposits. */
 export const EVM_DEPOSIT_POLL_INTERVAL_MS = 4 * 60_000
@@ -136,12 +152,15 @@ async function getLogsWithFallback(
 ): Promise<Awaited<ReturnType<typeof getLogs>> | null> {
   let lastError = ''
   for (const url of urls) {
-    if (isAlchemy(url) && !(await claimAlchemyScanCall())) {
-      lastError = 'free endpoints failed and the daily Alchemy scan cap is spent'
-      continue
-    }
     try {
-      return await getLogs(url, chainId, params)
+      if (!isAlchemy(url)) return await getLogs(url, chainId, params)
+      const logs: Awaited<ReturnType<typeof getLogs>> = []
+      for (let from = params.fromBlock; from <= params.toBlock; from += ALCHEMY_MAX_RANGE) {
+        if (!(await claimAlchemyScanCall())) throw new Error('free endpoints failed and the daily Alchemy scan cap is spent')
+        const end = from + ALCHEMY_MAX_RANGE - 1n
+        logs.push(...await getLogs(url, chainId, { ...params, fromBlock: from, toBlock: end < params.toBlock ? end : params.toBlock }))
+      }
+      return logs
     } catch (err) {
       lastError = (err as Error).message?.slice(0, 200) ?? 'unknown'
     }
@@ -157,15 +176,87 @@ async function getLogsWithFallback(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+type ScanChain = { id: string; chainId: number; tokens: Array<{ symbol: string; address: string | null; decimals: number }> }
+
+interface ScanResult { ok: boolean; unreadable?: boolean; scanned?: number; credited?: number; detected?: number; error?: string; cursor?: string }
+
+/**
+ * Blocks were skipped, so look for money that arrived in them: an address holding more than its recorded
+ * deposits. Only reported, never credited: the first one found this way came from a known fraudster.
+ */
+async function reportSkippedBlocks(chain: ScanChain, addresses: string[], rpcUrls: string[], from: bigint, to: bigint): Promise<void> {
+  const rows = await db.deposit.findMany({ where: { chain: chain.id }, select: { toAddress: true, asset: true, amount: true } })
+  const recorded = new Map<string, number>()
+  for (const r of rows) {
+    const key = `${r.toAddress}:${r.asset}`.toLowerCase()
+    recorded.set(key, (recorded.get(key) ?? 0) + Number(r.amount))
+  }
+
+  const found: string[] = []
+  let unread = 0
+  let checks = 0
+  for (const address of addresses) {
+    for (const token of chain.tokens) {
+      if (!token.address) continue
+      if (checks++ >= MAX_BALANCE_CHECKS) { unread++; continue }
+      let raw: bigint | null = null
+      for (const url of rpcUrls) {
+        if (isAlchemy(url)) continue
+        try { raw = await getErc20Balance(url, chain.id, token.address, address); break } catch { /* next */ }
+      }
+      if (raw === null) { unread++; continue }
+      const held = Number(formatUnits(raw, token.decimals))
+      const known = recorded.get(`${address}:${token.address}`.toLowerCase()) ?? 0
+      if (held - known > 0.000001) found.push(`${address} holds ${held} ${token.symbol}, recorded deposits ${known}`)
+      await sleep(50)
+    }
+  }
+
+  logger.warn({ chain: chain.id, from: from.toString(), to: to.toString(), found, unread }, 'evmDepositPoller: skipped blocks that can no longer be read')
+  await createAdminNotif({
+    category: 'DEPOSIT',
+    title: found.length > 0 ? `Uncredited deposits found on ${chain.id}` : `Deposit scanner restarted on ${chain.id}`,
+    body: `The backup scanner could not read blocks ${from} to ${to}, so it now continues from the newest ones.\n\n` +
+      (found.length > 0
+        ? `These addresses hold more than was credited. Nothing was credited automatically, so check who sent it first:\n${found.slice(0, 15).join('\n')}${found.length > 15 ? `\nand ${found.length - 15} more` : ''}`
+        : 'No address holds more than its recorded deposits.') +
+      (unread > 0 ? `\n\n${unread} balances could not be checked.` : ''),
+    href: '/admin/deposits',
+    repeatKey: `evm-deposit-skipped:${chain.id}:${from}`,
+    telegram: true,
+  })
+}
+
+/**
+ * Counts runs in a row that could not read the chain, and tells staff after about an hour. A failure on our
+ * own side (the database) must not count: it would make the scan skip blocks it can still read.
+ */
+async function trackReadable(chainId: string, r: ScanResult): Promise<void> {
+  const key = UNREADABLE_KEY_PREFIX + chainId
+  if (r.ok) { await redis.del(key); return }
+  if (!r.unreadable) return
+  const fails = await redis.incr(key)
+  if (fails < MAX_UNREADABLE_RUNS) return
+  await createAdminNotif({
+    category: 'DEPOSIT',
+    title: `Deposit scanner is failing on ${chainId}`,
+    body: `The backup scanner has failed ${fails} times in a row on ${chainId}. Deposits there may not be noticed until it recovers.\n\nLast error: ${r.error ?? 'unknown'}`,
+    href: '/admin/deposits',
+    repeatKey: `evm-deposit-failing:${chainId}`,
+    telegram: true,
+  })
+}
+
 async function scanChain(
-  chain: { id: string; chainId: number; tokens: Array<{ symbol: string; address: string | null; decimals: number }> },
-  toTopics: string[],
-): Promise<{ ok: boolean; scanned?: number; credited?: number; detected?: number; error?: string; cursor?: string }> {
+  chain: ScanChain,
+  addresses: string[],
+): Promise<ScanResult> {
   const tokenContracts = chain.tokens
     .map((t) => t.address)
     .filter((a): a is string => !!a)
   if (tokenContracts.length === 0) return { ok: true, scanned: 0, credited: 0, detected: 0 }
 
+  const toTopics = addresses.map(addressToTopic)
   const rpcUrls = scanRpcCandidates(chain.id)
   if (rpcUrls.length === 0) return { ok: false, error: 'no getLogs-capable RPC configured' }
 
@@ -174,16 +265,24 @@ async function scanChain(
   for (const url of rpcUrls) {
     try { currentBlock = await getBlockNumber(url, chain.id); break } catch { /* next */ }
   }
-  if (currentBlock === null) return { ok: false, error: 'all RPC endpoints failed for eth_blockNumber' }
+  if (currentBlock === null) return { ok: false, unreadable: true, error: 'all RPC endpoints failed for eth_blockNumber' }
 
   const cursorKey = CURSOR_KEY_PREFIX + chain.id
   const storedCursor = await redis.get(cursorKey)
+  const coldStart = currentBlock > COLD_START_BLOCKS ? currentBlock - COLD_START_BLOCKS : 0n
   let fromBlock: bigint
+  let skippedFrom: bigint | null = null
   if (storedCursor && /^\d+$/.test(storedCursor)) {
     const cursor = BigInt(storedCursor)
     fromBlock = cursor > CURSOR_OVERLAP_BLOCKS ? cursor - CURSOR_OVERLAP_BLOCKS : 0n
+    const lag = currentBlock - cursor
+    const stuck = lag > STUCK_LAG_BLOCKS && Number(await redis.get(UNREADABLE_KEY_PREFIX + chain.id) ?? 0) >= MAX_UNREADABLE_RUNS
+    if (lag > MAX_LAG_BLOCKS || stuck) {
+      skippedFrom = cursor + 1n
+      fromBlock = coldStart
+    }
   } else {
-    fromBlock = currentBlock > COLD_START_BLOCKS ? currentBlock - COLD_START_BLOCKS : 0n
+    fromBlock = coldStart
   }
   if (fromBlock > currentBlock) fromBlock = currentBlock
 
@@ -204,6 +303,7 @@ async function scanChain(
   // itself triggers free-RPC throttling (observed on BSC/Polygon in prod).
   let lastGoodBlock: bigint | null = null
   let failed = false
+  let unreadable = false
 
   for (let start = fromBlock; start <= toBlock; start += chunkSize) {
     const end = start + chunkSize - 1n > toBlock ? toBlock : start + chunkSize - 1n
@@ -213,7 +313,7 @@ async function scanChain(
       address: tokenContracts,
       topics: [TRANSFER_TOPIC, null, toTopics],
     })
-    if (logs === null) { failed = true; break }
+    if (logs === null) { failed = true; unreadable = true; break }
 
     let chunkProcessingFailed = false
     for (const log of logs) {
@@ -258,6 +358,8 @@ async function scanChain(
   }
 
   if (lastGoodBlock !== null) {
+    // Before the cursor moves: if this throws, the next run restarts and reports again.
+    if (skippedFrom !== null) await reportSkippedBlocks(chain, addresses, rpcUrls, skippedFrom, fromBlock - 1n)
     await redis.set(cursorKey, lastGoodBlock.toString())
   }
 
@@ -268,7 +370,7 @@ async function scanChain(
     credited,
     detected,
     cursor: scannedTo.toString(),
-    ...(failed ? { error: `page failed after block ${scannedTo} — resuming there next tick` } : {}),
+    ...(failed ? { unreadable, error: `page failed after block ${scannedTo} — resuming there next tick` } : {}),
   }
 }
 
@@ -283,7 +385,7 @@ export async function runEvmDepositPoller(): Promise<void> {
     await writeHeartbeat({ note: 'no EVM deposit addresses yet' })
     return
   }
-  const toTopics = rows.map((r) => addressToTopic(r.address))
+  const addresses = rows.map((r) => r.address)
 
   const chains = (await getAllChains()).filter(
     (c): c is typeof c & { chainId: number } => c.family === 'EVM' && c.chainId != null,
@@ -292,7 +394,9 @@ export async function runEvmDepositPoller(): Promise<void> {
   const health: Record<string, unknown> = {}
   for (const chain of chains) {
     try {
-      health[chain.id] = await scanChain(chain, toTopics)
+      const result = await scanChain(chain, addresses)
+      health[chain.id] = result
+      await trackReadable(chain.id, result)
     } catch (err) {
       logger.error({ err, chain: chain.id }, 'evmDepositPoller: chain scan threw')
       health[chain.id] = { ok: false, error: (err as Error).message?.slice(0, 200) }

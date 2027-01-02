@@ -15,11 +15,12 @@ import { redis } from '../redis'
 import { logger } from '../logger'
 import { queues } from '../../queues/definitions'
 import { createAdminNotif } from '../../services/adminNotification.service'
+import { getNumberConfig } from '../../services/platformFlags.service'
 import { appendLedgerEntry } from './gas.ledger'
 import { fromDbChain, paymentNetworkSettlementChain } from './gas.chains'
 import { AppError } from '../errors'
 import { isPayoutsPaused } from '../payoutGuard'
-import { AMOUNT_TOLERANCE, amountWithinTolerance, canonicalTxHash, getInternalSenders, isInternalSender, isPlatformWallet, latestPayableCreatedAt, normalizeAddress } from './gas.paymentGuards'
+import { AMOUNT_TOLERANCE, amountWithinTolerance, canonicalTxHash, getInternalSenders, getOwnWallets, isInternalSender, isPayoutWallet, latestPayableCreatedAt, normalizeAddress } from './gas.paymentGuards'
 import type { GasChainId } from './gas.chains'
 
 // Orders carry a UNIQUE paymentAmount (assigned on a 0.001 grid). An incoming
@@ -44,7 +45,7 @@ export interface GasAuditEvent {
   toAddress?: string
   expectedAmount?: number
   expectedChain?: string
-  matchPass?: string            // 'tx_hash' | 'exact' | 'tolerant' | 'grace'
+  matchPass?: string            // 'tx_hash' | 'exact' | 'owner_wallet' | 'tolerant' | 'grace'
   confirmations?: number
   reason?: string               // rejection / parking reason
   detail?: string
@@ -145,15 +146,18 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   const internal = await getInternalSenders().catch(() => null)
   if (!internal) return hold('sender_check_unavailable', 'The internal wallet list could not be verified.')
   if (isInternalSender(senderAddress, internal)) {
+    const auto = await matchOwnerPayment(p, txHash, senderAddress)
+    if (auto) return auto
     await recordGasAudit({ txHash }, {
       source, event: 'internal_transfer_skipped', paymentNetwork, txHash, detectedAmount: incoming,
       ...(senderAddress ? { fromAddress: senderAddress } : {}), toAddress: depositAddress,
       reason: 'sender is a platform or owner wallet',
     })
     logger.info({ txHash, incoming, paymentNetwork, senderAddress }, 'gas.matching: transfer from internal wallet — not a customer payment')
-    // The owner also pays for real orders from a payout wallet. By amount alone that looks the same as a
-    // top-up, so gas is never released on it, but staff are told instead of the order silently expiring.
-    const ownerWallet = !isPlatformWallet(senderAddress) && normalizeAddress(senderAddress) !== normalizeAddress(depositAddress)
+    // Outside the automatic limits an owner payment looks the same as a top-up, so gas waits for staff,
+    // who are told instead of the order silently expiring.
+    const ownerWallet = normalizeAddress(senderAddress) !== normalizeAddress(depositAddress)
+      && !(await getOwnWallets()).has(normalizeAddress(senderAddress))
     if (ownerWallet && await reportOwnerWalletPayment(p, txHash)) return { matched: false, reason: 'owner_wallet_payment' }
     return { matched: false, reason: 'internal_sender' }
   }
@@ -259,27 +263,7 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   if (exactCandidates.length === 1) {
     const ord = exactCandidates[0]!
     if (!amountWithinTolerance(incoming, Number(ord.paymentAmount))) return hold('amount_mismatch', 'Check the exact payment amount.')
-    const claimed = await db.gasFeeOrder.updateMany({
-      where: { id: ord.id, status: { in: ['payment_pending', 'payment_uploaded'] }, paymentTxHash: null },
-      data: {
-        status: 'payment_detected',
-        paymentTxHash: txHash,
-        paymentVerifiedAt: new Date(),
-        verifiedAmount: incoming,
-        verifiedAsset: 'USDT',
-        verifiedConfirmations: confirmations,
-        ...(senderAddress ? { paymentSenderAddress: senderAddress } : {}),
-      },
-    })
-    if (claimed.count > 0) {
-      await recordGasAudit({ orderId: ord.id, txHash }, {
-        source, event: 'matched', matchPass: 'exact', paymentNetwork, txHash,
-        detectedAmount: incoming, detectedAsset: 'USDT', confirmations,
-        ...(senderAddress ? { fromAddress: senderAddress } : {}),
-        toAddress: depositAddress, expectedAmount: Number(ord.paymentAmount), expectedChain: ord.chain,
-      })
-      await onPaymentDetected(ord.id, ord.orderRef, ord.chain, txHash, incoming, confirmations, paymentNetwork, senderAddress, source)
-    }
+    await claimExactOrder(p, txHash, ord, 'exact')
     return { matched: true, orderId: ord.id, orderRef: ord.orderRef }
   }
   if (exactCandidates.length > 1) return hold('ambiguous_exact_collision', 'Several orders have this exact amount.')
@@ -408,11 +392,77 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   return { matched: false, reason: 'no_match' }
 }
 
-/** Tells staff about an owner-wallet transfer with the exact amount of an open order. False when none fits. */
-async function reportOwnerWalletPayment(p: MatchParams, txHash: string): Promise<boolean> {
-  const paidAt = (await p.getBlockTimestampMs().catch(() => null)) ?? Date.now()
+/** Claims an order whose unique amount this transfer paid, and queues its gas. False when it was taken meanwhile. */
+async function claimExactOrder(
+  p: MatchParams, txHash: string, ord: { id: string; orderRef: string; chain: string; paymentAmount: unknown }, matchPass: 'exact' | 'owner_wallet',
+): Promise<boolean> {
+  const { paymentNetwork, incoming, confirmations, senderAddress, depositAddress, source } = p
+  const claimed = await db.gasFeeOrder.updateMany({
+    where: { id: ord.id, status: { in: ['payment_pending', 'payment_uploaded'] }, paymentTxHash: null },
+    data: {
+      status: 'payment_detected',
+      paymentTxHash: txHash,
+      paymentVerifiedAt: new Date(),
+      verifiedAmount: incoming,
+      verifiedAsset: 'USDT',
+      verifiedConfirmations: confirmations,
+      ...(senderAddress ? { paymentSenderAddress: senderAddress } : {}),
+    },
+  })
+  if (claimed.count === 0) return false
+  await recordGasAudit({ orderId: ord.id, txHash }, {
+    source, event: 'matched', matchPass, paymentNetwork, txHash,
+    detectedAmount: incoming, detectedAsset: 'USDT', confirmations,
+    ...(senderAddress ? { fromAddress: senderAddress } : {}),
+    toAddress: depositAddress, expectedAmount: Number(ord.paymentAmount), expectedChain: ord.chain,
+  })
+  await onPaymentDetected(ord.id, ord.orderRef, ord.chain, txHash, incoming, confirmations, paymentNetwork, senderAddress, source)
+  return true
+}
+
+/** Most one order, and all orders in 24 hours, that the owner's payout wallets may pay automatically. 0 switches it off. */
+export const OWNER_AUTO_MAX_KEY = 'payout_guard_owner_auto_max_usdt'
+export const OWNER_AUTO_DAILY_KEY = 'payout_guard_owner_auto_daily_usdt'
+const OWNER_AUTO_MAX_DEFAULT = 5
+const OWNER_AUTO_DAILY_DEFAULT = 20
+
+/**
+ * A small payment from the owner's payout wallet that fits exactly one waiting order. Top-ups look the same by
+ * amount, and in December 2026 top-ups were used to claim free gas. So whole-number amounts (how top-ups are
+ * sent), tolerant matches, expired orders and anything over the limits stay manual. Null means "not automatic".
+ */
+async function matchOwnerPayment(p: MatchParams, txHash: string, sender: string): Promise<MatchResult | null> {
+  try {
+    const { incoming, confirmations } = p
+    if (!Number.isSafeInteger(confirmations) || confirmations < 1) return null
+    if (Math.abs(incoming - Math.round(incoming)) < EXACT_MATCH_EPSILON) return null
+    if (!(await isPayoutWallet(sender))) return null
+    if (incoming > await getNumberConfig(OWNER_AUTO_MAX_KEY, OWNER_AUTO_MAX_DEFAULT)) return null
+
+    const paidAt = await p.getBlockTimestampMs()
+    if (paidAt === null || !Number.isSafeInteger(paidAt) || paidAt <= 0 || paidAt > Date.now() + 60_000) return null
+    const orders = await findExactOrders(p, paidAt)
+    const ord = orders[0]
+    if (orders.length !== 1 || !ord || ord.status === 'expired' || ord.expiresAt.getTime() <= Date.now()) return null
+
+    const spent = await db.gasFeeOrder.aggregate({
+      where: { paymentSenderAddress: { equals: sender, mode: 'insensitive' }, paymentVerifiedAt: { gte: new Date(Date.now() - 86_400_000) } },
+      _sum: { verifiedAmount: true },
+    })
+    if (Number(spent._sum.verifiedAmount ?? 0) + incoming > await getNumberConfig(OWNER_AUTO_DAILY_KEY, OWNER_AUTO_DAILY_DEFAULT)) return null
+
+    await claimExactOrder(p, txHash, ord, 'owner_wallet')
+    return { matched: true, orderId: ord.id, orderRef: ord.orderRef }
+  } catch (err) {
+    logger.warn({ err, txHash }, 'gas.matching: owner payment could not be checked — left for staff')
+    return null
+  }
+}
+
+/** Orders, expired ones included, that a transfer of exactly this amount made at `paidAt` could be for. */
+function findExactOrders(p: MatchParams, paidAt: number) {
   const createdBefore = latestPayableCreatedAt(paidAt)
-  const orders = await db.gasFeeOrder.findMany({
+  return db.gasFeeOrder.findMany({
     where: {
       status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
       paymentNetwork: p.paymentNetwork, paymentCoin: 'USDT', paymentTxHash: null,
@@ -420,10 +470,16 @@ async function reportOwnerWalletPayment(p: MatchParams, txHash: string): Promise
       expiresAt: { gt: new Date(paidAt) },
       ...(createdBefore ? { createdAt: { lte: createdBefore } } : {}),
     },
-    select: { id: true, orderRef: true },
+    select: { id: true, orderRef: true, chain: true, status: true, paymentAmount: true, expiresAt: true },
     orderBy: { createdAt: 'asc' },
     take: 5,
   })
+}
+
+/** Tells staff about an owner-wallet transfer with the exact amount of an open order. False when none fits. */
+async function reportOwnerWalletPayment(p: MatchParams, txHash: string): Promise<boolean> {
+  const paidAt = (await p.getBlockTimestampMs().catch(() => null)) ?? Date.now()
+  const orders = await findExactOrders(p, paidAt)
   if (orders.length === 0) return false
 
   for (const o of orders) {
@@ -436,7 +492,7 @@ async function reportOwnerWalletPayment(p: MatchParams, txHash: string): Promise
   void createAdminNotif({
     category: 'GAS',
     title: `Your wallet paid a gas order: ${p.incoming.toFixed(4)} USDT (${p.paymentNetwork})`,
-    body: `The amount fits ${orders.map((o) => o.orderRef).join(', ')}. Gas was not sent, because payments from your own wallets are never approved automatically.\n\n` +
+    body: `The amount fits ${orders.map((o) => o.orderRef).join(', ')}. Gas was not sent, because this payment is outside what your own wallets may pay automatically.\n\n` +
       `If you paid for this order, open it and confirm the payment with this hash. If you were topping up the wallet, do nothing.\n\nFrom: ${p.senderAddress}\nTX: ${txHash}`,
     href: orders.length === 1 ? `/admin/gas/orders/${orders[0]!.orderRef}` : '/admin/gas/orders',
     ...(orders.length === 1 ? { gasOrderId: orders[0]!.id } : {}),
@@ -526,7 +582,7 @@ async function describeNextStep(orderId: string, orderRef: string): Promise<stri
     db.gasFeeOrder.findUnique({ where: { id: orderId }, select: { chain: true, gasAmountNative: true, toAddress: true } }).catch(() => null),
     isPayoutsPaused().catch(() => false),
   ])
-  const gas = order ? `${Number(order.gasAmountNative)} ${order.chain} to ${order.toAddress}` : 'the gas'
+  const gas = order ? `${Number(order.gasAmountNative).toFixed(8).replace(/\.?0+$/, '')} ${order.chain} to ${order.toAddress}` : 'the gas'
   return paused
     ? `Order ${orderRef} is paid, but payouts are paused. ${order ? `Waiting to send ${gas}.` : 'Nothing is being sent.'} It goes out when you resume payouts.`
     : `Order ${orderRef} is paid. Sending ${gas} now, once the final safety checks pass.`

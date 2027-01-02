@@ -110,11 +110,6 @@ function platformWallets(): Set<string> {
   return set
 }
 
-/** True for a wallet the platform itself runs, false for one the owner only listed or is paid out to. */
-export function isPlatformWallet(address: string): boolean {
-  return platformWallets().has(normalizeAddress(address))
-}
-
 /** Our own wallets. Never a place to deliver gas or a withdrawal to, and never a transaction hash. */
 export async function getOwnWallets(): Promise<Set<string>> {
   const set = platformWallets()
@@ -134,6 +129,7 @@ export async function getInternalSenders(): Promise<Set<string>> {
       select: { key: true, value: true },
     })
     for (const r of rows) for (const a of parseAddressList(r.value)) set.add(a)
+    for (const a of await getOwnWallets()) set.add(a)
   } catch (err) {
     logger.warn({ err }, 'gas.paymentGuards: could not read internal sender addresses')
     // Never cache an incomplete list or credit a possible treasury top-up.
@@ -141,6 +137,14 @@ export async function getInternalSenders(): Promise<Set<string>> {
   }
   cache = { at: Date.now(), set }
   return set
+}
+
+/** The owner's saved payout wallets: the one kind of internal wallet that may also pay for an order. */
+export async function isPayoutWallet(address: string): Promise<boolean> {
+  const a = normalizeAddress(address)
+  if ((await getOwnWallets()).has(a)) return false
+  const rows = await db.platformConfig.findMany({ where: { key: { in: Object.values(WITHDRAW_DEST_KEY) } }, select: { value: true } })
+  return rows.some((r) => parseAddressList(r.value).includes(a))
 }
 
 /** For tests and after the admin changes the list. */

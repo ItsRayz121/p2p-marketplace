@@ -98,7 +98,7 @@ function getLogsCapable(urls: string[]): string[] {
 // recoverable by splitting the range and retrying. Rate-limits, auth, and network
 // errors are deliberately NOT matched here: splitting wouldn't help, so on those we
 // fall through to the next endpoint instead.
-const RANGE_LIMIT_RE = /exceed\w* .*limit|limit exceeded|block range|range is too|too many results|response size|more than \d+ results|10000/i
+const RANGE_LIMIT_RE = /exceed\w* .*limit|limit exceeded|blocks? range|ranges over|range is too|too many results|response size|more than \d+ results|10000/i
 function isRangeLimitError(err: unknown): boolean {
   return RANGE_LIMIT_RE.test((err as Error)?.message ?? '')
 }
@@ -463,7 +463,7 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
 
   // getLogs across [effectiveFrom, safeToBlock] using only getLogs-CAPABLE endpoints
   // (dataseed nodes answer getBlockNumber but reject every range query). Each endpoint
-  // is tried in turn; if one rejects the range as too wide we SPLIT it in half and
+  // is tried in turn; if none takes it and one said it was too wide we SPLIT it in half and
   // retry — a node that can't serve 500 blocks can almost always serve 50 or 1. This
   // means a single over-wide or rate-limited call can no longer stall detection: the
   // OLD code stopped at the failed chunk and never advanced the cursor, leaving BEP20
@@ -490,6 +490,7 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
   const MAX_SPLIT_DEPTH = 14
 
   async function getLogsRange(from: bigint, to: bigint, depth: number): Promise<LogChunk> {
+    let tooWide = false
     let primaryErr: unknown // error from the PREFERRED endpoint (Alchemy) — surfaced to admins
     for (let i = 0; i < logRpcUrls.length; i++) {
       const url = logRpcUrls[i]!
@@ -499,16 +500,16 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
         return out
       } catch (err) {
         if (i === 0) primaryErr = err
-        if (!isRangeLimitError(err)) markRpcFailure(url)
-        // Too-wide range → split and retry (every endpoint, at the smaller size).
-        if (isRangeLimitError(err) && to > from && depth < MAX_SPLIT_DEPTH) {
-          const mid = from + (to - from) / 2n
-          const left  = await getLogsRange(from, mid, depth + 1)
-          const right = await getLogsRange(mid + 1n, to, depth + 1)
-          return [...left, ...right]
-        }
+        if (isRangeLimitError(err)) tooWide = true
+        else markRpcFailure(url)
         logger.warn({ network: cfg.paymentNetwork, rpc: url, from: from.toString(), to: to.toString(), err: (err as Error)?.message }, 'gasPaymentPoller: getLogs failed on RPC — trying next')
       }
+    }
+    // Split only when no endpoint takes the full range: Alchemy's free plan allows 10 blocks, so splitting
+    // on its refusal turned one 500-block read into ~64 calls on the key that withdrawals share.
+    if (tooWide && to > from && depth < MAX_SPLIT_DEPTH) {
+      const mid = from + (to - from) / 2n
+      return [...await getLogsRange(from, mid, depth + 1), ...await getLogsRange(mid + 1n, to, depth + 1)]
     }
     if (primaryErr instanceof Error) throw primaryErr
     throw new Error(typeof primaryErr === 'string' ? primaryErr : 'getLogs failed on all getLogs-capable RPC endpoints')

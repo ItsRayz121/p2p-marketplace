@@ -18,20 +18,25 @@ const configRows: { key: string; value: string }[] = []
 const parked: string[] = []
 const findUnique = vi.fn()
 const enqueue = vi.fn()
+const aggregate = vi.fn()
+const hotWallets: { address: string }[] = []
+const limits: Record<string, number> = {}
 
 vi.mock('../../env', () => ({ env: new Proxy({}, { get: () => undefined }) }))
 vi.mock('../../logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
 vi.mock('../../redis', () => ({ redis: { lpush: vi.fn(), ltrim: vi.fn(), expire: vi.fn(), zadd: vi.fn(), zremrangebyrank: vi.fn(), zrange: async () => parked, zrem: async (_k: string, ...m: string[]) => { for (const x of m) parked.splice(parked.indexOf(x), 1) }, sadd: vi.fn(), set: vi.fn(), get: vi.fn() } }))
 vi.mock('../../prisma', () => ({
   db: {
-    gasFeeOrder: { findFirst: (a: unknown) => findFirst(a), findMany: (a: unknown) => findMany(a), updateMany: (a: unknown) => updateMany(a), findUnique: (a: unknown) => findUnique(a) },
-    platformConfig: { findMany: vi.fn(async () => configRows) },
+    gasFeeOrder: { findFirst: (a: unknown) => findFirst(a), findMany: (a: unknown) => findMany(a), updateMany: (a: unknown) => updateMany(a), findUnique: (a: unknown) => findUnique(a), aggregate: (a: unknown) => aggregate(a) },
+    gasHotWallet: { findMany: async () => hotWallets },
+    platformConfig: { findMany: vi.fn(async (a: { where: { key: { in: string[] } } }) => configRows.filter((r) => a.where.key.in.includes(r.key))) },
   },
 }))
 vi.mock('../../../queues/definitions', () => ({ queues: new Proxy({}, { get: () => ({ add: (...a: unknown[]) => enqueue(...a) }) }) }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
 const paused = vi.fn(async () => false)
 vi.mock('../../payoutGuard', () => ({ isPayoutsPaused: () => paused() }))
+vi.mock('../../../services/platformFlags.service', () => ({ getNumberConfig: async (k: string, d: number) => limits[k] ?? d }))
 vi.mock('../gas.ledger', () => ({ appendLedgerEntry: vi.fn(async () => undefined) }))
 vi.mock('../gasWalletService', () => ({ getEvmHotWalletAddress: () => HOT, getEvmTreasuryAddress: () => null, getTronHotWalletAddress: () => 'TXyzTronHotWallet', getTronTreasuryAddress: () => null }))
 vi.mock('../aptosWalletService', () => ({ getAptosHotWalletAddress: () => null }))
@@ -60,8 +65,10 @@ function params(over: Partial<Parameters<typeof matchAndDeliverGasPayment>[0]> =
 beforeEach(() => {
   findFirst.mockReset(); findMany.mockReset(); updateMany.mockReset()
   findFirst.mockResolvedValue(null); findMany.mockResolvedValue([]); updateMany.mockResolvedValue({ count: 0 })
-  configRows.length = 0
-  parked.length = 0; findUnique.mockReset(); enqueue.mockReset()
+  configRows.length = 0; hotWallets.length = 0
+  for (const k of Object.keys(limits)) delete limits[k]
+  aggregate.mockReset(); aggregate.mockResolvedValue({ _sum: { verifiedAmount: null } })
+  parked.length = 0; findUnique.mockReset(); findUnique.mockResolvedValue(null); enqueue.mockReset()
   clearInternalSendersCache()
   vi.mocked(createAdminNotif).mockClear()
 })
@@ -136,6 +143,51 @@ describe('matchAndDeliverGasPayment', () => {
     const where = (findMany.mock.calls[0]![0] as { where: { createdAt: { lte: Date }; expiresAt: { gt: Date } } }).where
     expect(where.createdAt.lte.getTime()).toBe(T0 + 5_000)
     expect(where.expiresAt.gt.getTime()).toBe(T0)
+  })
+
+  describe('small payments from the owner payout wallet', () => {
+    const open = (over = {}) => ({ id: 'o1', orderRef: 'ORD1', chain: 'OPBNB', status: 'payment_pending', paymentAmount: 0.36, expiresAt: new Date(Date.now() + 600_000), ...over })
+    const pay = (over: Parameters<typeof params>[0] = {}) => matchAndDeliverGasPayment(params({ senderAddress: OWNER, incoming: 0.36, ...over }))
+    beforeEach(() => {
+      configRows.push({ key: 'gas_withdraw_dest_evm', value: OWNER })
+      findMany.mockResolvedValue([open()])
+      updateMany.mockResolvedValue({ count: 1 })
+    })
+
+    it('releases gas automatically and alerts once', async () => {
+      expect(await pay()).toEqual({ matched: true, orderId: 'o1', orderRef: 'ORD1' })
+      expect(enqueue).toHaveBeenCalledOnce()
+      expect(createAdminNotif).toHaveBeenCalledOnce()
+      expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Payment Detected') }))
+    })
+
+    it.each<[string, () => void, Parameters<typeof params>[0]]>([
+      ['above the single limit', () => findMany.mockResolvedValue([open({ paymentAmount: 5.01 })]), { incoming: 5.01 }],
+      ['above the daily limit', () => aggregate.mockResolvedValue({ _sum: { verifiedAmount: '19.70' } }), {}],
+      ['a whole number, like a top-up', () => findMany.mockResolvedValue([open({ paymentAmount: 2 })]), { incoming: 2 }],
+      ['fitting two orders', () => findMany.mockResolvedValue([open(), open({ id: 'o2' })]), {}],
+      ['for an expired order', () => findMany.mockResolvedValue([open({ status: 'expired' })]), {}],
+      ['of unknown time', () => {}, { getBlockTimestampMs: async () => null }],
+      ['unconfirmed', () => {}, { confirmations: 0 }],
+      ['switched off', () => { limits['payout_guard_owner_auto_max_usdt'] = 0 }, {}],
+      ['not countable', () => aggregate.mockRejectedValue(new Error('db')), {}],
+    ])('leaves a payment that is %s to staff', async (_n, setup, over) => {
+      setup()
+      expect(await pay(over)).toEqual({ matched: false, reason: 'owner_wallet_payment' })
+      expect(updateMany).not.toHaveBeenCalled()
+      expect(enqueue).not.toHaveBeenCalled()
+    })
+
+    it('never applies to a listed internal wallet or to a hot wallet, even one saved as payout wallet', async () => {
+      configRows.length = 0
+      configRows.push({ key: 'gas_internal_sender_addresses', value: OWNER })
+      expect((await pay()).reason).toBe('owner_wallet_payment')
+      configRows.push({ key: 'gas_withdraw_dest_evm', value: OWNER })
+      hotWallets.push({ address: OWNER })
+      clearInternalSendersCache()
+      expect((await pay()).reason).toBe('internal_sender')
+      expect(updateMany).not.toHaveBeenCalled()
+    })
   })
 
   it('stays quiet for an owner top-up that fits no order, and for the hot wallet even when the amount fits', async () => {
