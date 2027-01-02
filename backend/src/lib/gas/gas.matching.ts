@@ -18,7 +18,8 @@ import { createAdminNotif } from '../../services/adminNotification.service'
 import { appendLedgerEntry } from './gas.ledger'
 import { fromDbChain, paymentNetworkSettlementChain } from './gas.chains'
 import { AppError } from '../errors'
-import { AMOUNT_TOLERANCE, amountWithinTolerance, canonicalTxHash, getInternalSenders, isInternalSender, latestPayableCreatedAt } from './gas.paymentGuards'
+import { isPayoutsPaused } from '../payoutGuard'
+import { AMOUNT_TOLERANCE, amountWithinTolerance, canonicalTxHash, getInternalSenders, isInternalSender, isPlatformWallet, latestPayableCreatedAt, normalizeAddress } from './gas.paymentGuards'
 import type { GasChainId } from './gas.chains'
 
 // Orders carry a UNIQUE paymentAmount (assigned on a 0.001 grid). An incoming
@@ -150,6 +151,10 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
       reason: 'sender is a platform or owner wallet',
     })
     logger.info({ txHash, incoming, paymentNetwork, senderAddress }, 'gas.matching: transfer from internal wallet — not a customer payment')
+    // The owner also pays for real orders from a payout wallet. By amount alone that looks the same as a
+    // top-up, so gas is never released on it, but staff are told instead of the order silently expiring.
+    const ownerWallet = !isPlatformWallet(senderAddress) && normalizeAddress(senderAddress) !== normalizeAddress(depositAddress)
+    if (ownerWallet && await reportOwnerWalletPayment(p, txHash)) return { matched: false, reason: 'owner_wallet_payment' }
     return { matched: false, reason: 'internal_sender' }
   }
 
@@ -403,6 +408,45 @@ export async function matchAndDeliverGasPayment(p: MatchParams): Promise<MatchRe
   return { matched: false, reason: 'no_match' }
 }
 
+/** Tells staff about an owner-wallet transfer with the exact amount of an open order. False when none fits. */
+async function reportOwnerWalletPayment(p: MatchParams, txHash: string): Promise<boolean> {
+  const paidAt = (await p.getBlockTimestampMs().catch(() => null)) ?? Date.now()
+  const createdBefore = latestPayableCreatedAt(paidAt)
+  const orders = await db.gasFeeOrder.findMany({
+    where: {
+      status: { in: ['payment_pending', 'payment_uploaded', 'expired'] },
+      paymentNetwork: p.paymentNetwork, paymentCoin: 'USDT', paymentTxHash: null,
+      paymentAmount: { gte: (p.incoming - EXACT_MATCH_EPSILON).toFixed(4), lte: (p.incoming + EXACT_MATCH_EPSILON).toFixed(4) },
+      expiresAt: { gt: new Date(paidAt) },
+      ...(createdBefore ? { createdAt: { lte: createdBefore } } : {}),
+    },
+    select: { id: true, orderRef: true },
+    orderBy: { createdAt: 'asc' },
+    take: 5,
+  })
+  if (orders.length === 0) return false
+
+  for (const o of orders) {
+    await recordGasAudit({ orderId: o.id }, {
+      source: p.source, event: 'rejected', paymentNetwork: p.paymentNetwork, txHash, detectedAmount: p.incoming,
+      ...(p.senderAddress ? { fromAddress: p.senderAddress } : {}), toAddress: p.depositAddress, reason: 'owner_wallet_payment',
+      detail: 'paid from an owner wallet, so staff must confirm it',
+    })
+  }
+  void createAdminNotif({
+    category: 'GAS',
+    title: `Your wallet paid a gas order: ${p.incoming.toFixed(4)} USDT (${p.paymentNetwork})`,
+    body: `The amount fits ${orders.map((o) => o.orderRef).join(', ')}. Gas was not sent, because payments from your own wallets are never approved automatically.\n\n` +
+      `If you paid for this order, open it and confirm the payment with this hash. If you were topping up the wallet, do nothing.\n\nFrom: ${p.senderAddress}\nTX: ${txHash}`,
+    href: orders.length === 1 ? `/admin/gas/orders/${orders[0]!.orderRef}` : '/admin/gas/orders',
+    ...(orders.length === 1 ? { gasOrderId: orders[0]!.id } : {}),
+    metadata: { txHash, amount: p.incoming.toFixed(4), network: p.paymentNetwork },
+    repeatKey: `gas-owner-payment:${txHash}`, // the webhook and the poller can both see it
+    telegram: true,
+  })
+  return true
+}
+
 const PARKED_KEY = 'gas_unattributed'
 
 interface ParkedPayment { txHash: string; amount: string; network: string; paymentNote: string }
@@ -476,6 +520,18 @@ export async function parkUnattributed(txHash: string, incoming: number, payment
   await redis.zremrangebyrank(PARKED_KEY, 0, -101) // keep newest 100
 }
 
+/** What happens to a paid order next, in words for staff. Never promises a send the payout guard may stop. */
+async function describeNextStep(orderId: string, orderRef: string): Promise<string> {
+  const [order, paused] = await Promise.all([
+    db.gasFeeOrder.findUnique({ where: { id: orderId }, select: { chain: true, gasAmountNative: true, toAddress: true } }).catch(() => null),
+    isPayoutsPaused().catch(() => false),
+  ])
+  const gas = order ? `${Number(order.gasAmountNative)} ${order.chain} to ${order.toAddress}` : 'the gas'
+  return paused
+    ? `Order ${orderRef} is paid, but payouts are paused. ${order ? `Waiting to send ${gas}.` : 'Nothing is being sent.'} It goes out when you resume payouts.`
+    : `Order ${orderRef} is paid. Sending ${gas} now, once the final safety checks pass.`
+}
+
 // Queue automatic delivery (same path as the webhook), then record ledger + notif.
 // Exported so the user-self-report verify-payment path (gasFee.routes.ts) can reuse
 // the exact same finalisation (delivery enqueue + order_payment ledger + admin notif)
@@ -531,10 +587,11 @@ export async function onPaymentDetected(
     if (!queued) return
     void createAdminNotif({
       category: 'GAS',
-      title: `Payment Detected — ${incoming.toFixed(2)} USDT (${paymentNetwork})`,
-      body: `Order ${orderRef} payment confirmed on-chain (${confirmations} conf). Delivery queued automatically. Tx: ${txHash.slice(0, 12)}…`,
+      title: `Payment Detected — ${incoming.toFixed(4)} USDT (${paymentNetwork})`,
+      body: `${await describeNextStep(orderId, orderRef)}\n\nFrom: ${senderAddress ?? 'unknown'}\nTX: ${txHash}`,
       href: `/admin/gas/orders/${orderRef}`,
       metadata: { txHash, amount: incoming.toFixed(4), network: paymentNetwork, orderId, confirmations },
+      telegram: true,
     })
 
     logger.info({ txHash, orderId, network: paymentNetwork, incoming, confirmations, source }, 'gas.matching: payment detected — delivery queued')

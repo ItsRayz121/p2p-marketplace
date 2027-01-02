@@ -137,12 +137,28 @@ describe('gas payment poller: a waiting order is never missed', () => {
     expect(m.getLogs.mock.calls[0]![0]).toMatchObject({ fromBlock: 998n, toBlock: 1007n })
   })
 
+  it('BEP20: after a 20-minute outage, scans every missed block instead of skipping to the newest 500', async () => {
+    m.store.set('gas_poller_last_block:BEP20', '100000')
+    m.blockNumber.mockResolvedValue(102_700n) // 20 minutes at 0.45 s per block
+    m.count.mockResolvedValue(1)
+    await runGasPaymentPoller()
+    const ranges = m.getLogs.mock.calls.map(([a]) => a as { address: string; fromBlock: bigint; toBlock: bigint })
+      .filter((a) => a.address === '0x55d398326f99059fF775485246999027B3197955')
+    expect(ranges[0]!.fromBlock).toBe(100_001n)
+    expect(ranges.at(-1)!.toBlock).toBe(102_697n)
+    ranges.forEach((r, i) => {
+      expect(r.toBlock - r.fromBlock).toBeLessThan(500n)
+      if (i > 0) expect(r.fromBlock).toBe(ranges[i - 1]!.toBlock + 1n)
+    })
+    expect(m.store.get('gas_poller_last_block:BEP20')).toBe('102697')
+  })
+
   it('falls back to a count per network when the grouped count fails', async () => {
     m.groupBy.mockRejectedValue(new Error('db hiccup'))
     m.count.mockResolvedValue(1)
     await runGasPaymentPoller()
     expect(m.count).toHaveBeenCalledTimes(4)
     expect(fetchMock).toHaveBeenCalledTimes(2) // TRON and Aptos both scanned
-    expect(m.getLogs).toHaveBeenCalledTimes(2)
+    expect(new Set(m.getLogs.mock.calls.map(([c]) => c.address)).size).toBe(2) // both EVM networks scanned
   })
 })

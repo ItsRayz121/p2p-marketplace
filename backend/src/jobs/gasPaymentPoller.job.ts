@@ -71,9 +71,12 @@ interface NetworkConfig {
   // used in preference to getLogs whenever ETHERSCAN_API_KEY is configured.
   etherscanChainId: number
   // How many blocks ≈ the scan window. Keeps getLogs range reasonable.
-  // BSC  ~3 s/block → 100 blocks ≈ 5 min
+  // BSC  ~0.45 s/block → 700 blocks ≈ 5 min
   // ETH ~12 s/block →  30 blocks ≈ 6 min
   scanBlocks: number
+  // Furthest back a scan reaches after an outage. Must cover the 30 minutes an order can still be
+  // paid in (15 min to pay + 15 min grace): blocks older than this are skipped for good.
+  maxLookbackBlocks: number
   // Minimum block confirmations required before treating the payment as final.
   minConfirmations: number
 }
@@ -99,6 +102,9 @@ const RANGE_LIMIT_RE = /exceed\w* .*limit|limit exceeded|block range|range is to
 function isRangeLimitError(err: unknown): boolean {
   return RANGE_LIMIT_RE.test((err as Error)?.message ?? '')
 }
+
+/** Blocks asked for in one getLogs call. */
+const GETLOGS_CHUNK_BLOCKS = 500n
 
 const NETWORK_CONFIGS: NetworkConfig[] = [
   {
@@ -132,7 +138,8 @@ const NETWORK_CONFIGS: NetworkConfig[] = [
     depositAddressDbKey: 'gas_usdt_bep20_address',
     depositAddressEnvFn: () => env.GAS_FEE_DEPOSIT_ADDRESS_BEP20,
     etherscanChainId:    56,
-    scanBlocks:          100,
+    scanBlocks:          700,
+    maxLookbackBlocks:   5000, // ~37 min
     minConfirmations:    3,
   },
   {
@@ -154,6 +161,7 @@ const NETWORK_CONFIGS: NetworkConfig[] = [
     depositAddressEnvFn: () => env.GAS_FEE_DEPOSIT_ADDRESS_ERC20,
     etherscanChainId:    1,
     scanBlocks:          30,
+    maxLookbackBlocks:   500,  // ~100 min
     minConfirmations:    6,
   },
 ]
@@ -427,7 +435,7 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
   }
 
   // Cap the total window so a long downtime doesn't try to replay the whole chain.
-  const maxRange = BigInt(Math.max(cfg.scanBlocks, 500))
+  const maxRange = BigInt(cfg.maxLookbackBlocks)
   const effectiveFrom = fromBlock < safeToBlock - maxRange ? safeToBlock - maxRange : fromBlock
 
   // Watchdog baseline: read the deposit's current USDT balance via eth_call (supported
@@ -508,7 +516,11 @@ async function scanNetwork(cfg: NetworkConfig, open: OpenOrders | null): Promise
 
   let logs: LogChunk
   try {
-    logs = await getLogsRange(effectiveFrom, safeToBlock, 0)
+    logs = []
+    for (let from = effectiveFrom; from <= safeToBlock; from += GETLOGS_CHUNK_BLOCKS) {
+      const end = from + GETLOGS_CHUNK_BLOCKS - 1n
+      logs.push(...await getLogsRange(from, end < safeToBlock ? end : safeToBlock, 0))
+    }
   } catch (err) {
     // Every capable endpoint failed even after splitting — record the PREFERRED
     // endpoint's error (not a noisy dataseed one) and retry next tick.

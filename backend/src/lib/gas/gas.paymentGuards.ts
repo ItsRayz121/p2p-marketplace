@@ -110,6 +110,11 @@ function platformWallets(): Set<string> {
   return set
 }
 
+/** True for a wallet the platform itself runs, false for one the owner only listed or is paid out to. */
+export function isPlatformWallet(address: string): boolean {
+  return platformWallets().has(normalizeAddress(address))
+}
+
 /** Our own wallets. Never a place to deliver gas or a withdrawal to, and never a transaction hash. */
 export async function getOwnWallets(): Promise<Set<string>> {
   const set = platformWallets()

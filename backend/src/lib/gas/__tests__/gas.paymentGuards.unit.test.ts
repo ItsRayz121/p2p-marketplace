@@ -30,7 +30,9 @@ vi.mock('../../prisma', () => ({
 }))
 vi.mock('../../../queues/definitions', () => ({ queues: new Proxy({}, { get: () => ({ add: (...a: unknown[]) => enqueue(...a) }) }) }))
 vi.mock('../../../services/adminNotification.service', () => ({ createAdminNotif: vi.fn() }))
-vi.mock('../gas.ledger', () => ({ appendLedgerEntry: vi.fn() }))
+const paused = vi.fn(async () => false)
+vi.mock('../../payoutGuard', () => ({ isPayoutsPaused: () => paused() }))
+vi.mock('../gas.ledger', () => ({ appendLedgerEntry: vi.fn(async () => undefined) }))
 vi.mock('../gasWalletService', () => ({ getEvmHotWalletAddress: () => HOT, getEvmTreasuryAddress: () => null, getTronHotWalletAddress: () => 'TXyzTronHotWallet', getTronTreasuryAddress: () => null }))
 vi.mock('../aptosWalletService', () => ({ getAptosHotWalletAddress: () => null }))
 vi.mock('../gas.chains', () => ({
@@ -117,8 +119,31 @@ describe('matchAndDeliverGasPayment', () => {
     configRows.push({ key: 'gas_internal_sender_addresses', value: OWNER })
     findMany.mockResolvedValue([{ id: 'o1', orderRef: 'ORD1', chain: 'BSC', paymentAmount: 70, createdAt: new Date(T0 - 60_000) }])
     const r = await matchAndDeliverGasPayment(params({ senderAddress: OWNER }))
-    expect(r).toEqual({ matched: false, reason: 'internal_sender' })
+    expect(r.matched).toBe(false)
     expect(updateMany).not.toHaveBeenCalled()
+  })
+
+  it('tells staff when an owner wallet pays the exact amount of an open order, without releasing gas', async () => {
+    configRows.push({ key: 'gas_withdraw_dest_evm', value: OWNER })
+    findMany.mockResolvedValue([{ orderRef: 'ORD1' }])
+    const r = await matchAndDeliverGasPayment(params({ senderAddress: OWNER }))
+    expect(r).toEqual({ matched: false, reason: 'owner_wallet_payment' })
+    expect(updateMany).not.toHaveBeenCalled()
+    expect(enqueue).not.toHaveBeenCalled()
+    expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({
+      repeatKey: 'gas-owner-payment:0xabc', body: expect.stringContaining('ORD1'),
+    }))
+    const where = (findMany.mock.calls[0]![0] as { where: { createdAt: { lte: Date }; expiresAt: { gt: Date } } }).where
+    expect(where.createdAt.lte.getTime()).toBe(T0 + 5_000)
+    expect(where.expiresAt.gt.getTime()).toBe(T0)
+  })
+
+  it('stays quiet for an owner top-up that fits no order, and for the hot wallet even when the amount fits', async () => {
+    configRows.push({ key: 'gas_withdraw_dest_evm', value: OWNER })
+    expect((await matchAndDeliverGasPayment(params({ senderAddress: OWNER }))).reason).toBe('internal_sender')
+    findMany.mockResolvedValue([{ orderRef: 'ORD1' }])
+    expect((await matchAndDeliverGasPayment(params({ senderAddress: HOT }))).reason).toBe('internal_sender')
+    expect(createAdminNotif).not.toHaveBeenCalled()
   })
 
   it('never credits a transfer from the hot wallet itself', async () => {
@@ -183,6 +208,18 @@ describe('matchAndDeliverGasPayment', () => {
     await matchAndDeliverGasPayment(params())
     expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({ repeatKey: 'gas-enqueue:a' }))
     expect(createAdminNotif).not.toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('Payment Detected') }))
+  })
+
+  it.each([[false, 'Sending 0.0005 OPBNB to 0xdest now'], [true, 'payouts are paused']])('sends a Telegram alert saying what happens next (paused: %s)', async (isPaused, text) => {
+    paused.mockResolvedValueOnce(isPaused)
+    findMany.mockResolvedValueOnce([{ id: 'a', orderRef: 'GF-a', chain: 'OPBNB', paymentAmount: 70 }])
+    findUnique.mockResolvedValue({ chain: 'OPBNB', gasAmountNative: '0.000500', toAddress: '0xdest' })
+    updateMany.mockResolvedValueOnce({ count: 1 })
+    await matchAndDeliverGasPayment(params())
+    expect(createAdminNotif).toHaveBeenCalledTimes(1)
+    expect(createAdminNotif).toHaveBeenCalledWith(expect.objectContaining({
+      title: 'Payment Detected — 70.0000 USDT (BEP20)', telegram: true, body: expect.stringContaining(text),
+    }))
   })
 
   it('still credits a normal customer payment', async () => {
