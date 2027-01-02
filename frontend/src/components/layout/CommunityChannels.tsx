@@ -3,7 +3,7 @@ import { Hint } from '@/components/ui/Hint'
 
 // Brand marks (official simple-icons paths). Kept inline so the component stays
 // self-contained and works in both light and dark themes via currentColor.
-function BrandIcon({ brand, className }: { brand: CommunityBrand; className?: string }) {
+export function BrandIcon({ brand, className }: { brand: CommunityBrand; className?: string }) {
   if (brand === 'whatsapp') {
     return (
       <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>

@@ -1124,7 +1124,7 @@ export interface TrustedAddress {
 // ─── API Modules ─────────────────────────────────────────────────────────────
 
 export const authApi = {
-  register: (data: { email: string; fullName: string; password: string; referralCode?: string; intendedRole?: 'user' | 'merchant'; turnstileToken?: string }) =>
+  register: (data: { email: string; fullName: string; password: string; referralCode?: string; intendedRole?: 'user' | 'merchant'; turnstileToken?: string; signupSource?: string }) =>
     apiRequest<{ userId: string; email: string }>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   verifyEmail: (data: { email: string; code: string }) =>
     apiRequest<{ message: string; accessToken: string; user: AuthUser }>('/auth/verify-email', { method: 'POST', body: JSON.stringify(data) }),
@@ -1138,10 +1138,10 @@ export const authApi = {
       restricted?: { status: 'banned' | 'suspended'; reason: string | null; until: string | null; appealToken: string }
     }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
   /** Telegram Login Widget result → session. The backend verifies Telegram's signature. */
-  telegramWidget: (auth: Record<string, string | number>, referralCode?: string) =>
+  telegramWidget: (auth: Record<string, string | number>, referralCode?: string, signupSource?: string) =>
     apiRequest<{ accessToken?: string; user?: AuthUser; isNew?: boolean }>('/auth/telegram/widget', {
       method: 'POST',
-      body: JSON.stringify({ auth, ...(referralCode ? { referralCode } : {}) }),
+      body: JSON.stringify({ auth, ...(referralCode ? { referralCode } : {}), ...(signupSource ? { signupSource } : {}) }),
     }),
   refresh: () =>
     apiRequest<{ accessToken: string }>('/auth/refresh', { method: 'POST' }),
@@ -2936,6 +2936,8 @@ export const adminApi = {
     }>('/admin/referrals/graph'),
   getReferralsByCountry: () =>
     apiRequest<{ countries: Array<{ country: string; countryCode: string | null; count: number }>; total: number }>('/admin/referrals/by-country'),
+  getSignupSources: (days?: number) =>
+    apiRequest<{ total: number; known: number; sources: Array<{ source: string; count: number }>; rest: number; direct: number; notRecorded: number }>('/admin/referrals/sources' + buildQs({ days })),
   getReferralChain: (userId: string) =>
     apiRequest<unknown>(`/admin/referrals/${userId}`),
   getSuspiciousReferrals: () =>

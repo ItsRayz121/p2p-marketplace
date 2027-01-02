@@ -42,6 +42,7 @@ import {
 import { sendOtpEmail } from './email.service'
 import { logger } from '../lib/logger'
 import { env } from '../lib/env'
+import { cleanSignupSource } from '../lib/signupSource'
 import { resolveReferralOwner, bindReferral, notifyReferralJoined } from '../lib/gas/gas.referral'
 import { resolveAndStoreCountry } from '../lib/geoip'
 import { SYNTHETIC_EMAIL_DOMAIN, buildSyntheticEmail, isSyntheticEmail } from '../lib/syntheticEmail'
@@ -54,6 +55,7 @@ export interface RegisterInput {
   fullName: string
   referralCode?: string
   intendedRole?: string
+  signupSource?: unknown
   ip?: string
 }
 
@@ -377,6 +379,7 @@ export async function register(input: RegisterInput): Promise<{ message: string 
         referralCode: userReferralCode,
         ...(referredById ? { referredById } : {}),
         ...(ip ? { registrationIp: ip } : {}),
+        signupSource: cleanSignupSource(input.signupSource),
         intendedRole: intendedRole ?? 'user',
         termsAcceptedAt: new Date(),
         termsVersion: 'v1.0',
@@ -846,8 +849,9 @@ export function loginOrRegisterWithGoogle(
   userAgent?: string,
   ip?: string,
   referralCode?: string,
+  signupSource?: unknown,
 ): Promise<LoginResult> {
-  return loginOrRegisterWithOAuth('google', googleId, email, fullName, userAgent, ip, referralCode)
+  return loginOrRegisterWithOAuth('google', googleId, email, fullName, userAgent, ip, referralCode, signupSource)
 }
 
 // Shared get-or-create for OAuth providers that hand us a VERIFIED email
@@ -862,6 +866,7 @@ export async function loginOrRegisterWithOAuth(
   userAgent?: string,
   ip?: string,
   referralCode?: string,
+  signupSource?: unknown,
 ): Promise<LoginResult> {
   const idField = provider === 'google' ? 'googleId' : 'discordId'
   // Provider id wins over email, so a returning user always lands on the
@@ -899,6 +904,7 @@ export async function loginOrRegisterWithOAuth(
         [idField]: providerId,
         isEmailVerified: true,
         referralCode: randomBytes(8).toString('hex'),
+        signupSource: cleanSignupSource(signupSource),
         ...(referredById ? { referredById } : {}),
       },
       select: USER_SELECT,
@@ -955,6 +961,7 @@ export interface TelegramAuthInput {
   // user is NEW and this is absent, the service falls back to any pending stash
   // recorded by the bot's /start handler (keyed by telegramId).
   referralCode?: string
+  signupSource?: unknown
   userAgent?: string
   ip?: string
 }
@@ -1049,6 +1056,7 @@ export async function loginOrRegisterWithTelegram(
         username: desiredUsername,
         referralCode: userReferralCode,
         telegramId: tgId,
+        signupSource: cleanSignupSource(input.signupSource),
         ...(username ? { telegramUsername: username } : {}),
         ...(photoUrl ? { telegramPhotoUrl: photoUrl } : {}),
         telegramAuthAt: new Date(),

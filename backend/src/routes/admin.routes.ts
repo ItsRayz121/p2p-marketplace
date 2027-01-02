@@ -45,6 +45,7 @@ import { getWithdrawalTierConfig, upsertWithdrawalTierConfig } from '../services
 import { getNativeUsdPrice, testRpcHealth, getHotWalletBalance } from '../lib/gas/gas.balance'
 import { sortHealthIssues } from '../lib/gas/systemHealth'
 import { isCloudflareIp } from '../lib/cloudflareIps'
+import { summarizeSources } from '../lib/signupSource'
 import { getAllTreasuryAddresses, getTreasuryBalance } from '../lib/gas/gas.treasury'
 import { getLedgerEntries, getLedgerSummary, appendLedgerEntry, nativeSymbol } from '../lib/gas/gas.ledger'
 import { getWalletTokenBalances } from '../lib/moralisClient'
@@ -1535,6 +1536,18 @@ export async function adminRoutes(app: FastifyInstance) {
       .map((g) => ({ country: g.country ?? 'Unknown', countryCode: g.countryCode ?? null, count: g._count._all }))
       .sort((a, b) => b.count - a.count)
     return reply.send({ success: true, data: { countries, total } })
+  })
+
+  // GET /admin/referrals/sources?days=30 — signups by where they first came from (all time without days)
+  app.get('/admin/referrals/sources', { preHandler: [authenticate, adminOrSuper] }, async (req, reply) => {
+    const { days } = z.object({ days: z.coerce.number().int().min(1).max(365).optional() }).parse(req.query)
+    const where = days ? { createdAt: { gte: new Date(Date.now() - days * 86_400_000) } } : {}
+    const [all, invited] = await Promise.all([
+      db.user.groupBy({ by: ['signupSource'], where, _count: { _all: true } }),
+      db.user.groupBy({ by: ['signupSource'], where: { ...where, referredById: { not: null } }, _count: { _all: true } }),
+    ])
+    const rows = (g: typeof all) => g.map((r) => ({ source: r.signupSource, count: r._count._all }))
+    return reply.send({ success: true, data: summarizeSources(rows(all), rows(invited)) })
   })
 
   // GET /admin/referrals/:userId — full chain for one user

@@ -49,6 +49,7 @@ export async function telegramRoutes(app: FastifyInstance) {
         ...(validated.user.username ? { username: validated.user.username } : {}),
         ...(validated.user.photoUrl ? { photoUrl: validated.user.photoUrl } : {}),
         ...(referralCode ? { referralCode } : {}),
+        signupSource: 'telegram',
         ...(ua ? { userAgent: ua } : {}),
         ip: req.ip,
       })

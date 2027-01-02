@@ -2,6 +2,7 @@
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useForm } from 'react-hook-form'
+import { getSignupSource } from '@/lib/signupSource'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import Link from 'next/link'
@@ -80,6 +81,7 @@ function RegisterInner() {
         password: values.password,
         referralCode: values.referralCode || undefined,
         ...(turnstileToken ? { turnstileToken } : {}),
+        signupSource: getSignupSource(),
       })
       analytics.userRegistered()
       router.push(`/verify-email?email=${encodeURIComponent(values.email)}`)

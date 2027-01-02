@@ -30,6 +30,12 @@ function resolve(platform: string, value: string) {
   return { p, href, v }
 }
 
+/** A platform's own icon in its colour, or `fallback` for one we have no icon for. */
+export function PlatformIcon({ platform, className, fallback }: { platform: string; className?: string; fallback: ReactNode }) {
+  const p = PLATFORMS[platform]
+  return <>{p ? p.icon({ className: cn(className, p.color) }) : fallback}</>
+}
+
 /** Platform icon as a clickable round button opening the profile in a new tab. */
 export function SocialIconLink({ platform, value, verified }: { platform: string; value: string; verified?: boolean }) {
   const { p, href, v } = resolve(platform, value)

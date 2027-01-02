@@ -1,6 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
+import { captureSignupSource } from '@/lib/signupSource'
 
 /**
  * First-touch referral capture.
@@ -20,6 +21,7 @@ export default function ReferralCapture() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return
+    captureSignupSource()
     try {
       const ref = new URLSearchParams(window.location.search).get('ref')
       if (!ref) return

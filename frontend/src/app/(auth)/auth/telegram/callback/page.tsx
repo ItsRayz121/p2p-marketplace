@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { authApi, ApiError } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
+import { getSignupSource } from '@/lib/signupSource'
 import { safeNextPath } from '@/lib/safeRedirect'
 
 // Telegram sends the browser back here after the user approves the login.
@@ -56,7 +57,7 @@ export default function TelegramCallbackPage() {
     const ref = localStorage.getItem('referralCode') ?? undefined
 
     authApi
-      .telegramWidget(result, ref && /^[A-Za-z0-9_-]{1,64}$/.test(ref) ? ref : undefined)
+      .telegramWidget(result, ref && /^[A-Za-z0-9_-]{1,64}$/.test(ref) ? ref : undefined, getSignupSource())
       .then(async (res) => {
         if (!res.accessToken) throw new Error('no token')
         setAccessToken(res.accessToken)

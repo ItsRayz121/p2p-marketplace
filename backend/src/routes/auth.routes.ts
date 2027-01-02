@@ -56,6 +56,8 @@ const registerSchema = z.object({
   fullName: z.string().min(2, 'Full name too short').max(100, 'Full name too long'),
   referralCode: z.string().optional(),
   intendedRole: z.enum(['user', 'merchant']).optional(),
+  // Where they first came from. Any value is accepted here and cleaned later, so it can never block a signup.
+  signupSource: z.unknown(),
   // Cloudflare Turnstile token — required only when TURNSTILE_SECRET_KEY is set
   turnstileToken: z.string().optional(),
 })
@@ -608,6 +610,7 @@ export async function authRoutes(app: FastifyInstance) {
     // falls back to treating a legacy raw-string state as the referral code.
     const ref = (req.query as { ref?: string }).ref
     const next = (req.query as { next?: string }).next
+    const src = (req.query as { src?: string }).src
     const params = new URLSearchParams({
       client_id: env.GOOGLE_CLIENT_ID,
       redirect_uri: env.GOOGLE_CALLBACK_URL,
@@ -618,6 +621,7 @@ export async function authRoutes(app: FastifyInstance) {
     })
     const statePayload: Record<string, string> = {}
     if (ref && typeof ref === 'string') statePayload.r = ref.trim().slice(0, 64)
+    if (src && typeof src === 'string') statePayload.o = src.slice(0, 60)
     const safeNext = safeNextPath(next)
     if (safeNext && safeNext.length <= 200) statePayload.n = safeNext
     if (Object.keys(statePayload).length > 0) {
@@ -639,10 +643,12 @@ export async function authRoutes(app: FastifyInstance) {
     // states were the bare referral code, so a decode failure falls back to that.
     let refCode: string | undefined
     let nextPath: string | undefined
+    let source: string | undefined
     if (state && typeof state === 'string') {
       try {
-        const decoded = JSON.parse(Buffer.from(state, 'base64url').toString()) as { r?: string; n?: string }
+        const decoded = JSON.parse(Buffer.from(state, 'base64url').toString()) as { r?: string; n?: string; o?: string }
         if (decoded.r) refCode = decoded.r
+        source = decoded.o
         nextPath = safeNextPath(decoded.n)
       } catch {
         refCode = state
@@ -686,6 +692,7 @@ export async function authRoutes(app: FastifyInstance) {
         req.headers['user-agent'],
         req.ip,
         refCode,
+        source,
       )
 
       // Banned / suspended Google users → restricted appeal flow.
@@ -734,13 +741,14 @@ export async function authRoutes(app: FastifyInstance) {
     if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_CALLBACK_URL) {
       return reply.redirect(`${env.FRONTEND_URL}/login?error=discord_not_configured`)
     }
-    const { ref, next } = req.query as { ref?: string; next?: string }
+    const { ref, next, src } = req.query as { ref?: string; next?: string; src?: string }
     // `state` carries a random nonce (checked against an httpOnly cookie on the
     // way back, so a forged callback can't sign someone into the wrong account)
     // plus the referral code and post-login destination.
     const nonce = randomBytes(16).toString('base64url')
     const payload: Record<string, string> = { s: nonce }
     if (ref && typeof ref === 'string') payload.r = ref.trim().slice(0, 64)
+    if (src && typeof src === 'string') payload.o = src.slice(0, 60)
     const safeNext = safeNextPath(next)
     if (safeNext && safeNext.length <= 200) payload.n = safeNext
     reply.setCookie(DISCORD_STATE_COOKIE, nonce, discordStateCookie)
@@ -762,7 +770,7 @@ export async function authRoutes(app: FastifyInstance) {
 
     if (error || !code) return reply.redirect(`${frontendUrl}/login?error=discord_cancelled`)
 
-    let decoded: { s?: string; r?: string; n?: string } = {}
+    let decoded: { s?: string; r?: string; n?: string; o?: string } = {}
     try {
       decoded = JSON.parse(Buffer.from(String(state ?? ''), 'base64url').toString()) as typeof decoded
     } catch { /* falls through to the nonce check below */ }
@@ -811,6 +819,7 @@ export async function authRoutes(app: FastifyInstance) {
         req.headers['user-agent'],
         req.ip,
         decoded.r,
+        decoded.o,
       )
       if (result.restricted) {
         return reply.redirect(`${frontendUrl}/account/restricted?token=${encodeURIComponent(result.restricted.appealToken)}&status=${result.restricted.status}`)
@@ -855,6 +864,7 @@ export async function authRoutes(app: FastifyInstance) {
       const body = z.object({
         auth: z.record(z.string(), z.union([z.string(), z.number()])),
         referralCode: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+        signupSource: z.unknown(),
       }).parse(req.body)
       const validated = validateLoginWidgetData(body.auth)
       if (!validated) throw new AppError('UNAUTHORIZED', 'Telegram sign-in could not be verified. Please try again.', 401)
@@ -866,6 +876,7 @@ export async function authRoutes(app: FastifyInstance) {
         ...(validated.user.username ? { username: validated.user.username } : {}),
         ...(validated.user.photoUrl ? { photoUrl: validated.user.photoUrl } : {}),
         ...(body.referralCode ? { referralCode: body.referralCode } : {}),
+        signupSource: body.signupSource,
         ...(ua ? { userAgent: ua } : {}),
         ip: req.ip,
       })

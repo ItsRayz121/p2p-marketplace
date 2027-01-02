@@ -33,6 +33,7 @@ export default function PrivacyPage() {
               { label: 'Transaction Data', desc: 'Trade history, wallet transactions, payment references, and order history.' },
               { label: 'Payment Information', desc: 'JazzCash/Easypaisa numbers, bank account details you add to your profile.' },
               { label: 'Device & Usage Data', desc: 'IP addresses, browser/device info, session timestamps, and activity logs.' },
+              { label: 'Signup Source', desc: 'The name of the site or app that first brought you to RupChain (for example Google or Telegram), saved when you create an account.' },
               { label: 'Communication Data', desc: 'Messages sent in trade chat, support tickets, and dispute evidence.' },
             ],
           },

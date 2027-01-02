@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { ReferralNetwork } from '@/components/admin/referrals/ReferralNetwork'
-import { AlertTriangle, BadgeCheck, Download, Share2, Users } from 'lucide-react'
+import { ReferralSources } from '@/components/admin/referrals/ReferralSources'
+import { AlertTriangle, BadgeCheck, Compass, Download, Share2, Users } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 
 interface ReferredUser {
@@ -59,7 +60,7 @@ interface SuspiciousGroup {
   referredByIds: (string | null)[]
 }
 
-type Tab = 'referred' | 'inviters' | 'suspicious' | 'network'
+type Tab = 'referred' | 'inviters' | 'suspicious' | 'network' | 'sources'
 
 export default function ReferralsPage() {
   const [tab, setTab] = useState<Tab>('referred')
@@ -121,7 +122,8 @@ export default function ReferralsPage() {
   useEffect(() => {
     if (tab === 'referred') fetchReferrals()
     else if (tab === 'inviters') fetchInviters()
-    else fetchSuspicious()
+    else if (tab === 'suspicious') fetchSuspicious()
+    // Network Map and Sources load their own data.
   }, [tab, fetchReferrals, fetchInviters, fetchSuspicious])
 
   async function viewChain(userId: string) {
@@ -173,7 +175,7 @@ export default function ReferralsPage() {
 
       {/* Tabs */}
       <div className="admin-toolbar gap-2">
-        {(['referred', 'inviters', 'network', 'suspicious'] as Tab[]).map((t) => (
+        {(['referred', 'inviters', 'network', 'suspicious', 'sources'] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => { setTab(t); setPage(1) }}
@@ -183,7 +185,8 @@ export default function ReferralsPage() {
           >
             {t === 'suspicious' && <AlertTriangle className="w-3.5 h-3.5" />}
             {t === 'network' && <Share2 className="w-3.5 h-3.5" />}
-            {t === 'referred' ? 'Referred Users' : t === 'inviters' ? 'Top Inviters' : t === 'network' ? 'Network Map' : 'Suspicious'}
+            {t === 'sources' && <Compass className="w-3.5 h-3.5" />}
+            {t === 'referred' ? 'Referred Users' : t === 'inviters' ? 'Top Inviters' : t === 'network' ? 'Network Map' : t === 'sources' ? 'Sources' : 'Suspicious'}
           </button>
         ))}
       </div>
@@ -205,6 +208,8 @@ export default function ReferralsPage() {
 
       {tab === 'network' ? (
         <ReferralNetwork />
+      ) : tab === 'sources' ? (
+        <ReferralSources />
       ) : loading ? (
         <LoadingState message="Loading referrals…" />
       ) : error ? (
